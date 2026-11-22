@@ -101,6 +101,48 @@ class RuleTests(unittest.TestCase):
         listen = SjListen(jumpers=[Jumper("ROU DRECEA ROBERT", "DRECEA Robert Cosmin", "ROU", 3)])
         self.assertEqual(listen.resolve("DRECEA Robert Cosm", "ROU"), ("ROU DRECEA ROBERT", None))
 
+    def test_jumper_id_of_a_fis_code_by_name(self):
+        listen = SjListen(jumpers=[
+            Jumper("AUT EDER LISA", "EDER Lisa", "AUT", 5555),
+            Jumper("AUT FETTNE LISA", "FETTNER Lisa", "AUT", 5555),
+            Jumper("AUT DOELDE ERIK", "DOELDERER Erik", "AUT", 7644),
+        ])
+        jumper_id = listen.jumper_id_of_fis_code
+        self.assertEqual(jumper_id(5555, "FETTNER Lisa", "AUT"), "AUT FETTNE LISA")
+        self.assertEqual(jumper_id(5555, "EDER Lisa", "AUT"), "AUT EDER LISA")
+        self.assertEqual(jumper_id(5555, "FETTNER Lisa*", None), "AUT FETTNE LISA")  # spelled otherwise
+        self.assertEqual(jumper_id(5555, "HUBER Lisa", "AUT"), "AUT EDER LISA")  # no name fits: the first
+        self.assertEqual(jumper_id(5555), "AUT EDER LISA")
+        self.assertEqual(jumper_id(7644, "DÖLDERER Erik", "AUT"), "AUT DOELDE ERIK")
+
+    def test_real_fis_code_of_a_name_spelled_otherwise(self):
+        listen = SjListen(jumpers=[
+            Jumper("AUT DOELDE ERIK", "DOELDERER Erik", "AUT", 7644),
+            Jumper("AUT DOELDE ERIK", "DÖLDERER Erik", "AUT", 900002),  # pasted substitute code
+            Jumper("SUI IMHOF MAURO", "IMHOF Mauro", "SUI", 7001),
+            Jumper("CZE MIKA PREMEK", "MIKA Premek", "CZE", 7002),
+            Jumper("POL KOT MACIEJ", "KOT Maciej", "POL", 7003),
+            Jumper("CZE SALEK STEPAN", "ŠÁLEK Štěpán", "CZE", 7004),
+            Jumper("AUT IRASCH DANIEL", "IRASCHKO-STOLZ Daniela", "AUT", 7005),
+            Jumper("GER MUELLE ANNA", "MUELLER Anna", "GER", 7006),
+            Jumper("AUT MUELLE ANNA", "MÜLLER Anna", "AUT", 7007),
+        ])
+        code = listen.fis_code_of_name
+        self.assertEqual(code("DÖLDERER Erik", "AUT"), 7644)
+        self.assertEqual(code("ohne IMHOF Mauro", "SUI"), 7001)
+        self.assertEqual(code("PREMEK MIKA", "CZE"), 7002)
+        self.assertEqual(code("KOT Maciej", "PLO"), 7003)  # NSA misprinted
+        self.assertEqual(code("KOT Maciej*", None), 7003)
+        self.assertEqual(code("SALEK Stepan", "CZE"), 7004)
+        self.assertEqual(code("IRASCHKO STOLZ D", "AUT"), 7005)
+        self.assertEqual(code("MÜLLER Anna", "AUT"), 7007)
+        self.assertIsNone(code("MÜLLER Anna", None))  # two jumpers fit
+        self.assertIsNone(code("KOT Maciej", "CZE"))  # other listed nation
+        self.assertIsNone(code("KOTER Maciej", "POL"))
+        # only a substitute code listed: this one
+        listen = SjListen(jumpers=[Jumper("CZE PROKUP TOBIAS", "PROKUPEK Tobias", "CZE", 900483)])
+        self.assertEqual(listen.fis_code_of_name("PROKŮPEK Tobiáš", "CZE"), 900483)
+
     def test_double_first_name_and_initials(self):
         listen = SjListen(jumpers=[
             Jumper("FRA CHERVE JULES", "CHERVET Jules", "FRA", 1),

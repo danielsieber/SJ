@@ -147,8 +147,9 @@ folder (`pdf2xlsx_Listen.py`; the file is only read, it may be open in Excel):
   training or qualification row still without code gets the code of the same
   name and NSA in another PDF of the workbook; one code for two names in a
   PDF stays only with the FIS name. `JumperID` is then the JumperID of this
-  FIS code in `Liste_Springer_ID`, so every spelling and nation of a jumper
-  gets the same JumperID; a FIS code not in the list is a warning in `Notes`.
+  FIS code and this name in `Liste_Springer_ID`: a FIS code may have several
+  entries (EDER Lisa / FETTNER Lisa, a new nation), each name keeps its own
+  JumperID and all jumps of the athlete have one FIS code; a FIS code not in the list is a warning in `Notes`.
 - Row 2 of `Daten` (`FIS Resultate`) shows the raceid of each PDF's
   competition as a link to its FIS results page; the sheet `FIS-Athleten`
   (after `Daten`) lists the athletes of these pages (codex, raceid, bib, FIS
@@ -166,9 +167,15 @@ folder (`pdf2xlsx_Listen.py`; the file is only read, it may be open in Excel):
   `AUT STEINA SIMON` of STEINACHER Simon is not taken for another jumper.
   The row then gets the FIS code of this JumperID in `Liste_Springer_ID`
   (e.g. a jumper who only jumped the training), and the JumperID of the
-  first entry with this FIS code, so a name change listed as a second entry
-  with the same FIS code gets one JumperID. Jumpers without any FIS code get
-  a substitute code from 900001 in the list (`pdf_archive/missing_jumpers.py`).
+  entry with this FIS code and name (the first entry when no name fits). When this gives no FIS code or
+  only a substitute code, the real FIS code of a listed jumper is looked up by
+  a name spelled otherwise: accents and umlauts (`DÖLDERER` / `DOELDERER`),
+  text before the surname (`ohne IMHOF Mauro`), swapped names (`PREMEK MIKA`),
+  marks (`*`), cut first names (`IRASCHKO STOLZ D`) and an NSA no jumper with
+  FIS code has (`PLO`, `LAD`, `NAT`, empty); only one FIS code may fit, a
+  substitute code only when no real one does.
+  Jumpers without any FIS code get a substitute code from 900001 in the list
+  (`pdf_archive/missing_jumpers.py`).
   When the rule ID is not listed, name and NSA are looked up (special IDs,
   e.g. `ITA DEL LUCREZ` for DEL BIANCO Lucrezia). Otherwise the JumperID cell
   stays empty (light red) and `Notes` shows a red warning; when all are

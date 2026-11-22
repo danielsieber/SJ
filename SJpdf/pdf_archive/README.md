@@ -152,4 +152,12 @@ Danach `archive_xlsx.py` laufen lassen: Jeder Sprung dieser Springer bekommt
 JumperID und Ersatz-FIS-Code. Die Codes stehen erst fest, wenn sie in der
 Liste sind; ein neuer Lauf davor vergibt sie neu.
 
+## Alle Ranglisten in einer Datei
+
+`merge_ranglisten.py` (Doppelklick auf `start_merge_ranglisten.bat`) kopiert
+das Sheet `Ranglisten` aller xlsx des Archivs nacheinander in das Sheet
+`Ranglisten` von `FIS-Ranglisten 2016-27.xlsx` im SJpdf-Datenordner (gleiche
+Spalten, mit Filter). xlsx mit „Results not imported“ werden übersprungen.
+Nach einem neuen `archive_xlsx.py`-Lauf erneut starten.
+
 Tests: `python -m unittest` (aus diesem Ordner).

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import re
 import sys
+import unicodedata
 import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -66,6 +67,9 @@ class SjListen:
     hills: dict[str, str] = field(default_factory=dict)  # key -> SchanzenID as written
     # JumperID_pdf -> JumperID where they differ ('HAYBOE MICHAE' -> 'AUT HAYBOE MICHAE').
     pdf_jumper_ids: dict[str, str] = field(default_factory=dict)
+    _by_word: dict[str, list] = field(default_factory=dict, repr=False)
+    _name_codes: dict[tuple, Any] = field(default_factory=dict, repr=False)
+    _nations: set = field(default_factory=set, repr=False)
 
     def all_by_fis_code(self, fis_code: Any) -> list[Jumper]:
         """All entries with this FIS code (a name change may be listed twice)."""
@@ -76,9 +80,25 @@ class SjListen:
         found = self.all_by_fis_code(fis_code)
         return found[0] if found else None
 
-    def jumper_id_of_fis_code(self, fis_code: Any) -> str | None:
-        """JumperID of the entries with this FIS code (the first when they differ)."""
+    def jumper_id_of_fis_code(self, fis_code: Any, name: Any = None, nsa: Any = None) -> str | None:
+        """JumperID of the entry with this FIS code and this name.
+
+        A FIS code may have several entries (EDER Lisa / FETTNER Lisa, a new
+        nation): the entry with the same name and NSA, else the same name,
+        else the same name spelled otherwise ('DÖLDERER' / 'DOELDERER'),
+        else the first entry."""
         found = self.all_by_fis_code(fis_code) if str(fis_code or "").strip() else []
+        if len({jumper.jumper_id for jumper in found}) > 1 and name:
+            variants = _name_variants(_without_prefix(name))
+            for fits in (
+                lambda j: _key(j.name) == _key(name) and _key(j.nsa) == _key(nsa),
+                lambda j: _key(j.name) == _key(name),
+                lambda j: _same_person(variants, j.name) and _key(j.nsa) == _key(nsa),
+                lambda j: _same_person(variants, j.name),
+            ):
+                fitting = [jumper for jumper in found if fits(jumper)]
+                if fitting:
+                    return fitting[0].jumper_id
         return found[0].jumper_id if found else None
 
     def fis_code_of_jumper_id(self, jumper_id: Any) -> int | None:
@@ -86,6 +106,37 @@ class SjListen:
         codes = {str(jumper.fis_code).strip() for jumper in self.by_jumper_id(str(jumper_id or ""))
                  if str(jumper.fis_code or "").strip().isdigit()} if jumper_id else set()
         return int(codes.pop()) if len(codes) == 1 else None
+
+    def fis_code_of_name(self, name: Any, nsa: Any) -> int | None:
+        """The FIS code of a listed jumper whose name is spelled otherwise in
+        the PDF, or None when no or several codes fit. A real FIS code comes
+        first; a substitute code (900001 and up) only when no real one fits.
+
+        Accents and umlauts ('DÖLDERER' / 'DOELDERER'), text before the
+        surname ('ohne IMHOF Mauro'), swapped names ('PREMEK MIKA'), marks
+        ('MIYAJIMA Ringo*'), cut first names ('IRASCHKO STOLZ D') and an NSA
+        no jumper with real FIS code has ('PLO', 'LAD', empty) are ignored."""
+        key = (str(name or ""), str(nsa or ""))
+        if key not in self._name_codes:
+            self._name_codes[key] = self._find_fis_code(name, nsa)
+        return self._name_codes[key]
+
+    def _find_fis_code(self, name: Any, nsa: Any) -> int | None:
+        if not self._by_word:
+            for jumper in self.jumpers:
+                if str(jumper.fis_code if jumper.fis_code is not None else "").strip().isdigit():
+                    for word in {w for variant in _name_variants(jumper.name) for w in variant}:
+                        self._by_word.setdefault(word, []).append(jumper)
+            self._nations = {_key(jumper.nsa) for jumper in self.jumpers
+                             if _real_fis_code(jumper.fis_code) is not None} - {""}
+        variants = _name_variants(_without_prefix(name))
+        candidates = {id(j): j for variant in variants for word in variant for j in self._by_word.get(word, [])}
+        fitting = [jumper for jumper in candidates.values() if _same_person(variants, jumper.name)]
+        if _key(nsa) in self._nations:  # a real NSA must fit; not 'PLO', 'LAD', 'NAT', empty
+            fitting = [jumper for jumper in fitting if _key(jumper.nsa) == _key(nsa)]
+        real = {_real_fis_code(jumper.fis_code) for jumper in fitting} - {None}
+        codes = real or {int(str(jumper.fis_code).strip()) for jumper in fitting}
+        return codes.pop() if len(codes) == 1 else None
 
     def jumper_id(self, name: Any, nsa: Any) -> str | None:
         return self.jumper_ids.get((_key(name), _key(nsa)))
@@ -179,6 +230,61 @@ def _other_third_word(listed_name: Any, name: Any) -> bool:
         return False
     # 'DRECEA Robert Cosm' (cut in the PDF) is 'DRECEA Robert Cosmin'
     return not (listed_words[2].startswith(words[2]) or words[2].startswith(listed_words[2]))
+
+
+FIRST_SUBSTITUTE_CODE = 900001  # codes from here on are given to jumpers without FIS code
+UMLAUTS = str.maketrans({"Ä": "AE", "Ö": "OE", "Ü": "UE", "ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
+
+
+def _real_fis_code(fis_code: Any) -> int | None:
+    """The FIS code as a number, None for a substitute code (900001 and up)."""
+    text = str(fis_code if fis_code is not None else "").strip()
+    return int(text) if text.isdigit() and int(text) < FIRST_SUBSTITUTE_CODE else None
+
+
+def _plain_words(name: Any, umlauts: bool) -> list[str]:
+    """'DÖLDERER Erik*' -> ['dolderer', 'erik'] (umlauts: ['doelderer', 'erik'])."""
+    text = str(name or "")
+    if umlauts:
+        text = text.translate(UMLAUTS)
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z ]", " ", text.casefold()).split()
+
+
+def _name_variants(name: Any) -> list[list[str]]:
+    """Word lists a name is compared by: without accents, with ä -> ae, and
+    the first word last ('PREMEK MIKA' is MIKA Premek)."""
+    variants = []
+    for umlauts in (False, True):
+        words = _plain_words(name, umlauts)
+        for variant in (words, words[1:] + words[:1]):
+            if variant and variant not in variants:
+                variants.append(variant)
+    return variants
+
+
+def _same_person(variants: list[list[str]], listed_name: Any) -> bool:
+    """Same words, or the same surname and first names cut short
+    ('IRASCHKO STOLZ D', 'EHRENREICH Max' for Maximilian)."""
+    for listed in (_plain_words(listed_name, False), _plain_words(listed_name, True)):
+        for words in variants:
+            if words == listed:
+                return True
+            if len(words) == len(listed) and words[0] == listed[0] and all(
+                    a.startswith(b) or b.startswith(a) for a, b in zip(words[1:], listed[1:])):
+                return True
+    return False
+
+
+def _without_prefix(name: Any) -> str:
+    """Drop text before the surname (the first word in capitals):
+    'ohne IMHOF Mauro' -> 'IMHOF Mauro', Cyrillic header text before the name."""
+    words = str(name or "").split()
+    for index, word in enumerate(words):
+        letters = re.sub(r"[^A-Za-zÀ-ž]", "", word)
+        if len(letters) > 1 and letters == letters.upper() and not re.search(r"[А-яЁё]", word):
+            return " ".join(words[index:])
+    return str(name or "")
 
 
 def _first_word(name: Any) -> str:

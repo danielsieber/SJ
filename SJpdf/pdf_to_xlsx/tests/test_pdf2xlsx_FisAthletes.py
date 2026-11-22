@@ -101,16 +101,19 @@ class JumperIdTests(unittest.TestCase):
         _add_jumper_ids(rows, listen, [], ATHLETES)
         self.assertEqual((rows[0]["FIS_Code"], rows[0]["JumperID"]), (5734, "GER GEIGER KARL"))
 
-    def test_name_found_jumper_gets_the_jumper_id_of_its_fis_code(self):
-        # two entries with the same FIS code but different JumperID (marriage)
+    def test_name_found_jumper_keeps_the_jumper_id_of_its_name(self):
+        # two entries with the same FIS code but different JumperID (marriage):
+        # one FIS code for all jumps, each name its own JumperID
         listen = SjListen(
             jumper_ids={("rupprecht anna", "ger"): "GER RUPPR ANNA"},
             jumpers=[Jumper("GER HOLLAN ANNA", "HOLLANDT Anna", "GER", 5883),
                      Jumper("GER RUPPR ANNA", "RUPPRECHT Anna", "GER", 5883)],
         )
-        rows = [{"PDF": "2017JP3759RLT", "Bib": 70, "Name": "RUPPRECHT Anna", "NSA": "GER"}]
+        rows = [{"PDF": "2017JP3759RLT", "Bib": 70, "Name": "RUPPRECHT Anna", "NSA": "GER"},
+                {"PDF": "2017JP3759RLT", "Bib": 71, "Name": "HOLLANDT Anna", "NSA": "GER"}]
         _add_jumper_ids(rows, listen, [], ATHLETES)
-        self.assertEqual((rows[0]["FIS_Code"], rows[0]["JumperID"]), (5883, "GER HOLLAN ANNA"))
+        self.assertEqual([(row["FIS_Code"], row["JumperID"]) for row in rows],
+                         [(5883, "GER RUPPR ANNA"), (5883, "GER HOLLAN ANNA")])
 
     def test_training_with_other_bib_gets_the_code_of_the_same_name(self):
         rows = [{"PDF": "2017JP3759RL", "Bib": 31, "Name": "TIKHONOVA Sofya", "NSA": "RUS"},

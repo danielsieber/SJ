@@ -20,7 +20,8 @@ from sj_paths import DATA_DIRECTORY  # noqa: E402
 if __package__:
     from .pdf2xlsx_Daten import DATA_ROWS, PdfParseError, extract_data
     from .pdf2xlsx_Listen import (
-        SJ_LISTEN_FILE, ListenError, SjListen, hill_name, proposed_jumper_id, read_sj_listen,
+        FIRST_SUBSTITUTE_CODE, SJ_LISTEN_FILE, ListenError, SjListen, hill_name, proposed_jumper_id,
+        read_sj_listen,
     )
     from .pdf2xlsx_FisAthletes import (
         FisAthletes, codex_of, fis_code, fis_name_key, name_key, read_fis_athletes, results_url,
@@ -52,7 +53,8 @@ if __package__:
 else:
     from pdf2xlsx_Daten import DATA_ROWS, PdfParseError, extract_data
     from pdf2xlsx_Listen import (
-        SJ_LISTEN_FILE, ListenError, SjListen, hill_name, proposed_jumper_id, read_sj_listen,
+        FIRST_SUBSTITUTE_CODE, SJ_LISTEN_FILE, ListenError, SjListen, hill_name, proposed_jumper_id,
+        read_sj_listen,
     )
     from pdf2xlsx_FisAthletes import (
         FisAthletes, codex_of, fis_code, fis_name_key, name_key, read_fis_athletes, results_url,
@@ -347,9 +349,9 @@ def _add_jumper_ids(
     """Set FIS_Code and JumperID of each Ranglisten row.
 
     The FIS code comes from the FIS results page of the competition (bib,
-    see pdf2xlsx_FisAthletes); the JumperID is the one of this FIS code in
-    Liste_Springer_ID, so every spelling and nation of a jumper gets the same
-    JumperID. Without FIS code, or when the code is not listed, the JumperID
+    see pdf2xlsx_FisAthletes); the JumperID is the one of this FIS code and
+    this name in Liste_Springer_ID (EDER Lisa and FETTNER Lisa keep their own
+    JumperID, all their jumps have one FIS code). Without FIS code, or when the code is not listed, the JumperID
     is built by the rule from NSA and name (see SjListen.resolve), and a row
     without FIS code gets the FIS code of this JumperID in the list."""
     for row in rows:
@@ -382,7 +384,7 @@ def _add_jumper_ids(
     missing: dict[tuple, str] = {}
     for row in rows:
         code = row.get("FIS_Code")
-        jumper_id = listen.jumper_id_of_fis_code(code) if code is not None else None
+        jumper_id = listen.jumper_id_of_fis_code(code, row.get("Name"), row.get("NSA")) if code is not None else None
         if jumper_id is not None:
             row["JumperID"] = jumper_id
             continue
@@ -391,10 +393,16 @@ def _add_jumper_ids(
             # not on the FIS results page (training only, no results page):
             # the FIS code of the JumperID in Liste_Springer_ID
             row["FIS_Code"] = listen.fis_code_of_jumper_id(row["JumperID"])
+            if row["FIS_Code"] is None or row["FIS_Code"] >= FIRST_SUBSTITUTE_CODE:
+                # name spelled otherwise ('DÖLDERER' / 'DOELDERER', 'ohne IMHOF
+                # Mauro'): the FIS code of the listed jumper, a real one first
+                found = listen.fis_code_of_name(row.get("Name"), row.get("NSA"))
+                if found is not None and (row["FIS_Code"] is None or found < FIRST_SUBSTITUTE_CODE):
+                    row["FIS_Code"], problem = found, None
             if row["FIS_Code"] is not None:
                 # name change / other nation listed with the same FIS code:
-                # the same JumperID as the rows found by FIS code
-                row["JumperID"] = listen.jumper_id_of_fis_code(row["FIS_Code"])
+                # the JumperID of the entry with this name
+                row["JumperID"] = listen.jumper_id_of_fis_code(row["FIS_Code"], row.get("Name"), row.get("NSA"))
         else:
             problem = f"FIS-Code {code} fehlt in Liste_Springer_ID" + (
                 f" (JumperID nach Name: {row['JumperID']})" if row["JumperID"] else "")
