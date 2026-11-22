@@ -79,7 +79,8 @@ class ColumnTests(unittest.TestCase):
         self.assertEqual(letters["AF"], "Date")
         self.assertEqual(letters["AG"], "Time")
         self.assertEqual(letters["AH"], "PDF")
-        self.assertEqual(len(RANGLISTEN_COLUMNS), 34)
+        self.assertEqual(letters["AI"], "FIS_Code")
+        self.assertEqual(len(RANGLISTEN_COLUMNS), 35)
 
 
 class BuildTests(unittest.TestCase):

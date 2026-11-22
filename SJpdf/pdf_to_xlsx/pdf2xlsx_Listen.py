@@ -76,6 +76,17 @@ class SjListen:
         found = self.all_by_fis_code(fis_code)
         return found[0] if found else None
 
+    def jumper_id_of_fis_code(self, fis_code: Any) -> str | None:
+        """JumperID of the entries with this FIS code (the first when they differ)."""
+        found = self.all_by_fis_code(fis_code) if str(fis_code or "").strip() else []
+        return found[0].jumper_id if found else None
+
+    def fis_code_of_jumper_id(self, jumper_id: Any) -> int | None:
+        """The only FIS code of the entries with this JumperID, or None."""
+        codes = {str(jumper.fis_code).strip() for jumper in self.by_jumper_id(str(jumper_id or ""))
+                 if str(jumper.fis_code or "").strip().isdigit()} if jumper_id else set()
+        return int(codes.pop()) if len(codes) == 1 else None
+
     def jumper_id(self, name: Any, nsa: Any) -> str | None:
         return self.jumper_ids.get((_key(name), _key(nsa)))
 
@@ -91,17 +102,20 @@ class SjListen:
         not STEINACHER Simon. When the rule ID is not listed, name and NSA are
         looked up (special IDs such as 'ITA DEL LUCREZ').
         """
+        exact = self.jumper_id(name, nsa)
+        if exact is not None:  # name and NSA listed: 'DESCOMBES SEVOIE Louison'
+            return exact, None
         rule_id = proposed_jumper_id(name, nsa)
         alias = self.pdf_jumper_ids.get(_key(rule_id))
         if alias is not None:  # other spelling of the PDFs (column JumperID_pdf)
             return alias, None
-        listed = self.by_jumper_id(rule_id)
+        listed = [jumper for jumper in self.by_jumper_id(rule_id) if not _other_third_word(jumper.name, name)]
         if any(_first_word(jumper.name) == _first_word(name) for jumper in listed):
             return listed[0].jumper_id, None
         # 'CHERVET Jules-Lucien' is listed as 'CHERVET Jules' (FRA CHERVE JULES).
         short_name = " ".join(word.split("-")[0] for word in str(name or "").split())
         short = [j for j in self.by_jumper_id(proposed_jumper_id(short_name, nsa))
-                 if _first_word(j.name) == _first_word(name)]
+                 if _first_word(j.name) == _first_word(name) and not _other_third_word(j.name, name)]
         if short and not listed:
             return short[0].jumper_id, None
         initials = self._by_initials(name, nsa)
@@ -154,6 +168,17 @@ def proposed_jumper_id(name: Any, nsa: Any) -> str:
     words = str(name or "").split()
     parts = [str(nsa or "").strip().upper()] + [word[:ID_LETTERS].upper() for word in words[:2]]
     return " ".join(part for part in parts if part)
+
+
+def _other_third_word(listed_name: Any, name: Any) -> bool:
+    """Both names have a third word and it differs: the rule ID (first two
+    words) is the same, but another jumper ('DESCOMBES SEVOIE Vincent' /
+    'DESCOMBES SEVOIE Louison')."""
+    listed_words, words = str(listed_name or "").casefold().split(), str(name or "").casefold().split()
+    if len(listed_words) < 3 or len(words) < 3:
+        return False
+    # 'DRECEA Robert Cosm' (cut in the PDF) is 'DRECEA Robert Cosmin'
+    return not (listed_words[2].startswith(words[2]) or words[2].startswith(listed_words[2]))
 
 
 def _first_word(name: Any) -> str:

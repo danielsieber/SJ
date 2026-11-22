@@ -11,6 +11,7 @@ import pymupdf
 
 
 DATA_ROWS = (
+    "FIS Resultate",  # raceid, link to the FIS results page (set by pdf2xlsx.py)
     "Titel",
     "Typ",
     "Datum",

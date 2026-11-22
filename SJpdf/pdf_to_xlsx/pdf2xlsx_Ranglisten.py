@@ -7,7 +7,8 @@ run, because the sheet is later loaded into a database:
 - A:H identity and status, I:AB the round values (without round number),
   AC Total (only in the second competition round), AD JumpID, AE JumperID
   (from Liste_Springer_ID in SJ-Listen.xlsm; light red when missing), AF Date
-  and AG Time of the jump (from Daten, see pdf2xlsx.py), AH PDF.
+  and AG Time of the jump (from Daten, see pdf2xlsx.py), AH PDF, AI FIS_Code
+  (from the FIS results page, see pdf2xlsx_FisAthletes.py).
 - JumpID is the competition name plus the round number and type, e.g.
   '2026-09-13 FCM Einsiedeln HS117 01T', so it is unique in a database.
 
@@ -53,7 +54,7 @@ else:
 SHEET_NAME = "Ranglisten"
 IDENTITY_FIELDS = RESULT_COLUMNS[:8]
 RANGLISTEN_COLUMNS = (
-    *IDENTITY_FIELDS, *ROUND_FIELDS, "Total", "JumpID", "JumperID", "Date", "Time", "PDF",
+    *IDENTITY_FIELDS, *ROUND_FIELDS, "Total", "JumpID", "JumperID", "Date", "Time", "PDF", "FIS_Code",
 )
 ROUND_KEY = "_round"  # round number in the source PDF (DG n in Daten), not a column
 EMPTY_FILL = PatternFill(fill_type="solid", fgColor="FFFFC7CE")  # light red
@@ -408,7 +409,7 @@ def write_ranglisten_sheet(workbook: Workbook, rows: list[dict[str, Any]]) -> No
         cell.fill = HEADER_FILL
         cell.alignment = Alignment(horizontal="center")
         worksheet.column_dimensions[cell.column_letter].width = {
-            "Name": 26, "Club": 30, "Date of Birth": 12, "Status": 13, "JumpID": 36, "JumperID": 17, "Date": 11, "PDF": 16,
+            "Name": 26, "Club": 30, "Date of Birth": 12, "Status": 13, "JumpID": 36, "JumperID": 17, "Date": 11, "PDF": 16, "FIS_Code": 10,
         }.get(key, 9)
     for row_number, values in enumerate(rows, start=2):
         for column, key in enumerate(RANGLISTEN_COLUMNS, start=1):

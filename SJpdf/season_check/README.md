@@ -49,15 +49,15 @@ Sekunden; eine ganze Saison dauert beim ersten Lauf etwa eine halbe Stunde.
 
 ## Abgleich
 
-- Ein Springer ist vorhanden, wenn Name und NSA in `Liste_Springer_ID`
-  vorkommen oder ein Eintrag mit seinem FIS-Code die JumperID nach der Regel
-  als `JumperID` oder `JumperID_pdf` hat.
-- Steht der FIS-Code unter einem anderen Namen oder einer anderen NSA in der
-  Liste (z. B. nach Heirat oder Nationenwechsel), kommt er ins Sheet
-  `Prüfen`, nicht zu den fehlenden.
-- Jede Schreibweise und NSA eines Springers wird geprüft, nicht nur die des
-  ersten Wettkampfs: Wechselt ein Springer später Namen oder Nation, erscheint
-  er mit dem ersten Wettkampf unter der neuen Schreibweise.
+- Die Ranglisten-xlsx finden die JumperID über den FIS-Code (Startnummer
+  auf der FIS-Resultatseite, siehe `pdf_archive/fis_athletes.py`). Jeder
+  FIS-Code braucht deshalb genau eine JumperID in `Liste_Springer_ID`;
+  Schreibweise und Nation (Heirat, Nationenwechsel, ROC/RSF) spielen keine
+  Rolle mehr.
+- Ein Springer ist vorhanden, wenn sein FIS-Code in der Liste steht.
+- Fehlt der FIS-Code, steht aber der Name (mit NSA) in der Liste, kommt der
+  Eintrag ins Sheet `Prüfen` (FIS_Code ergänzen). Ebenso ein FIS-Code, der
+  unter mehreren JumperID steht.
 - Die SchanzenID ist `Ort HSxxx` (Ort aus dem PDF ohne Land, z. B.
   `Einsiedeln HS117`) und wird mit den Spalten `SchanzenID_pdf` und
   `SchanzenID` von `Liste_Schanzen_ID` verglichen. `Fehlende_SchanzenID`
@@ -77,12 +77,10 @@ Sekunden; eine ganze Saison dauert beim ersten Lauf etwa eine halbe Stunde.
   Gelb: FIS kennt nur den Jahrgang (meist Nachwuchs); das Geburtsdatum ist
   dann wie in der Liste üblich der 1. Januar.
   Rechts daneben Club, Quelle des Geburtsdatums, erster Wettkampf, Hinweis.
-- `Prüfen`: FIS-Code vorhanden, aber Name oder NSA weichen ab. Gleiches
-  Layout wie `Liste_Springer_ID`: `JumperID_pdf` so, wie sie beim Lesen der
-  PDFs entsteht (z. B. `HAYBOE MICHAE`), der Rest aus der Zeile mit dem
-  FIS-Code (`AUT HAYBOE MICHAE`, `HAYBOECK Michael`, ...). A:H als zusätzliche
-  Zeile in die Liste einfügen; rechts daneben Name und NSA bei der FIS und
-  erster Wettkampf.
+- `Prüfen`: Eintrag der Liste ohne diesen FIS-Code, oder FIS-Code unter
+  mehreren JumperID. Gleiches Layout wie `Liste_Springer_ID` (die Zeile der
+  Liste mit dem FIS-Code von der FIS); rechts daneben Name und NSA bei der
+  FIS, erster Wettkampf und Hinweis.
 - `Fehlende_SchanzenID`: Spalten wie `Liste_Schanzen_ID`; `Pts / Gate für
   DGW` und die UTC-Spalten stehen nicht im PDF und sind von Hand zu ergänzen.
 

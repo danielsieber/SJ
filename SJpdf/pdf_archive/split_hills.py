@@ -57,7 +57,7 @@ def _read_links(folder: Path) -> list[dict[str, str]]:
 
 
 def _write_links(folder: Path, rows: list[dict[str, str]]) -> None:
-    pdf_links.write_rows(folder, rows)  # pdf_links.csv and pdf_links.xlsx
+    pdf_links.write_rows(folder, rows)
 
 
 def codex_of(path: Path) -> str | None:

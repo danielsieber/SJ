@@ -8,7 +8,7 @@ without EventNr and codex, with the date of its last competition:
     C:\\downloaded_FIS_pdf\\2027-03-14 COCM Zakopane LH
 
 Each folder holds every PDF of all its competitions (start lists, results,
-program, ...) under the FIS file name, plus pdf_links.csv and pdf_links.xlsx
+program, ...) under the FIS file name, plus pdf_links.csv
 (PDF name and FIS link, see pdf_links.py). An event with competitions on two
 hills is split into one folder per hill size ('... LH HS109', see
 split_hills.py). archive_xlsx.py renames the folders like their workbook
@@ -46,6 +46,7 @@ from fis_web import (  # noqa: E402
 )
 from fis_season_check import Fetcher, _downloader  # noqa: E402
 import pdf_links  # noqa: E402
+import fis_athletes  # noqa: E402
 from split_hills import codex_of, split_by_hill_size  # noqa: E402
 from raceid_crawler.fis_raceid_crawler import (  # noqa: E402
     _competition_rows,
@@ -243,7 +244,13 @@ def archive_seasons(
                     season, folder.name, " ".join(event.codexes), added,
                     len(read_links(folder)), "; ".join(problems),
                 ))
-        log(f"Saison {season}: {len(events)} Events, {total_new} neue PDFs.")
+        # FIS code of each athlete (bib) for the JumperID of the workbooks.
+        added = fis_athletes.update_events(
+            [record for event in events for record in event.records],
+            fis_athletes.archive_folders(output_directory), season_fetcher, log,
+        )
+        log(f"Saison {season}: {len(events)} Events, {total_new} neue PDFs, "
+            f"FIS-Athleten von {added} Wettkämpfen.")
 
 
 def main(argv: list[str] | None = None) -> int:

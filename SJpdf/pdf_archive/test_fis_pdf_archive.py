@@ -86,7 +86,7 @@ class ArchiveEventTests(unittest.TestCase):
             folder, added, problems = archive.archive_event(event, output, downloader, log=lambda m: None)
             self.assertEqual((added, problems), (2, []))
             self.assertEqual(sorted(path.name for path in folder.iterdir()),
-                             ["2027JP0471RL.pdf", "2027JP0472RL.pdf", "pdf_links.csv", "pdf_links.xlsx"])
+                             ["2027JP0471RL.pdf", "2027JP0472RL.pdf", "pdf_links.csv"])
             self.assertEqual(archive.read_links(folder)["https://x/0472"], "2027JP0472RL.pdf")
             # second run: nothing new
             again = FakeDownloader()
@@ -111,11 +111,6 @@ class ArchiveEventTests(unittest.TestCase):
             self.assertEqual([path.name for path in output.iterdir()], [renamed.name])
             self.assertEqual(sorted(archive.read_links(renamed).values()), ["2027JP0471RL.pdf", "2027JP0472RL.pdf"])
 
-            from openpyxl import load_workbook
-            sheet = load_workbook(renamed / "pdf_links.xlsx").active
-            self.assertEqual([cell.value for cell in sheet[3]], ["2027JP0472RL.pdf", "https://x/0472"])
-            self.assertEqual(sheet["B3"].hyperlink.target, "https://x/0472")
-            self.assertEqual(sheet["A3"].hyperlink.target, "2027JP0472RL.pdf")
 
 
 if __name__ == "__main__":

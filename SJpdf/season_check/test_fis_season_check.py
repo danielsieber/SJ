@@ -39,10 +39,10 @@ class Attachment:
 
 
 class ParserTests(unittest.TestCase):
-    def test_results_page_gives_fis_code_name_year_and_nation(self):
+    def test_results_page_gives_fis_code_bib_name_year_and_nation(self):
         self.assertEqual(
             season.results_athletes(RESULTS_HTML),
-            [{"fis_code": "5649", "name": "ROCHAS Caroline", "birth_year": 1992,
+            [{"fis_code": "5649", "bib": "29", "name": "ROCHAS Caroline", "birth_year": 1992,
               "nsa": "FRA", "competitorid": "131300"}],
         )
 
@@ -74,7 +74,7 @@ class ParserTests(unittest.TestCase):
         """
         self.assertEqual(
             season.results_athletes(html),
-            [{"fis_code": "6681", "name": "MARUYAMA Nozomi", "birth_year": 1998,
+            [{"fis_code": "6681", "bib": "11-1", "name": "MARUYAMA Nozomi", "birth_year": 1998,
               "nsa": "JPN", "competitorid": "174083"}],
         )
 
@@ -132,39 +132,35 @@ class CompareTests(unittest.TestCase):
         for hill in ("Courchevel HS132", "Klingenthal HS66"):
             self.data.hills[hill.casefold()] = season.Hill(hill, {"SchanzenID": hill, "Hill Size": 66})
 
-    def test_missing_jumpers_name_changes_and_hills(self):
+    def test_missing_jumpers_and_hills(self):
+        # HARALAMBIE (FIS) is listed as TOTH with her FIS code: found by the code
         result = season.compare(self.data, self.listen)
         self.assertEqual(sorted(a.name for a in result.missing), ["MUSTER Anna", "MUSTER Annina"])
-        self.assertEqual([(a.name, l.jumper_id) for a, l in result.check],
-                         [("HARALAMBIE Daniela", "ROU TOTH DANIEL")])
+        self.assertEqual(result.check, [])
         self.assertEqual([h.hill_id for h in result.missing_hills], ["Klingenthal HS66"])
 
-    def test_same_jumper_id_or_second_entry_is_no_name_change(self):
-        # BROBECK: FIS has a second first name, the rule gives the same JumperID
-        self.listen.jumpers.append(Jumper("NOR BROBEC HANNAH", "BROBECK Hannah", "NOR", 220607))
-        self.data.athletes["220607"] = season.Athlete(
-            "220607", "BROBECK Hannah Christina", "NOR", 2008, None, {"F"}
-        )
-        # HARALAMBIE: new name listed as a second entry with the same FIS code
-        self.listen.jumper_ids[("haralambie daniela", "rou")] = "ROU HARALA DANIEL"
-        self.listen.jumpers.append(Jumper("ROU HARALA DANIEL", "HARALAMBIE Daniela", "ROU", 6563))
-        result = season.compare(self.data, self.listen)
-        self.assertEqual(result.check, [])
-        self.assertEqual(sorted(a.name for a in result.missing), ["MUSTER Anna", "MUSTER Annina"])
-
-    def test_later_change_of_nation_is_checked_too(self):
-        # BUECHEL: first AUT (listed), later LIE with the same FIS code
-        self.listen.jumper_ids[("buechel alina", "aut")] = "AUT BUECHE ALINA"
+    def test_fis_code_decides_not_name_or_nation(self):
+        # BUECHEL: listed as AUT, later LIE and without nation (team) at FIS
         self.listen.jumpers.append(Jumper("AUT BUECHE ALINA", "BUECHEL Alina", "AUT", 8284))
         data = season.SeasonData()
-        # (None: FIS team results without nation, checked as 'LIE')
-        for nsa, label in (("AUT", "2019 FCW"), ("LIE", "2020 OPAW"), ("LIE", "2021 COCW"), (None, "2021 TEAM")):
+        for nsa, label in (("AUT", "2019 FCW"), ("LIE", "2020 OPAW"), (None, "2021 TEAM")):
             season.add_athlete(data, {"fis_code": "8284", "name": "BUECHEL Alina", "nsa": nsa,
                                       "birth_year": 2004, "competitorid": None}, label)
-        self.assertEqual([(a.nsa, a.first_competition) for a in data.athletes.values()],
-                         [("AUT", "2019 FCW"), ("LIE", "2020 OPAW"), (None, "2021 TEAM")])
         result = season.compare(data, self.listen)
-        self.assertEqual([(a.nsa, l.jumper_id) for a, l in result.check], [("LIE", "AUT BUECHE ALINA")])
+        self.assertEqual((result.missing, result.check), ([], []))
+
+    def test_entry_without_fis_code_or_with_several_jumper_ids(self):
+        # MUSTER Anna listed by name without FIS code; 6563 under two JumperIDs
+        self.listen.jumper_ids[("muster anna", "sui")] = "SUI MUSTER ANNA"
+        self.listen.jumpers.append(Jumper("SUI MUSTER ANNA", "MUSTER Anna", "SUI", None))
+        self.listen.jumpers.append(Jumper("ROU HARALA DANIEL", "HARALAMBIE Daniela", "ROU", 6563))
+        result = season.compare(self.data, self.listen)
+        self.assertEqual([a.name for a in result.missing], ["MUSTER Annina"])
+        self.assertEqual(
+            sorted((a.fis_code, l.jumper_id, note) for a, l, note in result.check),
+            [("6563", "ROU TOTH DANIEL", "FIS-Code unter mehreren JumperID: ROU TOTH DANIEL, ROU HARALA DANIEL"),
+             ("9999", "SUI MUSTER ANNA", "FIS-Code fehlt beim Eintrag: FIS_Code ergänzen")],
+        )
 
     def test_only_birth_year_gives_first_of_january(self):
         athlete = season.Athlete("9999", "MUSTER Anna", "SUI", 2011, None, {"F"})
@@ -195,11 +191,11 @@ class CompareTests(unittest.TestCase):
             workbook.close()
 
     def test_check_rows_have_the_layout_of_the_list(self):
-        # 'Hayboeck Michael' without NSA at FIS: JumperID_pdf 'HAYBOE MICHAE',
-        # the rest from the listed jumper with the same FIS code.
-        self.listen.jumpers.append(Jumper("AUT HAYBOE MICHAE", "HAYBOECK Michael", "AUT", 5288, "M",
+        # Hayboeck listed without FIS code: the row of the list with the FIS code to add
+        self.listen.jumper_ids[("hayboeck michael", "aut")] = "AUT HAYBOE MICHAE"
+        self.listen.jumpers.append(Jumper("AUT HAYBOE MICHAE", "HAYBOECK Michael", "AUT", None, "M",
                                           "AUT HAYBOE MICHAE", date(1991, 3, 5), 1991))
-        self.data.athletes["5288"] = season.Athlete("5288", "Hayboeck Michael", None, 1991, None, {"M"},
+        self.data.athletes["5288"] = season.Athlete("5288", "HAYBOECK Michael", "AUT", 1991, None, {"M"},
                                                     first_competition="2015-07-31 GPM Wisla 3817")
         result = season.compare(self.data, self.listen)
         with tempfile.TemporaryDirectory() as folder:
@@ -209,14 +205,11 @@ class CompareTests(unittest.TestCase):
             rows = list(workbook["Prüfen"].iter_rows(values_only=True))
             self.assertEqual(rows[0][:len(season.JUMPER_HEADERS)], season.JUMPER_HEADERS)
             hayboeck = next(row for row in rows if row[1] == "AUT HAYBOE MICHAE")
-            self.assertEqual(hayboeck[:5], ("HAYBOE MICHAE", "AUT HAYBOE MICHAE", "HAYBOECK Michael", "AUT", "M"))
+            self.assertEqual(hayboeck[:5], ("AUT HAYBOE MICHAE", "AUT HAYBOE MICHAE", "HAYBOECK Michael", "AUT", "M"))
             self.assertEqual((hayboeck[5].date(), hayboeck[6], hayboeck[7]), (date(1991, 3, 5), 5288, 1991))
-            self.assertEqual(hayboeck[10:13], ("Hayboeck Michael", None, "2015-07-31 GPM Wisla 3817"))
+            self.assertEqual(hayboeck[10:14], ("HAYBOECK Michael", "AUT", "2015-07-31 GPM Wisla 3817",
+                                               "FIS-Code fehlt beim Eintrag: FIS_Code ergänzen"))
             workbook.close()
-        # Once the row is in the list, the jumper is no longer to check.
-        self.listen.jumpers.append(Jumper("AUT HAYBOE MICHAE", "HAYBOECK Michael", "AUT", 5288, "M", "HAYBOE MICHAE"))
-        self.assertNotIn("Hayboeck Michael", [a.name for a, _ in season.compare(self.data, self.listen).check])
-
 
 if __name__ == "__main__":
     unittest.main()

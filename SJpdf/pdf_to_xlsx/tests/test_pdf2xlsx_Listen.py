@@ -86,6 +86,21 @@ class RuleTests(unittest.TestCase):
             (None, "JumperID 'SUI MUSTER HANS' fehlt in Liste_Springer_ID"),
         )
 
+    def test_same_rule_id_other_first_name_of_a_double_surname(self):
+        listen = SjListen(
+            jumper_ids={("descombes sevoie louison", "fra"): "FRA DESCOM LOUISO"},
+            jumpers=[Jumper("FRA DESCOM SEVOIE", "DESCOMBES SEVOIE Vincent", "FRA", 1),
+                     Jumper("FRA DESCOM LOUISO", "DESCOMBES SEVOIE Louison", "FRA", 2)],
+        )
+        self.assertEqual(listen.resolve("DESCOMBES SEVOIE Vincent", "FRA"), ("FRA DESCOM SEVOIE", None))
+        # listed by name: its own JumperID, not the rule ID of Vincent
+        self.assertEqual(listen.resolve("DESCOMBES SEVOIE Louison", "FRA"), ("FRA DESCOM LOUISO", None))
+        # not listed: the rule ID of Vincent is not taken
+        self.assertIsNone(listen.resolve("DESCOMBES SEVOIE Marie", "FRA")[0])
+        # third word cut in the PDF: the same jumper
+        listen = SjListen(jumpers=[Jumper("ROU DRECEA ROBERT", "DRECEA Robert Cosmin", "ROU", 3)])
+        self.assertEqual(listen.resolve("DRECEA Robert Cosm", "ROU"), ("ROU DRECEA ROBERT", None))
+
     def test_double_first_name_and_initials(self):
         listen = SjListen(jumpers=[
             Jumper("FRA CHERVE JULES", "CHERVET Jules", "FRA", 1),
@@ -276,14 +291,14 @@ class WorkbookTests(unittest.TestCase):
             output_file = Path(folder) / "latest event.xlsx"
             old = Workbook()
             old.active.title = "Daten"
-            old["Daten"]["A20"].fill = WARNING_FILL
+            old["Daten"]["A21"].fill = WARNING_FILL
             old.save(output_file)
             _warnings, workbook = self.convert(folder, None)
             daten = workbook["Daten"]
-            self.assertEqual(daten["A20"].value, "Pts / Gate DGW")
-            self.assertIsNone(daten["A20"].fill.fill_type)
-            self.assertEqual(daten["A21"].value, "DG 1")
-            self.assertEqual(daten["A21"].fill.fgColor.rgb, "FFD9D9D9")
+            self.assertEqual(daten["A21"].value, "Pts / Gate DGW")
+            self.assertIsNone(daten["A21"].fill.fill_type)
+            self.assertEqual(daten["A22"].value, "DG 1")
+            self.assertEqual(daten["A22"].fill.fgColor.rgb, "FFD9D9D9")
             workbook.close()
 
     def test_missing_list_file_is_a_warning_and_conversion_continues(self):

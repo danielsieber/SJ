@@ -5,6 +5,9 @@ hill size (from the folder name, see archive_xlsx.py), the number of PDFs of
 the Rangliste (sheet Notes of the folder's workbook: 'Anzahl PDFs',
 'Gelesen', 'Nicht gelesen') and each PDF that could not be read, as a link
 to the PDF in the folder. Saved as Archiv_Uebersicht.xlsx in the archive.
+
+The sheet 'Duplikate FIS_Code' lists every FIS code found more than once in a
+JumpID of a Ranglisten sheet: JumpID and FIS_Code must name each jump uniquely.
 """
 
 from __future__ import annotations
@@ -24,7 +27,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from archive_xlsx import FOLDER_PATTERN, OUTPUT_DIRECTORY, WORKBOOK_PATTERN  # noqa: E402
-from pdf_to_xlsx.pdf2xlsx import find_result_pdfs  # noqa: E402
+from pdf_to_xlsx.pdf2xlsx import duplicate_jumps, find_result_pdfs  # noqa: E402
 
 OVERVIEW_FILENAME = "Archiv_Uebersicht.xlsx"
 HEADERS = ("Datum", "Typ", "Gender", "Place", "HS", "PDFs Rangliste", "Verarbeitet",
@@ -34,6 +37,7 @@ LINK_FONT = Font(color="FF0563C1", underline="single")
 HEADER_FILL = PatternFill("solid", fgColor="FFD9E1F2")
 RED_FILL = PatternFill("solid", fgColor="FFF8CBAD")
 GREEN_FILL = PatternFill("solid", fgColor="FFC6EFCE")
+DUPLICATE_HEADERS = ("Ordner", "JumpID", "FIS_Code", "Name", "NSA", "Bib", "PDF")
 COUNT_PATTERN = re.compile(r"^\s*(\d+)\s*(?::\s*(.*))?$")
 
 
@@ -49,6 +53,7 @@ class FolderRow:
     read: int = 0
     unread: list[str] = field(default_factory=list)  # PDF names (stems) not read
     status: str = ""
+    duplicates: list[dict] = field(default_factory=list)  # Ranglisten rows of a FIS code twice in a JumpID
 
 
 def _names(value) -> tuple[int, list[str]]:
@@ -60,8 +65,9 @@ def _names(value) -> tuple[int, list[str]]:
     return int(match.group(1)), names
 
 
-def notes_values(workbook_path: Path) -> dict[str, object]:
-    """Info rows of the sheet Notes ({label: value})."""
+def workbook_values(workbook_path: Path) -> tuple[dict[str, object], list[dict]]:
+    """Info rows of the sheet Notes ({label: value}) and the Ranglisten rows
+    whose FIS code is more than once in their JumpID."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         workbook = load_workbook(workbook_path, read_only=True, data_only=True)
@@ -71,7 +77,14 @@ def notes_values(workbook_path: Path) -> dict[str, object]:
             for row in workbook["Notes"].iter_rows(max_row=20, max_col=2, values_only=True):
                 if row and row[0]:
                     values[str(row[0])] = row[1]
-        return values
+        duplicates = []
+        if "Ranglisten" in workbook.sheetnames:
+            lines = workbook["Ranglisten"].iter_rows(values_only=True)
+            header = [str(value) for value in next(lines, ())]
+            if "FIS_Code" in header and "JumpID" in header:
+                rows = [dict(zip(header, line)) for line in lines]
+                duplicates = [row for _jump, _code, group in duplicate_jumps(rows) for row in group]
+        return values, duplicates
     finally:
         workbook.close()
 
@@ -97,7 +110,7 @@ def folder_row(folder: Path) -> FolderRow:
         row.status = "keine Rangliste-PDFs" if not result_pdfs else "kein xlsx (kleine Schanze?)"
         return row
     try:
-        notes = notes_values(workbooks[0])
+        notes, row.duplicates = workbook_values(workbooks[0])
     except OSError as error:
         row.status = f"xlsx nicht lesbar ({error})"
         return row
@@ -149,8 +162,27 @@ def write_overview(rows: list[FolderRow], path: Path) -> None:
         sheet.column_dimensions[sheet.cell(row=1, column=column).column_letter].width = 22
     sheet.freeze_panes = "B2"
     sheet.auto_filter.ref = sheet.dimensions
+    _write_duplicates(workbook, rows)
     workbook.save(path)
     workbook.close()
+
+
+def _write_duplicates(workbook: Workbook, rows: list[FolderRow]) -> None:
+    sheet = workbook.create_sheet("Duplikate FIS_Code")
+    sheet.append(DUPLICATE_HEADERS)
+    for cell in sheet[1]:
+        cell.font = Font(bold=True)
+        cell.fill = HEADER_FILL
+    for row in rows:
+        for jump in row.duplicates:
+            sheet.append((row.folder.name, *(jump.get(header) for header in DUPLICATE_HEADERS[1:])))
+            folder_cell = sheet.cell(row=sheet.max_row, column=1)
+            folder_cell.hyperlink = str(row.folder)
+            folder_cell.font = LINK_FONT
+    for letter, width in zip("ABCDEFG", (45, 45, 10, 28, 6, 6, 16)):
+        sheet.column_dimensions[letter].width = width
+    sheet.freeze_panes = "A2"
+    sheet.auto_filter.ref = sheet.dimensions
 
 
 def build_overview(archive_directory: Path, output: Path | None = None, log=print) -> Path:
@@ -163,8 +195,9 @@ def build_overview(archive_directory: Path, output: Path | None = None, log=prin
     output = output or archive_directory / OVERVIEW_FILENAME
     write_overview(rows, output)
     unread = sum(len(row.unread) for row in rows)
+    duplicates = sum(len(row.duplicates) for row in rows)
     log(f"{len(rows)} Ordner, {sum(row.read for row in rows)} PDFs verarbeitet, "
-        f"{unread} nicht: {output}")
+        f"{unread} nicht, {duplicates} Zeilen mit doppeltem FIS_Code in einer JumpID: {output}")
     return output
 
 

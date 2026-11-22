@@ -329,23 +329,24 @@ class WorkbookTests(unittest.TestCase):
             worksheet = workbook["Daten"]
             self.assertEqual(worksheet["A1"].value, "pdf")
             self.assertEqual(worksheet["B1"].value, "2027JP0276RLT")
-            self.assertEqual(worksheet["A2"].value, "Titel")
-            self.assertEqual(worksheet["B2"].value, "FIS SKI JUMPING GRAND PRIX")
-            self.assertEqual(worksheet["A4"].value, "Datum")
-            self.assertEqual(worksheet["B4"].number_format, "yyyy-mm-dd")
-            self.assertEqual(worksheet["A20"].value, "Pts / Gate DGW")
-            self.assertEqual(worksheet["A21"].value, "DG 1")
-            self.assertEqual(worksheet["A26"].value, "Length 1")
-            self.assertEqual(worksheet["A51"].value, "Footer Datum")
-            self.assertEqual(worksheet["A53"].value, "Footer Codex")
+            self.assertEqual(worksheet["A2"].value, "FIS Resultate")
+            self.assertEqual(worksheet["A3"].value, "Titel")
+            self.assertEqual(worksheet["B3"].value, "FIS SKI JUMPING GRAND PRIX")
+            self.assertEqual(worksheet["A5"].value, "Datum")
+            self.assertEqual(worksheet["B5"].number_format, "yyyy-mm-dd")
+            self.assertEqual(worksheet["A21"].value, "Pts / Gate DGW")
+            self.assertEqual(worksheet["A22"].value, "DG 1")
+            self.assertEqual(worksheet["A27"].value, "Length 1")
+            self.assertEqual(worksheet["A52"].value, "Footer Datum")
+            self.assertEqual(worksheet["A54"].value, "Footer Codex")
             self.assertEqual(worksheet["A1"].alignment.horizontal, "left")
-            self.assertEqual(worksheet["B4"].alignment.horizontal, "left")
-            self.assertEqual(worksheet["A11"].font.color.rgb, "FF0000FF")
-            self.assertEqual(worksheet["B11"].font.color.rgb, "FF0000FF")
-            self.assertEqual(worksheet["A12"].value, "PDF readable")
-            self.assertEqual(worksheet["B12"].value, "yes")
-            self.assertEqual(worksheet.freeze_panes, "B13")
-            for row in (21, 31, 41, 51):
+            self.assertEqual(worksheet["B5"].alignment.horizontal, "left")
+            self.assertEqual(worksheet["A12"].font.color.rgb, "FF0000FF")
+            self.assertEqual(worksheet["B12"].font.color.rgb, "FF0000FF")
+            self.assertEqual(worksheet["A13"].value, "PDF readable")
+            self.assertEqual(worksheet["B13"].value, "yes")
+            self.assertEqual(worksheet.freeze_panes, "B14")
+            for row in (22, 32, 42, 52):
                 self.assertEqual(worksheet.cell(row=row, column=1).fill.fgColor.rgb, "FFD9D9D9")
             self.assertEqual(worksheet.max_column, 2)
             workbook.close()
@@ -438,11 +439,11 @@ class WorkbookTests(unittest.TestCase):
 
             workbook = load_workbook(output_file)
             worksheet = workbook["Daten"]
-            self.assertEqual(worksheet["B2"].value, "FIS SKI JUMPING GRAND PRIX")
-            self.assertIsNone(worksheet["B2"].fill.fill_type)
-            self.assertIsNone(worksheet["B3"].value)
-            self.assertEqual(worksheet["B3"].fill.fill_type, "solid")
-            self.assertEqual(worksheet["B3"].fill.fgColor.rgb, "FFFFC7CE")
+            self.assertEqual(worksheet["B3"].value, "FIS SKI JUMPING GRAND PRIX")
+            self.assertIsNone(worksheet["B3"].fill.fill_type)
+            self.assertIsNone(worksheet["B4"].value)
+            self.assertEqual(worksheet["B4"].fill.fill_type, "solid")
+            self.assertEqual(worksheet["B4"].fill.fgColor.rgb, "FFFFC7CE")
             workbook.close()
 
     def test_startup_clears_workbook_before_input_directory_check(self):
@@ -531,8 +532,8 @@ class PartlyReadableTests(unittest.TestCase):
             self.assertEqual(rows["Nicht gelesen"].value, "2: 2027JP0276RLQ, 2027JP0276RL")
             self.assertEqual(rows["Nicht gelesen"].fill.fgColor.rgb, "FFFFC7CE")
             daten = workbook["Daten"]
-            readable = {daten.cell(row=1, column=c).value: daten.cell(row=12, column=c).value for c in range(2, daten.max_column + 1)}
-            self.assertEqual(daten["A12"].value, "PDF readable")
+            readable = {daten.cell(row=1, column=c).value: daten.cell(row=13, column=c).value for c in range(2, daten.max_column + 1)}
+            self.assertEqual(daten["A13"].value, "PDF readable")
             self.assertEqual(readable, {"2027JP0276RLT": "yes", "2027JP0276RL": "no"})
             workbook.close()
 

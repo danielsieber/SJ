@@ -212,6 +212,7 @@ def results_athletes(html: str) -> list[dict[str, Any]]:
         athletes.append(
             {
                 "fis_code": texts[2],
+                "bib": texts[1].strip(),
                 "name": texts[3],
                 "birth_year": int(texts[4]) if texts[4].isdigit() else None,
                 "nsa": nation,
@@ -406,7 +407,7 @@ def collect_season(
 @dataclass
 class Comparison:
     missing: list[Athlete]
-    check: list[tuple[Athlete, Any]]  # FIS code listed with other name or NSA
+    check: list[tuple[Athlete, Any, str]]  # (athlete, listed jumper, note)
     missing_hills: list[Hill]
 
 
@@ -429,27 +430,32 @@ def add_athlete(data: SeasonData, found: dict[str, Any], label: str) -> Athlete:
 
 
 def compare(data: SeasonData, listen: SjListen) -> Comparison:
-    """An athlete is listed when name and NSA are in Liste_Springer_ID, or when
-    an entry with the same FIS code has the JumperID the rule gives for the
-    FIS name ('BROBECK Hannah Christina' -> 'NOR BROBE HANNA') or has it as
-    JumperID_pdf ('HAYBOE MICHAE'). A FIS code listed only under another
-    JumperID (name change, other spelling) goes to 'Prüfen'.
+    """The workbooks find the JumperID of a jumper by his FIS code (bib on the
+    FIS results page, see pdf_to_xlsx/pdf2xlsx_FisAthletes.py), so every FIS
+    code needs exactly one JumperID in Liste_Springer_ID, whatever the
+    spelling or nation of the PDFs.
+
+    Missing: FIS code not in the list, nor the name. Prüfen: the name is
+    listed but without this FIS code, or the FIS code has several JumperIDs.
     """
     missing, check = [], []
-    # Team results at FIS have no nation: such an entry is checked with the
-    # nation where the same name also appears with one.
-    with_nsa = {(athlete.fis_code, _key(athlete.name)) for athlete in data.athletes.values() if athlete.nsa}
-    for athlete in data.athletes.values():
-        if not athlete.nsa and (athlete.fis_code, _key(athlete.name)) in with_nsa:
-            continue
-        if listen.jumper_id(athlete.name, athlete.nsa) is not None:
-            continue
-        same_code = listen.all_by_fis_code(athlete.fis_code)
-        proposed = _key(proposed_jumper_id(athlete.name, athlete.nsa))
-        if any(proposed in (_key(jumper.jumper_id), _key(jumper.pdf_id)) for jumper in same_code):
+    by_code: dict[str, Athlete] = {}
+    for athlete in data.athletes.values():  # in the order of the competitions
+        known = by_code.get(athlete.fis_code)
+        if known is None or (athlete.nsa and not known.nsa):
+            by_code[athlete.fis_code] = athlete  # team results at FIS have no nation
+    for code, athlete in by_code.items():
+        same_code = listen.all_by_fis_code(code)
+        jumper_ids = list(dict.fromkeys(jumper.jumper_id for jumper in same_code))
+        if len(jumper_ids) > 1:
+            check.append((athlete, same_code[0], f"FIS-Code unter mehreren JumperID: {', '.join(jumper_ids)}"))
             continue
         if same_code:
-            check.append((athlete, same_code[0]))
+            continue
+        jumper_id = listen.jumper_id(athlete.name, athlete.nsa) or listen.resolve(athlete.name, athlete.nsa)[0]
+        listed = listen.by_jumper_id(jumper_id) if jumper_id else []
+        if listed:
+            check.append((athlete, listed[0], "FIS-Code fehlt beim Eintrag: FIS_Code ergänzen"))
         else:
             missing.append(athlete)
     missing_hills = [hill for key, hill in data.hills.items() if key not in listen.hills]
@@ -531,30 +537,26 @@ def write_workbook(result: Comparison, listen: SjListen, season: int, data: Seas
     sheet.freeze_panes = "A2"
     sheet.auto_filter.ref = f"A1:{sheet.cell(row=1, column=len(JUMPER_HEADERS) + 1 + len(info)).column_letter}{max(len(rows) + 1, 1)}"
 
-    # Prüfen: the jumper as listed under its FIS code, with the JumperID the
-    # PDFs give (JumperID_pdf): rows to add to Liste_Springer_ID, e.g.
-    # 'HAYBOE MICHAE' -> 'AUT HAYBOE MICHAE' for 'Hayboeck Michael' without NSA.
+    # Prüfen: the listed jumper with the FIS code of the FIS results page
+    # (entry without FIS code, or FIS code under several JumperIDs).
     check = workbook.create_sheet("Prüfen")
     _header(check, JUMPER_HEADERS)
-    check_info = ("Name FIS", "NSA FIS", "Erster Wettkampf")
+    check_info = ("Name FIS", "NSA FIS", "Erster Wettkampf", "Hinweis")
     _header(check, check_info, column=len(JUMPER_HEADERS) + 2)
-    check_rows = sorted(
-        ((proposed_jumper_id(athlete.name, athlete.nsa), athlete, listed) for athlete, listed in result.check),
-        key=lambda item: (item[2].jumper_id, item[0]),
-    )
-    for row_number, (pdf_id, athlete, listed) in enumerate(check_rows, start=2):
+    check_rows = sorted(result.check, key=lambda item: (item[1].jumper_id, item[0].fis_code))
+    for row_number, (athlete, listed, note) in enumerate(check_rows, start=2):
         values = (
-            pdf_id, listed.jumper_id, listed.name, listed.nsa or None, listed.gender, listed.dob,
+            listed.pdf_id or listed.jumper_id, listed.jumper_id, listed.name, listed.nsa or None, listed.gender, listed.dob,
             int(athlete.fis_code), listed.year, f"=YEAR(TODAY())-H{row_number}",
         )
         for column, value in enumerate(values, start=1):
             cell = check.cell(row=row_number, column=column, value=value)
             if column == 6 and value is not None:
                 cell.number_format = "yyyy-mm-dd"
-        for offset, value in enumerate((athlete.name, athlete.nsa, athlete.first_competition)):
+        for offset, value in enumerate((athlete.name, athlete.nsa, athlete.first_competition, note)):
             check.cell(row=row_number, column=len(JUMPER_HEADERS) + 2 + offset, value=value or None)
     for letter, width in {"A": 18, "B": 18, "C": 30, "D": 6, "E": 8, "F": 12, "G": 10, "H": 6, "I": 6,
-                          "K": 30, "L": 8, "M": 40}.items():
+                          "K": 30, "L": 8, "M": 40, "N": 60}.items():
         check.column_dimensions[letter].width = width
     check.freeze_panes = "A2"
 
@@ -579,12 +581,13 @@ def write_workbook(result: Comparison, listen: SjListen, season: int, data: Seas
         ("Wettkämpfe", data.competitions),
         ("Springer in der Saison", len({athlete.fis_code for athlete in data.athletes.values()})),
         ("Fehlende JumperID", len(result.missing)),
-        ("FIS-Code mit anderem Namen/NSA (Prüfen)", len(result.check)),
+        ("FIS-Code fehlt beim Eintrag oder mehrere JumperID (Prüfen)", len(result.check)),
         ("Schanzen in der Saison", len(data.hills)),
         ("Fehlende SchanzenID", len(result.missing_hills)),
         ("", ""),
-        ("Einfügen", "Fehlende_JumperID A:H und Prüfen A:H in Liste_Springer_ID ab Spalte A einfügen "
-                     "(Age berechnet die Tabelle; Prüfen: gleiche JumperID, neue JumperID_pdf); "
+        ("Einfügen", "Fehlende_JumperID A:H in Liste_Springer_ID ab Spalte A einfügen "
+                     "(Age berechnet die Tabelle); Prüfen: FIS_Code beim Eintrag ergänzen bzw. "
+                     "eine JumperID pro FIS-Code; "
                      "Fehlende_SchanzenID A:I in Liste_Schanzen_ID, "
                      "SchanzenID (B) bei anderer Schreibweise einer bekannten Schanze anpassen, "
                      "Pts / Gate für DGW und UTC ergänzen."),

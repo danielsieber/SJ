@@ -22,6 +22,10 @@ if __package__:
     from .pdf2xlsx_Listen import (
         SJ_LISTEN_FILE, ListenError, SjListen, hill_name, proposed_jumper_id, read_sj_listen,
     )
+    from .pdf2xlsx_FisAthletes import (
+        FisAthletes, codex_of, fis_code, fis_name_key, name_key, read_fis_athletes, results_url,
+        write_fis_athletes_sheet,
+    )
     from .pdf2xlsx_Notes import LINK_FONT, Note, read_pdf_links, write_notes_sheet
     from .pdf2xlsx_Ranglisten import (
         ROUND_KEY,
@@ -49,6 +53,10 @@ else:
     from pdf2xlsx_Daten import DATA_ROWS, PdfParseError, extract_data
     from pdf2xlsx_Listen import (
         SJ_LISTEN_FILE, ListenError, SjListen, hill_name, proposed_jumper_id, read_sj_listen,
+    )
+    from pdf2xlsx_FisAthletes import (
+        FisAthletes, codex_of, fis_code, fis_name_key, name_key, read_fis_athletes, results_url,
+        write_fis_athletes_sheet,
     )
     from pdf2xlsx_Notes import LINK_FONT, Note, read_pdf_links, write_notes_sheet
     from pdf2xlsx_Ranglisten import (
@@ -95,6 +103,7 @@ GRAY_ROWS = tuple(
 )
 DGW_ROW = "Pts / Gate DGW"
 READABLE_ROW = "PDF readable"
+FIS_RESULTS_ROW = "FIS Resultate"
 READABLE_FONT = {"yes": Font(color="FF00B050", bold=True), "no": Font(color="FFC00000", bold=True)}
 
 
@@ -332,20 +341,79 @@ def _add_hill_values(
         ))
 
 
-def _add_jumper_ids(rows: list[dict], listen: SjListen | None, notes: list[Note]) -> None:
-    """Set JumperID of each Ranglisten row: built by the rule from NSA and
-    name, checked against Liste_Springer_ID (see SjListen.resolve)."""
+def _add_jumper_ids(
+    rows: list[dict], listen: SjListen | None, notes: list[Note], fis_athletes: FisAthletes | None = None,
+) -> None:
+    """Set FIS_Code and JumperID of each Ranglisten row.
+
+    The FIS code comes from the FIS results page of the competition (bib,
+    see pdf2xlsx_FisAthletes); the JumperID is the one of this FIS code in
+    Liste_Springer_ID, so every spelling and nation of a jumper gets the same
+    JumperID. Without FIS code, or when the code is not listed, the JumperID
+    is built by the rule from NSA and name (see SjListen.resolve), and a row
+    without FIS code gets the FIS code of this JumperID in the list."""
+    for row in rows:
+        code = fis_code(fis_athletes, row.get("PDF"), row.get("Bib"), row.get("Name")) if fis_athletes else None
+        row["FIS_Code"] = int(code) if code and code.isdigit() else code
+    # One code for two names in a PDF (bib of a training jumper who did not
+    # start in the competition, same first name): only the FIS name keeps it.
+    names_of_code: dict[tuple, set] = {}
+    for row in rows:
+        if row["FIS_Code"] is not None:
+            names_of_code.setdefault((row.get("PDF"), row["FIS_Code"]), set()).add(name_key(row.get("Name"), ""))
+    for row in rows:
+        key = (row.get("PDF"), row["FIS_Code"])
+        if row["FIS_Code"] is not None and len(names_of_code[key]) > 1:
+            fis_name = fis_name_key(fis_athletes or {}, row.get("PDF"), row["FIS_Code"])
+            if fis_name in names_of_code[key] and name_key(row.get("Name"), "") != fis_name:
+                row["FIS_Code"] = None
+    # Training or qualification with other bibs and a name spelled unlike FIS:
+    # the code of the same name and NSA in another PDF of the workbook.
+    codes_of_name: dict[tuple, set] = {}
+    for row in rows:
+        if row["FIS_Code"] is not None and row.get("Name"):
+            codes_of_name.setdefault(name_key(row["Name"], row.get("NSA")), set()).add(row["FIS_Code"])
+    for row in rows:
+        codes = codes_of_name.get(name_key(row.get("Name"), row.get("NSA")), set())
+        if row["FIS_Code"] is None and len(codes) == 1:
+            row["FIS_Code"] = next(iter(codes))
     if listen is None:
         return
     missing: dict[tuple, str] = {}
     for row in rows:
+        code = row.get("FIS_Code")
+        jumper_id = listen.jumper_id_of_fis_code(code) if code is not None else None
+        if jumper_id is not None:
+            row["JumperID"] = jumper_id
+            continue
         row["JumperID"], problem = listen.resolve(row.get("Name"), row.get("NSA"))
+        if code is None:
+            # not on the FIS results page (training only, no results page):
+            # the FIS code of the JumperID in Liste_Springer_ID
+            row["FIS_Code"] = listen.fis_code_of_jumper_id(row["JumperID"])
+            if row["FIS_Code"] is not None:
+                # name change / other nation listed with the same FIS code:
+                # the same JumperID as the rows found by FIS code
+                row["JumperID"] = listen.jumper_id_of_fis_code(row["FIS_Code"])
+        else:
+            problem = f"FIS-Code {code} fehlt in Liste_Springer_ID" + (
+                f" (JumperID nach Name: {row['JumperID']})" if row["JumperID"] else "")
         if problem is not None:
             missing.setdefault((row.get("Name"), row.get("NSA")), problem)
     for (name, nsa), problem in missing.items():
         notes.append(Note("Warnung", f"Ranglisten: {problem}: {name} ({nsa})."))
     if not missing:
         notes.append(Note("Info", "Ranglisten: Alle JumperID in SJ-Listen.xlsm vorhanden."))
+
+
+def duplicate_jumps(rows: Sequence[dict]) -> list[tuple[str, object, list[dict]]]:
+    """(JumpID, FIS_Code, rows) of each FIS code found more than once in a
+    JumpID: then JumpID and FIS_Code do not name a jump uniquely."""
+    groups: dict[tuple, list[dict]] = {}
+    for row in rows:
+        if row.get("FIS_Code") is not None and row.get("JumpID"):
+            groups.setdefault((row["JumpID"], row["FIS_Code"]), []).append(row)
+    return [(jump_id, code, group) for (jump_id, code), group in groups.items() if len(group) > 1]
 
 
 def _clock(text: object) -> time | None:
@@ -412,6 +480,7 @@ def _add_ranglisten(
     notes: list[Note] | None = None,
     values_by_stem: dict[str, dict] | None = None,
     failed: Sequence[str] = (),
+    fis_athletes: FisAthletes | None = None,
 ) -> None:
     message = None
     if not pdf_results:
@@ -435,7 +504,10 @@ def _add_ranglisten(
         warnings.append(
             f"{RANGLISTEN_SHEET}: without the PDFs that could not be read ({', '.join(failed)})."
         )
-    _add_jumper_ids(rows, listen, notes if notes is not None else [])
+    _add_jumper_ids(rows, listen, notes if notes is not None else [], fis_athletes)
+    for jump_id, code, group in duplicate_jumps(rows):
+        jumpers = ", ".join(f"{row.get('Name')} (Bib {row.get('Bib')}, {row.get('PDF')})" for row in group)
+        warnings.append(f"{RANGLISTEN_SHEET}: FIS-Code {code} mehrfach in JumpID {jump_id}: {jumpers}.")
     _add_jump_times(rows, values_by_stem or {}, warnings)
     write_ranglisten_sheet(workbook, rows)
 
@@ -566,6 +638,15 @@ def create_workbook(
                 if missing:
                     notes.append(Note("Info", f"Kein FIS-Link in pdf_links.csv für {', '.join(missing)}."))
         pdf_links = [(path, links.get(path.name)) for path in documents + unreadable]
+        fis_athletes = read_fis_athletes({path.parent for path in pdf_paths})
+        fis_row = DATA_ROWS.index(FIS_RESULTS_ROW) + 2
+        for column, (path, _values) in enumerate(extracted, start=2):
+            race = results_url(fis_athletes, path.stem)
+            cell = worksheet.cell(row=fis_row, column=column, value=race[0] if race else None)
+            if race:
+                cell.hyperlink = race[1]
+                cell.font = LINK_FONT
+                cell.fill = PatternFill(fill_type=None)
         for column, (path, _values) in enumerate(extracted, start=2):
             url = links.get(path.name)
             if url:
@@ -619,10 +700,14 @@ def create_workbook(
                 warnings.append(f"No competition copy saved: {error}")
         _add_ranglisten(
             workbook, pdf_results, name, warnings, listen, listen_notes,
-            {path.stem: values for path, values in extracted}, failed,
+            {path.stem: values for path, values in extracted}, failed, fis_athletes,
+        )
+        write_fis_athletes_sheet(
+            workbook, fis_athletes, {codex_of(path.stem) for path in documents} - {None},
+            workbook.sheetnames.index("Daten") + 1,
         )
 
-        worksheet.freeze_panes = "B13"
+        worksheet.freeze_panes = f"B{DATA_ROWS.index(READABLE_ROW) + 3}"
         worksheet.column_dimensions["A"].width = 20
         for column in range(2, len(extracted) + 2):
             worksheet.column_dimensions[

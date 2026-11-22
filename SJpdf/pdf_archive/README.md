@@ -31,10 +31,23 @@ den Ordner eines Events über den Codex seiner PDFs (`2027JP3098`), nicht über
 den Namen; nur ein Event ohne PDFs im Archiv bekommt einen neuen Ordner.
 
 Im Ordner liegen alle PDFs aller Wettkämpfe der Serie unter dem FIS-Namen
-(z. B. `2026JP3098RL.pdf`) und die Liste der PDFs mit ihrem FIS-Link, zweimal:
-`pdf_links.csv` (pdf2xlsx liest sie für die Links in `Notes`) und
-`pdf_links.xlsx` (PDF und FIS-Link anklickbar). Beide werden bei jedem
-Download und beim Aufteilen nachgeführt (`pdf_links.py`).
+(z. B. `2026JP3098RL.pdf`) und die Liste der PDFs mit ihrem FIS-Link in
+`pdf_links.csv` (`pdf_links.py`). Sie wird bei jedem Download und beim
+Aufteilen nachgeführt; ein PDF mit Link in der Liste wird nicht erneut
+geladen. pdf2xlsx macht daraus die Links in Zeile 1 von `Daten` und in
+`Notes`.
+
+`fis_athletes.csv` enthält pro Wettkampf (Codex) die Athleten der
+FIS-Resultatseite: raceid, Startnummer, FIS-Code, Name, NSA, Jahrgang. Die
+Ranglisten-xlsx zeigt sie im Sheet `FIS-Athleten` (nach `Daten`) und die
+raceid als Link zur FIS-Resultatseite in Zeile 2 von `Daten`. Damit bekommt
+jede Zeile der Ranglisten-xlsx den FIS-Code (über die Startnummer) und die
+JumperID dieses FIS-Codes. `fis_pdf_archive.py` ergänzt die Datei nach jedem
+Download; für das ganze Archiv `start_fis_athletes.bat` oder
+`python fis_athletes.py --season 2016-2027`. Ein Codex, der schon in der Datei
+steht, wird nicht neu gelesen; Wettkämpfe ohne Resultat kommen beim nächsten
+Lauf dazu. Die csv bleibt die Quelle: Die xlsx wird bei jedem Neuaufbau aus
+PDFs und csv neu geschrieben.
 
 Alle PDFs eines Codex gehören zur selben Schanze. Haben die Codices eines
 Ordners verschiedene Hill Sizes (gelesen aus RL, RL1, RLQ, RLT, RTRIA), wird
@@ -97,8 +110,8 @@ leer = alle Ordner; öffnet am Schluss `xlsx_log.csv`) oder:
 python archive_xlsx.py --season 2024-2026
 ```
 
-- Ein Ordner, dessen xlsx neuer ist als seine PDFs und `SJ-Listen.xlsm`,
-  wird übersprungen; `--force` schreibt alle neu. Nach dem Ergänzen von
+- Ein Ordner, dessen xlsx neuer ist als seine PDFs, `fis_athletes.csv` und
+  `SJ-Listen.xlsm`, wird übersprungen; `--force` schreibt alle neu. Nach dem Ergänzen von
   `SJ-Listen.xlsm` werden also alle xlsx neu geschrieben.
 - Die Saison eines Ordners kommt aus den PDF-Namen (`2022JP3813RL.pdf` = Saison 2022).
 - Ordner ohne Resultat-PDF (Gesamtwertungen wie Four Hills oder Raw Air,
@@ -115,5 +128,28 @@ python archive_xlsx.py --season 2024-2026
 Gender, Place, HS (aus dem Ordnernamen), Zahl der PDFs der Rangliste, davon
 verarbeitet und nicht verarbeitet (aus `Notes` der xlsx im Ordner), Status,
 Link auf den Ordner und je nicht verarbeitetem PDF ein Link zum Öffnen.
+Das Sheet `Duplikate FIS_Code` listet alle Ranglisten-Zeilen, deren FIS-Code
+in derselben JumpID mehr als einmal vorkommt (JumpID und FIS_Code müssen
+jeden Sprung eindeutig bezeichnen; leer, wenn alles stimmt).
+
+## Springer ohne FIS-Code
+
+`missing_jumpers.py` (Doppelklick auf `start_missing_jumpers.bat`) liest die
+Ranglisten aller xlsx des Archivs und gibt jedem Springer (Name und NSA), der
+noch keinen FIS-Code hat (meist Nachwuchs ohne FIS-Resultatseite), einen
+Ersatz-FIS-Code ab 900001 (nach dem höchsten schon in `Liste_Springer_ID`),
+in der Reihenfolge seines ersten Wettkampfs. Ergebnis im SJpdf-Datenordner:
+`Fehlende_JumperID Archiv.xlsx` mit
+
+- `Fehlende_JumperID`: Springer, die nicht in der Liste stehen, Spalten A:H
+  wie `Liste_Springer_ID` (JumperID nach der Regel der Liste, Umlaute als
+  AE/OE/UE), zum Einfügen ab Spalte A. Rot: JumperID schon vergeben, Gender
+  oder Geburtsdatum unbekannt.
+- `FIS_Code ergänzen`: Springer, die in der Liste stehen, aber ohne FIS-Code;
+  den FIS_Code (Spalte G) beim Eintrag eintragen.
+
+Danach `archive_xlsx.py` laufen lassen: Jeder Sprung dieser Springer bekommt
+JumperID und Ersatz-FIS-Code. Die Codes stehen erst fest, wenn sie in der
+Liste sind; ein neuer Lauf davor vergibt sie neu.
 
 Tests: `python -m unittest` (aus diesem Ordner).

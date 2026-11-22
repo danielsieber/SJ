@@ -35,6 +35,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 from pdf_to_xlsx.pdf2xlsx import create_workbook, find_result_pdfs  # noqa: E402
 from pdf_to_xlsx.pdf2xlsx_Daten import PdfParseError, extract_data  # noqa: E402
+from pdf_to_xlsx.pdf2xlsx_FisAthletes import FILENAME as FIS_ATHLETES_FILE  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from split_hills import CODEX_PATTERN, codex_of, split_by_hill_size  # noqa: E402
 from pdf_to_xlsx.pdf2xlsx_Listen import (  # noqa: E402
@@ -165,6 +166,9 @@ def _up_to_date(workbook: Path, pdfs: Iterable[Path], listen_file: Path | None) 
     newest = max((pdf.stat().st_mtime for pdf in pdfs), default=0.0)
     if listen_file is not None and listen_file.is_file():
         newest = max(newest, listen_file.stat().st_mtime)
+    athletes = workbook.parent / FIS_ATHLETES_FILE  # FIS codes for the JumperID
+    if athletes.is_file():
+        newest = max(newest, athletes.stat().st_mtime)
     return workbook.stat().st_mtime > newest
 
 

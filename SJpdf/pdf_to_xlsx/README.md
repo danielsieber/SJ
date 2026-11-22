@@ -56,7 +56,7 @@ The workbook contains the sheet `Daten`. Each supported PDF has its own column.
 The first column contains general competition data, competition/weather
 information for up to three rounds (including length), and the last-page
 footer date, place, and codex. The competition information is written from
-row 21; footer fields follow it at rows 51-53. The event date is stored as an
+row 22; footer fields follow it at rows 52-54. The event date is stored as an
 Excel date and displayed as `yyyy-mm-dd`. Unavailable individual fields are
 left blank with a light red background. Each run removes all other sheets and
 clears every column after column A in `Daten` before writing the current
@@ -81,7 +81,7 @@ judges (A-E) cannot be detected by these checks.
 An unreadable PDF does not stop the others: `Ranglisten` is built from the
 readable PDFs (warning naming the others; without a readable RL1 or start
 list the rounds are ordered as described below), and `Notes` shows below
-`Anzahl PDFs` which PDFs were read and, in red, which were not. Row 12 of `Daten`
+`Anzahl PDFs` which PDFs were read and, in red, which were not. Row 13 of `Daten`
 (`PDF readable`, below `Rangliste`) says `yes` or `no` for each PDF column. A PDF without
 text (scan) is left out of `Daten` as well.
 
@@ -97,7 +97,7 @@ order. Its columns are the same on every run (it is loaded into a database
 later): A:H athlete and status, I:AB the values of the round (Speed ...
 Round Rank), AC `Total` (only in the second competition round), AD `JumpID`,
 AE `JumperID`, AF `Date` (yyyy-mm-dd) and AG `Time` (hh:mm:ss) of the jump,
-AH `PDF` (source PDF of the row).
+AH `PDF` (source PDF of the row), AI `FIS_Code` (see below).
 
 - Rounds follow the `Daten` order (date, start time); a PDF with two rounds
   gives two blocks. `JumpID` is the competition name, the round number and
@@ -135,13 +135,40 @@ AH `PDF` (source PDF of the row).
 Jumpers and hills are checked against `SJ-Listen.xlsm` in the SJpdf data
 folder (`pdf2xlsx_Listen.py`; the file is only read, it may be open in Excel):
 
-- `JumperID` in `Ranglisten` is built from NSA and name by the rule of
+- `FIS_Code` (column AI) comes from `fis_athletes.csv` in the folder of the
+  PDFs (FIS results page of each competition, written by
+  `pdf_archive/fis_athletes.py`, `pdf2xlsx_FisAthletes.py`): the only athlete
+  of the competition (codex) with the same name; else the athlete with the
+  row's bib when surname or first names agree (name change after a
+  marriage); else the only athlete of the folder with the same name; else the
+  only athlete of the competition with the same first and last name word
+  (double surname at FIS, `IRASCHKO-STOLZ Daniela`). Name before bib, because
+  trainings and qualifications have other bibs than the competition. A
+  training or qualification row still without code gets the code of the same
+  name and NSA in another PDF of the workbook; one code for two names in a
+  PDF stays only with the FIS name. `JumperID` is then the JumperID of this
+  FIS code in `Liste_Springer_ID`, so every spelling and nation of a jumper
+  gets the same JumperID; a FIS code not in the list is a warning in `Notes`.
+- Row 2 of `Daten` (`FIS Resultate`) shows the raceid of each PDF's
+  competition as a link to its FIS results page; the sheet `FIS-Athleten`
+  (after `Daten`) lists the athletes of these pages (codex, raceid, bib, FIS
+  code, name, NSA, birth year).
+- Each FIS code may be only once in a JumpID, so `JumpID` and `FIS_Code` name
+  every jump uniquely; a FIS code twice in a JumpID is a warning in `Notes`
+  (all folders: sheet `Duplikate FIS_Code` of `Archiv_Uebersicht.xlsx`).
+- Without FIS code (no `fis_athletes.csv`, or the athlete is not on the FIS
+  results page), `JumperID` in `Ranglisten` is built from NSA and name by the rule of
   `Liste_Springer_ID` (NSA, first six letters of the first and of the second
   word of the name, e.g. `ACHLEITNER Alexander` -> `AUT ACHLEI ALEXAN`).
   When this ID is in the column `JumperID_pdf` (spelling of the PDFs, e.g.
   `HAYBOE MICHAE` for `Hayboeck Michael` without NSA), the column `JumperID`
   of that row is used (`AUT HAYBOE MICHAE`). Otherwise it must be listed there for a jumper with the same surname (first word), so
   `AUT STEINA SIMON` of STEINACHER Simon is not taken for another jumper.
+  The row then gets the FIS code of this JumperID in `Liste_Springer_ID`
+  (e.g. a jumper who only jumped the training), and the JumperID of the
+  first entry with this FIS code, so a name change listed as a second entry
+  with the same FIS code gets one JumperID. Jumpers without any FIS code get
+  a substitute code from 900001 in the list (`pdf_archive/missing_jumpers.py`).
   When the rule ID is not listed, name and NSA are looked up (special IDs,
   e.g. `ITA DEL LUCREZ` for DEL BIANCO Lucrezia). Otherwise the JumperID cell
   stays empty (light red) and `Notes` shows a red warning; when all are
