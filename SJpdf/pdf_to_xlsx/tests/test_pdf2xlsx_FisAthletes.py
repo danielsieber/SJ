@@ -4,7 +4,7 @@ from pathlib import Path
 
 from openpyxl import Workbook
 
-from pdf_to_xlsx.pdf2xlsx import _add_jumper_ids, duplicate_jumps
+from pdf_to_xlsx.pdf2xlsx import _add_fis_codes, duplicate_jumps
 from pdf_to_xlsx.pdf2xlsx_FisAthletes import (
     fis_code, read_fis_athletes, results_url, write_fis_athletes, write_fis_athletes_sheet,
 )
@@ -74,52 +74,41 @@ class FisCodeTests(unittest.TestCase):
         self.assertEqual(workbook.sheetnames, ["Daten", "FIS-Athleten", "Ranglisten"])
 
 
-class JumperIdTests(unittest.TestCase):
-    def test_jumper_id_of_the_fis_code_for_every_spelling_and_nation(self):
-        listen = SjListen(
-            jumper_ids={("tikhonova sofia", "rus"): "RUS TIKHON SOFIA"},
-            jumpers=[Jumper("RUS TIKHON SOFIA", "TIKHONOVA Sofia", "RUS", 6595)],
-        )
+class FisCodeOfRowsTests(unittest.TestCase):
+    def test_fis_code_of_the_results_page_for_every_spelling_and_nation(self):
+        listen = SjListen(jumpers=[Jumper(6595, "TIKHONOVA Sofia", "RUS")])
         rows = [{"PDF": "2017JP3759RL", "Bib": 31, "Name": "TIKHONOVA Sofya", "NSA": "RSF"},
                 {"PDF": "2017JP3759RL", "Bib": 1, "Name": "VOGT Carina", "NSA": "GER"},
                 {"PDF": "2017JP3759RL", "Bib": 40, "Name": "MUSTER Anna", "NSA": "SUI"}]
         notes = []
-        _add_jumper_ids(rows, listen, notes, ATHLETES)
-        self.assertEqual([(row["FIS_Code"], row["JumperID"]) for row in rows],
-                         [(6595, "RUS TIKHON SOFIA"), (5010, None), (None, None)])
+        _add_fis_codes(rows, listen, notes, ATHLETES)
+        self.assertEqual([row["FIS_Code"] for row in rows], [6595, 5010, None])
+        self.assertTrue(all("JumperID" not in row for row in rows))
         messages = [note.message for note in notes]
-        self.assertTrue(any("FIS-Code 5010 fehlt in Liste_Springer_ID" in message for message in messages))
-        self.assertTrue(any("JumperID 'SUI MUSTER ANNA' fehlt" in message for message in messages))
+        self.assertIn("Ranglisten: FIS-Code 5010 fehlt im Sheet FIS_Code: VOGT Carina (GER).", messages)
+        self.assertIn("Ranglisten: kein FIS-Code (Name nicht im Sheet FIS_Code): MUSTER Anna (SUI).", messages)
 
     def test_training_jumper_not_on_the_results_page_gets_the_code_of_the_list(self):
         # GEIGER Karl jumped the training only: not on the FIS results page
-        listen = SjListen(
-            jumper_ids={("geiger karl", "ger"): "GER GEIGER KARL"},
-            jumpers=[Jumper("GER GEIGER KARL", "GEIGER Karl", "GER", 5734)],
-        )
+        listen = SjListen(jumpers=[Jumper(5734, "GEIGER Karl", "GER")])
         rows = [{"PDF": "2017JP3759RLT", "Bib": 62, "Name": "GEIGER Karl", "NSA": "GER"}]
-        _add_jumper_ids(rows, listen, [], ATHLETES)
-        self.assertEqual((rows[0]["FIS_Code"], rows[0]["JumperID"]), (5734, "GER GEIGER KARL"))
+        _add_fis_codes(rows, listen, [], ATHLETES)
+        self.assertEqual(rows[0]["FIS_Code"], 5734)
 
-    def test_name_found_jumper_keeps_the_jumper_id_of_its_name(self):
-        # two entries with the same FIS code but different JumperID (marriage):
-        # one FIS code for all jumps, each name its own JumperID
-        listen = SjListen(
-            jumper_ids={("rupprecht anna", "ger"): "GER RUPPR ANNA"},
-            jumpers=[Jumper("GER HOLLAN ANNA", "HOLLANDT Anna", "GER", 5883),
-                     Jumper("GER RUPPR ANNA", "RUPPRECHT Anna", "GER", 5883)],
-        )
-        rows = [{"PDF": "2017JP3759RLT", "Bib": 70, "Name": "RUPPRECHT Anna", "NSA": "GER"},
-                {"PDF": "2017JP3759RLT", "Bib": 71, "Name": "HOLLANDT Anna", "NSA": "GER"}]
-        _add_jumper_ids(rows, listen, [], ATHLETES)
-        self.assertEqual([(row["FIS_Code"], row["JumperID"]) for row in rows],
-                         [(5883, "GER RUPPR ANNA"), (5883, "GER HOLLAN ANNA")])
+    def test_name_change_keeps_the_fis_code(self):
+        # listed with the new name; the PDF has the bib of the FIS results page
+        listen = SjListen(jumpers=[Jumper(7183, "FETTNER Lisa", "AUT")])
+        rows = [{"PDF": "2017JP3759RL", "Bib": 2, "Name": "EDER Lisa", "NSA": "AUT"}]
+        notes = []
+        _add_fis_codes(rows, listen, notes, ATHLETES)
+        self.assertEqual(rows[0]["FIS_Code"], 7183)
+        self.assertEqual([note.kind for note in notes], ["Info"])
 
     def test_training_with_other_bib_gets_the_code_of_the_same_name(self):
         rows = [{"PDF": "2017JP3759RL", "Bib": 31, "Name": "TIKHONOVA Sofya", "NSA": "RUS"},
                 {"PDF": "2017JP3759RLT", "Bib": 7, "Name": "TIKHONOVA Sofya", "NSA": "RUS"},
                 {"PDF": "2017JP3759RLT", "Bib": 8, "Name": "TIKHONOVA Sofya", "NSA": "KAZ"}]
-        _add_jumper_ids(rows, None, [], ATHLETES)
+        _add_fis_codes(rows, None, [], ATHLETES)
         self.assertEqual([row["FIS_Code"] for row in rows], [6595, 6595, None])
 
     def test_training_jumper_without_competition_keeps_no_foreign_code(self):
@@ -127,7 +116,7 @@ class JumperIdTests(unittest.TestCase):
         athletes = {"2022JP3998": [athlete("57", "5945", "TSCHOFENIG Daniel", "AUT")]}
         rows = [{"PDF": "2022JP3998RLT1", "Bib": 45, "Name": "TSCHOFENIG Daniel", "NSA": "AUT"},
                 {"PDF": "2022JP3998RLT1", "Bib": 57, "Name": "HUBER Daniel", "NSA": "AUT"}]
-        _add_jumper_ids(rows, None, [], athletes)
+        _add_fis_codes(rows, None, [], athletes)
         self.assertEqual([row["FIS_Code"] for row in rows], [5945, None])
 
     def test_fis_code_once_per_jump_id(self):

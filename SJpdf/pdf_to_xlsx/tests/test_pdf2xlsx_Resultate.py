@@ -10,6 +10,7 @@ from openpyxl import Workbook, load_workbook
 from pdf_to_xlsx.pdf2xlsx import create_workbook
 from pdf_to_xlsx.pdf2xlsx_Daten import extract_data_from_text
 from pdf_to_xlsx.pdf2xlsx_Resultate import (
+    PRINTED_REMARKS,
     RESULT_COLUMNS,
     ResultsParseError,
     _State,
@@ -166,7 +167,7 @@ class RealPdfTests(unittest.TestCase):
                 rows = extract_results(pdf_path)
                 self.assertTrue(rows)
                 for row in rows:
-                    self.assertTrue(set(row) <= set(RESULT_COLUMNS), set(row) - set(RESULT_COLUMNS))
+                    self.assertTrue(set(row) - {PRINTED_REMARKS} <= set(RESULT_COLUMNS), set(row) - set(RESULT_COLUMNS))
                     self.assertTrue(row.get("Name"))
                     self.assertTrue(row.get("NSA"))
 

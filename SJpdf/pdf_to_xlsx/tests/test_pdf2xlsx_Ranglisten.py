@@ -11,6 +11,11 @@ from pdf_to_xlsx.pdf2xlsx import create_workbook, find_result_pdfs
 from pdf_to_xlsx.pdf2xlsx_Startlisten import extract_start_list
 from pdf_to_xlsx.pdf2xlsx_Ranglisten import (
     RANGLISTEN_COLUMNS,
+    RANGLISTEN_HEADERS,
+    competition_label,
+    competition_type,
+    dsq_reason,
+    youth_competition,
     PdfResults,
     RanglistenError,
     build_ranglisten,
@@ -66,21 +71,85 @@ class TeamTests(unittest.TestCase):
         self.assertEqual(warnings, [])
 
 
+class DescendingBibTests(unittest.TestCase):
+    def test_world_cup_from_27_november_2026_starts_with_the_highest_bib(self):
+        from pdf_to_xlsx.pdf2xlsx_Ranglisten import PdfResults, build_ranglisten, descending_bibs
+        self.assertTrue(descending_bibs("2026-11-27 WCM Ruka HS142"))
+        self.assertTrue(descending_bibs("2027-01-02 WCW Innsbruck HS128"))
+        self.assertFalse(descending_bibs("2026-11-22 WCM Lillehammer HS140"))
+        self.assertFalse(descending_bibs("2026-12-06 FCM Kandersteg HS106"))
+        rows = [{"Bib": bib, "Name": f"A{bib}", "Distance 1": 100.0} for bib in (1, 3, 2)]
+        training = PdfResults("2027JP0400RLT", rows)
+        jumps, _ = build_ranglisten([training], "2026-11-27 WCM Ruka HS142")
+        self.assertEqual([row["Bib"] for row in jumps], [3, 2, 1])
+        jumps, _ = build_ranglisten([training], "2026-11-22 WCM Lillehammer HS140")
+        self.assertEqual([row["Bib"] for row in jumps], [1, 2, 3])
+
+
+class SkiBrandTests(unittest.TestCase):
+    def test_ski_brand_column_range(self):
+        from pdf_to_xlsx.pdf2xlsx_Startlisten import _ski_brand_range
+        # header words (x0, y0, x1, y1, text) of the World Cup start list (Ruka 2026)
+        header = [(30, 100, 50, 108, "START"), (60, 100, 75, 108, "BIB"), (90, 100, 115, 108, "NAME"),
+                  (300, 100, 320, 108, "NSA"), (330, 100, 345, 108, "SKI"), (348, 100, 375, 108, "BRAND"),
+                  (420, 100, 450, 108, "POINTS")]
+        self.assertEqual(_ski_brand_range(header, header[1]), (325.0, 397.5))
+        self.assertIsNone(_ski_brand_range(header[:4] + header[6:], header[1]))
+
+
 class ColumnTests(unittest.TestCase):
     def test_columns_are_fixed(self):
         letters = {get_column_letter(i): name for i, name in enumerate(RANGLISTEN_COLUMNS, 1)}
         self.assertEqual(letters["A"], "Rank")
-        self.assertEqual(letters["H"], "Status")
-        self.assertEqual(letters["I"], "Speed")
-        self.assertEqual(letters["AB"], "Round Rank")
-        self.assertEqual(letters["AC"], "Total")
-        self.assertEqual(letters["AD"], "JumpID")
-        self.assertEqual(letters["AE"], "JumperID")
-        self.assertEqual(letters["AF"], "Date")
-        self.assertEqual(letters["AG"], "Time")
-        self.assertEqual(letters["AH"], "PDF")
-        self.assertEqual(letters["AI"], "FIS_Code")
-        self.assertEqual(len(RANGLISTEN_COLUMNS), 35)
+        self.assertEqual(letters["B"], "Start_Order")
+        self.assertEqual(letters["C"], "Bib")
+        self.assertEqual(letters["I"], "Status")
+        self.assertEqual(letters["J"], "DSQ_Reason")
+        self.assertEqual(letters["K"], "Speed")
+        self.assertEqual(letters["AD"], "Round Rank")
+        self.assertEqual(letters["AE"], "Total")
+        self.assertEqual(letters["AF"], "JumpID")
+        self.assertEqual(letters["AG"], "Date")
+        self.assertEqual(letters["AH"], "Time")
+        self.assertEqual(letters["AI"], "Source_SL")
+        self.assertEqual(letters["AJ"], "PDF")
+        self.assertEqual(letters["AK"], "FIS_Code")
+        self.assertEqual(letters["AL"], "Ski Brand")
+        self.assertEqual(len(RANGLISTEN_COLUMNS), 38)
+        headers = [RANGLISTEN_HEADERS.get(name, name) for name in RANGLISTEN_COLUMNS]
+        for header in ("Dpts", "Jpts", "Gate_Jury", "Wpts", "Rpts", "Source_RL"):
+            self.assertIn(header, headers)
+
+
+class NameTests(unittest.TestCase):
+    def test_gender_before_type(self):
+        self.assertEqual(competition_label("2026-09-13 FCM Einsiedeln HS117"), "2026-09-13 M FC Einsiedeln HS117")
+        self.assertEqual(competition_label("2016-03-04 YOGA Lillehammer HS100 3851"),
+                         "2016-03-04 A YOG Lillehammer HS100 3851")
+        self.assertEqual(competition_label("2026-09-13 M FC Einsiedeln HS117"), "2026-09-13 M FC Einsiedeln HS117")
+        self.assertEqual(competition_type("2026-11-27 M WC Ruka HS142 01T"), ("M", "WC"))
+        self.assertEqual(competition_type("2026-11-27 OPAW Ruka HS142"), ("W", "OPA"))
+        self.assertTrue(youth_competition("2023-01-25 M EYOF Planica HS102 07P"))
+        self.assertFalse(youth_competition("2023-01-25 M WC Planica HS102 07P"))
+
+
+class DsqReasonTests(unittest.TestCase):
+    def test_reason_of_the_round(self):
+        self.assertEqual(dsq_reason("SCE C 4.4.1 (+15mm)", 1), "SCE C 4.4.1 (+15mm)")
+        self.assertEqual(dsq_reason("1st round: SCE4 Suit", 1), "SCE4 Suit")
+        self.assertEqual(dsq_reason("SCE4 Suit 2nd round: SCE 3", 2), "SCE 3")
+        self.assertEqual(dsq_reason("YC 1st round: SCE 4.4 - Suit", 1), "YC SCE 4.4 - Suit")
+        self.assertEqual(dsq_reason("1st round: SCE4 Suit DNS 2nd round", 1), "SCE4 Suit")
+        self.assertIsNone(dsq_reason(None, 1))
+
+    def test_dsq_reason_and_start_order_in_the_rows(self):
+        rows, _warnings = build_ranglisten([PdfResults(
+            "2027JP0075RLQ",
+            [athlete(44, Status="DSQ", Remarks="SCE C 4.4.1 (+15mm)"), athlete(2, **jump(1, 90.0, 50.0))],
+            round_start_lists={1: ("2027JP0075SLQ", [44, 2])},
+        )], "2026-11-21 M WC Lillehammer HS140")
+        self.assertEqual([(r["Start_Order"], r["Bib"], r["Source_SL"], r["DSQ_Reason"]) for r in rows],
+                         [(1, 44, "2027JP0075SLQ", "SCE C 4.4.1 (+15mm)"), (2, 2, "2027JP0075SLQ", None)])
 
 
 class BuildTests(unittest.TestCase):
@@ -215,15 +284,15 @@ class FileNameTests(unittest.TestCase):
 
     def test_examples(self):
         cases = {
-            ("FIS CUP MEN", "MEN"): "FCM",
-            ("FIS SKI JUMPING WORLD CUP", "WOMEN"): "WCW",
-            ("FIS SKI JUMPING GRAND PRIX", "MEN"): "GPM",
-            ("FIS SUMMER GRAND PRIX", "MIXED"): "GPA",
-            ("FIS CONTINENTAL CUP", "MEN"): "COCM",
-            ("FIS INTER-CONTINENTAL CUP", "WOMEN"): "ICOCW",
-            ("FIS Inter Continental Cup", "WOMEN"): "ICOCW",
-            ("ALPEN CUP", "MEN"): "ACM",
-            ("FESA CUP", "WOMEN"): "ACW",
+            ("FIS CUP MEN", "MEN"): "M FC",
+            ("FIS SKI JUMPING WORLD CUP", "WOMEN"): "W WC",
+            ("FIS SKI JUMPING GRAND PRIX", "MEN"): "M GP",
+            ("FIS SUMMER GRAND PRIX", "MIXED"): "A GP",
+            ("FIS CONTINENTAL CUP", "MEN"): "M COC",
+            ("FIS INTER-CONTINENTAL CUP", "WOMEN"): "W ICOC",
+            ("FIS Inter Continental Cup", "WOMEN"): "W ICOC",
+            ("ALPEN CUP", "MEN"): "M AC",
+            ("FESA CUP", "WOMEN"): "W AC",
         }
         for (title, gender), code in cases.items():
             with self.subTest(title=title):
@@ -259,14 +328,16 @@ class WorkbookTests(unittest.TestCase):
                 warnings = create_workbook([source_pdf], output_file)
 
             self.assertEqual(warnings, [])
-            copy_file = Path(temporary_directory) / "2026-09-12 FCM Einsiedeln HS117.xlsx"
+            copy_file = Path(temporary_directory) / "2026-09-12 M FC Einsiedeln HS117.xlsx"
             self.assertTrue(copy_file.exists())
             workbook = load_workbook(copy_file)
             self.assertEqual(workbook.sheetnames, ["Notes", "Daten", "Ranglisten", "2027JP0281RLT"])
             worksheet = workbook["Ranglisten"]
-            self.assertEqual([c.value for c in worksheet[1]], list(RANGLISTEN_COLUMNS))
-            self.assertEqual(worksheet["AD2"].value, "2026-09-12 FCM Einsiedeln HS117 01T")
-            self.assertEqual(worksheet["AH2"].value, "2027JP0281RLT")
+            self.assertEqual([c.value for c in worksheet[1]],
+                             [RANGLISTEN_HEADERS.get(name, name) for name in RANGLISTEN_COLUMNS])
+            self.assertEqual(worksheet["AF2"].value, "2026-09-12 M FC Einsiedeln HS117 01T")
+            self.assertEqual(worksheet["AJ2"].value, "2027JP0281RLT")
+            self.assertEqual(worksheet["B2"].value, 1)  # Start_Order
             self.assertEqual(workbook["Notes"]["B6"].value, copy_file.name)
             workbook.close()
 
@@ -331,11 +402,13 @@ class RealPdfTests(unittest.TestCase):
                 self.assertEqual(len(copies), 1)
                 workbook = load_workbook(Path(folder) / "latest event.xlsx")
                 worksheet = workbook["Ranglisten"]
-                self.assertEqual([c.value for c in worksheet[1]], list(RANGLISTEN_COLUMNS))
+                self.assertEqual([c.value for c in worksheet[1]],
+                                 [RANGLISTEN_HEADERS.get(name, name) for name in RANGLISTEN_COLUMNS])
+                jump_id = RANGLISTEN_COLUMNS.index("JumpID")
                 jump_numbers = []
                 for row in worksheet.iter_rows(min_row=2, values_only=True):
-                    if not jump_numbers or jump_numbers[-1] != row[29]:
-                        jump_numbers.append(row[29])
+                    if not jump_numbers or jump_numbers[-1] != row[jump_id]:
+                        jump_numbers.append(row[jump_id])
                 prefix = copies[0][: -len(".xlsx")]
                 self.assertTrue(all(number.startswith(f"{prefix} ") for number in jump_numbers))
                 self.assertEqual(

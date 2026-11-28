@@ -1,11 +1,11 @@
-# Saison-Check: fehlende JumperID und SchanzenID
+# Saison-Check: fehlende FIS-Codes und SchanzenID
 
 `fis_season_check.py` prüft eine ganze FIS-Saison gegen `SJ-Listen.xlsm` im
 SJpdf-Datenordner und schreibt die fehlenden Einträge nach
-`Fehlende_JumperID.xlsx` im selben Ordner.
+`Fehlende_FIS_Code.xlsx` im selben Ordner.
 
 Start mit Doppelklick auf `start_season_check.bat` (fragt nach der Saison
-und öffnet am Schluss `Fehlende_JumperID.xlsx`) oder:
+und öffnet am Schluss `Fehlende_FIS_Code.xlsx`) oder:
 
 ```powershell
 python fis_season_check.py --season 2026
@@ -13,7 +13,7 @@ python fis_season_check.py --season 2026
 
 `--season 2026` ist die Saison 2025/26. Mehrere Saisons in einer Tabelle:
 `--season 2024-2026` (oder `--season 2024 2025 2026`); die Datei heisst dann
-`Fehlende_JumperID 2024-2026.xlsx`. Mit `--output` und `--listen` lassen
+`Fehlende_FIS_Code 2024-2026.xlsx`. Mit `--output` und `--listen` lassen
 sich andere Dateien angeben. `Event_ID` in `SJ-Listen.xlsm` wird nicht
 verändert; das Skript liest die Saison nur.
 
@@ -49,15 +49,15 @@ Sekunden; eine ganze Saison dauert beim ersten Lauf etwa eine halbe Stunde.
 
 ## Abgleich
 
-- Die Ranglisten-xlsx finden die JumperID über den FIS-Code (Startnummer
+- Die Ranglisten-xlsx finden einen Springer über den FIS-Code (Startnummer
   auf der FIS-Resultatseite, siehe `pdf_archive/fis_athletes.py`). Jeder
-  FIS-Code braucht deshalb genau eine JumperID in `Liste_Springer_ID`;
-  Schreibweise und Nation (Heirat, Nationenwechsel, ROC/RSF) spielen keine
-  Rolle mehr.
-- Ein Springer ist vorhanden, wenn sein FIS-Code in der Liste steht.
-- Fehlt der FIS-Code, steht aber der Name (mit NSA) in der Liste, kommt der
-  Eintrag ins Sheet `Prüfen` (FIS_Code ergänzen). Ebenso ein FIS-Code, der
-  unter mehreren JumperID steht.
+  FIS-Code braucht deshalb eine Zeile im Sheet `FIS_Code` von
+  `SJ-Listen.xlsm`; Schreibweise und Nation (Heirat, Nationenwechsel,
+  ROC/RSF) spielen keine Rolle.
+- Ein Springer ist vorhanden, wenn sein FIS-Code im Sheet steht.
+- Fehlt der FIS-Code, steht aber der Name (auch anders geschrieben) unter
+  einem anderen Code im Sheet, kommt die Zeile ins Sheet `Prüfen`
+  (Ersatz-Code durch den FIS-Code ersetzen, oder anderen FIS-Code prüfen).
 - Die SchanzenID ist `Ort HSxxx` (Ort aus dem PDF ohne Land, z. B.
   `Einsiedeln HS117`) und wird mit den Spalten `SchanzenID_pdf` und
   `SchanzenID` von `Liste_Schanzen_ID` verglichen. `Fehlende_SchanzenID`
@@ -65,22 +65,19 @@ Sekunden; eine ganze Saison dauert beim ersten Lauf etwa eine halbe Stunde.
   Schreibweise des PDFs); ist es eine bekannte Schanze in anderer
   Schreibweise, in B deren SchanzenID eintragen.
 
-## Fehlende_JumperID.xlsx
+## Fehlende_FIS_Code.xlsx
 
 - `Übersicht`: Zahlen und Meldungen (z. B. Wettkämpfe ohne PDF oder ohne
   Athleten auf der FIS-Seite).
-- `Fehlende_JumperID`: Spalten A:H wie `Liste_Springer_ID` (JumperID_pdf,
-  JumperID, Name, NSA, Gender, DoB, FIS_Code, JG), zum Einfügen ab Spalte A;
-  `Age` berechnet die Tabelle. Die JumperID ist ein Vorschlag nach der Regel der
-  Liste (NSA, je sechs Buchstaben des ersten und zweiten Namensworts). Rot
-  markiert: JumperID schon vergeben, Gender oder Geburtsdatum unbekannt.
-  Gelb: FIS kennt nur den Jahrgang (meist Nachwuchs); das Geburtsdatum ist
-  dann wie in der Liste üblich der 1. Januar.
-  Rechts daneben Club, Quelle des Geburtsdatums, erster Wettkampf, Hinweis.
-- `Prüfen`: Eintrag der Liste ohne diesen FIS-Code, oder FIS-Code unter
-  mehreren JumperID. Gleiches Layout wie `Liste_Springer_ID` (die Zeile der
-  Liste mit dem FIS-Code von der FIS); rechts daneben Name und NSA bei der
-  FIS, erster Wettkampf und Hinweis.
+- `Fehlende_FIS_Code`: Spalten A:H wie das Sheet `FIS_Code` (Code, NSA,
+  Name, Vorname, Gender M/W, Geburtsdatum, Jahrgang, Club), zum Einfügen
+  unten im Sheet; die Tabelle ergänzt die JumperID. Rot markiert: Gender
+  oder Geburtsdatum unbekannt. Gelb: FIS kennt nur den Jahrgang (meist
+  Nachwuchs); das Geburtsdatum ist dann der 1. Januar. Rechts daneben
+  Quelle des Geburtsdatums, erster Wettkampf, Hinweis.
+- `Prüfen`: die Zeile des Sheets mit dem Namen eines FIS-Athleten, dessen
+  FIS-Code fehlt (gleiches Layout wie das Sheet); rechts daneben FIS-Code,
+  Name und NSA bei der FIS, erster Wettkampf und Hinweis.
 - `Fehlende_SchanzenID`: Spalten wie `Liste_Schanzen_ID`; `Pts / Gate für
   DGW` und die UTC-Spalten stehen nicht im PDF und sind von Hand zu ergänzen.
 

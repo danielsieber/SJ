@@ -53,7 +53,7 @@ class OverviewTests(unittest.TestCase):
             archive = Path(directory)
             make_folder(archive, "2017-02-04 COCM Erzurum HS140", ["2017JP3951RL"],
                         {"Anzahl PDFs": 1, "Gelesen": "1: 2017JP3951RL"},
-                        [("Bib", "Name", "NSA", "JumpID", "PDF", "FIS_Code"),
+                        [("Bib", "Name", "NSA", "JumpID", "Source_RL", "FIS_Code"),
                          (1, "A", "SUI", "E 01W", "2017JP3951RL", 5),
                          (2, "B", "SUI", "E 01W", "2017JP3951RL", 5),
                          (1, "A", "SUI", "E 02W", "2017JP3951RL", 5),

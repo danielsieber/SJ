@@ -37,7 +37,7 @@ LINK_FONT = Font(color="FF0563C1", underline="single")
 HEADER_FILL = PatternFill("solid", fgColor="FFD9E1F2")
 RED_FILL = PatternFill("solid", fgColor="FFF8CBAD")
 GREEN_FILL = PatternFill("solid", fgColor="FFC6EFCE")
-DUPLICATE_HEADERS = ("Ordner", "JumpID", "FIS_Code", "Name", "NSA", "Bib", "PDF")
+DUPLICATE_HEADERS = ("Ordner", "JumpID", "FIS_Code", "Name", "NSA", "Bib", "Source_RL")
 COUNT_PATTERN = re.compile(r"^\s*(\d+)\s*(?::\s*(.*))?$")
 
 

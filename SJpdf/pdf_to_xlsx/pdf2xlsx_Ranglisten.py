@@ -4,19 +4,26 @@ Each round of each PDF (in the order of the Daten sheet) becomes a block of
 rows in start order. The columns are fixed (RANGLISTEN_COLUMNS) on every
 run, because the sheet is later loaded into a database:
 
-- A:H identity and status, I:AB the round values (without round number),
-  AC Total (only in the second competition round), AD JumpID, AE JumperID
-  (from Liste_Springer_ID in SJ-Listen.xlsm; light red when missing), AF Date
-  and AG Time of the jump (from Daten, see pdf2xlsx.py), AH PDF, AI FIS_Code
-  (from the FIS results page, see pdf2xlsx_FisAthletes.py).
+- A Rank, B Start_Order (place in the start order of the round), C:I
+  identity and status, J DSQ_Reason, K:AD the round values (without round
+  number; headers RANGLISTEN_HEADERS: Dpts, Jpts, Gate_Jury, Wpts, Rpts),
+  AE Total (only in the second competition round), AF JumpID, AG Date and
+  AH Time of the jump (from Daten, see pdf2xlsx.py), AI Source_SL (start
+  list of the round), AJ Source_RL (result PDF), AK FIS_Code (from the FIS
+  results page, see pdf2xlsx_FisAthletes.py, else from the sheet FIS_Code
+  of SJ-Listen.xlsm; light red when missing), AL Ski Brand (from the start
+  lists of the competition).
 - JumpID is the competition name plus the round number and type, e.g.
-  '2026-09-13 FCM Einsiedeln HS117 01T', so it is unique in a database.
+  '2026-09-13 M FC Einsiedeln HS117 01T', so it is unique in a database.
 
 Competitions (RL): the first round is taken from the intermediate results
 after the first round (RL1), because an athlete disqualified in the second
 round loses the first-round values in RL. The jump order comes from the
-start lists (SLR1, SLRF); without them, round 1 is in bib order and the
-second round in the reverse order of RL1 (with a warning).
+start lists (SLR1, SLRF); without them, round 1 is in bib order (in the
+World Cup from 27 November 2026 on the highest bib first) and the second
+round in the reverse order of RL1 (with a warning). Trainings and
+qualifications follow their start lists (SLT, SLQ), else bib order (World
+Cup from 27 November 2026: highest bib first).
 """
 
 from __future__ import annotations
@@ -34,6 +41,7 @@ if __package__:
         HEADER_FILL,
         MAX_ROUNDS,
         NUMBER_FORMATS,
+        PRINTED_REMARKS,
         RESULT_COLUMNS,
         ROUND_FIELDS,
         STATUS_CODES,
@@ -44,6 +52,7 @@ else:
         HEADER_FILL,
         MAX_ROUNDS,
         NUMBER_FORMATS,
+        PRINTED_REMARKS,
         RESULT_COLUMNS,
         ROUND_FIELDS,
         STATUS_CODES,
@@ -54,8 +63,15 @@ else:
 SHEET_NAME = "Ranglisten"
 IDENTITY_FIELDS = RESULT_COLUMNS[:8]
 RANGLISTEN_COLUMNS = (
-    *IDENTITY_FIELDS, *ROUND_FIELDS, "Total", "JumpID", "JumperID", "Date", "Time", "PDF", "FIS_Code",
+    "Rank", "Start_Order", *IDENTITY_FIELDS[1:], "DSQ_Reason", *ROUND_FIELDS,
+    "Total", "JumpID", "Date", "Time", "Source_SL", "PDF", "FIS_Code", "Ski Brand",
 )
+# Column headers of the sheet where they differ from the field names.
+RANGLISTEN_HEADERS = {
+    "Distance Points": "Dpts", "Judge Points": "Jpts", "Gate From": "Gate_Jury",
+    "Wind Points": "Wpts", "Round Total": "Rpts", "PDF": "Source_RL",
+}
+DSQ_CODES = ("DSQ", "DQ")
 ROUND_KEY = "_round"  # round number in the source PDF (DG n in Daten), not a column
 EMPTY_FILL = PatternFill(fill_type="solid", fgColor="FFFFC7CE")  # light red
 DATE_FORMAT = "yyyy-mm-dd"
@@ -89,6 +105,10 @@ class PdfResults:
     # Bibs in start order from the start lists (SLR1, SLRF), if available.
     start_order_1: list[int] | None = None
     start_order_2: list[int] | None = None
+    start_list_1: str | None = None  # names of these start lists ('2027JP0281SLR1')
+    start_list_2: str | None = None
+    # Trainings and qualifications: round -> (start list name, bibs in start order).
+    round_start_lists: dict[int, tuple[str, list]] | None = None
 
 
 def pdf_kind(stem: str) -> str:
@@ -98,7 +118,47 @@ def pdf_kind(stem: str) -> str:
     return match.group(1).upper()
 
 
-def _bib_order(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+# From 27 November 2026 on, the highest bib starts first in the World Cup
+# (start order 1 = last bib); before, bib 1 started first.
+DESCENDING_BIBS_FROM = "2026-11-27"
+OLD_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2}) ([A-Z]+?)([MWA]) (.+)$")  # '2026-09-13 FCM Einsiedeln HS117'
+NEW_NAME = re.compile(r"^(\d{4}-\d{2}-\d{2}) ([MWA]) ([A-Z]+) (.+)$")  # '2026-09-13 M FC Einsiedeln HS117'
+YOUTH_TYPES = ("EYOF", "YOG", "WJC", "JUN", "CHI")  # youth competitions: age of a jumper
+
+
+def competition_label(name: str) -> str:
+    """Name of the file and first part of JumpID: gender before the
+    competition type ('2026-09-13 FCM Einsiedeln HS117' -> '2026-09-13 M FC
+    Einsiedeln HS117'); a name in this form stays as it is."""
+    text = str(name or "")
+    match = None if NEW_NAME.match(text) else OLD_NAME.match(text)
+    return f"{match[1]} {match[3]} {match[2]} {match[4]}" if match else text
+
+
+def competition_type(name: str) -> tuple[str | None, str | None]:
+    """(gender, type) of a competition name or JumpID in either form
+    ('2026-09-13 M FC Einsiedeln HS117 01T' -> ('M', 'FC'))."""
+    match = NEW_NAME.match(str(name or ""))
+    if match:
+        return match[2], match[3]
+    match = OLD_NAME.match(str(name or ""))
+    return (match[3], match[2]) if match else (None, None)
+
+
+def descending_bibs(competition: str) -> bool:
+    """Bib order of a competition without start list: the World Cup
+    ('2026-11-27 M WC Ruka HS142', W WC, A WC ...) from 27 November 2026 on
+    starts with the highest bib."""
+    kind = competition_type(competition)[1] or ""
+    return str(competition or "")[:10] >= DESCENDING_BIBS_FROM and kind.startswith("WC")
+
+
+def youth_competition(competition: str) -> bool:
+    """EYOF, YOG, junior world championships, ...: jumpers up to 21."""
+    return (competition_type(competition)[1] or "").startswith(YOUTH_TYPES)
+
+
+def _bib_order(rows: list[dict[str, Any]], descending: bool = False) -> list[dict[str, Any]]:
     missing = [row.get("Name") for row in rows if row.get("Bib") is None]
     if missing:
         raise RanglistenError(f"athletes without bib: {missing}")
@@ -106,7 +166,9 @@ def _bib_order(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     def key(row: dict[str, Any]) -> tuple:
         member = _team_member(row["Bib"])
         # Team events ('8-2'): group by group, the teams in bib order.
-        return (member[1], member[0]) if member else (0, row["Bib"])
+        if member:
+            return (member[1], member[0])
+        return (0, -row["Bib"] if descending else row["Bib"])
 
     return sorted(rows, key=key)
 
@@ -127,17 +189,30 @@ def _round_row(row: dict[str, Any], number: int) -> dict[str, Any]:
     return values
 
 
-def _simple_rounds(pdf: PdfResults) -> list[tuple[str, list[dict[str, Any]]]]:
-    rows = _bib_order(pdf.rows)
-    rounds = [(pdf.stem, [_round_row(row, 1) for row in rows])]
-    second = [_round_row(row, 2) for row in rows if row.get("Distance 2") is not None]
-    if second:
-        rounds.append((pdf.stem, second))
+def _simple_rounds(
+    pdf: PdfResults, descending: bool = False, warnings: list[str] | None = None
+) -> list[tuple[str, list[dict[str, Any]], str | None]]:
+    """Training and qualification: in the order of the start list of the
+    round (SLQ, SLT), else in bib order."""
+    lists = pdf.round_start_lists or {}
+    rounds = []
+    for number in (1, 2):
+        starters = pdf.rows if number == 1 else [row for row in pdf.rows if row.get("Distance 2") is not None]
+        if not starters:
+            break
+        start_list = lists.get(number)
+        if start_list is None:
+            ordered = _bib_order(starters, descending)
+        else:
+            ordered = _ordered(pdf.stem, starters, start_list[1], start_list[0],
+                               warnings if warnings is not None else [])
+        rounds.append((pdf.stem, [_round_row(row, number) for row in ordered],
+                       start_list[0] if start_list else None))
     return rounds
 
 
 def _competition_rounds(
-    pdf: PdfResults, warnings: list[str]
+    pdf: PdfResults, warnings: list[str], descending: bool = False
 ) -> list[tuple[str, list[dict[str, Any]]]]:
     rl_rows = pdf.rows
     jumped = [row for row in rl_rows if row.get("Distance 2") is not None]
@@ -147,13 +222,13 @@ def _competition_rounds(
             f"{pdf.stem}: {pdf.stem}1.pdf not found; first round taken from {pdf.stem} "
             "(athletes disqualified in the second round have no first-round values)."
         )
-        first = [_round_row(row, 1) for row in _bib_order(rl_rows)]
+        first = [_round_row(row, 1) for row in _bib_order(rl_rows, descending)]
         second_rows = sorted(
             jumped, key=lambda row: (-(row.get("Round Rank 1") or 0), row["Bib"])
         )
-        rounds = [(pdf.stem, first)]
+        rounds = [(pdf.stem, first, None)]
         if second_rows:
-            rounds.append((pdf.stem, [_second_round_row(row, row) for row in second_rows]))
+            rounds.append((pdf.stem, [_second_round_row(row, row) for row in second_rows], None))
         return rounds
 
     rl1_rows = pdf.first_round_rows
@@ -177,7 +252,7 @@ def _competition_rounds(
     starters = {row["Bib"] for row in jumped} | set(second_round_status)
 
     first = []
-    for rl1_row in _start_order(pdf, rl1_rows, warnings):
+    for rl1_row in _start_order(pdf, rl1_rows, warnings, descending):
         values = _round_row(rl1_row, 1)
         if values["Round Total"] is None:
             values["Round Total"] = rl1_row.get("Total")
@@ -243,9 +318,10 @@ def _competition_rounds(
         else:
             second.append(_second_round_row(rl_by_bib[bib], rl1_by_bib[bib]))
 
-    rounds = [(pdf.first_round_stem or pdf.stem, first)]
+    rounds = [(pdf.first_round_stem or pdf.stem, first,
+               pdf.start_list_1 if pdf.start_order_1 is not None else None)]
     if second:
-        rounds.append((pdf.stem, second))
+        rounds.append((pdf.stem, second, pdf.start_list_2 if pdf.start_order_2 is not None else None))
     rounds.extend(_later_rounds(pdf, rl_rows, warnings))
     return rounds
 
@@ -268,7 +344,7 @@ def _later_rounds(
             f"{pdf.stem}: round {number} in the reverse order of the standings after "
             f"round {number - 1} (no start list)."
         )
-        rounds.append((pdf.stem, [_round_row(row, number) for row in sorted(starters, key=points_before)]))
+        rounds.append((pdf.stem, [_round_row(row, number) for row in sorted(starters, key=points_before)], None))
     return rounds
 
 
@@ -304,7 +380,9 @@ def _team_rounds(
             pdf.start_order_2 if number == last_round else None
         )
         position = {bib: index for index, bib in enumerate(start_list or [])}
+        list_name = pdf.start_list_1 if number == 1 else (pdf.start_list_2 if number == last_round else None)
         if start_list is None or any(row["Bib"] not in position for row in starters):
+            list_name = None
             warnings.append(
                 f"{pdf.stem}: round {number} of the team event in group and team order "
                 "(no start list for this round)."
@@ -320,38 +398,49 @@ def _team_rounds(
         else:
             def order(row: dict[str, Any], position: dict = position) -> tuple:
                 return (position[row["Bib"]],)
-        rounds.append((pdf.stem, [_round_row(row, number) for row in sorted(starters, key=order)]))
+        rounds.append((pdf.stem, [_round_row(row, number) for row in sorted(starters, key=order)], list_name))
     return rounds
 
 
 def _start_order(
-    pdf: PdfResults, rows: list[dict[str, Any]], warnings: list[str]
+    pdf: PdfResults, rows: list[dict[str, Any]], warnings: list[str], descending: bool = False
 ) -> list[dict[str, Any]]:
-    """First-round rows in the order of the start list SLR1 (else bib order)."""
+    """First-round rows in the order of the start list SLR1 (else bib order,
+    the highest bib first in the World Cup from 27 November 2026 on)."""
     if pdf.start_order_1 is None:
         warnings.append(
-            f"{pdf.stem}: first-round start list (SLR1) not found; first round in bib order."
+            f"{pdf.stem}: first-round start list (SLR1) not found; first round in "
+            f"{'descending ' if descending else ''}bib order."
         )
-        return _bib_order(rows)
+        return _bib_order(rows, descending)
+    return _ordered(pdf.stem, rows, pdf.start_order_1, "SLR1", warnings)
+
+
+def _ordered(
+    stem: str, rows: list[dict[str, Any]], bibs: list, list_name: str, warnings: list[str]
+) -> list[dict[str, Any]]:
+    """Rows in the order of a start list (bibs); a row missing in it at its bib position."""
     if any(row.get("Bib") is None for row in rows):
         _bib_order(rows)  # raises with the names
-    order = [bib for bib in pdf.start_order_1 if bib in {row["Bib"] for row in rows}]
-    # An athlete missing in SLR1 is inserted at his bib position: before the
-    # first athlete with a higher bib (lower bib in a descending start list).
-    descending = len(pdf.start_order_1) > 1 and pdf.start_order_1[0] > pdf.start_order_1[-1]
+    order = [bib for bib in bibs if bib in {row["Bib"] for row in rows}]
+    # An athlete missing in the start list is inserted at his bib position:
+    # before the first athlete with a higher bib (lower bib in a descending list).
+    numbers = [bib for bib in bibs if isinstance(bib, int)]
+    descending = len(numbers) > 1 and numbers[0] > numbers[-1]
     for row in _bib_order([row for row in rows if row["Bib"] not in set(order)]):
         bib = row["Bib"]
         index = next(
             (
                 index for index, other in enumerate(order)
-                if (other < bib if descending else other > bib)
+                if isinstance(other, int) and isinstance(bib, int)
+                and (other < bib if descending else other > bib)
             ),
             len(order),
         )
         order.insert(index, bib)
         warnings.append(
-            f"{pdf.stem}: {_name(row)} (bib {bib}) is missing in the first-round start "
-            f"list (SLR1); first-round position estimated from the bib (start {index + 1})."
+            f"{stem}: {_name(row)} (bib {bib}) is missing in the start list "
+            f"({list_name}); position estimated from the bib (start {index + 1})."
         )
     position = {bib: index for index, bib in enumerate(order)}
     return sorted(rows, key=lambda row: position[row["Bib"]])
@@ -381,41 +470,83 @@ def build_ranglisten(
     warnings: list[str] = []
     rows: list[dict[str, Any]] = []
     jump_number = 0
+    descending = descending_bibs(competition)
     for pdf in pdfs:
         kind = pdf_kind(pdf.stem)
         if any(row.get(TEAM_KEY) for row in pdf.rows):
             rounds = _team_rounds(pdf, warnings)
         elif kind == "RL":
-            rounds = _competition_rounds(pdf, warnings)
+            rounds = _competition_rounds(pdf, warnings, descending)
         else:
-            rounds = _simple_rounds(pdf)
-        for round_number, (source, round_rows) in enumerate(rounds, start=1):
+            rounds = _simple_rounds(pdf, descending, warnings)
+        remarks = _remarks_by_bib(pdf)
+        for round_number, (source, round_rows, start_list) in enumerate(rounds, start=1):
             jump_number += 1
-            for values in round_rows:
+            for start_order, values in enumerate(round_rows, start=1):
                 row = {key: values.get(key) for key in RANGLISTEN_COLUMNS}
+                row["Start_Order"] = start_order
                 row["JumpID"] = f"{competition} {jump_number:02d}{ROUND_TYPES[kind]}"
+                row["Source_SL"] = start_list
                 row["PDF"] = source
+                if row.get("Status") in DSQ_CODES:
+                    row["DSQ_Reason"] = dsq_reason(remarks.get(row.get("Bib")), round_number)
                 # Competition: RL1 holds round 1 (DG 1), RL round 2 (DG 2).
                 row[ROUND_KEY] = round_number
                 rows.append(row)
     return rows, warnings
 
 
+def _remarks_by_bib(pdf: PdfResults) -> dict[Any, str]:
+    """Remarks of the result rows by bib (RL before RL1), as printed next
+    to the name (without the rule text of the legend)."""
+    remarks: dict[Any, str] = {}
+    for row in [*pdf.rows, *(pdf.first_round_rows or [])]:
+        text = row.get(PRINTED_REMARKS) or row.get("Remarks")
+        if text and row.get("Bib") is not None:
+            remarks.setdefault(row["Bib"], str(text))
+    return remarks
+
+
+ROUND_MARK = re.compile(r"\b([1-4])(?:st|nd|rd|th) round\b:?\s*", re.I)
+
+
+def dsq_reason(remarks: str | None, number: int) -> str | None:
+    """Reason of a disqualification in round number: the remarks printed
+    next to the name ('SCE C 4.4.1 (+15mm)', with the rule text of the
+    legend when printed). '1st round: ...' / '2nd round: ...' choose the
+    round; YC / RC (yellow, red card) stay in front."""
+    text = " ".join(str(remarks or "").split())
+    if not text:
+        return None
+    card = re.match(r"^(YC|RC)\b\s*", text)
+    if card:
+        text = text[card.end():]
+    parts = ROUND_MARK.split(text)
+    general = parts[0].strip()
+    by_round = {int(parts[index]): parts[index + 1].strip() for index in range(1, len(parts) - 1, 2)}
+    reason = by_round.get(number) or general or next(iter(by_round.values()), "")
+    reason = re.sub(r"\s*\bDNS\b.*$", "", reason).strip()  # '1st round: SCE4 Suit DNS 2nd round'
+    if card and reason:
+        reason = f"{card[1]} {reason}"
+    return reason or None
+
+
 def write_ranglisten_sheet(workbook: Workbook, rows: list[dict[str, Any]]) -> None:
     worksheet = workbook.create_sheet(SHEET_NAME, 1)
     for column, key in enumerate(RANGLISTEN_COLUMNS, start=1):
-        cell = worksheet.cell(row=1, column=column, value=key)
+        cell = worksheet.cell(row=1, column=column, value=RANGLISTEN_HEADERS.get(key, key))
         cell.font = Font(bold=True)
         cell.fill = HEADER_FILL
         cell.alignment = Alignment(horizontal="center")
         worksheet.column_dimensions[cell.column_letter].width = {
-            "Name": 26, "Club": 30, "Date of Birth": 12, "Status": 13, "JumpID": 36, "JumperID": 17, "Date": 11, "PDF": 16, "FIS_Code": 10,
+            "Name": 26, "Club": 30, "Date of Birth": 12, "Status": 13, "DSQ_Reason": 30, "JumpID": 38,
+            "Date": 11, "Source_SL": 16, "PDF": 16, "FIS_Code": 10, "Ski Brand": 16, "Start_Order": 10,
         }.get(key, 9)
     for row_number, values in enumerate(rows, start=2):
         for column, key in enumerate(RANGLISTEN_COLUMNS, start=1):
             value = values.get(key)
             if value is None:
-                if key == "JumperID":
+                if key == "FIS_Code":
                     worksheet.cell(row=row_number, column=column).fill = EMPTY_FILL
                 continue
             cell = worksheet.cell(row=row_number, column=column, value=value)
@@ -427,7 +558,7 @@ def write_ranglisten_sheet(workbook: Workbook, rows: list[dict[str, Any]]) -> No
 
 
 def competition_file_name(values: Sequence[dict[str, Any]], hill_ids: dict[str, str] | None = None) -> str:
-    """Return e.g. '2026-09-13 FCM Einsiedeln HS117' from the Daten values.
+    """Return e.g. '2026-09-13 M FC Einsiedeln HS117' from the Daten values.
 
     hill_ids maps the hill of the PDFs ('Lake Placid/ORDA HS128') to its
     SchanzenID in Liste_Schanzen_ID ('Lake Placid HS128')."""
@@ -455,7 +586,7 @@ def competition_file_name(values: Sequence[dict[str, Any]], hill_ids: dict[str, 
     hill_size = int(hill_size) if float(hill_size).is_integer() else hill_size
     hill = f"{place} HS{hill_size}"
     hill = (hill_ids or {}).get(hill, hill)
-    name = f"{max(dates).isoformat()} {code}{gender} {hill}"
+    name = f"{max(dates).isoformat()} {gender} {code} {hill}"
     if re.search(r'[<>:"/\\|?*]', name):
         raise RanglistenError(f"invalid file name '{name}'.")
     return name

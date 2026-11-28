@@ -1,10 +1,11 @@
 """Check jumpers and hills against SJ-Listen.xlsm.
 
-- Liste_Springer_ID (table from the row with the header 'JumperID'): every
-  jumper of the sheet Ranglisten must be listed. The JumperID is built by the
-  rule from name and NSA of the PDF and looked up in the column JumperID_pdf
-  (spelling of the PDFs, e.g. 'HAYBOE MICHAE' without NSA); the column
-  JumperID gives the ID used (several PDF spellings, one jumper).
+- FIS_Code (header row with 'FISpage_Code'): one row per athlete and FIS
+  code with NSA, surname, first name, gender (M/W), date of birth, birth
+  year and club as on FIS. Substitute codes from 900000 on stand for
+  athletes without FIS code. A jumper of the sheet Ranglisten is found by
+  his FIS code (FIS results page), else by his name (spelled as in the PDF
+  or otherwise, see SjListen.fis_code_of_name).
 - Liste_Schanzen_ID (header row with 'SchanzenID'): the hill of each PDF
   ('Einsiedeln HS117', built from Place and Hill Size) is looked up in the
   column SchanzenID_pdf (spelling of the PDFs) and gives the SchanzenID
@@ -17,11 +18,13 @@ open in Excel.
 
 from __future__ import annotations
 
+import difflib
 import re
 import sys
 import unicodedata
 import warnings
 from dataclasses import dataclass, field
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -32,8 +35,10 @@ from sj_paths import DATA_DIRECTORY  # noqa: E402
 
 
 SJ_LISTEN_FILE = DATA_DIRECTORY / "SJ-Listen.xlsm"
-JUMPER_SHEET = "Liste_Springer_ID"
+JUMPER_SHEET = "FIS_Code"
+JUMPER_KEY = "FISpage_Code"
 HILL_SHEET = "Liste_Schanzen_ID"
+ALIAS_SHEET = "SpringerID"  # other names of a jumper: JumperID ('AUT EDER LISA') -> FIS_Code
 DGW_HEADER = "Pts / Gate für DGW"
 COUNTRY_SUFFIX = re.compile(r"\s*\([A-Z]{3}\)\s*$")
 
@@ -49,152 +54,149 @@ def _key(text: Any) -> str:
 
 @dataclass(frozen=True)
 class Jumper:
-    jumper_id: str
-    name: str
+    fis_code: int
+    name: str  # 'SURNAME First name', as in the PDFs
     nsa: str
-    fis_code: Any
-    gender: str | None = None  # 'M' or 'F' (column Gender)
-    pdf_id: str | None = None  # column JumperID_pdf (default: the JumperID)
+    gender: str | None = None  # 'M' or 'F' (W in the sheet)
     dob: Any = None
-    year: Any = None  # column JG
+    year: Any = None  # column FISpage_JG
+    club: str | None = None
+    label: str | None = None  # column JumperID: 'AUT DOELDERER Erik (7644)'
 
 
 @dataclass
 class SjListen:
-    jumper_ids: dict[tuple[str, str], str] = field(default_factory=dict)
     hill_dgw: dict[str, Any] = field(default_factory=dict)
     jumpers: list[Jumper] = field(default_factory=list)
     hills: dict[str, str] = field(default_factory=dict)  # key -> SchanzenID as written
-    # JumperID_pdf -> JumperID where they differ ('HAYBOE MICHAE' -> 'AUT HAYBOE MICHAE').
-    pdf_jumper_ids: dict[str, str] = field(default_factory=dict)
+    # Sheet SpringerID: other names of a jumper ('AUT EDER LISA' -> 7183, FETTNER Lisa).
+    aliases: dict[str, set] = field(default_factory=dict)
+    # Sheet SpringerID, JumperID 'FIS 7863': a second FIS code of a jumper
+    # (FIS listed him twice) -> the FIS code of the sheet FIS_Code (7862).
+    replaced: dict[int, int] = field(default_factory=dict)
+    _by_code: dict[int, Jumper] = field(default_factory=dict, repr=False)
+    _by_name: dict[tuple, set] = field(default_factory=dict, repr=False)
     _by_word: dict[str, list] = field(default_factory=dict, repr=False)
     _name_codes: dict[tuple, Any] = field(default_factory=dict, repr=False)
     _nations: set = field(default_factory=set, repr=False)
 
-    def all_by_fis_code(self, fis_code: Any) -> list[Jumper]:
-        """All entries with this FIS code (a name change may be listed twice)."""
-        code = str(fis_code).strip()
-        return [jumper for jumper in self.jumpers if str(jumper.fis_code).strip() == code]
+    def _index(self) -> None:
+        if self._by_code or not self.jumpers:
+            return
+        for jumper in self.jumpers:
+            self._by_code.setdefault(jumper.fis_code, jumper)
+            self._by_name.setdefault((_key(jumper.name), _nsa(jumper.nsa)), set()).add(jumper.fis_code)
+            for word in {w for variant in _name_variants(jumper.name) for w in variant}:
+                self._by_word.setdefault(word, []).append(jumper)
+        self._nations = {_nsa(j.nsa) for j in self.jumpers if _real_fis_code(j.fis_code) is not None} - {""}
 
     def by_fis_code(self, fis_code: Any) -> Jumper | None:
-        found = self.all_by_fis_code(fis_code)
-        return found[0] if found else None
+        """The jumper of a FIS code (also of a second FIS code, see replaced)."""
+        self._index()
+        code = self.fis_code(fis_code)
+        return self._by_code.get(code) if code is not None else None
 
-    def jumper_id_of_fis_code(self, fis_code: Any, name: Any = None, nsa: Any = None) -> str | None:
-        """JumperID of the entry with this FIS code and this name.
+    def fis_code(self, fis_code: Any) -> int | None:
+        """The FIS code as a number; a second FIS code of a jumper replaced
+        by the code of the sheet FIS_Code ('FIS 7863' in SpringerID -> 7862)."""
+        code = _code(fis_code)
+        return self.replaced.get(code, code) if code is not None else None
 
-        A FIS code may have several entries (EDER Lisa / FETTNER Lisa, a new
-        nation): the entry with the same name and NSA, else the same name,
-        else the same name spelled otherwise ('DÖLDERER' / 'DOELDERER'),
-        else the first entry."""
-        found = self.all_by_fis_code(fis_code) if str(fis_code or "").strip() else []
-        if len({jumper.jumper_id for jumper in found}) > 1 and name:
-            variants = _name_variants(_without_prefix(name))
-            for fits in (
-                lambda j: _key(j.name) == _key(name) and _key(j.nsa) == _key(nsa),
-                lambda j: _key(j.name) == _key(name),
-                lambda j: _same_person(variants, j.name) and _key(j.nsa) == _key(nsa),
-                lambda j: _same_person(variants, j.name),
-            ):
-                fitting = [jumper for jumper in found if fits(jumper)]
-                if fitting:
-                    return fitting[0].jumper_id
-        return found[0].jumper_id if found else None
+    def fis_code_of_name(
+        self, name: Any, nsa: Any, dob: Any = None, day: Any = None, club: Any = None, youth: bool = False,
+    ) -> int | None:
+        """The FIS code of the jumper of this name, or None when no or
+        several codes fit. A real FIS code comes first; a substitute code
+        (900000 and up) only when no real one fits.
 
-    def fis_code_of_jumper_id(self, jumper_id: Any) -> int | None:
-        """The only FIS code of the entries with this JumperID, or None."""
-        codes = {str(jumper.fis_code).strip() for jumper in self.by_jumper_id(str(jumper_id or ""))
-                 if str(jumper.fis_code or "").strip().isdigit()} if jumper_id else set()
-        return int(codes.pop()) if len(codes) == 1 else None
-
-    def fis_code_of_name(self, name: Any, nsa: Any) -> int | None:
-        """The FIS code of a listed jumper whose name is spelled otherwise in
-        the PDF, or None when no or several codes fit. A real FIS code comes
-        first; a substitute code (900001 and up) only when no real one fits.
-
-        Accents and umlauts ('DÖLDERER' / 'DOELDERER'), text before the
+        The name and NSA as listed first; then a name spelled otherwise:
+        accents and umlauts ('DÖLDERER' / 'DOELDERER'), text before the
         surname ('ohne IMHOF Mauro'), swapped names ('PREMEK MIKA'), marks
-        ('MIYAJIMA Ringo*'), cut first names ('IRASCHKO STOLZ D') and an NSA
-        no jumper with real FIS code has ('PLO', 'LAD', empty) are ignored."""
-        key = (str(name or ""), str(nsa or ""))
+        ('MIYAJIMA Ringo*'), cut or more first names ('IRASCHKO STOLZ D',
+        'CHERVET Jules-Lucien'), initials ('SUNDAL KE') and an NSA no jumper
+        with real FIS code has ('PLO', 'LAD', empty); ROC, RSF, RPC and OAR
+        are RUS. Then first names
+        transcribed otherwise ('KUSTOVA Alexandra' / 'Aleksandra', 'KIM
+        Hyun-Ki' / 'Hyunki') and a second surname ('HOFER-ZAUNER Michael'),
+        with the same NSA. Last the same name under another NSA (the jumper
+        changed nation: 'TOROK Eduard' ROU / HUN). Last of all another name
+        of the jumper in the sheet SpringerID (NSA and the first 6 letters of
+        the first two names: 'AUT EDER LISA' for FETTNER Lisa, 'ZZZ' for any
+        NSA; 'FIS 7863' -> 7862: a second FIS code of the jumper).
+
+        A date of birth (dob) of the PDF must fit the date of birth or birth
+        year in the sheet. Several jumpers of one name ('OJALA Juho', 1995
+        and 2006) are told apart by the date of birth, the club and the age
+        on the day of the competition (day; youth: a youth competition)."""
+        key = (str(name or ""), str(nsa or ""), str(_as_date(dob) or ""), str(_as_date(day) or ""),
+               _key(club), youth)
         if key not in self._name_codes:
-            self._name_codes[key] = self._find_fis_code(name, nsa)
+            self._name_codes[key] = self._find_fis_code(name, nsa, _as_date(dob), _as_date(day), club, youth)
         return self._name_codes[key]
 
-    def _find_fis_code(self, name: Any, nsa: Any) -> int | None:
-        if not self._by_word:
-            for jumper in self.jumpers:
-                if str(jumper.fis_code if jumper.fis_code is not None else "").strip().isdigit():
-                    for word in {w for variant in _name_variants(jumper.name) for w in variant}:
-                        self._by_word.setdefault(word, []).append(jumper)
-            self._nations = {_key(jumper.nsa) for jumper in self.jumpers
-                             if _real_fis_code(jumper.fis_code) is not None} - {""}
+    def _find_fis_code(self, name: Any, nsa: Any, dob, day, club, youth: bool) -> int | None:
+        self._index()
+        exact = [self._by_code[code] for code in self._by_name.get((_key(name), _nsa(nsa)), set())]
+        if len(exact) == 1:
+            return exact[0].fis_code
+        if exact:
+            return self._pick(exact, dob, day, club, youth)
         variants = _name_variants(_without_prefix(name))
-        candidates = {id(j): j for variant in variants for word in variant for j in self._by_word.get(word, [])}
-        fitting = [jumper for jumper in candidates.values() if _same_person(variants, jumper.name)]
-        if _key(nsa) in self._nations:  # a real NSA must fit; not 'PLO', 'LAD', 'NAT', empty
-            fitting = [jumper for jumper in fitting if _key(jumper.nsa) == _key(nsa)]
-        real = {_real_fis_code(jumper.fis_code) for jumper in fitting} - {None}
-        codes = real or {int(str(jumper.fis_code).strip()) for jumper in fitting}
-        return codes.pop() if len(codes) == 1 else None
+        candidates = [j for j in {id(j): j for variant in variants for word in variant
+                                  for j in self._by_word.get(word, [])}.values() if _fits_dob(j, dob)]
+        same = [jumper for jumper in candidates if _same_person(variants, jumper.name)]
+        similar = [jumper for jumper in candidates if _similar_person(variants, jumper.name)]
+        real_nsa = _nsa(nsa) in self._nations  # not 'PLO', 'LAD', 'NAT', empty
+        steps = (
+            [jumper for jumper in same if not real_nsa or _nsa(jumper.nsa) == _nsa(nsa)],
+            [jumper for jumper in similar if not real_nsa or _nsa(jumper.nsa) == _nsa(nsa)],
+            same if real_nsa else [],  # the jumper changed nation
+        )
+        for fitting in steps:
+            real = [jumper for jumper in fitting if _real_fis_code(jumper.fis_code) is not None]
+            fitting = real or fitting
+            if len({jumper.fis_code for jumper in fitting}) == 1:
+                return fitting[0].fis_code
+            if fitting:
+                return self._pick(fitting, dob, day, club, youth)
+        return self._alias_code(name, nsa, dob)
 
-    def jumper_id(self, name: Any, nsa: Any) -> str | None:
-        return self.jumper_ids.get((_key(name), _key(nsa)))
-
-    def by_jumper_id(self, jumper_id: str) -> list[Jumper]:
-        return [jumper for jumper in self.jumpers if _key(jumper.jumper_id) == _key(jumper_id)]
-
-    def resolve(self, name: Any, nsa: Any) -> tuple[str | None, str | None]:
-        """JumperID of an athlete of a PDF: (JumperID, problem).
-
-        The ID is built by the rule from NSA and name and looked up in the
-        list. It is only accepted when a listed jumper with this ID has the
-        same surname (first word); 'AUT STEINA SIMON' for STEINBERGER Simon is
-        not STEINACHER Simon. When the rule ID is not listed, name and NSA are
-        looked up (special IDs such as 'ITA DEL LUCREZ').
-        """
-        exact = self.jumper_id(name, nsa)
-        if exact is not None:  # name and NSA listed: 'DESCOMBES SEVOIE Louison'
-            return exact, None
-        rule_id = proposed_jumper_id(name, nsa)
-        alias = self.pdf_jumper_ids.get(_key(rule_id))
-        if alias is not None:  # other spelling of the PDFs (column JumperID_pdf)
-            return alias, None
-        listed = [jumper for jumper in self.by_jumper_id(rule_id) if not _other_third_word(jumper.name, name)]
-        if any(_first_word(jumper.name) == _first_word(name) for jumper in listed):
-            return listed[0].jumper_id, None
-        # 'CHERVET Jules-Lucien' is listed as 'CHERVET Jules' (FRA CHERVE JULES).
-        short_name = " ".join(word.split("-")[0] for word in str(name or "").split())
-        short = [j for j in self.by_jumper_id(proposed_jumper_id(short_name, nsa))
-                 if _first_word(j.name) == _first_word(name) and not _other_third_word(j.name, name)]
-        if short and not listed:
-            return short[0].jumper_id, None
-        initials = self._by_initials(name, nsa)
-        if initials is not None and not listed:
-            return initials, None
-        if listed:
-            others = ", ".join(f"{jumper.name} ({jumper.nsa})" for jumper in listed)
-            return None, f"JumperID '{rule_id}' gehört in Liste_Springer_ID zu {others}"
-        special = self.jumper_id(name, nsa)
-        if special is not None:
-            return special, None
-        return None, f"JumperID '{rule_id}' fehlt in Liste_Springer_ID"
-
-    def _by_initials(self, name: Any, nsa: Any) -> str | None:
-        """Olympic lists print first names as initials: 'SUNDAL KE' is
-        SUNDAL Kristoffer Eriksen, 'SCHARFENBERG AF' SCHARFENBERG Anna-Fay.
-        Only a single listed jumper of the nation must fit."""
-        words = str(name or "").split()
-        if len(words) != 2 or not re.fullmatch(r"[A-Z]{1,3}", words[1]):
+    def _alias_code(self, name: Any, nsa: Any, dob) -> int | None:
+        """The FIS code of another name of the jumper (sheet SpringerID); the
+        entry is set by hand, so the birth year of the PDF must fit, not the
+        day (a PDF with 2002-02-25 for 2002-05-25)."""
+        words = _alias_words(name)
+        if len(words) < 2:
             return None
-        found = [
-            jumper for jumper in self.jumpers
-            if _key(jumper.nsa) == _key(nsa) and _first_word(jumper.name) == _first_word(name)
-            and "".join(part[0] for part in re.split(r"[\s-]+", " ".join(jumper.name.split()[1:])) if part).upper()
-            == words[1]
-        ]
-        ids = {jumper.jumper_id for jumper in found}
-        return ids.pop() if len(ids) == 1 else None
+        for nation in dict.fromkeys((_nsa(nsa).upper(), str(nsa or "").strip().upper(), "ZZZ")):
+            codes = self.aliases.get(f"{nation} {words[0]} {words[1]}", set())
+            codes = {code for code in codes if self.by_fis_code(code) is None
+                     or dob is None or _year(self._by_code[code]) in (None, dob.year)}
+            real = {code for code in codes if _real_fis_code(code) is not None}
+            codes = real or codes
+            if len(codes) == 1:
+                return next(iter(codes))
+        return None
+
+    @staticmethod
+    def _pick(jumpers: list, dob, day, club, youth: bool) -> int | None:
+        """One of several jumpers of the same name: by date of birth, club,
+        then the age on the competition day; None when still in doubt."""
+        jumpers = list({jumper.fis_code: jumper for jumper in jumpers}.values())
+        tests = (
+            lambda j: dob is not None and _as_date(j.dob) == dob,
+            lambda j: dob is not None and _year(j) == dob.year,
+            lambda j: bool(club) and bool(j.club) and _plain_words(club, True) == _plain_words(j.club, True),
+            lambda j: day is not None and _year(j) is not None
+            and MIN_AGE <= day.year - _year(j) <= (MAX_YOUTH_AGE if youth else MAX_AGE),
+        )
+        for test in tests:
+            found = [jumper for jumper in jumpers if test(jumper)]
+            if len(found) == 1:
+                return found[0].fis_code
+            if found:
+                jumpers = found
+        return None
 
     def has_hill(self, hill: str) -> bool:
         return _key(hill) in self.hill_dgw
@@ -207,39 +209,37 @@ class SjListen:
         return self.hills.get(_key(hill)) if hill else None
 
 
-ID_LETTERS = 6  # letters taken from the first and the second word of the name
+SAME_NSA = {"roc": "rus", "rsf": "rus", "rpc": "rus", "oar": "rus"}  # Russia under other names
 
 
-def proposed_jumper_id(name: Any, nsa: Any) -> str:
-    """JumperID by the rule of Liste_Springer_ID: NSA, then the first six
-    letters of the first and of the second word of the name.
-
-    'ACHLEITNER Alexander' (AUT) -> 'AUT ACHLEI ALEXAN'.
-    """
-    words = str(name or "").split()
-    parts = [str(nsa or "").strip().upper()] + [word[:ID_LETTERS].upper() for word in words[:2]]
-    return " ".join(part for part in parts if part)
+def _nsa(nsa: Any) -> str:
+    """NSA to compare: Russia also as ROC, RSF, RPC, OAR."""
+    key = _key(nsa)
+    return SAME_NSA.get(key, key)
 
 
-def _other_third_word(listed_name: Any, name: Any) -> bool:
-    """Both names have a third word and it differs: the rule ID (first two
-    words) is the same, but another jumper ('DESCOMBES SEVOIE Vincent' /
-    'DESCOMBES SEVOIE Louison')."""
-    listed_words, words = str(listed_name or "").casefold().split(), str(name or "").casefold().split()
-    if len(listed_words) < 3 or len(words) < 3:
-        return False
-    # 'DRECEA Robert Cosm' (cut in the PDF) is 'DRECEA Robert Cosmin'
-    return not (listed_words[2].startswith(words[2]) or words[2].startswith(listed_words[2]))
+def _alias_words(name: Any) -> list[str]:
+    """First 6 letters of the first two names, as in the sheet SpringerID
+    ('HOFER-ZAUNER Michael' -> ['HOFER-', 'MICHAE']), without accents."""
+    text = unicodedata.normalize("NFKD", _without_prefix(name).upper()).encode("ascii", "ignore").decode()
+    return [word[:6] for word in text.split()[:2]]
 
 
-FIRST_SUBSTITUTE_CODE = 900001  # codes from here on are given to jumpers without FIS code
+def _code(fis_code: Any) -> int | None:
+    text = str(fis_code if fis_code is not None else "").strip()
+    if text.endswith(".0"):
+        text = text[:-2]
+    return int(text) if text.isdigit() else None
+
+
+FIRST_SUBSTITUTE_CODE = 900000  # codes from here on stand for jumpers without FIS code
 UMLAUTS = str.maketrans({"Ä": "AE", "Ö": "OE", "Ü": "UE", "ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
 
 
 def _real_fis_code(fis_code: Any) -> int | None:
-    """The FIS code as a number, None for a substitute code (900001 and up)."""
-    text = str(fis_code if fis_code is not None else "").strip()
-    return int(text) if text.isdigit() and int(text) < FIRST_SUBSTITUTE_CODE else None
+    """The FIS code as a number, None for a substitute code (900000 and up)."""
+    code = _code(fis_code)
+    return code if code is not None and code < FIRST_SUBSTITUTE_CODE else None
 
 
 def _plain_words(name: Any, umlauts: bool) -> list[str]:
@@ -264,32 +264,118 @@ def _name_variants(name: Any) -> list[list[str]]:
 
 
 def _same_person(variants: list[list[str]], listed_name: Any) -> bool:
-    """Same words, or the same surname and first names cut short
-    ('IRASCHKO STOLZ D', 'EHRENREICH Max' for Maximilian)."""
+    """Same words; or the same surname and first names cut short ('IRASCHKO
+    STOLZ D', 'EHRENREICH Max' for Maximilian), one name more or less
+    ('CHERVET Jules-Lucien' for CHERVET Jules) or initials ('SUNDAL KE' for
+    SUNDAL Kristoffer Eriksen)."""
     for listed in (_plain_words(listed_name, False), _plain_words(listed_name, True)):
         for words in variants:
             if words == listed:
                 return True
-            if len(words) == len(listed) and words[0] == listed[0] and all(
+            if not words or not listed or words[0] != listed[0]:
+                continue
+            if len(words) == len(listed) and all(
                     a.startswith(b) or b.startswith(a) for a, b in zip(words[1:], listed[1:])):
                 return True
+            shorter, longer = sorted((words, listed), key=len)
+            if len(shorter) >= 2 and longer[:len(shorter)] == shorter:
+                return True
+            if len(words) == 2 and len(words[1]) <= 3 and len(listed) > 2 and "".join(
+                    word[0] for word in listed[1:]) == words[1]:
+                return True
     return False
+
+
+SIMILAR_FIRST_NAMES = 0.75  # difflib ratio: 'Alexandra' / 'Aleksandra', 'Dimitry' / 'Dmitriy'
+
+
+def _similar_person(variants: list[list[str]], listed_name: Any) -> bool:
+    """Same surname, first names transcribed otherwise ('KLIMOV Evgeniy' /
+    'Evgenii', 'KIM Hyun-Ki' / 'Hyunki'); or one more surname with the same
+    first names ('HOFER Michael' / 'HOFER-ZAUNER Michael')."""
+    for listed in (_plain_words(listed_name, False), _plain_words(listed_name, True)):
+        for words in variants:
+            if len(words) < 2 or len(listed) < 2 or words[0] != listed[0]:
+                continue
+            shorter, longer = sorted((words, listed), key=len)
+            if len(longer) == len(shorter) + 1 and any(
+                    longer[:index] + longer[index + 1:] == shorter for index in range(1, len(longer) - 1)):
+                return True  # second surname
+            first, other = "".join(words[1:]), "".join(listed[1:])
+            if difflib.SequenceMatcher(None, first, other).ratio() >= SIMILAR_FIRST_NAMES:
+                return True
+    return False
+
+
+MIN_AGE, MAX_AGE, MAX_YOUTH_AGE = 11, 45, 21  # age of a jumper on the competition day
+
+
+def _as_date(value: Any) -> date | None:
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    try:
+        return date.fromisoformat(str(value)[:10]) if value else None
+    except ValueError:
+        return None
+
+
+def _year(jumper: Jumper) -> int | None:
+    born = _as_date(jumper.dob)
+    if born is not None:
+        return born.year
+    try:
+        return int(float(jumper.year)) if jumper.year else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _fits_dob(jumper: Jumper, dob: date | None) -> bool:
+    """The date of birth of the PDF does not contradict the sheet."""
+    if dob is None:
+        return True
+    born = _as_date(jumper.dob)
+    if born is not None and (born.month, born.day) != (1, 1):
+        return born == dob
+    year = _year(jumper)
+    return year is None or year == dob.year
 
 
 def _without_prefix(name: Any) -> str:
     """Drop text before the surname (the first word in capitals):
     'ohne IMHOF Mauro' -> 'IMHOF Mauro', Cyrillic header text before the name."""
     words = str(name or "").split()
-    for index, word in enumerate(words):
+
+    def capitals(word: str) -> str:
         letters = re.sub(r"[^A-Za-zÀ-ž]", "", word)
-        if len(letters) > 1 and letters == letters.upper() and not re.search(r"[А-яЁё]", word):
+        return letters if letters and letters == letters.upper() and not re.search(r"[А-яЁё]", word) else ""
+
+    for index, word in enumerate(words):
+        following = capitals(words[index + 1]) if index + 1 < len(words) else ""
+        # 'D AGOSTINA Roberta' (FIS): a single capital before the surname belongs to it
+        if len(capitals(word)) > 1 or (capitals(word) and len(following) > 1):
             return " ".join(words[index:])
     return str(name or "")
 
 
-def _first_word(name: Any) -> str:
-    words = str(name or "").split()
-    return words[0].casefold() if words else ""
+SHEET_HEADERS = ("FISpage_Code", "FISpage_NSA", "FISpage_Name", "FISpage_Vorname", "WISpage_Gender",
+                 "FISpage_DoB", "FISpage_JG", "FISpage_Club")  # columns A:H of the sheet FIS_Code
+
+
+def split_name(name: Any) -> tuple[str, str]:
+    """'DEL BIANCO Lucrezia' -> ('DEL BIANCO', 'Lucrezia'): the words in
+    capitals are the surname; a name only in capitals has the surname first
+    ('OREL NEJC'); text before the surname is dropped ('ohne IMHOF Mauro')."""
+    words = str(_without_prefix(name) or "").split()
+    if len(words) > 1 and all(word == word.upper() for word in words):
+        return words[0], " ".join(word.capitalize() for word in words[1:])
+    count = 0
+    while count < len(words) and re.sub(r"[^A-Za-zÀ-ž]", "", words[count]) == \
+            re.sub(r"[^A-Za-zÀ-ž]", "", words[count]).upper():
+        count += 1
+    count = count or 1
+    return " ".join(words[:count]), " ".join(words[count:])
 
 
 def hill_name(place: Any, hill_size: Any) -> str | None:
@@ -326,31 +412,45 @@ def read_sj_listen(path: Path) -> SjListen:
         raise ListenError(f"{path.name} kann nicht gelesen werden: {error}") from error
     try:
         listen = SjListen()
-        columns, rows = _table(workbook, JUMPER_SHEET, "JumperID")
-        for needed in ("name", "nsa"):
-            if needed not in columns:
-                raise ListenError(f"Spalte {needed.capitalize()} fehlt im Sheet {JUMPER_SHEET}.")
-        def value(row, header):
-            column = columns.get(header)
-            return row[column] if column is not None and column < len(row) else None
+        columns, rows = _table(workbook, JUMPER_SHEET, JUMPER_KEY)
+
+        def value(row, *headers):
+            for header in headers:
+                column = columns.get(header)
+                if column is not None and column < len(row):
+                    return row[column]
+            return None
 
         for row in rows:
-            jumper_id = " ".join(str(value(row, "jumperid") or "").split())
-            if jumper_id:
-                pdf_id = " ".join(str(value(row, "jumperid_pdf") or "").split()) or jumper_id
-                if _key(pdf_id) != _key(jumper_id):
-                    listen.pdf_jumper_ids.setdefault(_key(pdf_id), jumper_id)
-                key = (_key(value(row, "name")), _key(value(row, "nsa")))
-                listen.jumper_ids.setdefault(key, jumper_id)
-                gender = value(row, "gender")
-                listen.jumpers.append(Jumper(
-                    jumper_id,
-                    str(value(row, "name") or ""),
-                    str(value(row, "nsa") or ""),
-                    value(row, "fis_code"),
-                    str(gender).strip().upper() if gender else None,
-                    pdf_id, value(row, "dob"), value(row, "jg"),
-                ))
+            code = _code(value(row, "fispage_code"))
+            if code is None:
+                continue
+            surname = " ".join(str(value(row, "fispage_name") or "").split())
+            first_name = " ".join(str(value(row, "fispage_vorname") or "").split())
+            gender = str(value(row, "fispage_gender", "wispage_gender", "gender") or "").strip().upper()
+            club = value(row, "fispage_club")
+            listen.jumpers.append(Jumper(
+                code, " ".join(part for part in (surname, first_name) if part),
+                str(value(row, "fispage_nsa") or "").strip(),
+                {"W": "F"}.get(gender, gender) if gender in ("M", "W", "F") else None,
+                value(row, "fispage_dob"), value(row, "fispage_jg"),
+                str(club).strip() if club else None, value(row, "jumperid"),
+            ))
+
+        if ALIAS_SHEET in workbook.sheetnames:
+            columns, rows = _table(workbook, ALIAS_SHEET, "JumperID")
+            code_column = columns.get("fis_code")
+            for row in rows:
+                if code_column is None or not row or len(row) <= code_column:
+                    continue
+                code = _code(row[code_column])
+                words = str(row[columns["jumperid"]] or "").split()
+                if code and len(words) == 2 and words[0].upper() == "FIS" and _code(words[1]):
+                    listen.replaced[_code(words[1])] = code
+                elif code and len(words) >= 3:
+                    nation = words[0].upper()
+                    key = " ".join([nation, *_alias_words(" ".join(words[1:3]))])
+                    listen.aliases.setdefault(key, set()).add(code)
 
         columns, rows = _table(workbook, HILL_SHEET, "SchanzenID")
         dgw_column = columns.get(_key(DGW_HEADER))

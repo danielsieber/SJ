@@ -4,8 +4,8 @@ The PDFs have no FIS code. For each competition (codex) of the archive, the
 athletes of its FIS results page (bib, FIS code, name, NSA, birth year) are
 written to fis_athletes.csv of the folder holding the codex's PDFs. When the
 Ranglisten workbook is built (archive_xlsx.py / pdf2xlsx), each PDF row gets
-the FIS code of its bib and the JumperID of this FIS code from
-Liste_Springer_ID (see pdf_to_xlsx/pdf2xlsx_FisAthletes.py).
+the FIS code of its bib, the key of the jumper in the sheet FIS_Code of
+SJ-Listen.xlsm (see pdf_to_xlsx/pdf2xlsx_FisAthletes.py).
 
 A codex already in fis_athletes.csv is not read again (results do not change
 once published); competitions without results yet are left out until a later

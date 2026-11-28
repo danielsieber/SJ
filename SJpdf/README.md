@@ -5,8 +5,8 @@ Tools for FIS ski jumping PDFs:
 - `raceid_crawler` – reads the FIS calendar into the sheet `Event_ID` of `SJ-Listen.xlsm`
 - `pdf_download` – downloads all PDFs for a Codex into `pdf`
 - `pdf_to_xlsx` – extracts result PDFs into `latest event.xlsx`
-- `pdf_archive` – downloads all FIS PDFs of several seasons, one folder per event, into `C:\downloaded_FIS_pdf`, and writes the pdf2xlsx workbook into each event folder; lists jumpers without FIS code with a substitute code from 900001 (`Fehlende_JumperID Archiv.xlsx`) and copies all Ranglisten into one sheet (`FIS-Ranglisten 2016-27.xlsx`)
-- `season_check` – lists jumpers and hills of a whole FIS season that are missing in `SJ-Listen.xlsm` (`Fehlende_JumperID.xlsx`)
+- `pdf_archive` – downloads all FIS PDFs of several seasons, one folder per event, into `C:\downloaded_FIS_pdf`, and writes the pdf2xlsx workbook into each event folder; lists jumpers missing in the sheet `FIS_Code` of `SJ-Listen.xlsm`, with a substitute code from 900000 for jumpers without FIS code (`Fehlende FIS_Code Archiv.xlsx`) and copies all Ranglisten into one sheet (`FIS-Ranglisten 2016-27.xlsx`)
+- `season_check` – lists jumpers and hills of a whole FIS season that are missing in `SJ-Listen.xlsm` (`Fehlende_FIS_Code.xlsx`)
 
 ## Data folder
 

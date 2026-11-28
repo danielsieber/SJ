@@ -41,8 +41,8 @@ geladen. pdf2xlsx macht daraus die Links in Zeile 1 von `Daten` und in
 FIS-Resultatseite: raceid, Startnummer, FIS-Code, Name, NSA, Jahrgang. Die
 Ranglisten-xlsx zeigt sie im Sheet `FIS-Athleten` (nach `Daten`) und die
 raceid als Link zur FIS-Resultatseite in Zeile 2 von `Daten`. Damit bekommt
-jede Zeile der Ranglisten-xlsx den FIS-Code (über die Startnummer) und die
-JumperID dieses FIS-Codes. `fis_pdf_archive.py` ergänzt die Datei nach jedem
+jede Zeile der Ranglisten-xlsx den FIS-Code (über die Startnummer), den
+Schlüssel des Springers im Sheet `FIS_Code` von `SJ-Listen.xlsm`. `fis_pdf_archive.py` ergänzt die Datei nach jedem
 Download; für das ganze Archiv `start_fis_athletes.bat` oder
 `python fis_athletes.py --season 2016-2027`. Ein Codex, der schon in der Datei
 steht, wird nicht neu gelesen; Wettkämpfe ohne Resultat kommen beim nächsten
@@ -87,10 +87,11 @@ Ordnern das letzte Datum der PDFs; danach heissen die Ordner wie ihre xlsx
 
 `archive_xlsx.py` schreibt in jeden Event-Ordner die Excel-Datei von
 pdf2xlsx (dieselben Sheets wie `latest event.xlsx`), benannt nach dem
-Wettkampf. Der Ordner wird gleich benannt:
+Wettkampf, Gender vor dem Typ. Der Ordner heisst gleich, aber mit Typ und
+Gender zusammen (wie im FIS-Kalender):
 
 ```
-C:\downloaded_FIS_pdf\2026-09-13 FCM Einsiedeln HS117\2026-09-13 FCM Einsiedeln HS117.xlsx
+C:\downloaded_FIS_pdf\2026-09-13 FCM Einsiedeln HS117\2026-09-13 M FC Einsiedeln HS117.xlsx
 ```
 
 Hat schon ein anderer Ordner diesen Namen, kommt der Codex des ersten
@@ -100,7 +101,7 @@ Ist ein PDF des Ordners offen, bleibt der alte Name bis zum nächsten Lauf.
 Datum, Kategorie und Gender kommen aus dem Ordnernamen, die SchanzenID
 (`Ort HSxxx`, über `SchanzenID_pdf` in `Liste_Schanzen_ID` auf deren
 `SchanzenID` abgebildet) aus den PDFs; als Ort gilt der Ort des PDFs mit Ländercode
-(`Einsiedeln (SUI)`), sonst der Ort des FIS-Kalenders. `JumperID` und
+(`Einsiedeln (SUI)`), sonst der Ort des FIS-Kalenders. `FIS_Code` und
 `Pts / Gate DGW` werden wie bei pdf2xlsx in `SJ-Listen.xlsm` gesucht.
 
 Start mit Doppelklick auf `start_archive_xlsx.bat` (fragt nach den Saisons,
@@ -119,7 +120,7 @@ python archive_xlsx.py --season 2024-2026
 - Events auf Schanzen bis HS30 werden nicht ausgewertet (Status
   `kleine Schanze`, eine ältere xlsx im Ordner wird gelöscht).
 - `xlsx_log.csv` im Archiv protokolliert pro Ordner Status, fehlende
-  JumperID und SchanzenID, Zahl der Warnungen und die Warnungen selbst.
+  FIS-Codes und SchanzenID, Zahl der Warnungen und die Warnungen selbst.
 
 ## Übersicht aller Ordner
 
@@ -132,25 +133,27 @@ Das Sheet `Duplikate FIS_Code` listet alle Ranglisten-Zeilen, deren FIS-Code
 in derselben JumpID mehr als einmal vorkommt (JumpID und FIS_Code müssen
 jeden Sprung eindeutig bezeichnen; leer, wenn alles stimmt).
 
-## Springer ohne FIS-Code
+## Springer, die im Sheet FIS_Code fehlen
 
 `missing_jumpers.py` (Doppelklick auf `start_missing_jumpers.bat`) liest die
-Ranglisten aller xlsx des Archivs und gibt jedem Springer (Name und NSA), der
-noch keinen FIS-Code hat (meist Nachwuchs ohne FIS-Resultatseite), einen
-Ersatz-FIS-Code ab 900001 (nach dem höchsten schon in `Liste_Springer_ID`),
-in der Reihenfolge seines ersten Wettkampfs. Ergebnis im SJpdf-Datenordner:
-`Fehlende_JumperID Archiv.xlsx` mit
+Ranglisten aller xlsx des Archivs und listet jeden Springer, der im Sheet
+`FIS_Code` von `SJ-Listen.xlsm` fehlt:
 
-- `Fehlende_JumperID`: Springer, die nicht in der Liste stehen, Spalten A:H
-  wie `Liste_Springer_ID` (JumperID nach der Regel der Liste, Umlaute als
-  AE/OE/UE), zum Einfügen ab Spalte A. Rot: JumperID schon vergeben, Gender
-  oder Geburtsdatum unbekannt.
-- `FIS_Code ergänzen`: Springer, die in der Liste stehen, aber ohne FIS-Code;
-  den FIS_Code (Spalte G) beim Eintrag eintragen.
+- mit FIS-Code (FIS-Resultatseite), der nicht im Sheet steht;
+- ohne FIS-Code (meist Nachwuchs ohne FIS-Resultatseite, Name nicht im
+  Sheet): pro Name und NSA ein Ersatz-FIS-Code ab 900000 (nach dem höchsten
+  schon im Sheet), in der Reihenfolge seines ersten Wettkampfs.
+
+Ergebnis im SJpdf-Datenordner: `Fehlende FIS_Code Archiv.xlsx`, Sheet
+`FIS_Code ergänzen`, Spalten A:H wie das Sheet `FIS_Code` (Code, NSA, Name,
+Vorname, Gender M/W, Geburtsdatum, Jahrgang, Club), zum Einfügen unten im
+Sheet (die Tabelle ergänzt die JumperID); rechts daneben Sprünge, erster und
+letzter Wettkampf, Schreibweisen, Hinweis. Rot: NSA, Gender oder Jahrgang
+unbekannt.
 
 Danach `archive_xlsx.py` laufen lassen: Jeder Sprung dieser Springer bekommt
-JumperID und Ersatz-FIS-Code. Die Codes stehen erst fest, wenn sie in der
-Liste sind; ein neuer Lauf davor vergibt sie neu.
+seinen FIS-Code. Die Ersatz-Codes stehen erst fest, wenn sie im Sheet sind;
+ein neuer Lauf davor vergibt sie neu.
 
 ## Alle Ranglisten in einer Datei
 

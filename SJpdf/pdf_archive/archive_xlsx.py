@@ -4,12 +4,13 @@ Each folder of C:\\downloaded_FIS_pdf (see fis_pdf_archive.py) is one event,
 the same PDFs as in data\\pdf for latest event.xlsx. The workbook is saved in
 the folder under the name of the competition, e.g.
 
-    C:\\downloaded_FIS_pdf\\2026-09-13 FCM Einsiedeln LH\\2026-09-13 FCM Einsiedeln HS117.xlsx
+    C:\\downloaded_FIS_pdf\\2026-09-13 FCM Einsiedeln LH\\2026-09-13 M FC Einsiedeln HS117.xlsx
 
 (date of the last competition, category and gender of the folder, SchanzenID
-of Liste_Schanzen_ID). The folder gets the same name:
+of Liste_Schanzen_ID; gender before the type). The folder gets the same
+name, with type and gender together as in the FIS calendar:
 
-    C:\downloaded_FIS_pdf\2026-09-13 FCM Einsiedeln HS117\2026-09-13 FCM Einsiedeln HS117.xlsx
+    C:\downloaded_FIS_pdf\2026-09-13 FCM Einsiedeln HS117\2026-09-13 M FC Einsiedeln HS117.xlsx
 
 When another folder has that name already, the codex of the first
 competition is added ('2017-04-02 FCM Rasnov HS100 3851'). Folders without
@@ -36,6 +37,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from pdf_to_xlsx.pdf2xlsx import create_workbook, find_result_pdfs  # noqa: E402
 from pdf_to_xlsx.pdf2xlsx_Daten import PdfParseError, extract_data  # noqa: E402
 from pdf_to_xlsx.pdf2xlsx_FisAthletes import FILENAME as FIS_ATHLETES_FILE  # noqa: E402
+from pdf_to_xlsx.pdf2xlsx_Ranglisten import competition_label  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from split_hills import CODEX_PATTERN, codex_of, split_by_hill_size  # noqa: E402
 from pdf_to_xlsx.pdf2xlsx_Listen import (  # noqa: E402
@@ -49,13 +51,13 @@ OUTPUT_DIRECTORY = Path(r"C:\downloaded_FIS_pdf")
 ARCHIVE_LOG = "archiv_log.csv"  # written by fis_pdf_archive.py: season of each folder
 LOG_FILENAME = "xlsx_log.csv"
 MAX_SKIPPED_HILL_SIZE = 30  # events on hills up to HS30 are not evaluated
-LOG_HEADERS = ("Zeit", "Saison", "Ordner", "Datei", "Status", "Fehlende JumperID",
+LOG_HEADERS = ("Zeit", "Saison", "Ordner", "Datei", "Status", "Fehlende FIS-Codes",
                "Fehlende SchanzenID", "Warnungen", "Meldung")
 WORKBOOK_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2} .+\.xlsx$")  # written here
 FOLDER_PATTERN = re.compile(
     r"^(?P<date>\d{4}-\d{2}-\d{2}) (?P<category>\S+) (?P<place>.+?)(?: (?:SH|MH|NH|LH|FH))?(?P<split> HS\d+)?(?: \d{4})?$"
 )
-JUMPER_WARNING = re.compile(r"^Ranglisten: JumperID ")
+JUMPER_WARNING = re.compile(r"^Ranglisten: (kein FIS-Code|FIS-Code \d+ fehlt)")
 HILL_WARNING = re.compile(r"^Daten: SchanzenID ")
 
 
@@ -74,6 +76,13 @@ class FolderResult:
     @property
     def missing_hills(self) -> int:
         return sum(1 for warning in self.warnings if HILL_WARNING.match(warning))
+
+
+def folder_workbook(folder: Path) -> Path:
+    """The pdf2xlsx workbook of an event folder: the folder name with the
+    gender before the type ('2026-09-13 FCM Einsiedeln HS117' ->
+    '2026-09-13 M FC Einsiedeln HS117.xlsx')."""
+    return folder / f"{competition_label(folder.name)}.xlsx"
 
 
 def folder_seasons(archive_directory: Path) -> dict[str, int]:
@@ -166,7 +175,7 @@ def _up_to_date(workbook: Path, pdfs: Iterable[Path], listen_file: Path | None) 
     newest = max((pdf.stat().st_mtime for pdf in pdfs), default=0.0)
     if listen_file is not None and listen_file.is_file():
         newest = max(newest, listen_file.stat().st_mtime)
-    athletes = workbook.parent / FIS_ATHLETES_FILE  # FIS codes for the JumperID
+    athletes = workbook.parent / FIS_ATHLETES_FILE  # FIS codes of the bibs
     if athletes.is_file():
         newest = max(newest, athletes.stat().st_mtime)
     return workbook.stat().st_mtime > newest
@@ -199,8 +208,8 @@ def build_folder(
             folder = renamed
             pdfs = find_result_pdfs(folder)
             old = [path for path in folder.glob("*.xlsx") if WORKBOOK_PATTERN.match(path.name)]
-    file_name = folder.name if folder.name.startswith(f"{name} ") or folder.name == name else name
-    workbook = folder / f"{file_name}.xlsx"
+    workbook = (folder_workbook(folder) if folder.name.startswith(f"{name} ") or folder.name == name
+                else folder / f"{competition_label(name)}.xlsx")  # gender before type
     if not force and _up_to_date(workbook, folder.glob("*.pdf"), listen_file) and old == [workbook]:
         return FolderResult(folder, "aktuell", workbook)
     try:
@@ -259,7 +268,7 @@ def build_archive(
         season_of.setdefault(result.folder.name, season_of.get(folder.name))
         details = ""
         if result.status == "neu":
-            details = (f"{len(result.warnings)} Warnungen, {result.missing_jumpers} JumperID und "
+            details = (f"{len(result.warnings)} Warnungen, {result.missing_jumpers} FIS-Codes und "
                        f"{result.missing_hills} SchanzenID fehlen")
         renamed = f" -> {result.folder.name}" if result.folder != folder else ""
         log(f"[{index}/{len(folders)}] {folder.name}{renamed}: {result.status} {details or result.message}".rstrip())

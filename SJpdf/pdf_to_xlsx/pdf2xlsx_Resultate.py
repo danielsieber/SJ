@@ -145,6 +145,7 @@ LEGACY_LEFT_LABELS = {
 }
 
 STATUS_CODES = ("DNS", "DSQ", "DNF", "NPS", "DQ")
+PRINTED_REMARKS = "_printed_remarks"  # remarks without the rule text of the legend, not a column
 SECTION_HEADINGS = (
     (re.compile(r"^Disqualified\b", re.I), "DSQ"),
     (re.compile(r"^Did not start\b", re.I), "DNS"),
@@ -154,7 +155,7 @@ SECTION_HEADINGS = (
     (re.compile(r"^Not permitted to start\b", re.I), "NPS"),
 )
 END_HEADINGS = re.compile(
-    r"^(?:Jury\b|Competition Management\b|Competition\s*/\s*Weather\b|"
+    r"^(?:Jury\b|FIS Race Committee\b|Competition Management\b|Competition\s*/\s*Weather\b|"
     r"Statistics\b|Legend\b|Weather Information\b|"
     r"TD$|Chief of Competition$|FIS Technical Delegate$)",  # Swiss Timing until 2023: signatures below the table
     re.I,
@@ -1153,6 +1154,7 @@ def _section_rows(
         remarks = " ".join(rest[nsa_index + 1 :])
         if remarks:
             row["Remarks"] = remarks
+            row[PRINTED_REMARKS] = remarks  # as printed next to the name (reason of a DSQ)
         rows.append(row)
     for row in rows:
         remarks = row.get("Remarks", "")

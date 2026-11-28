@@ -1,25 +1,24 @@
-"""Jumpers of the PDF archive without FIS code, with a substitute FIS code.
+"""Jumpers of the PDF archive missing in the sheet FIS_Code of SJ-Listen.xlsm.
 
-Jumpers of youth and national competitions often have no FIS code (no FIS
-results page, or not on it). This script reads the Ranglisten sheet of every
-workbook of C:\\downloaded_FIS_pdf, takes each jumper (name and NSA) still
-without FIS_Code and gives him a substitute FIS code from 900001 on (after
-the highest one already in Liste_Springer_ID), in the order of his first
-competition. It writes Fehlende_JumperID Archiv.xlsx in the SJpdf data folder:
+The sheet FIS_Code lists every jumper once, by his FIS code. This script reads
+the Ranglisten sheet of every workbook of C:\\downloaded_FIS_pdf and lists
 
-- Fehlende_JumperID: jumpers not in Liste_Springer_ID, columns A:H like the
-  list (JumperID proposed by the rule of the list), to be pasted there.
-- FIS_Code ergänzen: jumpers listed without FIS code: the code to enter.
+- jumpers with a FIS code (FIS results page) that is not in the sheet, and
+- jumpers still without FIS code (youth and national competitions without
+  FIS results page, name not in the sheet): each name and NSA gets a
+  substitute FIS code from 900000 on (after the highest one in the sheet),
+  in the order of his first competition.
 
-After pasting the rows into SJ-Listen.xlsm, archive_xlsx.py gives every
-jump of these jumpers their JumperID and substitute FIS code.
+It writes "Fehlende FIS_Code Archiv.xlsx" in the SJpdf data folder, columns
+A:H like the sheet FIS_Code (to be pasted below it; the table fills in the
+JumperID), J:N for checking. After pasting, archive_xlsx.py gives every jump
+of these jumpers its FIS code.
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
-import unicodedata
 import warnings
 from collections import Counter
 from dataclasses import dataclass, field
@@ -33,29 +32,26 @@ from openpyxl.styles import Font, PatternFill
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from archive_xlsx import OUTPUT_DIRECTORY  # noqa: E402
+from archive_xlsx import OUTPUT_DIRECTORY, folder_workbook  # noqa: E402
 from pdf_to_xlsx.pdf2xlsx_FisAthletes import name_key  # noqa: E402
 from pdf_to_xlsx.pdf2xlsx_Listen import (  # noqa: E402
-    SJ_LISTEN_FILE, SjListen, _key, proposed_jumper_id, read_sj_listen,
+    FIRST_SUBSTITUTE_CODE, SHEET_HEADERS, SJ_LISTEN_FILE, SjListen, read_sj_listen, split_name,
 )
 from sj_paths import DATA_DIRECTORY  # noqa: E402
 
-FIRST_CODE = 900001
-OUTPUT_FILE = DATA_DIRECTORY / "Fehlende_JumperID Archiv.xlsx"
-JUMPER_HEADERS = ("JumperID_pdf", "JumperID", "Name", "NSA", "Gender", "DoB", "FIS_Code", "JG", "Age")
-INFO_HEADERS = ("Club", "Sprünge", "Erster Wettkampf", "Letzter Wettkampf", "Hinweis")
-GENDERS = {"M": "M", "W": "F"}  # last letter of the category -> Liste_Springer_ID
+OUTPUT_FILE = DATA_DIRECTORY / "Fehlende FIS_Code Archiv.xlsx"
+INFO_HEADERS = ("Sprünge", "Erster Wettkampf", "Letzter Wettkampf", "Schreibweisen", "Hinweis")
+GENDERS = {"M": "M", "W": "W"}  # last letter of the category -> column Gender of the sheet
 HEADER_FILL = PatternFill(fill_type="solid", fgColor="FF17358A")
 HEADER_FONT = Font(bold=True, color="FFFFFFFF")
 MARK_FILL = PatternFill(fill_type="solid", fgColor="FFFFC7CE")
-ASCII = str.maketrans({"Ä": "AE", "Ö": "OE", "Ü": "UE", "ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
 
 
 @dataclass
 class Person:
+    fis_code: int | None = None  # FIS code of the results page (not in the sheet)
     names: Counter = field(default_factory=Counter)  # spellings of the PDFs
     nsa: str = ""
-    jumper_ids: Counter = field(default_factory=Counter)  # JumperID of the rows (listed jumper)
     genders: set[str] = field(default_factory=set)
     dob: date | None = None
     club: str = ""
@@ -66,32 +62,22 @@ class Person:
     def name(self) -> str:
         return self.names.most_common(1)[0][0]
 
-    @property
-    def jumper_id(self) -> str | None:
-        return self.jumper_ids.most_common(1)[0][0] if self.jumper_ids else None
-
-
-def ascii_name(name: Any) -> str:
-    """'HÄFNER Mara' -> 'HAEFNER Mara' (JumperIDs of the list are ASCII)."""
-    text = str(name or "").translate(ASCII)
-    return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
-
 
 def _gender(folder_name: str) -> str | None:
     words = folder_name.split()
     return GENDERS.get(words[1][-1:]) if len(words) > 1 else None
 
 
-def add_rows(people: dict[tuple, Person], folder_name: str, rows: Iterable[dict]) -> None:
-    """Add the Ranglisten rows without FIS_Code of a folder."""
+def add_rows(people: dict[tuple, Person], folder_name: str, rows: Iterable[dict], listen: SjListen) -> None:
+    """Add the Ranglisten rows of a folder whose jumper is not in the sheet FIS_Code."""
     for row in rows:
-        if not row.get("Name") or row.get("FIS_Code") is not None:
+        code = row.get("FIS_Code")
+        if not row.get("Name") or (code is not None and listen.by_fis_code(code) is not None):
             continue
-        person = people.setdefault(name_key(row["Name"], row.get("NSA")), Person())
+        key = ("code", int(code)) if code is not None else name_key(row["Name"], row.get("NSA"))
+        person = people.setdefault(key, Person(int(code) if code is not None else None))
         person.names[str(row["Name"]).strip()] += 1
         person.nsa = person.nsa or str(row.get("NSA") or "").strip().upper()
-        if row.get("JumperID"):
-            person.jumper_ids[row["JumperID"]] += 1
         gender = _gender(folder_name)
         if gender:
             person.genders.add(gender)
@@ -107,11 +93,11 @@ def add_rows(people: dict[tuple, Person], folder_name: str, rows: Iterable[dict]
             person.folders.append(folder_name)
 
 
-def collect(archive: Path, log=print) -> dict[tuple, Person]:
+def collect(archive: Path, listen: SjListen, log=print) -> dict[tuple, Person]:
     people: dict[tuple, Person] = {}
     folders = sorted(path for path in archive.iterdir() if path.is_dir())
     for number, folder in enumerate(folders, start=1):
-        workbook_path = folder / f"{folder.name}.xlsx"
+        workbook_path = folder_workbook(folder)
         if not workbook_path.is_file():
             continue
         if number % 100 == 0:
@@ -126,24 +112,27 @@ def collect(archive: Path, log=print) -> dict[tuple, Person]:
             headers = next(values, None)
             if not headers or "FIS_Code" not in headers:
                 continue
-            add_rows(people, folder.name, (dict(zip(headers, row)) for row in values))
+            add_rows(people, folder.name, (dict(zip(headers, row)) for row in values), listen)
         finally:
             workbook.close()
     return people
 
 
 def next_code(listen: SjListen) -> int:
-    """First free substitute FIS code (after those already in the list)."""
-    codes = [int(str(jumper.fis_code).strip()) for jumper in listen.jumpers
-             if str(jumper.fis_code or "").strip().isdigit()]
-    return max([FIRST_CODE - 1, *(code for code in codes if code >= FIRST_CODE)]) + 1
+    """First free substitute FIS code (after those already in the sheet)."""
+    codes = [jumper.fis_code for jumper in listen.jumpers if jumper.fis_code >= FIRST_SUBSTITUTE_CODE]
+    return max([FIRST_SUBSTITUTE_CODE, *codes]) + 1
 
 
 def assign_codes(people: dict[tuple, Person], listen: SjListen) -> list[tuple[int, Person]]:
-    """(substitute FIS code, person) in the order of the first competition."""
-    ordered = sorted(people.values(), key=lambda person: (min(person.folders), person.name))
+    """(FIS code, person): FIS code of the results page first, then substitute
+    codes in the order of the first competition."""
+    with_code = sorted((p for p in people.values() if p.fis_code is not None), key=lambda p: p.fis_code)
+    without = sorted((p for p in people.values() if p.fis_code is None),
+                     key=lambda person: (min(person.folders), person.name))
     first = next_code(listen)
-    return [(first + offset, person) for offset, person in enumerate(ordered)]
+    return ([(person.fis_code, person) for person in with_code]
+            + [(first + offset, person) for offset, person in enumerate(without)])
 
 
 def _header(sheet, headers: Iterable[str], column: int = 1) -> None:
@@ -152,113 +141,73 @@ def _header(sheet, headers: Iterable[str], column: int = 1) -> None:
         cell.fill, cell.font = HEADER_FILL, HEADER_FONT
 
 
-def _write_rows(sheet, rows: list[tuple[tuple, list[str]]], info: list[tuple]) -> None:
-    _header(sheet, JUMPER_HEADERS)
-    _header(sheet, INFO_HEADERS, column=len(JUMPER_HEADERS) + 2)
-    for row_number, ((values, marks), extra) in enumerate(zip(rows, info), start=2):
-        for column, value in enumerate((*values, f"=YEAR(TODAY())-H{row_number}"), start=1):
+def write_workbook(coded: list[tuple[int, Person]], path: Path) -> int:
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "FIS_Code ergänzen"
+    _header(sheet, SHEET_HEADERS)
+    _header(sheet, INFO_HEADERS, column=len(SHEET_HEADERS) + 2)
+    for row_number, (code, person) in enumerate(coded, start=2):
+        surname, first_name = split_name(person.name)
+        gender = next(iter(person.genders)) if len(person.genders) == 1 else None
+        notes = ["FIS-Code der Resultatseite fehlt im Sheet" if person.fis_code is not None
+                 else "Ersatz-Code: kein FIS-Code"]
+        values = (code, person.nsa or None, surname, first_name, gender, person.dob,
+                  person.dob.year if person.dob else None, person.club or None)
+        for column, value in enumerate(values, start=1):
             cell = sheet.cell(row=row_number, column=column, value=value)
             if column == 6 and value is not None:
                 cell.number_format = "yyyy-mm-dd"
-            if JUMPER_HEADERS[column - 1] in marks:
+            if value is None and column in (2, 5, 7):
                 cell.fill = MARK_FILL
-        for offset, value in enumerate(extra):
-            sheet.cell(row=row_number, column=len(JUMPER_HEADERS) + 2 + offset, value=value or None)
-    for letter, width in {"A": 18, "B": 18, "C": 30, "D": 6, "E": 8, "F": 12, "G": 10, "H": 6, "I": 6,
-                          "K": 40, "L": 8, "M": 40, "N": 40, "O": 40}.items():
-        sheet.column_dimensions[letter].width = width
-    sheet.freeze_panes = "A2"
-    sheet.auto_filter.ref = f"A1:O{max(len(rows) + 1, 1)}"
-
-
-def write_workbook(coded: list[tuple[int, Person]], listen: SjListen, path: Path) -> tuple[int, int]:
-    """Fehlende_JumperID (not listed) and FIS_Code ergänzen (listed without code)."""
-    used_ids = {_key(jumper.jumper_id) for jumper in listen.jumpers} | {
-        _key(jumper.pdf_id) for jumper in listen.jumpers if jumper.pdf_id}
-    def entry_of(person: Person):
-        """The listed jumper of the rows' JumperID when it has the same name
-        ('DESCOMBES SEVOIE Louison' got the ID of '... Vincent' by the rule)."""
-        entries = listen.by_jumper_id(person.jumper_id) if person.jumper_id else []
-        same = [entry for entry in entries if name_key(entry.name, "") == name_key(person.name, "")]
-        return same[0] if same else None
-
-    listed = [(code, person, entry_of(person)) for code, person in coded if entry_of(person)]
-    missing = [(code, person, proposed_jumper_id(ascii_name(person.name), person.nsa))
-               for code, person in coded if not entry_of(person)]
-    proposed = Counter(_key(jumper_id) for _, _, jumper_id in missing)
-
-    workbook = Workbook()
-    sheet = workbook.active
-    sheet.title = "Fehlende_JumperID"
-    rows, info = [], []
-    for code, person, jumper_id in missing:
-        gender = next(iter(person.genders)) if len(person.genders) == 1 else None
-        notes, marks = [], []
-        if _key(jumper_id) in used_ids or proposed[_key(jumper_id)] > 1:
-            notes.append("JumperID schon vergeben, bitte anpassen")
-            marks.append("JumperID")
         if gender is None:
             notes.append("Gender unbekannt")
-            marks.append("Gender")
-        if person.dob is None:
-            notes.append("Geburtsdatum unbekannt")
-            marks.append("DoB")
-        if person.jumper_id:
-            notes.append(f"bisher JumperID {person.jumper_id} eines anderen Springers")
-        if len(person.names) > 1:
-            notes.append("Schreibweisen: " + ", ".join(person.names))
-        rows.append(((jumper_id, jumper_id, person.name, person.nsa, gender, person.dob, code,
-                      person.dob.year if person.dob else None), marks))
-        info.append((person.club, person.jumps, min(person.folders), max(person.folders), "; ".join(notes)))
-    _write_rows(sheet, rows, info)
-
-    sheet = workbook.create_sheet("FIS_Code ergänzen")
-    rows, info = [], []
-    for code, person, entry in listed:
-        rows.append(((entry.pdf_id or entry.jumper_id, entry.jumper_id, entry.name, entry.nsa or None,
-                      entry.gender, entry.dob, code, entry.year), ["FIS_Code"]))
-        info.append((person.club, person.jumps, min(person.folders), max(person.folders),
-                     f"Eintrag ohne FIS-Code: FIS_Code {code} ergänzen ({person.name}, {person.nsa})"))
-    _write_rows(sheet, rows, info)
+        info = (person.jumps, min(person.folders), max(person.folders),
+                ", ".join(person.names) if len(person.names) > 1 else None, "; ".join(notes))
+        for offset, value in enumerate(info):
+            sheet.cell(row=row_number, column=len(SHEET_HEADERS) + 2 + offset, value=value)
+    for letter, width in {"A": 12, "B": 7, "C": 22, "D": 18, "E": 8, "F": 12, "G": 7, "H": 30,
+                          "J": 8, "K": 40, "L": 40, "M": 40, "N": 40}.items():
+        sheet.column_dimensions[letter].width = width
+    sheet.freeze_panes = "A2"
+    sheet.auto_filter.ref = f"A1:N{max(len(coded) + 1, 1)}"
 
     summary = workbook.create_sheet("Übersicht", 0)
     lines = [
         ("Erstellt", datetime.now().replace(microsecond=0)),
-        ("Springer ohne FIS-Code", len(coded)),
-        ("Fehlende JumperID", len(missing)),
-        ("FIS_Code ergänzen", len(listed)),
-        ("Sprünge ohne FIS-Code", sum(person.jumps for _, person in coded)),
+        ("Springer", len(coded)),
+        ("davon mit FIS-Code", sum(1 for _, person in coded if person.fis_code is not None)),
+        ("davon Ersatz-Code", sum(1 for _, person in coded if person.fis_code is None)),
+        ("Sprünge", sum(person.jumps for _, person in coded)),
         ("", ""),
-        ("Einfügen", f"Ersatz-FIS-Codes ab {FIRST_CODE} (nach dem höchsten in der Liste). "
-                     "Fehlende_JumperID A:H in Liste_Springer_ID ab Spalte A einfügen "
-                     "(Age berechnet die Tabelle); FIS_Code ergänzen: den FIS_Code (G) beim "
-                     "bestehenden Eintrag eintragen. Danach archive_xlsx.py laufen lassen."),
+        ("Einfügen", "FIS_Code ergänzen A:H unten im Sheet FIS_Code von SJ-Listen.xlsm einfügen "
+                     "(die Tabelle ergänzt die JumperID). Danach archive_xlsx.py laufen lassen."),
     ]
     for row_number, (label, value) in enumerate(lines, start=1):
         summary.cell(row=row_number, column=1, value=label).font = Font(bold=True)
         cell = summary.cell(row=row_number, column=2, value=value)
         if isinstance(value, datetime):
             cell.number_format = "yyyy-mm-dd hh:mm:ss"
-    summary.column_dimensions["A"].width = 26
+    summary.column_dimensions["A"].width = 22
     summary.column_dimensions["B"].width = 110
     workbook.active = 1
     workbook.save(path)
     workbook.close()
-    return len(missing), len(listed)
+    return len(coded)
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Springer ohne FIS-Code: Ersatz-FIS-Code und JumperID.")
+    parser = argparse.ArgumentParser(description="Springer der Ranglisten, die im Sheet FIS_Code fehlen.")
     parser.add_argument("--archive", type=Path, default=OUTPUT_DIRECTORY)
     parser.add_argument("--listen", type=Path, default=SJ_LISTEN_FILE)
     parser.add_argument("--output", type=Path, default=OUTPUT_FILE)
     args = parser.parse_args(argv)
     listen = read_sj_listen(args.listen)
-    coded = assign_codes(collect(args.archive), listen)
-    missing, listed = write_workbook(coded, listen, args.output)
-    first = coded[0][0] if coded else next_code(listen)
-    print(f"{len(coded)} Springer ohne FIS-Code (Ersatz-Code ab {first}): "
-          f"{missing} fehlende JumperID, {listed} FIS_Code ergänzen: {args.output}")
+    coded = assign_codes(collect(args.archive, listen), listen)
+    write_workbook(coded, args.output)
+    with_code = sum(1 for _, person in coded if person.fis_code is not None)
+    print(f"{len(coded)} Springer fehlen im Sheet FIS_Code ({with_code} mit FIS-Code, "
+          f"{len(coded) - with_code} mit Ersatz-Code ab {next_code(listen)}): {args.output}")
     return 0
 
 

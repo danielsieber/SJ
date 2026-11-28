@@ -22,18 +22,18 @@ from openpyxl.utils import get_column_letter
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from archive_xlsx import OUTPUT_DIRECTORY  # noqa: E402
+from archive_xlsx import OUTPUT_DIRECTORY, folder_workbook  # noqa: E402
 from sj_paths import DATA_DIRECTORY  # noqa: E402
 
 OUTPUT_FILE = DATA_DIRECTORY / "FIS-Ranglisten 2016-27.xlsx"
 SHEET = "Ranglisten"
-DATE_FORMATS = {"Date": "yyyy-mm-dd", "Date of Birth": "yyyy-mm-dd", "Time": "hh:mm"}
+DATE_FORMATS = {"Date": "yyyy-mm-dd", "Date of Birth": "yyyy-mm-dd", "Time": "hh:mm:ss"}
 
 
 def workbooks(archive: Path) -> list[Path]:
-    """The pdf2xlsx workbook of each event folder ('<folder>/<folder>.xlsx')."""
-    return [folder / f"{folder.name}.xlsx" for folder in sorted(archive.iterdir())
-            if folder.is_dir() and (folder / f"{folder.name}.xlsx").is_file()]
+    """The pdf2xlsx workbook of each event folder (see folder_workbook)."""
+    return [folder_workbook(folder) for folder in sorted(archive.iterdir())
+            if folder.is_dir() and folder_workbook(folder).is_file()]
 
 
 def _cell(sheet, value, number_format=None, font=None):
@@ -73,7 +73,7 @@ def merge(archive: Path, output: Path, log=print) -> tuple[int, int, int]:
                 bold = Font(bold=True)
                 sheet.append([_cell(sheet, name, font=bold) for name in headers])
                 for column, name in enumerate(headers, start=1):
-                    width = 40 if name in ("PDF", "Name", "Club") else 12
+                    width = 40 if name in ("JumpID", "Name", "Club", "DSQ_Reason") else 16 if name.startswith("Source") else 12
                     sheet.column_dimensions[get_column_letter(column)].width = width
             # columns by name: a workbook with other or further columns still fits
             for name in header:

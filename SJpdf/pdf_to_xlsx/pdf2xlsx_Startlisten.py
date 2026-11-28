@@ -47,15 +47,38 @@ class StartListError(PdfParseError):
 
 
 def start_list_paths(result_path: Path) -> tuple[Path | None, Path | None]:
-    """Return the SLR1 and SLRF PDFs next to a competition PDF (...RL.pdf)."""
+    """Return the SLR1 and SLRF PDFs next to a competition PDF (...RL.pdf);
+    the start list of the 2nd round (SLR2) when there is no SLRF."""
     match = re.fullmatch(r"(.*\d)RL", result_path.stem, re.I)
     if match is None:
         return None, None
     paths = [
         result_path.with_name(f"{match.group(1)}{suffix}{result_path.suffix}")
-        for suffix in START_LIST_SUFFIXES
+        for suffix in (*START_LIST_SUFFIXES, "SLR2")
     ]
-    return tuple(path if path.exists() else None for path in paths)  # type: ignore[return-value]
+    first, final, second = (path if path.exists() else None for path in paths)
+    return first, final or second
+
+
+def round_start_list_paths(result_path: Path) -> dict[int, Path]:
+    """Start lists of a training or qualification PDF by round: RLQ -> SLQ,
+    RLTn -> SLTn, RLT -> SLT (round 1, else SLT1) and SLT2, SLT3 (rounds 2, 3)."""
+    match = re.fullmatch(r"(.*\d)RL(Q|T)(\d?)", result_path.stem, re.I)
+    if match is None:
+        return {}
+    base, kind, number = match.group(1), match.group(2).upper(), match.group(3)
+
+    def path(suffix: str) -> Path | None:
+        found = result_path.with_name(f"{base}{suffix}{result_path.suffix}")
+        return found if found.exists() else None
+
+    if kind == "Q":
+        lists = {1: path("SLQ")}
+    elif number:
+        lists = {1: path(f"SLT{number}")}
+    else:
+        lists = {1: path("SLT") or path("SLT1"), 2: path("SLT2"), 3: path("SLT3")}
+    return {round_number: found for round_number, found in lists.items() if found is not None}
 
 
 def _centre(box) -> float:
@@ -121,6 +144,7 @@ def _column_rows(page: pymupdf.Page, words, spans, bib_label, page_number: int, 
     name_left = min(name_labels, key=lambda word: abs(word[1] - bib_label[1]))[0] if name_labels else None
     if name_left is None:
         raise StartListError(f"{name}: page {page_number}: NAME column not found.")
+    brand_range = _ski_brand_range(words, bib_label)
 
     if bib_label[4].upper() == "STNR-P":
         # WinSpringen team: '1 - 1' as three words; one word '1-1' per jumper.
@@ -185,6 +209,12 @@ def _column_rows(page: pymupdf.Page, words, spans, bib_label, page_number: int, 
         bib_text = word[4].lstrip("*")
         bib = bib_text if "-" in bib_text else int(bib_text)
         row = {"Bib": bib, "Name": GENDER_SUFFIX.sub("", athlete["text"].strip())}
+        if brand_range is not None:
+            brand = " ".join(
+                other[4] for other in sorted(words, key=lambda other: other[0])
+                if brand_range[0] <= _centre(other) <= brand_range[1] and abs(_middle(other) - y) < 3
+            )
+            row["Ski Brand"] = brand or None
         if "Start Order" in labels:
             same_line = [order for order in orders if abs(_middle(order) - y) < 3]
             if not same_line:
@@ -197,6 +227,34 @@ def _column_rows(page: pymupdf.Page, words, spans, bib_label, page_number: int, 
             row["Start Order"] = int(same_line[0][4])
         rows.append(row)
     return rows
+
+
+def _ski_brand_range(words, bib_label) -> tuple[float, float] | None:
+    """x range of the column SKI BRAND (World Cup from November 2026 on):
+    from the middle between NSA and SKI to the next header word (POINTS)."""
+    header = [word for word in words if abs(word[1] - bib_label[1]) < 4]
+    ski = next((word for word in header if word[4].upper() == "SKI"
+                and any(other[4].upper() == "BRAND" and 0 <= other[0] - word[2] < 15 for other in header)), None)
+    if ski is None:
+        return None
+    brand = next(other for other in header if other[4].upper() == "BRAND" and 0 <= other[0] - ski[2] < 15)
+    nsa = [word for word in header if word[4].upper() == "NSA" and word[2] <= ski[0]]
+    left = (nsa[-1][2] + ski[0]) / 2 if nsa else ski[0] - 10
+    following = [word[0] for word in header if word[0] > brand[2]]
+    right = (brand[2] + min(following)) / 2 if following else brand[2] + 40
+    return left, right
+
+
+def ski_brands(pdf_path: Path) -> dict[Any, str]:
+    """{bib: ski brand} of a start list with the column SKI BRAND ({} without)."""
+    try:
+        with pymupdf.open(pdf_path) as document:
+            if "SKI BRAND" not in document[0].get_text().upper():
+                return {}
+        rows = extract_start_list(pdf_path)
+    except (StartListError, pymupdf.FileDataError, pymupdf.EmptyFileError, RuntimeError):
+        return {}
+    return {row["Bib"]: row["Ski Brand"] for row in rows if row.get("Ski Brand")}
 
 
 def extract_start_list(pdf_path: Path) -> list[dict[str, Any]]:

@@ -20,8 +20,7 @@ from sj_paths import DATA_DIRECTORY  # noqa: E402
 if __package__:
     from .pdf2xlsx_Daten import DATA_ROWS, PdfParseError, extract_data
     from .pdf2xlsx_Listen import (
-        FIRST_SUBSTITUTE_CODE, SJ_LISTEN_FILE, ListenError, SjListen, hill_name, proposed_jumper_id,
-        read_sj_listen,
+        SJ_LISTEN_FILE, ListenError, SjListen, hill_name, read_sj_listen,
     )
     from .pdf2xlsx_FisAthletes import (
         FisAthletes, codex_of, fis_code, fis_name_key, name_key, read_fis_athletes, results_url,
@@ -35,7 +34,9 @@ if __package__:
         RanglistenError,
         build_ranglisten,
         competition_file_name,
+        competition_label,
         write_ranglisten_sheet,
+        youth_competition,
     )
     from .pdf2xlsx_Resultate import (
         TEAM_KEY,
@@ -46,15 +47,15 @@ if __package__:
     )
     from .pdf2xlsx_Startlisten import (
         StartListError,
-        extract_start_list,
+        extract_start_list, ski_brands,
+        round_start_list_paths,
         start_list_paths,
         write_start_list_sheet,
     )
 else:
     from pdf2xlsx_Daten import DATA_ROWS, PdfParseError, extract_data
     from pdf2xlsx_Listen import (
-        FIRST_SUBSTITUTE_CODE, SJ_LISTEN_FILE, ListenError, SjListen, hill_name, proposed_jumper_id,
-        read_sj_listen,
+        SJ_LISTEN_FILE, ListenError, SjListen, hill_name, read_sj_listen,
     )
     from pdf2xlsx_FisAthletes import (
         FisAthletes, codex_of, fis_code, fis_name_key, name_key, read_fis_athletes, results_url,
@@ -68,7 +69,9 @@ else:
         RanglistenError,
         build_ranglisten,
         competition_file_name,
+        competition_label,
         write_ranglisten_sheet,
+        youth_competition,
     )
     from pdf2xlsx_Resultate import (
         TEAM_KEY,
@@ -79,7 +82,8 @@ else:
     )
     from pdf2xlsx_Startlisten import (
         StartListError,
-        extract_start_list,
+        extract_start_list, ski_brands,
+        round_start_list_paths,
         start_list_paths,
         write_start_list_sheet,
     )
@@ -212,15 +216,15 @@ def _read_start_order(
 
 
 def _document_paths(extracted: Sequence[tuple[Path, dict]]) -> list[Path]:
-    """All PDFs in sheet order: start list SLR1 before RL1, SLRF before RL."""
+    """All PDFs in sheet order: start list SLR1 before RL1, SLRF before RL,
+    SLQ / SLT before RLQ / RLT."""
     paths = []
     for pdf_path, _values in extracted:
         if re.search(r"\dRL1$", pdf_path.stem, re.I):
-            start_list = start_list_paths(pdf_path.with_name(f"{pdf_path.stem[:-1]}.pdf"))[0]
+            start_lists = [start_list_paths(pdf_path.with_name(f"{pdf_path.stem[:-1]}.pdf"))[0]]
         else:
-            start_list = start_list_paths(pdf_path)[1]
-        if start_list is not None:
-            paths.append(start_list)
+            start_lists = [start_list_paths(pdf_path)[1], *round_start_list_paths(pdf_path).values()]
+        paths.extend(path for path in start_lists if path is not None and path not in paths)
         paths.append(pdf_path)
     return paths
 
@@ -241,6 +245,15 @@ def _add_result_sheets(
         if re.search(r"\dRL1$", pdf_path.stem, re.I):
             continue  # read together with its RL PDF
         first_list, final_list = start_list_paths(pdf_path)
+        round_lists: dict[int, tuple[str, list]] = {}
+        for number, list_path in round_start_list_paths(pdf_path).items():
+            if list_path.stem in workbook.sheetnames:  # RLT and RLT1 with the same SLT
+                continue
+            order, ok = _read_start_order(list_path, workbook, warnings)
+            if not ok:
+                failed.append(list_path.stem)
+            elif order:
+                round_lists[number] = (list_path.stem, order)
         first_round_stem = first_round_rows = None
         first_round_path = _first_round_path(pdf_path)
         start_order_1, ok_1 = _read_start_order(first_list, workbook, warnings)
@@ -263,29 +276,31 @@ def _add_result_sheets(
             PdfResults(
                 pdf_path.stem, rows, first_round_stem, first_round_rows,
                 start_order_1, start_order_2,
+                first_list.stem if first_list is not None else None,
+                final_list.stem if final_list is not None else None,
+                round_lists,
             )
         )
     return pdf_results, failed
 
 
-LIST_GENDERS = {"M": "MEN", "F": "WOMEN", "W": "WOMEN"}  # column Gender of Liste_Springer_ID
+LIST_GENDERS = {"M": "MEN", "F": "WOMEN"}  # column Gender of the sheet FIS_Code (W read as F)
 
 
 def _gender_from_jumpers(pdf_results: Sequence[PdfResults], listen: SjListen) -> str | None:
     """Gender of a competition whose PDFs name none (Swiss Timing until 2023):
-    of its athletes listed in Liste_Springer_ID. MIXED when the smaller group
-    has at least a quarter of the athletes (a single wrong entry does not count)."""
-    genders: dict[str, str] = {}  # JumperID -> gender
+    of its athletes in the sheet FIS_Code (found by name). MIXED when the
+    smaller group has at least a quarter of the athletes (a single wrong entry
+    does not count)."""
+    genders: dict[int, str] = {}  # FIS code -> gender
     for result in pdf_results:
         for row in [*result.rows, *(result.first_round_rows or [])]:
             if row.get(TEAM_KEY):
                 continue
-            jumper_id, _problem = listen.resolve(row.get("Name"), row.get("NSA"))
-            if jumper_id is None or jumper_id in genders:
-                continue
-            found = {LIST_GENDERS[j.gender] for j in listen.by_jumper_id(jumper_id) if j.gender in LIST_GENDERS}
-            if len(found) == 1:
-                genders[jumper_id] = found.pop()
+            code = listen.fis_code_of_name(row.get("Name"), row.get("NSA"))
+            jumper = listen.by_fis_code(code) if code is not None else None
+            if jumper is not None and jumper.gender in LIST_GENDERS:
+                genders[code] = LIST_GENDERS[jumper.gender]
     counts = Counter(genders.values()).most_common()
     if not counts:
         return None
@@ -303,7 +318,7 @@ def _read_listen(listen_file: Path | None, notes: list[Note]) -> SjListen | None
     except ListenError as error:
         notes.append(Note(
             "Warnung",
-            f"SJ-Listen: {error} JumperID und {DGW_ROW} wurden nicht ermittelt.",
+            f"SJ-Listen: {error} FIS_Code und {DGW_ROW} wurden nicht geprüft.",
         ))
         return None
 
@@ -343,17 +358,16 @@ def _add_hill_values(
         ))
 
 
-def _add_jumper_ids(
+def _add_fis_codes(
     rows: list[dict], listen: SjListen | None, notes: list[Note], fis_athletes: FisAthletes | None = None,
 ) -> None:
-    """Set FIS_Code and JumperID of each Ranglisten row.
+    """Set FIS_Code of each Ranglisten row.
 
     The FIS code comes from the FIS results page of the competition (bib,
-    see pdf2xlsx_FisAthletes); the JumperID is the one of this FIS code and
-    this name in Liste_Springer_ID (EDER Lisa and FETTNER Lisa keep their own
-    JumperID, all their jumps have one FIS code). Without FIS code, or when the code is not listed, the JumperID
-    is built by the rule from NSA and name (see SjListen.resolve), and a row
-    without FIS code gets the FIS code of this JumperID in the list."""
+    see pdf2xlsx_FisAthletes). A row without it (training only, no results
+    page) gets the code of its name in the sheet FIS_Code of SJ-Listen.xlsm
+    (also spelled otherwise, see SjListen.fis_code_of_name). A code missing
+    in the sheet and a row without code are warnings."""
     for row in rows:
         code = fis_code(fis_athletes, row.get("PDF"), row.get("Bib"), row.get("Name")) if fis_athletes else None
         row["FIS_Code"] = int(code) if code and code.isdigit() else code
@@ -381,37 +395,26 @@ def _add_jumper_ids(
             row["FIS_Code"] = next(iter(codes))
     if listen is None:
         return
+    for row in rows:  # a second FIS code of a jumper (FIS listed him twice)
+        if row.get("FIS_Code") is not None:
+            row["FIS_Code"] = listen.fis_code(row["FIS_Code"]) or row["FIS_Code"]
     missing: dict[tuple, str] = {}
     for row in rows:
         code = row.get("FIS_Code")
-        jumper_id = listen.jumper_id_of_fis_code(code, row.get("Name"), row.get("NSA")) if code is not None else None
-        if jumper_id is not None:
-            row["JumperID"] = jumper_id
-            continue
-        row["JumperID"], problem = listen.resolve(row.get("Name"), row.get("NSA"))
         if code is None:
-            # not on the FIS results page (training only, no results page):
-            # the FIS code of the JumperID in Liste_Springer_ID
-            row["FIS_Code"] = listen.fis_code_of_jumper_id(row["JumperID"])
-            if row["FIS_Code"] is None or row["FIS_Code"] >= FIRST_SUBSTITUTE_CODE:
-                # name spelled otherwise ('DÖLDERER' / 'DOELDERER', 'ohne IMHOF
-                # Mauro'): the FIS code of the listed jumper, a real one first
-                found = listen.fis_code_of_name(row.get("Name"), row.get("NSA"))
-                if found is not None and (row["FIS_Code"] is None or found < FIRST_SUBSTITUTE_CODE):
-                    row["FIS_Code"], problem = found, None
-            if row["FIS_Code"] is not None:
-                # name change / other nation listed with the same FIS code:
-                # the JumperID of the entry with this name
-                row["JumperID"] = listen.jumper_id_of_fis_code(row["FIS_Code"], row.get("Name"), row.get("NSA"))
-        else:
-            problem = f"FIS-Code {code} fehlt in Liste_Springer_ID" + (
-                f" (JumperID nach Name: {row['JumperID']})" if row["JumperID"] else "")
-        if problem is not None:
-            missing.setdefault((row.get("Name"), row.get("NSA")), problem)
+            # not on the FIS results page: the code of the name in the sheet FIS_Code
+            row["FIS_Code"] = listen.fis_code_of_name(
+                row.get("Name"), row.get("NSA"), row.get("Date of Birth"), row.get("Date"),
+                row.get("Club"), youth_competition(row.get("JumpID")),
+            )
+            if row["FIS_Code"] is None:
+                missing.setdefault((row.get("Name"), row.get("NSA")), "kein FIS-Code (Name nicht im Sheet FIS_Code)")
+        elif listen.by_fis_code(code) is None:
+            missing.setdefault((row.get("Name"), row.get("NSA")), f"FIS-Code {code} fehlt im Sheet FIS_Code")
     for (name, nsa), problem in missing.items():
         notes.append(Note("Warnung", f"Ranglisten: {problem}: {name} ({nsa})."))
     if not missing:
-        notes.append(Note("Info", "Ranglisten: Alle JumperID in SJ-Listen.xlsm vorhanden."))
+        notes.append(Note("Info", "Ranglisten: Alle FIS-Codes im Sheet FIS_Code von SJ-Listen.xlsm vorhanden."))
 
 
 def duplicate_jumps(rows: Sequence[dict]) -> list[tuple[str, object, list[dict]]]:
@@ -422,6 +425,9 @@ def duplicate_jumps(rows: Sequence[dict]) -> list[tuple[str, object, list[dict]]
         if row.get("FIS_Code") is not None and row.get("JumpID"):
             groups.setdefault((row["JumpID"], row["FIS_Code"]), []).append(row)
     return [(jump_id, code, group) for (jump_id, code), group in groups.items() if len(group) > 1]
+
+
+TIME_STEP = 10  # seconds: jump times are rounded to it
 
 
 def _clock(text: object) -> time | None:
@@ -439,8 +445,9 @@ def _add_jump_times(
 
     The date of a round is the Datum of its PDF. The first jumper of a round
     gets the start time, the last one the end time of the round (DG n in
-    Daten); the jumpers in between are spaced evenly. Rows without a jump
-    (DNS, Not Qualified, ...) get the date but no time.
+    Daten); the jumpers in between are spaced evenly, rounded to 10
+    seconds (the times are estimated). Rows without a jump (DNS, Not
+    Qualified, ...) get the date but no time.
     """
     blocks: dict[str, list[dict]] = {}
     for row in rows:
@@ -476,7 +483,8 @@ def _add_jump_times(
         step = duration / (len(jumpers) - 1) if len(jumpers) > 1 else timedelta(0)
         for index, row in enumerate(jumpers):
             moment = first + step * index
-            row["Time"] = (moment + timedelta(microseconds=500_000)).replace(microsecond=0).time()
+            seconds = round((moment - datetime.combine(day, time())).total_seconds() / TIME_STEP) * TIME_STEP
+            row["Time"] = (datetime.combine(day, time()) + timedelta(seconds=seconds)).time()
 
 
 def _add_ranglisten(
@@ -489,6 +497,7 @@ def _add_ranglisten(
     values_by_stem: dict[str, dict] | None = None,
     failed: Sequence[str] = (),
     fis_athletes: FisAthletes | None = None,
+    pdf_folders: Sequence[Path] = (),
 ) -> None:
     message = None
     if not pdf_results:
@@ -512,12 +521,35 @@ def _add_ranglisten(
         warnings.append(
             f"{RANGLISTEN_SHEET}: without the PDFs that could not be read ({', '.join(failed)})."
         )
-    _add_jumper_ids(rows, listen, notes if notes is not None else [], fis_athletes)
+    _add_jump_times(rows, values_by_stem or {}, warnings)
+    _add_fis_codes(rows, listen, notes if notes is not None else [], fis_athletes)
     for jump_id, code, group in duplicate_jumps(rows):
         jumpers = ", ".join(f"{row.get('Name')} (Bib {row.get('Bib')}, {row.get('PDF')})" for row in group)
         warnings.append(f"{RANGLISTEN_SHEET}: FIS-Code {code} mehrfach in JumpID {jump_id}: {jumpers}.")
-    _add_jump_times(rows, values_by_stem or {}, warnings)
+    _add_ski_brands(rows, pdf_folders)
     write_ranglisten_sheet(workbook, rows)
+
+
+def _add_ski_brands(rows: list[dict], pdf_folders: Sequence[Path]) -> None:
+    """Ski Brand of each Ranglisten row from the start lists (column SKI
+    BRAND, World Cup from November 2026 on): the start list of the same
+    competition (codex) by bib, else any start list of the folder by name."""
+    by_codex: dict[str, dict] = {}
+    by_name: dict[tuple, str] = {}
+    for folder in pdf_folders:
+        for path in sorted(folder.glob("*SL*.pdf")):
+            brands = ski_brands(path)
+            if not brands:
+                continue
+            by_codex.setdefault(path.stem[:10].upper(), {}).update(brands)
+            for row in extract_start_list(path):
+                if row.get("Ski Brand"):
+                    by_name.setdefault(name_key(row["Name"], ""), row["Ski Brand"])
+    if not by_codex:
+        return
+    for row in rows:
+        codex = str(row.get("PDF") or "")[:10].upper()
+        row["Ski Brand"] = by_codex.get(codex, {}).get(row.get("Bib")) or by_name.get(name_key(row.get("Name"), ""))
 
 
 _DEFAULT = object()
@@ -545,7 +577,7 @@ def create_workbook(
     folder. When there are no PDFs or a PDF cannot be read, the cleared
     workbook is saved so no outdated results remain.
 
-    Jumpers (JumperID in Ranglisten) and hills (Pts / Gate DGW in Daten) are
+    Jumpers (FIS_Code in Ranglisten) and hills (Pts / Gate DGW in Daten) are
     looked up in listen_file (default SJ-Listen.xlsm; None: no lookup; an
     SjListen already read is used as it is).
 
@@ -690,10 +722,10 @@ def create_workbook(
                         cell = worksheet.cell(row=gender_row, column=column, value=gender)
                         cell.fill = PatternFill(fill_type=None)
                 listen_notes.append(Note(
-                    "Info", f"Gender {gender} aus Liste_Springer_ID (im PDF nicht angegeben)."
+                    "Info", f"Gender {gender} aus dem Sheet FIS_Code (im PDF nicht angegeben)."
                 ))
         if competition is not None:
-            name = competition
+            name = competition_label(competition)
         else:
             try:
                 hill_ids = {}
@@ -709,6 +741,7 @@ def create_workbook(
         _add_ranglisten(
             workbook, pdf_results, name, warnings, listen, listen_notes,
             {path.stem: values for path, values in extracted}, failed, fis_athletes,
+            sorted({path.parent for path, _values in extracted}),
         )
         write_fis_athletes_sheet(
             workbook, fis_athletes, {codex_of(path.stem) for path in documents} - {None},

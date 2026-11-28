@@ -14,8 +14,8 @@ if "%SEASON%"=="" (
 )
 
 rem Several seasons (2024-2026): own file name with the seasons.
-set "OUTNAME=Fehlende_JumperID.xlsx"
-if not "%SEASON:-=%"=="%SEASON%" set "OUTNAME=Fehlende_JumperID %SEASON%.xlsx"
+set "OUTNAME=Fehlende_FIS_Code.xlsx"
+if not "%SEASON:-=%"=="%SEASON%" set "OUTNAME=Fehlende_FIS_Code %SEASON%.xlsx"
 
 %PYTHON% fis_season_check.py --season %SEASON%
 set "exit_code=%ERRORLEVEL%"

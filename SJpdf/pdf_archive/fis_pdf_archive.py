@@ -244,7 +244,7 @@ def archive_seasons(
                     season, folder.name, " ".join(event.codexes), added,
                     len(read_links(folder)), "; ".join(problems),
                 ))
-        # FIS code of each athlete (bib) for the JumperID of the workbooks.
+        # FIS code of each athlete (bib) for the FIS_Code of the workbooks.
         added = fis_athletes.update_events(
             [record for event in events for record in event.records],
             fis_athletes.archive_folders(output_directory), season_fetcher, log,

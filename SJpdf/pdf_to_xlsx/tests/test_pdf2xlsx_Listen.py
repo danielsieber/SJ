@@ -12,24 +12,24 @@ from pdf_to_xlsx.pdf2xlsx_Listen import (
     ListenError,
     SjListen,
     hill_name,
-    proposed_jumper_id,
     read_sj_listen,
 )
 from pdf_to_xlsx.pdf2xlsx_Notes import WARNING_FILL
 
+FIS_CODE_HEADERS = ["FISpage_Code", "FISpage_NSA", "FISpage_Name", "FISpage_Vorname", "WISpage_Gender",
+                    "FISpage_DoB", "FISpage_JG", "FISpage_Club", "JumperID"]
+
 
 def write_listen(path: Path, jumpers=(), hills=()) -> Path:
-    """A small SJ-Listen workbook with the layout of SJ-Listen.xlsm."""
+    """A small SJ-Listen workbook with the layout of SJ-Listen.xlsm; jumpers
+    are (FIS code, NSA, surname, first name, gender)."""
     workbook = Workbook()
     sheet = workbook.active
-    sheet.title = "Liste_Springer_ID"
-    sheet["A1"] = "Springerverzeichnis"
-    sheet.append([])
-    for _ in range(7):
-        sheet.append([])
-    sheet.append(["JumperID", "Name", "NSA", "Gender"])
-    for jumper in jumpers:
-        sheet.append(list(jumper))
+    sheet.title = "FIS_Code"
+    sheet.append(FIS_CODE_HEADERS)
+    for code, nsa, surname, first_name, gender in jumpers:
+        sheet.append([code, nsa, surname, first_name, gender, None, None, None,
+                      f"{nsa} {surname} {first_name} ({code})"])
     sheet = workbook.create_sheet("Liste_Schanzen_ID")
     sheet["A1"] = "Schanzenverzeichnis"
     for _ in range(8):
@@ -59,73 +59,104 @@ def daten_values():
 
 
 class RuleTests(unittest.TestCase):
-    def test_proposed_jumper_id(self):
-        self.assertEqual(proposed_jumper_id("ACHLEITNER Alexander", "AUT"), "AUT ACHLEI ALEXAN")
-        self.assertEqual(proposed_jumper_id("HAGEN Ida Marie", "NOR"), "NOR HAGEN IDA")
-        self.assertEqual(proposed_jumper_id("PERCL SERUCNIK Lovro", "SLO"), "SLO PERCL SERUCN")
-
-    def test_rule_id_needs_the_same_surname_else_name_lookup(self):
-        listen = SjListen(
-            jumper_ids={("del bianco lucrezia", "ita"): "ITA DEL LUCREZ"},
-            jumpers=[
-                Jumper("AUT STEINB SIMON", "STEINBERGER Simon", "AUT", 8091),
-                Jumper("NOR BROBEC HANNAH", "BROBECK Hannah", "NOR", 220607),
-                Jumper("ITA DEL LUCREZ", "DEL BIANCO Lucrezia", "ITA", 220365),
-            ],
-        )
-        # second first name in the PDF: same rule ID, same surname
-        self.assertEqual(listen.resolve("BROBECK Hannah Christina", "NOR"), ("NOR BROBEC HANNAH", None))
-        # special ID: rule ID 'ITA DEL BIANCO' not listed, found by name
-        self.assertEqual(listen.resolve("DEL BIANCO Lucrezia", "ITA"), ("ITA DEL LUCREZ", None))
-        # rule ID of another jumper (other surname): not taken
-        jumper_id, problem = listen.resolve("STEINBERG Simon", "AUT")
-        self.assertIsNone(jumper_id)
-        self.assertIn("STEINBERGER Simon (AUT)", problem)
-        self.assertEqual(
-            listen.resolve("MUSTER Hans", "SUI"),
-            (None, "JumperID 'SUI MUSTER HANS' fehlt in Liste_Springer_ID"),
-        )
-
-    def test_same_rule_id_other_first_name_of_a_double_surname(self):
-        listen = SjListen(
-            jumper_ids={("descombes sevoie louison", "fra"): "FRA DESCOM LOUISO"},
-            jumpers=[Jumper("FRA DESCOM SEVOIE", "DESCOMBES SEVOIE Vincent", "FRA", 1),
-                     Jumper("FRA DESCOM LOUISO", "DESCOMBES SEVOIE Louison", "FRA", 2)],
-        )
-        self.assertEqual(listen.resolve("DESCOMBES SEVOIE Vincent", "FRA"), ("FRA DESCOM SEVOIE", None))
-        # listed by name: its own JumperID, not the rule ID of Vincent
-        self.assertEqual(listen.resolve("DESCOMBES SEVOIE Louison", "FRA"), ("FRA DESCOM LOUISO", None))
-        # not listed: the rule ID of Vincent is not taken
-        self.assertIsNone(listen.resolve("DESCOMBES SEVOIE Marie", "FRA")[0])
-        # third word cut in the PDF: the same jumper
-        listen = SjListen(jumpers=[Jumper("ROU DRECEA ROBERT", "DRECEA Robert Cosmin", "ROU", 3)])
-        self.assertEqual(listen.resolve("DRECEA Robert Cosm", "ROU"), ("ROU DRECEA ROBERT", None))
-
-    def test_jumper_id_of_a_fis_code_by_name(self):
+    def test_fis_code_of_a_name_as_listed(self):
         listen = SjListen(jumpers=[
-            Jumper("AUT EDER LISA", "EDER Lisa", "AUT", 5555),
-            Jumper("AUT FETTNE LISA", "FETTNER Lisa", "AUT", 5555),
-            Jumper("AUT DOELDE ERIK", "DOELDERER Erik", "AUT", 7644),
+            Jumper(8091, "STEINBERGER Simon", "AUT"),
+            Jumper(220365, "DEL BIANCO Lucrezia", "ITA"),
+            Jumper(1, "DESCOMBES SEVOIE Vincent", "FRA"),
+            Jumper(2, "DESCOMBES SEVOIE Louison", "FRA"),
         ])
-        jumper_id = listen.jumper_id_of_fis_code
-        self.assertEqual(jumper_id(5555, "FETTNER Lisa", "AUT"), "AUT FETTNE LISA")
-        self.assertEqual(jumper_id(5555, "EDER Lisa", "AUT"), "AUT EDER LISA")
-        self.assertEqual(jumper_id(5555, "FETTNER Lisa*", None), "AUT FETTNE LISA")  # spelled otherwise
-        self.assertEqual(jumper_id(5555, "HUBER Lisa", "AUT"), "AUT EDER LISA")  # no name fits: the first
-        self.assertEqual(jumper_id(5555), "AUT EDER LISA")
-        self.assertEqual(jumper_id(7644, "DÖLDERER Erik", "AUT"), "AUT DOELDE ERIK")
+        code = listen.fis_code_of_name
+        self.assertEqual(code("DEL BIANCO Lucrezia", "ITA"), 220365)
+        self.assertEqual(code("descombes  sevoie louison", "fra"), 2)
+        self.assertIsNone(code("STEINBERG Simon", "AUT"))  # other surname
+        self.assertIsNone(code("DESCOMBES SEVOIE Marie", "FRA"))
+        self.assertIsNone(code("MUSTER Hans", "SUI"))
+        self.assertEqual(listen.by_fis_code("8091").name, "STEINBERGER Simon")
+        self.assertIsNone(listen.by_fis_code(9999))
 
-    def test_real_fis_code_of_a_name_spelled_otherwise(self):
+    def test_first_names_transcribed_otherwise_and_second_surname(self):
         listen = SjListen(jumpers=[
-            Jumper("AUT DOELDE ERIK", "DOELDERER Erik", "AUT", 7644),
-            Jumper("AUT DOELDE ERIK", "DÖLDERER Erik", "AUT", 900002),  # pasted substitute code
-            Jumper("SUI IMHOF MAURO", "IMHOF Mauro", "SUI", 7001),
-            Jumper("CZE MIKA PREMEK", "MIKA Premek", "CZE", 7002),
-            Jumper("POL KOT MACIEJ", "KOT Maciej", "POL", 7003),
-            Jumper("CZE SALEK STEPAN", "ŠÁLEK Štěpán", "CZE", 7004),
-            Jumper("AUT IRASCH DANIEL", "IRASCHKO-STOLZ Daniela", "AUT", 7005),
-            Jumper("GER MUELLE ANNA", "MUELLER Anna", "GER", 7006),
-            Jumper("AUT MUELLE ANNA", "MÜLLER Anna", "AUT", 7007),
+            Jumper(6596, "KUSTOVA Aleksandra", "RUS"),
+            Jumper(2024, "KIM Hyunki", "KOR"),
+            Jumper(2813, "VASSILIEV Dmitriy", "RUS"),
+            Jumper(6645, "KLIMOV Evgenii", "RUS"),
+            Jumper(7914, "HOFER-ZAUNER Michael", "AUT"),
+            Jumper(6085, "HOFER Thomas", "AUT"),
+            Jumper(7669, "KRAMER Marita", "AUT"),
+        ])
+        code = listen.fis_code_of_name
+        self.assertEqual(code("KUSTOVA Alexandra", "RUS"), 6596)
+        self.assertEqual(code("KIM Hyun-Ki", "KOR"), 2024)
+        self.assertEqual(code("VASSILIEV Dimitry", "RUS"), 2813)
+        self.assertEqual(code("KLIMOV Evgeniy", "ROC"), 6645)  # ROC: no listed nation
+        self.assertEqual(code("HOFER Michael", "AUT"), 7914)
+        self.assertIsNone(code("KRAMER Sara", "AUT"))  # another first name
+        self.assertIsNone(code("KUSTOVA Alexandra", "KOR"))  # similar name, other nation
+
+    def test_changed_nation_and_date_of_birth(self):
+        listen = SjListen(jumpers=[
+            Jumper(6559, "TOROK Eduard", "HUN", dob=date(1997, 5, 2)),
+            Jumper(8284, "BUECHEL Alina", "LIE", year=2004),
+        ])
+        code = listen.fis_code_of_name
+        self.assertEqual(code("TOROK Eduard", "ROU", date(1997, 5, 2)), 6559)
+        self.assertEqual(code("BUECHEL Alina", "AUT", date(2004, 8, 22)), 8284)
+        self.assertIsNone(code("TOROK Eduard", "ROU", date(1999, 5, 2)))  # another person
+        self.assertIsNone(code("BUECHEL Alina", "AUT", date(2007, 1, 3)))
+
+    def test_other_names_of_the_sheet_springer_id_and_russia(self):
+        listen = SjListen(jumpers=[
+            Jumper(7183, "FETTNER Lisa", "AUT"),
+            Jumper(7072, "VODAN Nika", "SLO"),
+            Jumper(6645, "KLIMOV Evgenii", "RUS"),
+            Jumper(7003, "KOT Maciej", "POL"),
+        ], aliases={"AUT EDER LISA": {7183}, "ZZZ KRIZNA NIKA": {7072}, "ITA DEL BIANCO": {1, 2}})
+        code = listen.fis_code_of_name
+        self.assertEqual(code("EDER Lisa", "AUT"), 7183)
+        self.assertEqual(code("KRIZNAR Nika", "SLO"), 7072)
+        self.assertIsNone(code("DEL BIANCO Lucrezia", "ITA"))  # two codes
+        self.assertEqual(code("KLIMOV Evgenii", "ROC"), 6645)
+
+    def test_alias_needs_the_birth_year_only(self):
+        listen = SjListen(jumpers=[Jumper(7622, "FRICKE Leif", "GER", dob=date(2002, 5, 25))],
+                          aliases={"GER LEIF FRICKE": {7622}})
+        self.assertEqual(listen.fis_code_of_name("LEIF Fricke", "GER", date(2002, 2, 25)), 7622)
+        self.assertIsNone(listen.fis_code_of_name("LEIF Fricke", "GER", date(2003, 2, 25)))
+
+    def test_second_fis_code_of_a_jumper(self):
+        listen = SjListen(jumpers=[Jumper(7862, "KOLDOVSKA Tereza", "CZE")], replaced={7863: 7862})
+        self.assertEqual(listen.by_fis_code(7863).fis_code, 7862)
+        self.assertEqual(listen.fis_code("7863"), 7862)
+        self.assertEqual(listen.fis_code(7862), 7862)
+
+    def test_same_name_told_apart(self):
+        listen = SjListen(jumpers=[
+            Jumper(6428, "OJALA Juho", "FIN", year=1995, club="Kuusamon Erae-Veikot"),
+            Jumper(8285, "OJALA Juho", "FIN", year=2006, club="Siilinjarven Ponnistus"),
+            Jumper(7862, "KOLDOVSKA Tereza", "CZE", year=2004, club="JKL Desna"),
+            Jumper(7863, "KOLDOVSKA Tereza", "CZE", year=2004, club="Ski Klub Harrachov"),
+        ])
+        code = listen.fis_code_of_name
+        self.assertEqual(code("OJALA Juho", "FIN", date(1995, 3, 17)), 6428)  # date of birth
+        self.assertEqual(code("OJALA Juho", "FIN", day=date(2016, 2, 19)), 6428)  # age 10 (too young) or 21
+        self.assertEqual(code("OJALA Juho", "FIN", day=date(2023, 1, 25), youth=True), 8285)  # EYOF
+        self.assertIsNone(code("OJALA Juho", "FIN", day=date(2023, 1, 25)))  # 17 or 28
+        self.assertEqual(code("KOLDOVSKA Tereza", "CZE", club="Jkl Desna"), 7862)
+        self.assertIsNone(code("KOLDOVSKA Tereza", "CZE"))
+
+    def test_fis_code_of_a_name_spelled_otherwise(self):
+        listen = SjListen(jumpers=[
+            Jumper(7644, "DOELDERER Erik", "AUT"),
+            Jumper(7001, "IMHOF Mauro", "SUI"),
+            Jumper(7002, "MIKA Premek", "CZE"),
+            Jumper(7003, "KOT Maciej", "POL"),
+            Jumper(7004, "ŠÁLEK Štěpán", "CZE"),
+            Jumper(7005, "IRASCHKO-STOLZ Daniela", "AUT"),
+            Jumper(7006, "MUELLER Anna", "GER"),
+            Jumper(7007, "MÜLLER Anna", "AUT"),
+            Jumper(3, "DRECEA Robert Cosmin", "ROU"),
+            Jumper(8000, "BROBECK Hannah", "NOR"),
         ])
         code = listen.fis_code_of_name
         self.assertEqual(code("DÖLDERER Erik", "AUT"), 7644)
@@ -136,28 +167,33 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(code("SALEK Stepan", "CZE"), 7004)
         self.assertEqual(code("IRASCHKO STOLZ D", "AUT"), 7005)
         self.assertEqual(code("MÜLLER Anna", "AUT"), 7007)
+        self.assertEqual(code("DRECEA Robert Cosm", "ROU"), 3)  # cut in the PDF
+        self.assertEqual(code("BROBECK Hannah Christina", "NOR"), 8000)  # second first name
         self.assertIsNone(code("MÜLLER Anna", None))  # two jumpers fit
-        self.assertIsNone(code("KOT Maciej", "CZE"))  # other listed nation
+        self.assertEqual(code("KOT Maciej", "CZE"), 7003)  # changed nation
         self.assertIsNone(code("KOTER Maciej", "POL"))
+
+    def test_real_fis_code_before_a_substitute_code(self):
+        listen = SjListen(jumpers=[Jumper(7644, "DOELDERER Erik", "AUT"),
+                                   Jumper(900002, "DÖLDERER Erik", "AUT")])
+        self.assertEqual(listen.fis_code_of_name("DÖLDERER Erik", "AUT"), 900002)  # as listed
+        self.assertEqual(listen.fis_code_of_name("DOELDERER Erik*", "AUT"), 7644)  # both fit: the real one
         # only a substitute code listed: this one
-        listen = SjListen(jumpers=[Jumper("CZE PROKUP TOBIAS", "PROKUPEK Tobias", "CZE", 900483)])
+        listen = SjListen(jumpers=[Jumper(900483, "PROKUPEK Tobias", "CZE")])
         self.assertEqual(listen.fis_code_of_name("PROKŮPEK Tobiáš", "CZE"), 900483)
 
     def test_double_first_name_and_initials(self):
         listen = SjListen(jumpers=[
-            Jumper("FRA CHERVE JULES", "CHERVET Jules", "FRA", 1),
-            Jumper("GER SCHARF ANNA-F", "SCHARFENBERG Anna-Fay", "GER", 2),
-            Jumper("NOR SUNDAL KRISTO", "SUNDAL Kristoffer Eriksen", "NOR", 3),
-            Jumper("NOR SUNDAL NICOLA", "SUNDAL Nicolai Eriksen", "NOR", 4),
+            Jumper(1, "CHERVET Jules", "FRA"),
+            Jumper(2, "SCHARFENBERG Anna-Fay", "GER"),
+            Jumper(3, "SUNDAL Kristoffer Eriksen", "NOR"),
+            Jumper(4, "SUNDAL Nicolai Eriksen", "NOR"),
         ])
-        # 'Jules-Lucien' in the PDF, 'Jules' in the list: the same jumper
-        self.assertEqual(listen.resolve("CHERVET Jules-Lucien", "FRA"), ("FRA CHERVE JULES", None))
-        # the rule ID keeps the hyphen when it is listed so
-        self.assertEqual(listen.resolve("SCHARFENBERG Anna-Fay", "GER"), ("GER SCHARF ANNA-F", None))
-        # Olympic lists: initials of the first names
-        self.assertEqual(listen.resolve("SCHARFENBERG AF", "GER"), ("GER SCHARF ANNA-F", None))
-        self.assertEqual(listen.resolve("SUNDAL KE", "NOR"), ("NOR SUNDAL KRISTO", None))
-        self.assertIsNone(listen.resolve("SUNDAL E", "NOR")[0])
+        code = listen.fis_code_of_name
+        self.assertEqual(code("CHERVET Jules-Lucien", "FRA"), 1)
+        self.assertEqual(code("SCHARFENBERG AF", "GER"), 2)  # Olympic lists: initials
+        self.assertEqual(code("SUNDAL KE", "NOR"), 3)
+        self.assertIsNone(code("SUNDAL E", "NOR"))
 
     def test_hill_spelling_of_the_pdfs(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -174,29 +210,22 @@ class RuleTests(unittest.TestCase):
         values = {**daten_values(), "Place": "Lake Placid/ORDA (USA)", "Hill Size": 128}
         self.assertEqual(
             competition_file_name([values], {"Lake Placid/ORDA HS128": "Lake Placid HS128"}),
-            "2026-09-12 FCM Lake Placid HS128",
+            "2026-09-12 M FC Lake Placid HS128",
         )
 
-    def test_jumper_spelling_of_the_pdfs(self):
-        # Liste_Springer_ID with JumperID_pdf in column A: 'Hayboeck Michael'
-        # without NSA gives 'HAYBOE MICHAE', listed as AUT HAYBOE MICHAE.
-        from openpyxl import load_workbook
+    def test_sheet_fis_code(self):
         with tempfile.TemporaryDirectory() as directory:
-            path = write_listen(Path(directory) / "SJ-Listen.xlsm")
-            workbook = load_workbook(path)
-            sheet = workbook["Liste_Springer_ID"]
-            sheet.delete_rows(10)
-            sheet.append(["JumperID_pdf", "JumperID", "Name", "NSA", "Gender", "DoB", "FIS_Code", "JG"])
-            sheet.append(["AUT HAYBOE MICHAE", "AUT HAYBOE MICHAE", "HAYBOECK Michael", "AUT", "M", None, 5288, 1991])
-            sheet.append(["HAYBOE MICHAE", "AUT HAYBOE MICHAE", "HAYBOECK Michael", "AUT", "M", None, 5288, 1991])
-            sheet.append(["AUT KRAMER SARA", "AUT KRAMER MARITA", "KRAMER Marita", "AUT", "F", None, 7669, 2001])
-            workbook.save(path)
+            path = write_listen(Path(directory) / "SJ-Listen.xlsm", jumpers=[
+                (7644, "AUT", "DOELDERER", "Erik", "M"),
+                (7183, "AUT", "FETTNER", "Lisa", "W"),
+                (900001, "ROU", "CHINDRIS", "Daria", None),
+            ])
             listen = read_sj_listen(path)
-        self.assertEqual(listen.resolve("Hayboeck Michael", None), ("AUT HAYBOE MICHAE", None))
-        self.assertEqual(listen.resolve("HAYBOECK Michael", "AUT"), ("AUT HAYBOE MICHAE", None))
-        self.assertEqual(listen.resolve("KRAMER Sara", "AUT"), ("AUT KRAMER MARITA", None))
-        self.assertEqual(listen.by_fis_code(5288).jumper_id, "AUT HAYBOE MICHAE")
-        self.assertEqual(listen.jumpers[1].pdf_id, "HAYBOE MICHAE")
+        self.assertEqual(listen.by_fis_code(7644),
+                         Jumper(7644, "DOELDERER Erik", "AUT", "M", label="AUT DOELDERER Erik (7644)"))
+        self.assertEqual(listen.by_fis_code(7183).gender, "F")  # W in the sheet
+        self.assertIsNone(listen.by_fis_code(900001).gender)
+        self.assertEqual(listen.fis_code_of_name("CHINDRIS Daria", "ROU"), 900001)
 
     def test_hill_name(self):
         self.assertEqual(hill_name("Einsiedeln (SUI)", 117), "Einsiedeln HS117")
@@ -209,12 +238,11 @@ class ReadTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = write_listen(
                 Path(folder) / "SJ-Listen.xlsx",
-                jumpers=[("SUI HOESLI LION", "HOESLI Lion", "SUI", "M")],
+                jumpers=[(8100, "SUI", "HOESLI", "Lion", "M")],
                 hills=[("Einsiedeln HS117", 4.4167)],
             )
             listen = read_sj_listen(path)
-        self.assertEqual(listen.jumper_id("HOESLI  Lion", "sui"), "SUI HOESLI LION")
-        self.assertIsNone(listen.jumper_id("HOESLI Lion", "AUT"))
+        self.assertEqual(listen.fis_code_of_name("HOESLI  Lion", "sui"), 8100)
         self.assertEqual(listen.dgw("einsiedeln hs117"), 4.4167)
 
     def test_missing_file_or_sheet_is_reported(self):
@@ -223,7 +251,7 @@ class ReadTests(unittest.TestCase):
                 read_sj_listen(Path(folder) / "SJ-Listen.xlsx")
             path = Path(folder) / "other.xlsx"
             Workbook().save(path)
-            with self.assertRaisesRegex(ListenError, "Liste_Springer_ID"):
+            with self.assertRaisesRegex(ListenError, "FIS_Code"):
                 read_sj_listen(path)
 
 
@@ -234,7 +262,7 @@ class WorkbookTests(unittest.TestCase):
             {"Bib": 1, "Name": "HOESLI Lion", "NSA": "SUI", "Distance 1": 90.0, "Round Total 1": 50.0},
             {"Bib": 2, "Name": "MUSTER Hans Peter", "NSA": "SUI", "Distance 1": 80.0, "Round Total 1": 40.0},
             {"Bib": 3, "Name": "MUSTER Fritz", "NSA": "SUI", "Status": "DNS"},
-            {"Bib": 4, "Name": "HOESLI Lion", "NSA": "SUI", "Distance 1": 70.0, "Round Total 1": 30.0},
+            {"Bib": 4, "Name": "HOESLI Noah", "NSA": "SUI", "Distance 1": 70.0, "Round Total 1": 30.0},
         ]
         with (
             patch("pdf_to_xlsx.pdf2xlsx.extract_data", return_value=daten_values()),
@@ -245,14 +273,15 @@ class WorkbookTests(unittest.TestCase):
             )
         return warnings, load_workbook(output_file)
 
-    def test_jumper_ids_and_dgw_are_taken_from_the_lists(self):
+    def test_fis_codes_and_dgw_are_taken_from_the_lists(self):
         with tempfile.TemporaryDirectory() as folder:
             listen_file = write_listen(
                 Path(folder) / "SJ-Listen.xlsx",
                 jumpers=[
-                    ("SUI HOESLI LION", "HOESLI Lion", "SUI", "M"),
-                    ("SUI MUSTER HANS", "MUSTER Hans Peter", "SUI", "M"),
-                    ("SUI MUSTER FRITZ", "MUSTER Fritz", "SUI", "M"),
+                    (8100, "SUI", "HOESLI", "Lion", "M"),
+                    (8101, "SUI", "MUSTER", "Hans Peter", "M"),
+                    (900005, "SUI", "MUSTER", "Fritz", "M"),
+                    (8102, "SUI", "HOESLI", "Noah", "M"),
                 ],
                 hills=[("Einsiedeln HS117", 4.4167)],
             )
@@ -260,11 +289,11 @@ class WorkbookTests(unittest.TestCase):
             self.assertEqual(warnings, [])
             self.assertEqual(workbook.sheetnames[0], "Notes")
             ranglisten = workbook["Ranglisten"]
-            self.assertEqual(ranglisten["AE1"].value, "JumperID")
-            self.assertEqual(
-                [ranglisten.cell(row=row, column=31).value for row in (2, 3, 4)],
-                ["SUI HOESLI LION", "SUI MUSTER HANS", "SUI MUSTER FRITZ"],
-            )
+            header = [cell.value for cell in ranglisten[1]]
+            self.assertNotIn("JumperID", header)
+            self.assertEqual(ranglisten["AK1"].value, "FIS_Code")
+            self.assertEqual([ranglisten.cell(row=row, column=37).value for row in (2, 3, 4)],
+                             [8100, 8101, 900005])
             daten = workbook["Daten"]
             labels = [cell.value for cell in daten["A"]]
             row = labels.index("Pts / Gate DGW") + 1
@@ -275,7 +304,7 @@ class WorkbookTests(unittest.TestCase):
                 "Daten: SchanzenID Einsiedeln HS117 in Liste_Schanzen_ID gefunden, "
                 "Pts / Gate DGW 4.4167."
             )
-            jumpers = messages.index("Ranglisten: Alle JumperID in SJ-Listen.xlsm vorhanden.")
+            jumpers = messages.index("Ranglisten: Alle FIS-Codes im Sheet FIS_Code von SJ-Listen.xlsm vorhanden.")
             self.assertLess(hill, jumpers)
             workbook.close()
 
@@ -283,7 +312,7 @@ class WorkbookTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             listen_file = write_listen(
                 Path(folder) / "SJ-Listen.xlsx",
-                jumpers=[("SUI HOESLI LION", "HOESLI Lion", "SUI", "M")],
+                jumpers=[(8100, "SUI", "HOESLI", "Lion", "M")],
                 hills=[("Engelberg HS140", 5.1)],
             )
             warnings, workbook = self.convert(folder, listen_file)
@@ -291,23 +320,22 @@ class WorkbookTests(unittest.TestCase):
                 warnings,
                 [
                     "Daten: SchanzenID Einsiedeln HS117 fehlt in Liste_Schanzen_ID (SJ-Listen.xlsm).",
-                    "Ranglisten: JumperID 'SUI MUSTER HANS' fehlt in Liste_Springer_ID: "
-                    "MUSTER Hans Peter (SUI).",
-                    "Ranglisten: JumperID 'SUI MUSTER FRITZ' fehlt in Liste_Springer_ID: "
-                    "MUSTER Fritz (SUI).",
+                    "Ranglisten: kein FIS-Code (Name nicht im Sheet FIS_Code): MUSTER Hans Peter (SUI).",
+                    "Ranglisten: kein FIS-Code (Name nicht im Sheet FIS_Code): MUSTER Fritz (SUI).",
+                    "Ranglisten: kein FIS-Code (Name nicht im Sheet FIS_Code): HOESLI Noah (SUI).",
                 ],
             )
             ranglisten = workbook["Ranglisten"]
-            self.assertIsNone(ranglisten["AE3"].value)
-            self.assertEqual(ranglisten["AE3"].fill.fgColor.rgb, WARNING_FILL.fgColor.rgb)
-            self.assertNotEqual(ranglisten["AE2"].fill.fgColor.rgb, WARNING_FILL.fgColor.rgb)
+            self.assertIsNone(ranglisten["AK3"].value)
+            self.assertEqual(ranglisten["AK3"].fill.fgColor.rgb, WARNING_FILL.fgColor.rgb)
+            self.assertNotEqual(ranglisten["AK2"].fill.fgColor.rgb, WARNING_FILL.fgColor.rgb)
             notes = workbook["Notes"]
             warning_rows = [
                 row for row in notes.iter_rows() if row[0].value == "Warnung"
             ]
-            self.assertEqual(len(warning_rows), 3)
+            self.assertEqual(len(warning_rows), 4)
             self.assertEqual(
-                [row[1].value for row in warning_rows], ["Daten", "Ranglisten", "Ranglisten"]
+                [row[1].value for row in warning_rows], ["Daten", "Ranglisten", "Ranglisten", "Ranglisten"]
             )
             self.assertTrue(all(row[2].fill.fgColor.rgb == WARNING_FILL.fgColor.rgb for row in warning_rows))
             workbook.close()
@@ -363,10 +391,10 @@ class GenderFromJumpersTests(unittest.TestCase):
         from pdf_to_xlsx.pdf2xlsx_Ranglisten import PdfResults
 
         listen = SjListen(jumpers=[
-            Jumper("AUT AAA ANNA", "AAA Anna", "AUT", 1, "F"),
-            Jumper("AUT BBB BERTA", "BBB Berta", "AUT", 2, "F"),
-            Jumper("AUT CCC CILLI", "CCC Cilli", "AUT", 3, "F"),
-            Jumper("AUT DDD DANIEL", "DDD Daniel", "AUT", 4, "M"),
+            Jumper(1, "AAA Anna", "AUT", "F"),
+            Jumper(2, "BBB Berta", "AUT", "F"),
+            Jumper(3, "CCC Cilli", "AUT", "F"),
+            Jumper(4, "DDD Daniel", "AUT", "M"),
         ])
         rows = [{"Name": n, "NSA": "AUT"} for n in ("AAA Anna", "BBB Berta", "CCC Cilli", "XXX Unknown")]
         result = PdfResults("x", rows, None, None, None, None)

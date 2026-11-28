@@ -16,8 +16,9 @@ workbook; one code for two names in a PDF stays only with the FIS name.
 The workbook shows these athletes in the sheet FIS-Athleten and the link to
 the FIS results page (raceid) in row 2 of Daten.
 
-With the FIS code, every spelling and nation of a jumper ('TIKHONOVA Sofya' /
-'Sofia', RUS / RSF / ROC) gets the same JumperID of Liste_Springer_ID.
+The FIS code is the key of a jumper: every spelling and nation of a jumper
+('TIKHONOVA Sofya' / 'Sofia', RUS / RSF / ROC) has the same FIS code, listed
+once in the sheet FIS_Code of SJ-Listen.xlsm.
 """
 
 from __future__ import annotations

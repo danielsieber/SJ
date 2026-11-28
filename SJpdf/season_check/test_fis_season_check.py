@@ -116,10 +116,8 @@ class SeasonsAndArchiveTests(unittest.TestCase):
 class CompareTests(unittest.TestCase):
     def setUp(self):
         self.listen = SjListen(
-            jumper_ids={("toth daniela vasilica", "rou"): "ROU TOTH DANIEL",
-                        ("rochas caroline", "fra"): "FRA ROCHAS CAROLI"},
-            jumpers=[Jumper("ROU TOTH DANIEL", "TOTH Daniela Vasilica", "ROU", 6563),
-                     Jumper("FRA ROCHAS CAROLI", "ROCHAS Caroline", "FRA", 5649)],
+            jumpers=[Jumper(6563, "TOTH Daniela Vasilica", "ROU", "F"),
+                     Jumper(5649, "ROCHAS Caroline", "FRA", "F")],
             hills={"courchevel hs132": "Courchevel HS132"},
         )
         self.data = season.SeasonData()
@@ -141,7 +139,8 @@ class CompareTests(unittest.TestCase):
 
     def test_fis_code_decides_not_name_or_nation(self):
         # BUECHEL: listed as AUT, later LIE and without nation (team) at FIS
-        self.listen.jumpers.append(Jumper("AUT BUECHE ALINA", "BUECHEL Alina", "AUT", 8284))
+        self.listen.jumpers.append(Jumper(8284, "BUECHEL Alina", "AUT"))
+        self.listen._by_code.clear()
         data = season.SeasonData()
         for nsa, label in (("AUT", "2019 FCW"), ("LIE", "2020 OPAW"), (None, "2021 TEAM")):
             season.add_athlete(data, {"fis_code": "8284", "name": "BUECHEL Alina", "nsa": nsa,
@@ -149,17 +148,16 @@ class CompareTests(unittest.TestCase):
         result = season.compare(data, self.listen)
         self.assertEqual((result.missing, result.check), ([], []))
 
-    def test_entry_without_fis_code_or_with_several_jumper_ids(self):
-        # MUSTER Anna listed by name without FIS code; 6563 under two JumperIDs
-        self.listen.jumper_ids[("muster anna", "sui")] = "SUI MUSTER ANNA"
-        self.listen.jumpers.append(Jumper("SUI MUSTER ANNA", "MUSTER Anna", "SUI", None))
-        self.listen.jumpers.append(Jumper("ROU HARALA DANIEL", "HARALAMBIE Daniela", "ROU", 6563))
+    def test_name_under_a_substitute_code_or_another_fis_code(self):
+        self.listen.jumpers.append(Jumper(900012, "MUSTER Anna", "SUI", "F"))
+        self.listen.jumpers.append(Jumper(7777, "MUSTER Annina", "SUI"))
+        self.listen._by_code.clear()
         result = season.compare(self.data, self.listen)
-        self.assertEqual([a.name for a in result.missing], ["MUSTER Annina"])
+        self.assertEqual(result.missing, [])
         self.assertEqual(
-            sorted((a.fis_code, l.jumper_id, note) for a, l, note in result.check),
-            [("6563", "ROU TOTH DANIEL", "FIS-Code unter mehreren JumperID: ROU TOTH DANIEL, ROU HARALA DANIEL"),
-             ("9999", "SUI MUSTER ANNA", "FIS-Code fehlt beim Eintrag: FIS_Code ergänzen")],
+            sorted((a.fis_code, l.fis_code, note) for a, l, note in result.check),
+            [("9998", 7777, "Name im Sheet unter FIS-Code 7777: prüfen"),
+             ("9999", 900012, "Ersatz-Code 900012 durch FIS-Code 9999 ersetzen")],
         )
 
     def test_only_birth_year_gives_first_of_january(self):
@@ -167,49 +165,46 @@ class CompareTests(unittest.TestCase):
         season.complete_from_biography([athlete], fetcher=None, log=lambda message: None)
         self.assertEqual((athlete.dob, athlete.dob_source), (date(2011, 1, 1), season.YEAR_ONLY))
 
-    def test_workbook_rows_can_be_copied_into_the_list(self):
+    def test_workbook_rows_can_be_copied_into_the_sheet(self):
         self.data.athletes["9999"].dob = date(2008, 5, 1)
+        self.data.athletes["9999"].club = "SC Einsiedeln"
         result = season.compare(self.data, self.listen)
         with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "Fehlende_JumperID.xlsx"
+            path = Path(folder) / "Fehlende_FIS_Code.xlsx"
             season.write_workbook(result, self.listen, 2026, self.data, path)
             workbook = load_workbook(path)
-            sheet = workbook["Fehlende_JumperID"]
+            sheet = workbook["Fehlende_FIS_Code"]
             rows = list(sheet.iter_rows(values_only=True))
             self.assertEqual(rows[0][:len(season.JUMPER_HEADERS)], season.JUMPER_HEADERS)
-            self.assertEqual([row[0] for row in rows[1:]], ["SUI MUSTER ANNA", "SUI MUSTER ANNINA"])
             anna = rows[1]
-            # JumperID_pdf, JumperID, Name, NSA, Gender, DoB, FIS_Code, JG, Age (formula)
-            self.assertEqual(anna[:8], ("SUI MUSTER ANNA", "SUI MUSTER ANNA", "MUSTER Anna", "SUI", "F",
-                                        anna[5], 9999, 2008))
+            # FIS code, NSA, surname, first name, gender (M/W), DoB, JG, club
+            self.assertEqual(anna[:8], (9999, "SUI", "MUSTER", "Anna", "W", anna[5], 2008, "SC Einsiedeln"))
             self.assertEqual(anna[5].date(), date(2008, 5, 1))
-            self.assertEqual(anna[8], "=YEAR(TODAY())-H2")
             self.assertIsNone(rows[2][4])  # gender unknown
-            self.assertIn("Gender unbekannt", rows[2][13])
-            self.assertEqual(workbook.sheetnames, ["Übersicht", "Fehlende_JumperID", "Prüfen", "Fehlende_SchanzenID"])
+            self.assertIn("Gender unbekannt", rows[2][11])
+            self.assertEqual(workbook.sheetnames, ["Übersicht", "Fehlende_FIS_Code", "Prüfen", "Fehlende_SchanzenID"])
             self.assertEqual(workbook["Fehlende_SchanzenID"]["A2"].value, "Klingenthal HS66")
             workbook.close()
 
-    def test_check_rows_have_the_layout_of_the_list(self):
-        # Hayboeck listed without FIS code: the row of the list with the FIS code to add
-        self.listen.jumper_ids[("hayboeck michael", "aut")] = "AUT HAYBOE MICHAE"
-        self.listen.jumpers.append(Jumper("AUT HAYBOE MICHAE", "HAYBOECK Michael", "AUT", None, "M",
-                                          "AUT HAYBOE MICHAE", date(1991, 3, 5), 1991))
+    def test_check_rows_have_the_layout_of_the_sheet(self):
+        self.listen.jumpers.append(Jumper(900020, "HAYBOECK Michael", "AUT", "M", date(1991, 3, 5), 1991))
+        self.listen._by_code.clear()
         self.data.athletes["5288"] = season.Athlete("5288", "HAYBOECK Michael", "AUT", 1991, None, {"M"},
                                                     first_competition="2015-07-31 GPM Wisla 3817")
         result = season.compare(self.data, self.listen)
         with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "Fehlende_JumperID.xlsx"
+            path = Path(folder) / "Fehlende_FIS_Code.xlsx"
             season.write_workbook(result, self.listen, 2026, self.data, path)
             workbook = load_workbook(path)
             rows = list(workbook["Prüfen"].iter_rows(values_only=True))
             self.assertEqual(rows[0][:len(season.JUMPER_HEADERS)], season.JUMPER_HEADERS)
-            hayboeck = next(row for row in rows if row[1] == "AUT HAYBOE MICHAE")
-            self.assertEqual(hayboeck[:5], ("AUT HAYBOE MICHAE", "AUT HAYBOE MICHAE", "HAYBOECK Michael", "AUT", "M"))
-            self.assertEqual((hayboeck[5].date(), hayboeck[6], hayboeck[7]), (date(1991, 3, 5), 5288, 1991))
-            self.assertEqual(hayboeck[10:14], ("HAYBOECK Michael", "AUT", "2015-07-31 GPM Wisla 3817",
-                                               "FIS-Code fehlt beim Eintrag: FIS_Code ergänzen"))
+            hayboeck = rows[1]
+            self.assertEqual(hayboeck[:5], (900020, "AUT", "HAYBOECK", "Michael", "M"))
+            self.assertEqual((hayboeck[5].date(), hayboeck[6]), (date(1991, 3, 5), 1991))
+            self.assertEqual(hayboeck[9:14], (5288, "HAYBOECK Michael", "AUT", "2015-07-31 GPM Wisla 3817",
+                                              "Ersatz-Code 900020 durch FIS-Code 5288 ersetzen"))
             workbook.close()
+
 
 if __name__ == "__main__":
     unittest.main()
