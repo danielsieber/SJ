@@ -1,0 +1,139 @@
+-- SIE database schema (SQLite). Rebuilt from SJ-Listen.xlsm and the Ranglisten.
+
+CREATE TABLE IF NOT EXISTS meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT
+);
+
+-- Sheet Liste_Schanzen_ID: one row per SchanzenID (the first row naming it).
+CREATE TABLE IF NOT EXISTS hill (
+    hill_id      TEXT PRIMARY KEY,          -- SchanzenID, e.g. 'Einsiedeln HS117'
+    hs           REAL,
+    hs95         REAL,
+    k            REAL,
+    pts_per_m    REAL,
+    headwind     REAL,                      -- Pts./m/s
+    tailwind     REAL,                      -- Pts./m/s
+    gate_factor  REAL,                      -- Pts./m
+    pts_gate_dgw REAL,                      -- Pts / Gate für DGW
+    utc_summer   REAL,
+    utc_winter   REAL
+);
+
+-- Spelling of the PDFs (column SchanzenID_pdf) -> SchanzenID
+CREATE TABLE IF NOT EXISTS hill_alias (
+    name_pdf TEXT PRIMARY KEY,
+    hill_id  TEXT NOT NULL REFERENCES hill(hill_id)
+);
+
+-- Sheet FIS_Code: one row per jumper; FIS code 900000+ is a substitute code.
+CREATE TABLE IF NOT EXISTS jumper (
+    fis_code   INTEGER PRIMARY KEY,
+    nsa        TEXT,
+    surname    TEXT,
+    firstname  TEXT,
+    gender     TEXT,                        -- M / W
+    dob        TEXT,                        -- yyyy-mm-dd
+    birth_year INTEGER,
+    club       TEXT,
+    skis       TEXT,
+    label      TEXT                         -- JumperID of the sheet
+);
+
+-- Sheet SpringerID: other names of a jumper and replaced FIS codes ('FIS 7863').
+CREATE TABLE IF NOT EXISTS jumper_alias (
+    alias    TEXT PRIMARY KEY,
+    fis_code INTEGER NOT NULL
+);
+
+-- Sheet Event_ID: FIS calendar of the seasons read by the race-ID crawler.
+CREATE TABLE IF NOT EXISTS calendar (
+    codex      TEXT PRIMARY KEY,            -- full codex, e.g. '2027JP0284'
+    season     INTEGER,
+    date       TEXT,
+    eventid    TEXT,
+    raceid     TEXT,
+    place      TEXT,
+    hill       TEXT,
+    cat1       TEXT,
+    cat2       TEXT,
+    gender     TEXT,
+    event_nr   INTEGER,
+    list_event TEXT
+);
+
+-- A competition copy (event folder), e.g. '2026-09-13 M FC Einsiedeln HS117'.
+CREATE TABLE IF NOT EXISTS competition (
+    comp_id  INTEGER PRIMARY KEY,
+    name     TEXT NOT NULL UNIQUE,
+    date     TEXT,                          -- last date of the series
+    season   INTEGER,
+    gender   TEXT,                          -- M / W / A (mixed)
+    category TEXT,                          -- WC, GP, COC, FC, ...
+    place    TEXT,
+    hill_label TEXT,                        -- HS117 / NH / LH ...
+    hill_id  TEXT                           -- SchanzenID; set again on every import of the lists
+);
+
+-- One round of a competition copy (JumpID), e.g. '... HS117 01W'.
+CREATE TABLE IF NOT EXISTS round (
+    round_id   INTEGER PRIMARY KEY,
+    comp_id    INTEGER NOT NULL REFERENCES competition(comp_id) ON DELETE CASCADE,
+    jump_id    TEXT NOT NULL UNIQUE,
+    round_no   INTEGER,
+    round_type TEXT,                        -- T training, P trial, Q qualification, W competition
+    date       TEXT,
+    codex      TEXT,                        -- e.g. '2027JP0281'
+    source_rl  TEXT,
+    source_sl  TEXT
+);
+
+-- One row of the sheet Ranglisten; (round, FIS code) names a jump uniquely.
+CREATE TABLE IF NOT EXISTS jump (
+    round_id      INTEGER NOT NULL REFERENCES round(round_id) ON DELETE CASCADE,
+    fis_code      INTEGER NOT NULL,
+    rank          INTEGER,
+    start_order   INTEGER,
+    bib           TEXT,
+    name_pdf      TEXT,
+    nsa           TEXT,
+    u23           TEXT,
+    club          TEXT,
+    status        TEXT,
+    dsq_reason    TEXT,
+    speed         REAL,
+    speed_rank    INTEGER,
+    distance      REAL,
+    fall          TEXT,
+    distance_rank INTEGER,
+    dpts          REAL,
+    j_a REAL, j_b REAL, j_c REAL, j_d REAL, j_e REAL,
+    jpts          REAL,
+    gate          INTEGER,
+    gate_jury     INTEGER,
+    coach_gate    TEXT,
+    gate_pts      REAL,
+    wind          REAL,
+    wpts          REAL,
+    rpts          REAL,
+    round_rank    INTEGER,
+    total         REAL,
+    time          TEXT,                     -- hh:mm:ss (estimated)
+    ski_brand     TEXT,
+    PRIMARY KEY (round_id, fis_code)
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS jump_fis_code     ON jump(fis_code);
+CREATE INDEX IF NOT EXISTS round_comp        ON round(comp_id);
+CREATE INDEX IF NOT EXISTS competition_date  ON competition(date);
+CREATE INDEX IF NOT EXISTS competition_hill  ON competition(hill_id);
+
+CREATE TABLE IF NOT EXISTS import_log (
+    id       INTEGER PRIMARY KEY,
+    started  TEXT NOT NULL,
+    finished TEXT,
+    kind     TEXT NOT NULL,                 -- listen / ranglisten
+    source   TEXT,
+    rows     INTEGER,
+    warnings TEXT
+);
