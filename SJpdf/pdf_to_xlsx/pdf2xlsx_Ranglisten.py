@@ -29,9 +29,10 @@ Cup from 27 November 2026: highest bib first).
 from __future__ import annotations
 
 import re
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date
-from typing import Any, Sequence
+from typing import Any, Iterable, Sequence
 
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.workbook import Workbook
@@ -493,7 +494,62 @@ def build_ranglisten(
                 # Competition: RL1 holds round 1 (DG 1), RL round 2 (DG 2).
                 row[ROUND_KEY] = round_number
                 rows.append(row)
-    return rows, warnings
+    return drop_duplicate_rounds(rows, warnings), warnings
+
+
+# A round printed twice (FIS published the same results under two codexes,
+# e.g. RLT and RLT1, or RL as RTRIA): the jumps of both rounds are the same.
+JUMP_KEY_FIELDS = ("Name", "Distance", "Speed", "Distance Points", "Judge Points", "Wind", "Round Total")
+ROUND_PRIORITY = "WQTP"  # keep the competition before qualification, training, trial round
+MIN_DUPLICATE_JUMPS = 5
+DUPLICATE_SHARE = 0.8
+
+
+def jump_keys(rows: Iterable[dict[str, Any]]) -> set[tuple]:
+    """Keys of the jumps (rows with a distance) of a round."""
+    return {
+        (" ".join(str(row.get("Name") or "").upper().split()), *(row.get(key) for key in JUMP_KEY_FIELDS[1:]))
+        for row in rows if row.get("Distance") is not None
+    }
+
+
+def duplicate_rounds(rounds: dict[str, set[tuple]]) -> dict[str, str]:
+    """{JumpID dropped: JumpID kept} of the rounds (JumpID: jump_keys, in
+    jump order) whose jumps are those of another round (at least
+    MIN_DUPLICATE_JUMPS and DUPLICATE_SHARE of the smaller round); the round
+    of the lower type (ROUND_PRIORITY), else not of a mixed event (gender A),
+    else the later one, is dropped."""
+    def rank(item):
+        index, jump_id = item
+        kind = jump_id[-1:]
+        mixed = competition_type(jump_id)[0] == "A"  # a mixed round in a women's event too: keep it in A
+        return (ROUND_PRIORITY.index(kind) if kind in ROUND_PRIORITY else len(ROUND_PRIORITY), not mixed, index)
+
+    dropped: dict[str, str] = {}
+    kept_by_key: dict[tuple, list[str]] = {}  # jump -> kept rounds with it
+    for _index, jump_id in sorted(enumerate(rounds), key=rank):
+        keys = rounds[jump_id]
+        shared = Counter(other for key in keys for other in kept_by_key.get(key, ()))
+        twin = next((other for other, count in shared.most_common()
+                     if count >= max(MIN_DUPLICATE_JUMPS, DUPLICATE_SHARE * min(len(keys), len(rounds[other])))), None)
+        if twin is None:
+            for key in keys:
+                kept_by_key.setdefault(key, []).append(jump_id)
+        else:
+            dropped[jump_id] = twin
+    return dropped
+
+
+def drop_duplicate_rounds(rows: list[dict[str, Any]], warnings: list[str]) -> list[dict[str, Any]]:
+    """The rows without the rounds printed twice (see duplicate_rounds)."""
+    rounds: dict[str, list] = {}
+    for row in rows:
+        rounds.setdefault(row.get("JumpID"), []).append(row)
+    dropped = duplicate_rounds({jump_id: jump_keys(group) for jump_id, group in rounds.items()})
+    for jump_id, twin in dropped.items():
+        warnings.append(f"Ranglisten: {jump_id} ({rounds[jump_id][0].get('PDF')}) left out, "
+                        f"same jumps as {twin} ({rounds[twin][0].get('PDF')}).")
+    return [row for row in rows if row.get("JumpID") not in dropped]
 
 
 def _remarks_by_bib(pdf: PdfResults) -> dict[Any, str]:

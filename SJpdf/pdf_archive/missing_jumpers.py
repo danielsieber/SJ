@@ -32,7 +32,8 @@ from openpyxl.styles import Font, PatternFill
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from archive_xlsx import OUTPUT_DIRECTORY, folder_workbook  # noqa: E402
+from archive_xlsx import OUTPUT_DIRECTORY, folder_workbook
+from pdf_to_xlsx.pdf2xlsx_Ranglisten import competition_label  # noqa: E402  # noqa: E402
 from pdf_to_xlsx.pdf2xlsx_FisAthletes import name_key  # noqa: E402
 from pdf_to_xlsx.pdf2xlsx_Listen import (  # noqa: E402
     FIRST_SUBSTITUTE_CODE, SHEET_HEADERS, SJ_LISTEN_FILE, SjListen, read_sj_listen, split_name,
@@ -41,7 +42,8 @@ from sj_paths import DATA_DIRECTORY  # noqa: E402
 
 OUTPUT_FILE = DATA_DIRECTORY / "Fehlende FIS_Code Archiv.xlsx"
 INFO_HEADERS = ("Sprünge", "Erster Wettkampf", "Letzter Wettkampf", "Schreibweisen", "Hinweis")
-GENDERS = {"M": "M", "W": "W"}  # last letter of the category -> column Gender of the sheet
+GENDERS = {"M": "M", "W": "W"}  # gender of the folder name -> column Gender of the sheet
+UNKNOWN_NSA = "noNSA"  # NSA of a jumper whose PDFs give none (pdf2xlsx_Listen.NO_NSA)
 HEADER_FILL = PatternFill(fill_type="solid", fgColor="FF17358A")
 HEADER_FONT = Font(bold=True, color="FFFFFFFF")
 MARK_FILL = PatternFill(fill_type="solid", fgColor="FFFFC7CE")
@@ -64,7 +66,7 @@ class Person:
 
 
 def _gender(folder_name: str) -> str | None:
-    words = folder_name.split()
+    words = competition_label(folder_name).split()  # '2026-09-13 M FC ...'
     return GENDERS.get(words[1][-1:]) if len(words) > 1 else None
 
 
@@ -115,7 +117,29 @@ def collect(archive: Path, listen: SjListen, log=print) -> dict[tuple, Person]:
             add_rows(people, folder.name, (dict(zip(headers, row)) for row in values), listen)
         finally:
             workbook.close()
+    merge_without_nsa(people)
     return people
+
+
+def merge_without_nsa(people: dict[tuple, Person]) -> None:
+    """A jumper of a PDF without NSA (local competitions: CHI Ruhpolding, AC
+    Poehla) joins the one jumper of the same name with a NSA, so he gets one
+    code, not two."""
+    with_nsa: dict[tuple, list[tuple]] = {}
+    for key in people:
+        if key[0] != "code" and key[1]:
+            with_nsa.setdefault(key[0], []).append(key)
+    for key in [key for key in people if key[0] != "code" and not key[1]]:
+        twins = with_nsa.get(key[0], [])
+        if len(twins) != 1:
+            continue
+        person, twin = people.pop(key), people[twins[0]]
+        twin.names.update(person.names)
+        twin.genders |= person.genders
+        twin.dob = twin.dob or person.dob
+        twin.club = twin.club or person.club
+        twin.jumps += person.jumps
+        twin.folders += [folder for folder in person.folders if folder not in twin.folders]
 
 
 def next_code(listen: SjListen) -> int:
@@ -152,7 +176,7 @@ def write_workbook(coded: list[tuple[int, Person]], path: Path) -> int:
         gender = next(iter(person.genders)) if len(person.genders) == 1 else None
         notes = ["FIS-Code der Resultatseite fehlt im Sheet" if person.fis_code is not None
                  else "Ersatz-Code: kein FIS-Code"]
-        values = (code, person.nsa or None, surname, first_name, gender, person.dob,
+        values = (code, person.nsa or UNKNOWN_NSA, surname, first_name, gender, person.dob,
                   person.dob.year if person.dob else None, person.club or None)
         for column, value in enumerate(values, start=1):
             cell = sheet.cell(row=row_number, column=column, value=value)

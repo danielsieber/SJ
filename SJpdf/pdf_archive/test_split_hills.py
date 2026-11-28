@@ -81,7 +81,7 @@ class SplitTests(unittest.TestCase):
         from datetime import datetime
         values = [{"Place": "Erzurum (TUR)", "Hill Size": 109, "Datum": datetime(2017, 2, 3)},
                   {"Place": "Erzurum (TUR)", "Hill Size": 109, "Datum": datetime(2017, 2, 4)}]
-        self.assertEqual(archive_xlsx.workbook_name(folder, values), "2017-02-04 COCM Erzurum HS109")
+        self.assertEqual(archive_xlsx.workbook_name(folder, values), "2017-02-04 M COC Erzurum HS109")
 
 
 class RenameTests(unittest.TestCase):

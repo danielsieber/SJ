@@ -121,7 +121,7 @@ class SjListen:
         with the same NSA. Last the same name under another NSA (the jumper
         changed nation: 'TOROK Eduard' ROU / HUN). Last of all another name
         of the jumper in the sheet SpringerID (NSA and the first 6 letters of
-        the first two names: 'AUT EDER LISA' for FETTNER Lisa, 'ZZZ' for any
+        the first two names: 'AUT EDER LISA' for FETTNER Lisa, 'noNSA' (or 'ZZZ') for any
         NSA; 'FIS 7863' -> 7862: a second FIS code of the jumper).
 
         A date of birth (dob) of the PDF must fit the date of birth or birth
@@ -168,7 +168,7 @@ class SjListen:
         words = _alias_words(name)
         if len(words) < 2:
             return None
-        for nation in dict.fromkeys((_nsa(nsa).upper(), str(nsa or "").strip().upper(), "ZZZ")):
+        for nation in dict.fromkeys((_nsa(nsa).upper(), str(nsa or "").strip().upper(), "NONSA", "ZZZ")):
             codes = self.aliases.get(f"{nation} {words[0]} {words[1]}", set())
             codes = {code for code in codes if self.by_fis_code(code) is None
                      or dob is None or _year(self._by_code[code]) in (None, dob.year)}
@@ -209,11 +209,13 @@ class SjListen:
         return self.hills.get(_key(hill)) if hill else None
 
 
-SAME_NSA = {"roc": "rus", "rsf": "rus", "rpc": "rus", "oar": "rus"}  # Russia under other names
+NO_NSA = "noNSA"  # NSA in the sheets of a jumper whose PDFs give none
+SAME_NSA = {"roc": "rus", "rsf": "rus", "rpc": "rus", "oar": "rus",  # Russia under other names
+            NO_NSA.lower(): "", "zzz": ""}  # sheet FIS_Code: the PDFs give no NSA (ZZZ: old form)
 
 
 def _nsa(nsa: Any) -> str:
-    """NSA to compare: Russia also as ROC, RSF, RPC, OAR."""
+    """NSA to compare: Russia also as ROC, RSF, RPC, OAR; noNSA as none."""
     key = _key(nsa)
     return SAME_NSA.get(key, key)
 

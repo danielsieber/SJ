@@ -4,17 +4,17 @@ Each folder of C:\\downloaded_FIS_pdf (see fis_pdf_archive.py) is one event,
 the same PDFs as in data\\pdf for latest event.xlsx. The workbook is saved in
 the folder under the name of the competition, e.g.
 
-    C:\\downloaded_FIS_pdf\\2026-09-13 FCM Einsiedeln LH\\2026-09-13 M FC Einsiedeln HS117.xlsx
+    C:\\downloaded_FIS_pdf\\2026-09-13 M FC Einsiedeln LH\\2026-09-13 M FC Einsiedeln HS117.xlsx
 
-(date of the last competition, category and gender of the folder, SchanzenID
-of Liste_Schanzen_ID; gender before the type). The folder gets the same
-name, with type and gender together as in the FIS calendar:
+(date of the last competition, gender and type of the folder, SchanzenID
+of Liste_Schanzen_ID). The folder gets the same name:
 
-    C:\downloaded_FIS_pdf\2026-09-13 FCM Einsiedeln HS117\2026-09-13 M FC Einsiedeln HS117.xlsx
+    C:\downloaded_FIS_pdf\2026-09-13 M FC Einsiedeln HS117\2026-09-13 M FC Einsiedeln HS117.xlsx
 
 When another folder has that name already, the codex of the first
-competition is added ('2017-04-02 FCM Rasnov HS100 3851'). Folders without
-result PDFs keep the name of the FIS calendar. A folder whose workbook is newer than its PDFs and SJ-Listen.xlsm is skipped;
+competition is added ('2017-04-02 M FC Rasnov HS100 3851'). Folders without
+result PDFs keep the name of the FIS calendar (gender before the type, see
+fis_pdf_archive.py; folders of the old form 'FCM' are read as well). A folder whose workbook is newer than its PDFs and SJ-Listen.xlsm is skipped;
 --force writes all again. Folders without result PDFs (tournament standings,
 cancelled events) are only listed in the log xlsx_log.csv.
 """
@@ -54,8 +54,9 @@ MAX_SKIPPED_HILL_SIZE = 30  # events on hills up to HS30 are not evaluated
 LOG_HEADERS = ("Zeit", "Saison", "Ordner", "Datei", "Status", "Fehlende FIS-Codes",
                "Fehlende SchanzenID", "Warnungen", "Meldung")
 WORKBOOK_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2} .+\.xlsx$")  # written here
-FOLDER_PATTERN = re.compile(
-    r"^(?P<date>\d{4}-\d{2}-\d{2}) (?P<category>\S+) (?P<place>.+?)(?: (?:SH|MH|NH|LH|FH))?(?P<split> HS\d+)?(?: \d{4})?$"
+FOLDER_PATTERN = re.compile(  # '2026-09-13 M FC Einsiedeln HS117' (folder_match: also 'FCM')
+    r"^(?P<date>\d{4}-\d{2}-\d{2}) (?P<gender>[MWA]) (?P<type>[A-Z]+) (?P<place>.+?)"
+    r"(?: (?:SH|MH|NH|LH|FH))?(?P<split> HS\d+)?(?: \d{4})?$"
 )
 JUMPER_WARNING = re.compile(r"^Ranglisten: (kein FIS-Code|FIS-Code \d+ fehlt)")
 HILL_WARNING = re.compile(r"^Daten: SchanzenID ")
@@ -78,6 +79,12 @@ class FolderResult:
         return sum(1 for warning in self.warnings if HILL_WARNING.match(warning))
 
 
+def folder_match(name: str):
+    """FOLDER_PATTERN of a folder name, also of the old form with type and
+    gender together ('2026-09-13 FCM Einsiedeln LH')."""
+    return FOLDER_PATTERN.match(competition_label(name))
+
+
 def folder_workbook(folder: Path) -> Path:
     """The pdf2xlsx workbook of an event folder: the folder name with the
     gender before the type ('2026-09-13 FCM Einsiedeln HS117' ->
@@ -95,6 +102,7 @@ def folder_seasons(archive_directory: Path) -> dict[str, int]:
             for row in csv.DictReader(handle, delimiter=";"):
                 if row.get("Ordner") and row.get("Saison"):
                     seasons.setdefault(row["Ordner"], int(row["Saison"]))
+                    seasons.setdefault(competition_label(row["Ordner"]), int(row["Saison"]))  # renamed
     if archive_directory.is_dir():
         for folder in archive_directory.iterdir():
             if folder.is_dir():
@@ -133,7 +141,7 @@ def rename_folder(folder: Path, name: str, pdfs: Iterable[Path]) -> Path:
 
 def calendar_place(folder: Path) -> str | None:
     """Place of the FIS calendar in the folder name ('/' was saved as '_')."""
-    match = FOLDER_PATTERN.match(folder.name)
+    match = folder_match(folder.name)
     return match["place"].replace("_", "/") if match else None
 
 
@@ -144,10 +152,10 @@ def pdf_place(values: dict, folder: Path) -> str | None:
 
 
 def workbook_name(folder: Path, values: Iterable[dict], listen: SjListen | None = None) -> str:
-    """'2026-09-13 FCM Einsiedeln HS117': date, category and gender of the
-    folder, SchanzenID of the PDFs (most frequent); the folder name when the
-    PDFs give no hill."""
-    match = FOLDER_PATTERN.match(folder.name)
+    """'2026-09-13 M FC Einsiedeln HS117': date, gender and type of the
+    folder, SchanzenID of the PDFs (most frequent); the folder name (gender
+    before the type) when the PDFs give no hill."""
+    match = folder_match(folder.name)
     hills = Counter(
         hill for value in values
         if (hill := hill_name(pdf_place(value, folder), value.get("Hill Size"))) is not None
@@ -158,14 +166,14 @@ def workbook_name(folder: Path, values: Iterable[dict], listen: SjListen | None 
             mapped[listen.hill_id(hill) or hill] += count
         hills = mapped
     if match is None or not hills:
-        return folder.name
+        return competition_label(folder.name)
     day = match["date"]
     if match["split"]:
         # Folder of one hill of an event (split_hills.py): its last PDF date.
         dates = [value["Datum"] for value in values if value.get("Datum")]
         if dates:
             day = max(dates).strftime("%Y-%m-%d")
-    name = f"{day} {match['category']} {hills.most_common(1)[0][0]}"
+    name = f"{day} {match['gender']} {match['type']} {hills.most_common(1)[0][0]}"
     return re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip(" .")
 
 

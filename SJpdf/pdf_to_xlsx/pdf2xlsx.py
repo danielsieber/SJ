@@ -573,7 +573,7 @@ def create_workbook(
 
     Each file is saved exactly once, so a sync client (Nextcloud) sees a
     single change. Besides output_file, a copy named after the competition
-    (e.g. '2026-09-13 FCM Einsiedeln HS117.xlsx') is saved in the same
+    (e.g. '2026-09-13 M FC Einsiedeln HS117.xlsx') is saved in the same
     folder. When there are no PDFs or a PDF cannot be read, the cleared
     workbook is saved so no outdated results remain.
 

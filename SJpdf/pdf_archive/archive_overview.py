@@ -26,13 +26,13 @@ from openpyxl.styles import Font, PatternFill
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from archive_xlsx import FOLDER_PATTERN, OUTPUT_DIRECTORY, WORKBOOK_PATTERN  # noqa: E402
+from archive_xlsx import OUTPUT_DIRECTORY, WORKBOOK_PATTERN, folder_match  # noqa: E402
 from pdf_to_xlsx.pdf2xlsx import duplicate_jumps, find_result_pdfs  # noqa: E402
 
 OVERVIEW_FILENAME = "Archiv_Uebersicht.xlsx"
 HEADERS = ("Datum", "Typ", "Gender", "Place", "HS", "PDFs Rangliste", "Verarbeitet",
            "Nicht verarbeitet", "Status", "Ordner")
-GENDERS = {"M": "M", "W": "W", "A": "A"}  # last letter of the category: men, women, mixed
+GENDERS = {"M": "M", "W": "W", "A": "A"}  # gender of the folder name: men, women, mixed
 LINK_FONT = Font(color="FF0563C1", underline="single")
 HEADER_FILL = PatternFill("solid", fgColor="FFD9E1F2")
 RED_FILL = PatternFill("solid", fgColor="FFF8CBAD")
@@ -91,14 +91,10 @@ def workbook_values(workbook_path: Path) -> tuple[dict[str, object], list[dict]]
 
 def folder_row(folder: Path) -> FolderRow:
     row = FolderRow(folder)
-    match = FOLDER_PATTERN.match(folder.name)
+    match = folder_match(folder.name)
     if match:
         row.date = match["date"]
-        category = match["category"]
-        if category[-1:] in GENDERS:
-            row.type, row.gender = category[:-1], GENDERS[category[-1]]
-        else:
-            row.type = category
+        row.type, row.gender = match["type"], GENDERS[match["gender"]]
         row.place = match["place"].replace("_", "/")
         if match["split"]:
             row.hill_size = int(match["split"].strip()[2:])

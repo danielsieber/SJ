@@ -23,6 +23,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from archive_xlsx import OUTPUT_DIRECTORY, folder_workbook  # noqa: E402
+from pdf_to_xlsx.pdf2xlsx_Ranglisten import RANGLISTEN_HEADERS, duplicate_rounds, jump_keys  # noqa: E402
 from sj_paths import DATA_DIRECTORY  # noqa: E402
 
 OUTPUT_FILE = DATA_DIRECTORY / "FIS-Ranglisten 2016-27.xlsx"
@@ -48,13 +49,45 @@ def _cell(sheet, value, number_format=None, font=None):
     return cell
 
 
+def duplicate_jump_ids(paths: list[Path], log=print) -> dict[str, str]:
+    """{JumpID left out: JumpID kept}: a round in two workbooks (FIS
+    published the same results in two events, e.g. a training of the mixed
+    team also in the women's event); see duplicate_rounds."""
+    names = {written: key for key, written in RANGLISTEN_HEADERS.items()}
+    rounds: dict[str, list[dict]] = {}
+    for path in paths:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            book = load_workbook(path, read_only=True)
+        try:
+            if SHEET not in book.sheetnames:
+                continue
+            values = book[SHEET].iter_rows(values_only=True)
+            header = [names.get(str(value), str(value)) for value in next(values, ())]
+            if "JumpID" not in header:
+                continue
+            for row in values:
+                row = dict(zip(header, row))
+                if row.get("JumpID"):
+                    rounds.setdefault(row["JumpID"], []).append(row)
+        finally:
+            book.close()
+    dropped = duplicate_rounds({jump_id: jump_keys(group) for jump_id, group in rounds.items()})
+    for jump_id, twin in dropped.items():
+        log(f"{jump_id} weggelassen: dieselben Sprünge wie {twin}")
+    return dropped
+
+
 def merge(archive: Path, output: Path, log=print) -> tuple[int, int, int]:
-    """Write all Ranglisten rows into output: (workbooks, rows, skipped)."""
+    """Write all Ranglisten rows into output: (workbooks, rows, skipped);
+    a round found in two workbooks only once (duplicate_jump_ids)."""
+    paths = workbooks(archive)
+    dropped = duplicate_jump_ids(paths, log)
     out = Workbook(write_only=True)
     sheet = out.create_sheet(SHEET)
     headers: list[str] = []
     copied = rows = skipped = 0
-    for index, path in enumerate(workbooks(archive), start=1):
+    for index, path in enumerate(paths, start=1):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", UserWarning)
             book = load_workbook(path, read_only=True)
@@ -80,8 +113,11 @@ def merge(archive: Path, output: Path, log=print) -> tuple[int, int, int]:
                 if name and name not in headers:
                     raise SystemExit(f"{path.name}: Spalte '{name}' fehlt in der ersten Arbeitsmappe.")
             position = {name: header.index(name) for name in headers if name in header}
+            jump_column = position.get("JumpID")
             for row in values:
                 if not any(value is not None for value in row):
+                    continue
+                if jump_column is not None and jump_column < len(row) and row[jump_column] in dropped:
                     continue
                 sheet.append([_cell(sheet, row[position[name]], DATE_FORMATS.get(name))
                               if name in position and position[name] < len(row) else None for name in headers])

@@ -3,15 +3,15 @@
 An event (EventNr) can hold competitions on two hills, e.g. the Universiade
 2017 in Erzurum (HS109 and HS140) in
 
-    2017-02-05 COCM Erzurum - Kiremitliktepe LH
+    2017-02-05 M COC Erzurum - Kiremitliktepe LH
 
 All PDFs of one codex belong to one hill. The hill size of a codex is read
 from its result PDFs (RL, RL1, RLQ, RLT, RTRIA; else from its other PDFs).
 When the codexes of a folder have more than one hill size, each hill size
 gets its own folder, named like the event folder plus the hill size:
 
-    2017-02-05 COCM Erzurum - Kiremitliktepe LH HS109
-    2017-02-05 COCM Erzurum - Kiremitliktepe LH HS140
+    2017-02-05 M COC Erzurum - Kiremitliktepe LH HS109
+    2017-02-05 M COC Erzurum - Kiremitliktepe LH HS140
 
 The PDFs of each codex and their rows of pdf_links.csv are moved there; the
 workbooks of the event folder are deleted (archive_xlsx writes them again)

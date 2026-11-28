@@ -41,24 +41,24 @@ class ParseValueTests(unittest.TestCase):
     def test_ewoxx_coach_gate_change(self):
         self.assertEqual(
             _parse_value("Gate", "13➔©10"),
-            {"Gate": 10, "Gate From": 13, "Coach Gate": "©"},
+            {"Gate": 10, "Gate From": 13, "Coach Gate": "CoachReq"},
         )
 
     def test_swiss_timing_coach_gate_change(self):
         self.assertEqual(
             _parse_value("Gate", "©10→09"),
-            {"Gate": 9, "Gate From": 10, "Coach Gate": "©"},
+            {"Gate": 9, "Gate From": 10, "Coach Gate": "CoachReq"},
         )
 
     def test_older_coach_gate_notations(self):
         # Swiss Timing 2024: '15->©14'; local organisers: '©11/13' (gate 11, before 13)
         self.assertEqual(
             _parse_value("Gate", "15->©14"),
-            {"Gate": 14, "Gate From": 15, "Coach Gate": "©"},
+            {"Gate": 14, "Gate From": 15, "Coach Gate": "CoachReq"},
         )
         self.assertEqual(
             _parse_value("Gate", "©11/13"),
-            {"Gate": 11, "Gate From": 13, "Coach Gate": "©"},
+            {"Gate": 11, "Gate From": 13, "Coach Gate": "CoachReq"},
         )
 
     def test_name_without_bold_print(self):
@@ -68,10 +68,10 @@ class ParseValueTests(unittest.TestCase):
             self.assertFalse(looks_like_athlete(club), club)
 
     def test_coach_gate_without_arrow(self):
-        self.assertEqual(_parse_value("Gate", "©5"), {"Gate": 5, "Coach Gate": "©"})
+        self.assertEqual(_parse_value("Gate", "©5"), {"Gate": 5, "Coach Gate": "CoachReq"})
 
     def test_distance_with_fall(self):
-        self.assertEqual(_parse_value("Distance", "*106.5"), {"Distance": 106.5, "Fall": "*"})
+        self.assertEqual(_parse_value("Distance", "*106.5"), {"Distance": 106.5, "Fall": "Fall"})
         self.assertEqual(_parse_value("Distance", "106.5"), {"Distance": 106.5})
 
     def test_shared_rank_is_numeric(self):

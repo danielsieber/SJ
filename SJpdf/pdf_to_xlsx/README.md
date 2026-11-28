@@ -66,9 +66,9 @@ In addition, every processed PDF gets its own sheet named like the PDF
 (for example `2027JP0281RLT`) with the result table (`pdf2xlsx_Resultate.py`).
 There is one row per athlete, and every sheet has the same fixed columns:
 rank, bib, name, NSA, U23, club, date of birth, status (Not Qualified, DSQ,
-DNS, NPS), then per round speed (rank), distance (fall `*`, rank), distance
-points, judge marks A-E, judge points, gate (gate before a change and the
-coach-request mark `©`), gate points, wind, wind points, round total and round
+DNS, NPS), then per round speed (rank), distance (`Fall` for the fall mark `*`, rank), distance
+points, judge marks A-E, judge points, gate (gate before a change and
+`CoachReq` for the coach-request mark `©`), gate points, wind, wind points, round total and round
 rank, then total and remarks. Fields a PDF does not contain stay empty.
 Shared ranks (`=5.`) are stored as plain numbers.
 
@@ -114,6 +114,10 @@ the order is estimated), AJ `Source_RL` (result PDF of the row), AK
   the type: `T` training (RLT), `P` trial round (RTRIA), `Q` qualification
   (RLQ), `W` competition (RL), e.g. `2026-09-13 M FC Einsiedeln HS117 01T`.
   Without a competition name, `Ranglisten` is not created (warning).
+- A round FIS published twice (the same jumps under two codexes, e.g. RLT and
+  RLT1, or the competition again as RTRIA) is written once, with a warning:
+  competition before qualification, training and trial round, else the
+  earlier round (at least 5 and 80% of the jumps the same).
 - Within a round the rows are in start order. Training and qualification:
   order of their start list (SLT, SLQ), else bib order; trial round: bib
   order. Competition: order of the start lists SLR1 and SLRF (this also covers the zip order 50., 1., 49., 2., ... of World Cup
@@ -186,7 +190,7 @@ folder (`pdf2xlsx_Listen.py`; the file is only read, it may be open in Excel):
   (`HOFER-ZAUNER Michael`) with the same NSA; then the same name under
   another NSA (the jumper changed nation: `TOROK Eduard` ROU / HUN); last
   another name of the jumper in the sheet `SpringerID` (NSA and the first
-  6 letters of the first two names, `AUT EDER LISA` for FETTNER Lisa, `ZZZ`
+  6 letters of the first two names, `AUT EDER LISA` for FETTNER Lisa, `noNSA`
   for any NSA). A row `FIS 7863` -> `7862` in `SpringerID` replaces a second
   FIS code of a jumper (FIS listed him twice) by the code of the sheet
   `FIS_Code`, also for codes from the FIS results page. A date of birth in

@@ -69,7 +69,7 @@ def write_notes_sheet(
     """Add the Notes sheet (first) and make it the active sheet.
 
     copy_name is the file name of the competition copy (e.g.
-    '2026-09-13 FCM Einsiedeln HS117.xlsx'), None when no copy was saved.
+    '2026-09-13 M FC Einsiedeln HS117.xlsx'), None when no copy was saved.
     failed names the PDFs that could not be read (shown in red below the
     number of PDFs; the other PDFs are in Ranglisten).
     """

@@ -183,6 +183,8 @@ DOB_PATTERN = re.compile(r"^(\d{1,2}) ([A-Z]{3}) (\d{4})$")
 NUMBER_PATTERN = re.compile(r"^-?\d+(?:\.\d+)?$")
 # '*106.5': fall; '{117.0' (Swiss Timing 2024, meaning not printed): the distance
 DISTANCE_PATTERN = re.compile(r"^(\*)?\{?(\d+(?:\.\d+)?)$")
+FALL = "Fall"  # column Fall: the PDF marks a fall with "*" before the distance
+COACH_REQUEST = "CoachReq"  # column Coach Gate: the PDF marks it with "©" before the gate
 GATE_PATTERN = re.compile(r"^(©)?(\d+)(?:(?:[➔→]|->)(©)?(\d+))?$")
 # '©11/13': gate 11 (requested by the coach), gate before 13
 GATE_SLASH_PATTERN = re.compile(r"^(©)?(\d+)/(©)?(\d+)$")
@@ -932,7 +934,7 @@ def _parse_value(field_name: str, text: str) -> dict[str, Any] | None:
             return None
         values: dict[str, Any] = {"Distance": float(match.group(2))}
         if match.group(1):
-            values["Fall"] = "*"
+            values["Fall"] = FALL
         return values
     if field_name == "Gate":
         match = GATE_PATTERN.match(text.replace(" ", ""))
@@ -944,11 +946,11 @@ def _parse_value(field_name: str, text: str) -> dict[str, Any] | None:
         else:
             return None
         if after is None:
-            return {"Gate": int(before), "Coach Gate": "©" if coach_before else None}
+            return {"Gate": int(before), "Coach Gate": COACH_REQUEST if coach_before else None}
         return {
             "Gate": int(after),
             "Gate From": int(before),
-            "Coach Gate": "©" if (coach_before or coach_after) else None,
+            "Coach Gate": COACH_REQUEST if (coach_before or coach_after) else None,
         }
     if field_name.endswith("Rank"):
         if text in ("=.", "."):

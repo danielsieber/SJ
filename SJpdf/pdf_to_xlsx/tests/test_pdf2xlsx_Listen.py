@@ -111,7 +111,7 @@ class RuleTests(unittest.TestCase):
             Jumper(7072, "VODAN Nika", "SLO"),
             Jumper(6645, "KLIMOV Evgenii", "RUS"),
             Jumper(7003, "KOT Maciej", "POL"),
-        ], aliases={"AUT EDER LISA": {7183}, "ZZZ KRIZNA NIKA": {7072}, "ITA DEL BIANCO": {1, 2}})
+        ], aliases={"AUT EDER LISA": {7183}, "NONSA KRIZNA NIKA": {7072}, "ITA DEL BIANCO": {1, 2}})
         code = listen.fis_code_of_name
         self.assertEqual(code("EDER Lisa", "AUT"), 7183)
         self.assertEqual(code("KRIZNAR Nika", "SLO"), 7072)
@@ -123,6 +123,10 @@ class RuleTests(unittest.TestCase):
                           aliases={"GER LEIF FRICKE": {7622}})
         self.assertEqual(listen.fis_code_of_name("LEIF Fricke", "GER", date(2002, 2, 25)), 7622)
         self.assertIsNone(listen.fis_code_of_name("LEIF Fricke", "GER", date(2003, 2, 25)))
+
+    def test_nonsa_is_a_jumper_without_nsa(self):
+        listen = SjListen(jumpers=[Jumper(900059, "KRUSTINA Kamila Aleksa", "noNSA"), Jumper(7000, "KRUSTINA Kamila", "LAT")])
+        self.assertEqual(listen.fis_code_of_name("KRUSTINA Kamila Aleksa", None), 900059)
 
     def test_second_fis_code_of_a_jumper(self):
         listen = SjListen(jumpers=[Jumper(7862, "KOLDOVSKA Tereza", "CZE")], replaced={7863: 7862})

@@ -27,16 +27,29 @@ class FakeDownloader:
         return f"2027JP{url[-4:]}RL.pdf", b"%PDF-1.4 test"
 
 
+class ExcludedTests(unittest.TestCase):
+    def test_event_of_excluded_codexes_is_skipped(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / "Ausgeschlossen.csv").write_text(
+                "Codex;Ordner;Grund\n2026JP3195;2025-08-13 ACW Poehla HS66;wie M\n", encoding="utf-8-sig")
+            excluded = archive.excluded_codexes(folder)
+        self.assertEqual(excluded, {"2026JP3195"})
+        self.assertTrue(archive.is_excluded(archive.Event(2026, 1, records=[record("3195", date(2025, 8, 13))]), excluded))
+        self.assertFalse(archive.is_excluded(
+            archive.Event(2026, 1, records=[record("3195", date(2025, 8, 13)), record("3196", date(2025, 8, 13))]), excluded))
+
+
 class FolderNameTests(unittest.TestCase):
     def test_like_list_event_without_number_and_codex_with_last_day(self):
         event = archive.Event(2027, 133, [record("0471", date(2027, 3, 13)),
                                           record("0472", date(2027, 3, 14))], "COC")
-        self.assertEqual(archive.folder_name(event), "2027-03-14 COCM Zakopane LH")
+        self.assertEqual(archive.folder_name(event), "2027-03-14 M COC Zakopane LH")
 
     def test_unsafe_characters_and_missing_hill(self):
         event = archive.Event(2027, 5, [record("0286", date(2026, 8, 6), "FESA", "W",
                                                "Pöhla/Erzgebirge", None)], "AC")
-        self.assertEqual(archive.folder_name(event), "2026-08-06 ACW Pöhla_Erzgebirge")
+        self.assertEqual(archive.folder_name(event), "2026-08-06 W AC Pöhla_Erzgebirge")
 
 
 class SeasonEventTests(unittest.TestCase):
@@ -70,8 +83,8 @@ class SeasonEventTests(unittest.TestCase):
             archive.calendar_events, archive._competition_rows, archive._downloader = originals
         names = {archive.folder_name(event): sorted(event.attachments) for event in events}
         self.assertEqual(names, {
-            "2027-03-20 WCW Planica FH": ["u0059"],
-            "2027-03-19 WCM Planica FH": ["u0359", "u0360"],
+            "2027-03-20 W WC Planica FH": ["u0059"],
+            "2027-03-19 M WC Planica FH": ["u0359", "u0360"],
         })
 
 

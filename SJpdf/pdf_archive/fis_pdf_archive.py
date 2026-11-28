@@ -5,18 +5,21 @@ Event_ID (same place, cat2, gender and hill type within 5 days, see
 raceid_crawler/fis_raceid_crawler.py). Its folder is named like list_event
 without EventNr and codex, with the date of its last competition:
 
-    C:\\downloaded_FIS_pdf\\2027-03-14 COCM Zakopane LH
+    C:\\downloaded_FIS_pdf\\2027-03-14 M COC Zakopane LH
 
 Each folder holds every PDF of all its competitions (start lists, results,
 program, ...) under the FIS file name, plus pdf_links.csv
 (PDF name and FIS link, see pdf_links.py). An event with competitions on two
 hills is split into one folder per hill size ('... LH HS109', see
 split_hills.py). archive_xlsx.py renames the folders like their workbook
-('2017-02-04 COCM Erzurum HS109'), so an event's folder is found by the codex
+('2017-02-04 M COC Erzurum HS109'), so an event's folder is found by the codex
 of its PDFs ('2017JP3951'); only a new event gets a folder named as above.
 A PDF whose link is in pdf_links.csv of any folder is not downloaded again,
 so an interrupted run continues where it stopped and a later run of the
-current season only adds new PDFs.
+current season only adds new PDFs. An event whose codexes are all in
+Ausgeschlossen.csv of the archive (column Codex, e.g. 2026JP3195: a deleted
+folder, the same results as another one, or a local competition) is not
+downloaded again.
 """
 
 from __future__ import annotations
@@ -58,6 +61,7 @@ from raceid_crawler.fis_raceid_crawler import (  # noqa: E402
 OUTPUT_DIRECTORY = Path(r"C:\downloaded_FIS_pdf")
 FIRST_SEASON = 2016
 LOG_FILENAME = "archiv_log.csv"
+EXCLUDED_FILENAME = "Ausgeschlossen.csv"  # Codex;Ordner;Grund: events not downloaded again
 LOG_HEADERS = ("Zeit", "Saison", "Ordner", "Codex", "PDFs neu", "PDFs gesamt", "Meldung")
 
 
@@ -81,12 +85,14 @@ class Event:
 
 
 def folder_name(event: Event) -> str:
-    """'2027-03-14 COCM Zakopane LH': list_event without EventNr and codex,
-    with the date of the last competition."""
+    """'2027-03-14 M COC Zakopane LH': list_event without EventNr and codex,
+    with the date of the last competition, gender before the type (as the
+    workbook, see archive_xlsx.py)."""
     first = event.records[0]
     parts = (
         event.last_date.isoformat(),
-        f"{event.category_2}{first['gender']}",
+        first["gender"],
+        event.category_2,
         first["place"],
         first.get("hill") or "",
     )
@@ -210,6 +216,21 @@ def archive_event(
     return folder, added, problems
 
 
+def excluded_codexes(output_directory: Path) -> set[str]:
+    """Codexes of Ausgeschlossen.csv ('2026JP3195')."""
+    path = output_directory / EXCLUDED_FILENAME
+    if not path.is_file():
+        return set()
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        return {row["Codex"].strip() for row in csv.DictReader(handle, delimiter=";") if (row.get("Codex") or "").strip()}
+
+
+def is_excluded(event: Event, excluded: set[str]) -> bool:
+    """All codexes of the event are in Ausgeschlossen.csv."""
+    codexes = {f"{event.season}JP{int(codex):04d}" for codex in event.codexes}
+    return bool(codexes) and codexes <= excluded
+
+
 def _log_row(output_directory: Path, values) -> None:
     log_file = output_directory / LOG_FILENAME
     new_file = not log_file.is_file()
@@ -227,6 +248,7 @@ def archive_seasons(
     output_directory.mkdir(parents=True, exist_ok=True)
     downloader = PdfDownloader(log)
     index = ArchiveIndex(output_directory)
+    excluded = excluded_codexes(output_directory)
     for season in range(last, first - 1, -1):
         # FIS pages of a finished season do not change: cached. Pages of the
         # current season get new PDFs: always read fresh.
@@ -236,6 +258,8 @@ def archive_seasons(
         for event in events:
             if not event.attachments:
                 continue  # no PDFs at FIS (yet)
+            if is_excluded(event, excluded):
+                continue  # deleted on purpose (Ausgeschlossen.csv)
             folder, added, problems = archive_event(event, output_directory, downloader, log, index)
             total_new += added
             if added or problems:

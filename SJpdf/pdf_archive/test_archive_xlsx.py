@@ -12,18 +12,18 @@ class NameTests(unittest.TestCase):
         folder = Path("2026-09-13 FCM Einsiedeln LH")
         values = [{"Place": "Einsiedeln (SUI)", "Hill Size": 117.0},
                   {"Place": "Einsiedeln (SUI)", "Hill Size": 117}]
-        self.assertEqual(archive_xlsx.workbook_name(folder, values), "2026-09-13 FCM Einsiedeln HS117")
+        self.assertEqual(archive_xlsx.workbook_name(folder, values), "2026-09-13 M FC Einsiedeln HS117")
 
     def test_place_of_the_calendar_without_country_code(self):
         folder = Path("2023-06-27 FCW Zakopane NH")
         values = [{"Place": "ZAKOPANE JUMPING HILLS SKI JUMPING", "Hill Size": 105}]
-        self.assertEqual(archive_xlsx.workbook_name(folder, values), "2023-06-27 FCW Zakopane HS105")
+        self.assertEqual(archive_xlsx.workbook_name(folder, values), "2023-06-27 W FC Zakopane HS105")
         self.assertEqual(archive_xlsx.calendar_place(Path("2026-08-06 ACW Pöhla_Erzgebirge SH")),
                          "Pöhla/Erzgebirge")
 
     def test_folder_name_without_hill(self):
         folder = Path("2024-01-06 WCM FIS Four Hills Tournament")
-        self.assertEqual(archive_xlsx.workbook_name(folder, []), folder.name)
+        self.assertEqual(archive_xlsx.workbook_name(folder, []), "2024-01-06 M WC FIS Four Hills Tournament")
 
 
 class FolderTests(unittest.TestCase):
@@ -39,7 +39,7 @@ class FolderTests(unittest.TestCase):
             folder.mkdir()
             (folder / "2024JP30934H.pdf").write_bytes(b"%PDF")
             self.assertEqual(archive_xlsx.folder_seasons(archive),
-                             {"2024-01-06 WCM FIS Four Hills Tournament": 2024})
+                             {"2024-01-06 WCM FIS Four Hills Tournament": 2024, "2024-01-06 M WC FIS Four Hills Tournament": 2024})
             results = archive_xlsx.build_archive(archive, [2024], listen_file=None, log=lambda m: None)
             self.assertEqual([(r.folder.name, r.status) for r in results],
                              [(folder.name, "keine Resultate")])

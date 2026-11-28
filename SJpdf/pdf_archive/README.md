@@ -18,14 +18,14 @@ Ein Event ist eine Serie mit derselben `EventNr` wie im Sheet `Event_ID`
 (gleicher Ort, `cat2`, Gender und Schanzentyp innerhalb von 5 Tagen; die
 Qualifikation gehört zu ihrem Weltcup oder Grand Prix). Ein neuer Ordner
 heisst wie `list_event`, aber ohne EventNr und Codex, mit dem Datum des
-letzten Wettkampfs:
+letzten Wettkampfs und dem Gender vor dem Typ (wie die xlsx):
 
 ```
-C:\downloaded_FIS_pdf\2027-03-14 COCM Zakopane LH
+C:\downloaded_FIS_pdf\2027-03-14 M COC Zakopane LH
 ```
 
 Sobald Ranglisten da sind, benennt `archive_xlsx.py` den Ordner wie seine
-xlsx um (siehe unten), z. B. `2027-03-14 COCM Zakopane HS140`. Ordner ohne
+xlsx um (siehe unten), z. B. `2027-03-14 M COC Zakopane HS140`. Ordner ohne
 Rangliste behalten den Namen des Kalenders. Darum findet `fis_pdf_archive.py`
 den Ordner eines Events über den Codex seiner PDFs (`2027JP3098`), nicht über
 den Namen; nur ein Event ohne PDFs im Archiv bekommt einen neuen Ordner.
@@ -54,8 +54,8 @@ Ordners verschiedene Hill Sizes (gelesen aus RL, RL1, RLQ, RLT, RTRIA), wird
 der Ordner je Hill Size aufgeteilt (`split_hills.py`), z. B. Universiade 2017:
 
 ```
-C:\downloaded_FIS_pdf\2017-02-05 COCM Erzurum - Kiremitliktepe LH HS109
-C:\downloaded_FIS_pdf\2017-02-05 COCM Erzurum - Kiremitliktepe LH HS140
+C:\downloaded_FIS_pdf\2017-02-05 M COC Erzurum - Kiremitliktepe LH HS109
+C:\downloaded_FIS_pdf\2017-02-05 M COC Erzurum - Kiremitliktepe LH HS140
 ```
 
 PDFs und ihre Zeilen in `pdf_links.csv` werden verschoben, der leere
@@ -63,7 +63,7 @@ Event-Ordner gelöscht. `fis_pdf_archive.py` teilt nach jedem Download auf,
 `archive_xlsx.py` prüft vor dem Schreiben jeden Ordner. Später geladene PDFs
 kommen in den Ordner ihres Codex. Der xlsx-Name nimmt bei aufgeteilten
 Ordnern das letzte Datum der PDFs; danach heissen die Ordner wie ihre xlsx
-(`2017-02-04 COCM Erzurum HS109`, `2017-02-05 COCM Erzurum HS140`).
+(`2017-02-04 M COC Erzurum HS109`, `2017-02-05 M COC Erzurum HS140`).
 
 ## Ablauf und Dauer
 
@@ -87,15 +87,23 @@ Ordnern das letzte Datum der PDFs; danach heissen die Ordner wie ihre xlsx
 
 `archive_xlsx.py` schreibt in jeden Event-Ordner die Excel-Datei von
 pdf2xlsx (dieselben Sheets wie `latest event.xlsx`), benannt nach dem
-Wettkampf, Gender vor dem Typ. Der Ordner heisst gleich, aber mit Typ und
-Gender zusammen (wie im FIS-Kalender):
+Wettkampf, Gender vor dem Typ. Der Ordner heisst gleich:
 
 ```
-C:\downloaded_FIS_pdf\2026-09-13 FCM Einsiedeln HS117\2026-09-13 M FC Einsiedeln HS117.xlsx
+C:\downloaded_FIS_pdf\2026-09-13 M FC Einsiedeln HS117\2026-09-13 M FC Einsiedeln HS117.xlsx
 ```
 
 Hat schon ein anderer Ordner diesen Namen, kommt der Codex des ersten
-Wettkampfs dazu (`2017-04-02 FCM Rasnov HS100 3851`, auch im xlsx-Namen).
+Wettkampfs dazu (`2017-04-02 M FC Rasnov HS100 3851`, auch im xlsx-Namen).
+
+Doppelte Resultate: Zeigt FIS dieselbe Runde unter zwei Codexen (z. B. RLT
+und RLT1, RL als RTRIA), schreibt pdf2xlsx sie nur einmal in die
+Ranglisten (Wettkampf vor Quali, Training, Probedurchgang). Steht eine
+Runde in zwei Ordnern, übernimmt `merge_ranglisten.py` sie nur einmal.
+Ordner mit ganz gleichen Resultaten (CHI M und W) sind gelöscht; ihre
+Codexe stehen in `Ausgeschlossen.csv` im Archiv (Codex;Ordner;Grund), so
+lädt `fis_pdf_archive.py` sie nicht wieder herunter. Dort stehen auch
+gelöschte lokale Wettkämpfe (Chaikovsky CHI).
 Ist ein PDF des Ordners offen, bleibt der alte Name bis zum nächsten Lauf.
 
 Datum, Kategorie und Gender kommen aus dem Ordnernamen, die SchanzenID

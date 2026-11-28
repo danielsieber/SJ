@@ -13,6 +13,8 @@ from pdf_to_xlsx.pdf2xlsx_Ranglisten import (
     RANGLISTEN_COLUMNS,
     RANGLISTEN_HEADERS,
     competition_label,
+    drop_duplicate_rounds,
+    duplicate_rounds,
     competition_type,
     dsq_reason,
     youth_competition,
@@ -119,6 +121,32 @@ class ColumnTests(unittest.TestCase):
         headers = [RANGLISTEN_HEADERS.get(name, name) for name in RANGLISTEN_COLUMNS]
         for header in ("Dpts", "Jpts", "Gate_Jury", "Wpts", "Rpts", "Source_RL"):
             self.assertIn(header, headers)
+
+
+class DuplicateRoundTests(unittest.TestCase):
+    @staticmethod
+    def jumps(jump_id, count, pdf, offset=0.0):
+        return [{"JumpID": jump_id, "Name": f"JUMPER {i}", "Distance": 100 + i + offset, "Speed": 90.0,
+                 "Round Total": 120.0 + i, "PDF": pdf} for i in range(count)]
+
+    def test_round_printed_twice_is_left_out(self):
+        rows = (self.jumps("X 01T", 10, "RLT") + self.jumps("X 02W", 10, "RL1")
+                + self.jumps("X 03P", 10, "RTRIA") + self.jumps("X 04T", 10, "RLT2", offset=0.5))
+        warnings = []
+        kept = drop_duplicate_rounds(rows, warnings)
+        # the trial round equals the training and the competition: the competition stays
+        self.assertEqual(sorted({row["JumpID"] for row in kept}), ["X 02W", "X 04T"])
+        self.assertEqual(len(warnings), 2)
+
+    def test_mixed_round_stays_in_the_mixed_event(self):
+        rounds = {"2026-02-08 W OWG Predazzo HS107 08T": {(i,) for i in range(10)},
+                  "2026-02-10 A OWG Predazzo HS107 01T": {(i,) for i in range(10)}}
+        self.assertEqual(duplicate_rounds(rounds),
+                         {"2026-02-08 W OWG Predazzo HS107 08T": "2026-02-10 A OWG Predazzo HS107 01T"})
+
+    def test_few_equal_jumps_stay(self):
+        rows = self.jumps("X 01T", 3, "RLT") + self.jumps("X 02T", 3, "RLT")
+        self.assertEqual(len(drop_duplicate_rounds(rows, [])), 6)
 
 
 class NameTests(unittest.TestCase):

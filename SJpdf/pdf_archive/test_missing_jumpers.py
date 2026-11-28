@@ -5,7 +5,7 @@ from pathlib import Path
 
 from openpyxl import load_workbook
 
-from missing_jumpers import add_rows, assign_codes, split_name, write_workbook
+from missing_jumpers import add_rows, assign_codes, merge_without_nsa, split_name, write_workbook
 from pdf_to_xlsx.pdf2xlsx_Listen import Jumper, SjListen
 
 
@@ -43,6 +43,18 @@ class MissingJumpersTests(unittest.TestCase):
         self.assertEqual(split_name("DEL BIANCO Lucrezia"), ("DEL BIANCO", "Lucrezia"))
         self.assertEqual(split_name("OREL NEJC"), ("OREL", "Nejc"))
         self.assertEqual(split_name("ohne IMHOF Mauro"), ("IMHOF", "Mauro"))
+
+
+class MergeWithoutNsaTests(unittest.TestCase):
+    def test_jumper_without_nsa_joins_the_one_with_nsa(self):
+        listen = SjListen(jumpers=[])
+        people = {}
+        add_rows(people, "2025-08-13 ACM Poehla HS66", [{"Name": "ALBRECHT Magnus", "NSA": None, "FIS_Code": None}], listen)
+        add_rows(people, "2025-08-14 ACM Klingenthal HS66", [{"Name": "ALBRECHT Magnus", "NSA": "GER", "FIS_Code": None, "Club": "WSV Isny"}], listen)
+        merge_without_nsa(people)
+        self.assertEqual(len(people), 1)
+        person = next(iter(people.values()))
+        self.assertEqual((person.nsa, person.jumps, person.club), ("GER", 2, "WSV Isny"))
 
 
 if __name__ == "__main__":
