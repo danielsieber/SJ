@@ -5,6 +5,8 @@
 Serves the page (sie/static) and the JSON API:
     /api/competitions          competitions up to today, newest first
     /api/competition/{id}      a competition with hill, rounds and jumps
+    /api/jumpers               jumpers with jumps (jumper picker)
+    /api/jumper/{fis_code}     a jumper with all his jumps per event
     /api/refresh  (POST)       «DB aktualisieren» (phase 3)
     /flags/{NSA}.svg           round flag of an NSA (sie/static/flags, flag-icons, MIT)
 """
@@ -78,6 +80,15 @@ def create_app(db_path: Path | str | None = None) -> Starlette:
             return JSONResponse({"error": "Wettkampf nicht gefunden"}, status_code=404)
         return JSONResponse(comp)
 
+    def jumpers(request):
+        return JSONResponse({"jumpers": read(api.jumpers)})
+
+    def jumper(request):
+        data = read(api.jumper, request.path_params["fis_code"])
+        if data is None:
+            return JSONResponse({"error": "Springer nicht gefunden"}, status_code=404)
+        return JSONResponse(data)
+
     def flag(request):
         svg = round_flag(request.path_params["nsa"])
         if svg is None:
@@ -91,6 +102,8 @@ def create_app(db_path: Path | str | None = None) -> Starlette:
         Route("/", index),
         Route("/api/competitions", competitions),
         Route("/api/competition/{comp_id:int}", competition),
+        Route("/api/jumpers", jumpers),
+        Route("/api/jumper/{fis_code:int}", jumper),
         Route("/api/refresh", refresh, methods=["POST"]),
         Route("/flags/{nsa}.svg", flag),
         Mount("/static", StaticFiles(directory=STATIC_DIRECTORY), name="static"),

@@ -220,3 +220,17 @@ button:disabled { cursor: default; }
 .ranking-table tr.favourite td { background-color: #d9d9de; font-weight: 700; }
 .ranking-table td.bold { font-weight: 700; }
 .ranking-table th.group, .ranking-table td.group { border-right: 1px solid #9a9aa6; }
+
+/* ---- jumper page: one table, a grey bar per event ---- */
+.jumper-table th { cursor: default; }
+.ranking-table.jumper-table tbody tr:nth-child(even) td { background-color: transparent; }
+/* competition rounds light (transparent dark) green, the others zebra */
+.ranking-table.jumper-table tbody tr.zebra td { background-color: #f4f4f6; }
+.ranking-table.jumper-table tbody tr.comp td { background-color: rgba(20, 100, 45, 0.09); }
+.ranking-table.jumper-table tbody tr.event td {
+  padding: 5px 8px; background: var(--bar); border-top: 1px solid var(--bar-border);
+  border-bottom: 1px solid var(--bar-border); font-size: 14px; font-weight: 600;
+}
+.ranking-table.jumper-table tr.event td span { font-weight: 400; color: var(--muted); }
+.title-flag { width: 18px; height: 18px; vertical-align: -3px; margin-right: 6px; }
+#tabs[hidden], #genders button[hidden] { display: none; }

@@ -14,6 +14,9 @@ const state = {
   competitions: [],
   flags: new Set(),          // NSAs with a flag (/flags/SUI.svg)
   comp: null,
+  page: "competition",       // competition / jumper
+  jumpers: null,             // jumper picker list (loaded on the first visit)
+  jumper: null,              // the jumper shown: {jumper, events}
   tab: "Gate",
   genders: new Set(["M", "W", "A"]),
   favNsas: new Set(),        // favourite NSAs (star in the title bar), none by default
@@ -33,6 +36,7 @@ function loadSettings() {
     if (Array.isArray(saved.favNsas)) state.favNsas = new Set(saved.favNsas);
     else if (saved.favNsa) state.favNsas = new Set([saved.favNsa.toUpperCase()]);   // older setting
     if (saved.tab) state.tab = saved.tab;
+    if (saved.page === "jumper") state.page = "jumper";
     return saved;
   } catch {
     return {};
@@ -42,7 +46,8 @@ function loadSettings() {
 function saveSettings() {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify({
     genders: [...state.genders], favNsas: [...state.favNsas], tab: state.tab,
-    compId: state.comp ? state.comp.comp_id : null,
+    compId: state.comp ? state.comp.comp_id : null, page: state.page,
+    jumperId: state.jumper ? state.jumper.jumper.fis_code : null,
   }));
 }
 
@@ -73,24 +78,50 @@ function filteredCompetitions() {
     texts.every((word) => c.name.toLowerCase().includes(word)));
 }
 
+// Jumper picker: "SUI SIEBER Marius (8072)"; jumpers of the favourite NSAs first.
+const jumperText = (p) => `${p.nsa || "–"} ${p.surname || ""} ${p.firstname || ""} (${p.fis_code})`.replace(/\s+/g, " ");
+
+function filteredJumpers() {
+  const words = $("#search").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const letters = new Set(words.filter((w) => ["m", "w"].includes(w)).map((w) => w.toUpperCase()));
+  const texts = words.filter((w) => !["m", "w"].includes(w));
+  const found = (state.jumpers || []).filter((p) =>
+    (!p.gender || state.genders.has(p.gender)) &&
+    (!letters.size || letters.has(p.gender)) &&
+    texts.every((word) => jumperText(p).toLowerCase().includes(word)));
+  const fav = (p) => (state.favNsas.has(p.nsa) ? 0 : 1);
+  return found.sort((a, b) => fav(a) - fav(b));   // stable: NSA, name as from the API
+}
+
+const pickerItems = () => (state.page === "jumper"
+  ? filteredJumpers().map((p) => ({ id: p.fis_code, text: jumperText(p),
+                                    selected: state.jumper && state.jumper.jumper.fis_code === p.fis_code }))
+  : filteredCompetitions().map((c) => ({ id: c.id, text: c.name,
+                                         selected: state.comp && c.id === state.comp.comp_id })));
+
+function selectItem(id) {
+  if (state.page === "jumper") selectJumper(id); else selectCompetition(id);
+}
+
 function renderPicker() {
   const list = $("#competition-list");
-  const items = filteredCompetitions();
+  const items = pickerItems();
   list.replaceChildren();
   if (!items.length) {
     const li = document.createElement("li");
     li.className = "empty";
-    li.textContent = "No competition found";
+    li.textContent = state.page === "jumper" ? (state.jumpers ? "No jumper found" : "Loading …")
+      : "No competition found";
     list.append(li);
     return;
   }
-  for (const c of items.slice(0, 400)) {
+  for (const item of items.slice(0, 400)) {
     const li = document.createElement("li");
-    li.textContent = c.name;
-    li.dataset.id = c.id;
+    li.textContent = item.text;
+    li.dataset.id = item.id;
     li.setAttribute("role", "option");
-    if (state.comp && c.id === state.comp.comp_id) li.classList.add("selected");
-    li.addEventListener("click", () => { closePanels(); selectCompetition(c.id); });
+    if (item.selected) li.classList.add("selected");
+    li.addEventListener("click", () => { closePanels(); selectItem(item.id); });
     list.append(li);
   }
 }
@@ -187,6 +218,51 @@ async function selectCompetition(id) {
   renderWorkspace();
 }
 
+// ---------- pages: Competition / Jumper ----------
+async function setPage(page) {
+  state.page = page;
+  document.querySelectorAll("#pages button").forEach((b) => b.classList.toggle("active", b.dataset.page === page));
+  const jumperPage = page === "jumper";
+  $("#tabs").hidden = jumperPage;
+  document.querySelector('#genders [data-gender="A"]').hidden = jumperPage;
+  $("#search").placeholder = jumperPage ? "Search (NSA, name, FIS code · M / W)"
+    : "Search (place, date, WC, HS … · M / W / A)";
+  $("#search").value = "";
+  if (jumperPage) {
+    $("#picker-label").textContent = state.jumper ? jumperText(state.jumper.jumper) : "Choose a jumper …";
+    history.replaceState(null, "", state.jumper ? `#jumper=${state.jumper.jumper.fis_code}` : "#page=jumper");
+    if (!state.jumpers) {
+      try {
+        state.jumpers = (await getJson("/api/jumpers")).jumpers;
+      } catch (error) {
+        toast(`Jumpers could not be loaded: ${error.message}`);
+      }
+      if (!$("#picker-panel").hidden) renderPicker();
+    }
+  } else {
+    $("#picker-label").textContent = state.comp ? state.comp.name : "…";
+    if (state.comp) history.replaceState(null, "", `#comp=${state.comp.comp_id}&tab=${state.tab}`);
+  }
+  saveSettings();
+  renderFavourites();
+  renderWorkspace();
+}
+
+async function selectJumper(fisCode) {
+  try {
+    state.jumper = await getJson(`/api/jumper/${fisCode}`);
+  } catch (error) {
+    toast(`Jumper could not be loaded: ${error.message}`);
+    return;
+  }
+  const person = state.jumper.jumper;
+  if (!person.nsa && state.jumpers) Object.assign(person, state.jumpers.find((p) => p.fis_code === fisCode) || {});
+  $("#picker-label").textContent = jumperText(person);
+  history.replaceState(null, "", `#jumper=${fisCode}`);
+  saveSettings();
+  renderWorkspace();
+}
+
 // ---------- tabs ----------
 function renderTabs() {
   const nav = $("#tabs");
@@ -223,6 +299,10 @@ function renderWorkspace() {
   workspace.replaceChildren();
   renderRoundChips();
   chartSize();
+  if (state.page === "jumper") {
+    renderJumperPage(workspace);
+    return;
+  }
   if (!state.comp) {
     workspace.innerHTML = '<p class="placeholder">Choose a competition.</p>';
     return;
@@ -246,7 +326,7 @@ function renderWorkspace() {
 
 // «Rounds 7/7» in the title bar (chart tabs only): a list to show or hide rounds.
 function renderRoundChips() {
-  const shown = Boolean(state.comp) && CHART_TABS.includes(state.tab);
+  const shown = state.page === "competition" && Boolean(state.comp) && CHART_TABS.includes(state.tab);
   $("#rounds").hidden = !shown;
   if (!shown) { $("#rounds-panel").hidden = true; return; }
   const rounds = state.comp.rounds;
@@ -277,7 +357,8 @@ function renderFavourites() {
   star.classList.toggle("on", favs.length > 0);
   star.title = favs.length ? `Favourite NSA: ${favs.join(", ")}` : "Favourite NSA: none";
   const nsas = new Set(state.favNsas);
-  if (state.comp) state.comp.rounds.forEach((r) => r.jumps.forEach((j) => j.country && nsas.add(j.country)));
+  if (state.page === "jumper" && state.jumpers) state.jumpers.forEach((p) => p.nsa && nsas.add(p.nsa));
+  else if (state.comp) state.comp.rounds.forEach((r) => r.jumps.forEach((j) => j.country && nsas.add(j.country)));
   const list = $("#fav-list");
   list.replaceChildren();
   for (const nsa of [...nsas].sort()) {
@@ -961,6 +1042,31 @@ const TABLE_COLUMNS = [
   ["Status", (j) => [j.status, j.dsq_reason].filter(Boolean).join(" "), "text"],
 ];
 
+// One cell of a ranking table; best: best value of the round (bar columns).
+function tableCell(j, [, get, kind, options = {}], best) {
+  const classes = [options.group ? "group" : "", options.bold ? "bold" : ""];
+  const v = get(j);
+  let style = "";
+  if (options.bar && typeof v === "number" && Number.isFinite(best)) {
+    const share = Math.max(0, Math.min(1, (options.bar - (best - v)) / options.bar));
+    style = ` style="background-image:linear-gradient(to right, #b9d3f0 ${share * 100}%, transparent ${share * 100}%)"`;
+  }
+  if (kind === "gate" && j.coach_gate) {
+    classes.push("num", j.coach_success ? "green" : j.coach_success === false ? "red" : "");
+    return `<td class="${classes.join(" ")}" title="Coach request, jury gate ${j.gate_jury ?? "–"}">${j.gate ?? ""} (${j.gate_jury ?? "–"})</td>`;
+  }
+  if (v === null || v === undefined || v === "") return `<td class="${classes.join(" ")}"></td>`;
+  if (kind === "text") return `<td class="${classes.join(" ")}">${escapeHtml(v)}</td>`;
+  if (kind === "rank") return `<td class="${classes.join(" ")} num">${escapeHtml(v)}</td>`;
+  if (kind === "dev") {
+    classes.push("num", v > 0 ? "green" : v < 0 ? "red" : "");
+    return `<td class="${classes.join(" ")}">${v > 0 ? "+" : ""}${fmt(v)}</td>`;
+  }
+  classes.push("num");
+  const digits = kind === "num2" ? 2 : kind === "num1" ? 1 : 0;
+  return `<td class="${classes.join(" ")}"${style}>${digits ? fmt(v, digits) : escapeHtml(v)}</td>`;
+}
+
 function renderRoundTab(workspace, round) {
   const jumps = round.jumps.filter((j) => j.order !== null);   // without DNS
   const columns = TABLE_COLUMNS.filter(([name, value]) => name !== "Time" || jumps.some((j) => value(j)));
@@ -978,28 +1084,7 @@ function renderRoundTab(workspace, round) {
   // Best value of the round for the bars.
   const best = columns.map(([, get, , options]) => (options && options.bar
     ? Math.max(...jumps.map(get).filter((v) => typeof v === "number")) : null));
-  const cell = (j, [, get, kind, options = {}], i) => {
-    const classes = [options.group ? "group" : "", options.bold ? "bold" : ""];
-    const v = get(j);
-    let style = "";
-    if (options.bar && typeof v === "number" && Number.isFinite(best[i])) {
-      const share = Math.max(0, Math.min(1, (options.bar - (best[i] - v)) / options.bar));
-      style = ` style="background-image:linear-gradient(to right, #b9d3f0 ${share * 100}%, transparent ${share * 100}%)"`;
-    }
-    if (kind === "gate" && j.coach_gate) {
-      classes.push("num", j.coach_success ? "green" : j.coach_success === false ? "red" : "");
-      return `<td class="${classes.join(" ")}" title="Coach request, jury gate ${j.gate_jury ?? "–"}">${j.gate ?? ""} (${j.gate_jury ?? "–"})</td>`;
-    }
-    if (v === null || v === undefined || v === "") return `<td class="${classes.join(" ")}"></td>`;
-    if (kind === "text") return `<td class="${classes.join(" ")}">${escapeHtml(v)}</td>`;
-    if (kind === "dev") {
-      classes.push("num", v > 0 ? "green" : v < 0 ? "red" : "");
-      return `<td class="${classes.join(" ")}">${v > 0 ? "+" : ""}${fmt(v)}</td>`;
-    }
-    classes.push("num");
-    const digits = kind === "num2" ? 2 : kind === "num1" ? 1 : 0;
-    return `<td class="${classes.join(" ")}"${style}>${digits ? fmt(v, digits) : escapeHtml(v)}</td>`;
-  };
+  const cell = (j, column, i) => tableCell(j, column, best[i]);
   const head = columns.map(([name, , , options = {}], i) =>
     `<th data-column="${i}" class="${options.group ? "group" : ""} ${i === sortKey.column ? (sortKey.up ? "up" : "down") : ""}">${name}</th>`).join("");
   const body = jumps.map((j) => `<tr class="${isFavourite(j) ? "favourite" : ""} ${NOT_JUMPED.includes(j.status) ? "out" : ""}">` +
@@ -1020,6 +1105,47 @@ function renderRoundTab(workspace, round) {
   }));
 }
 
+// ---------- jumper page ----------
+// All jumps of a jumper as one table: one header (fixed at the top), per event
+// a grey bar (newest first), below it his rounds in ascending order.
+const ofText = (rank, of) => (rank === null || rank === undefined ? null : of ? `${rank}/${of}` : String(rank));
+const BEST_OF = { "Dist.": "distance", DGW: "dgw", Rpts: "rpts", Total: "total" };
+const JUMPER_COLUMNS = [
+  ["Round", (j) => `${j.round.tab} ${j.round.label}`, "text"],
+  ["Rk", (j) => ofText(j.rank ?? j.round_rank, j.round.rank_of), "rank"],
+  ["Bib", (j) => j.bib, "num", { group: true }],
+  ...TABLE_COLUMNS.filter(([name]) => !["Rk", "Bib", "Name", "NSA", "YoB"].includes(name)).map((column) => {
+    if (column[0] === "Rd Rk") return ["Rd Rk", (j) => ofText(j.round_rank ?? j.rpts_rank, j.rpts_rank_of), "rank", { group: true }];
+    if (column[0] === "DGW Rk") return ["DGW Rk", (j) => ofText(j.dgw_rank, j.dgw_rank_of), "rank", { group: true }];
+    return column;
+  }),
+];
+
+function renderJumperPage(workspace) {
+  if (!state.jumper) {
+    workspace.innerHTML = '<p class="placeholder">Choose a jumper.</p>';
+    return;
+  }
+  const { jumper: person, events } = state.jumper;
+  const jumps = events.flatMap((e) => e.rounds.map((r) => Object.assign(r.jump, { round: r })));
+  const columns = JUMPER_COLUMNS.filter(([name, value]) => name !== "Time" || jumps.some((j) => value(j)));
+  const head = columns.map(([name, , , options = {}]) => `<th class="${options.group ? "group" : ""}">${name}</th>`).join("");
+  const body = events.map((event) => {
+    const hill = event.hill && event.hill.k ? ` · K ${fmt(event.hill.k, 0)} · HS ${fmt(event.hill.hs, 0)}` : "";
+    const bar = `<tr class="event"><td colspan="${columns.length}">${escapeHtml(event.name)}<span>${hill}</span></td></tr>`;
+    return bar + event.rounds.map((r, i) => `<tr class="${r.round_type === "W" ? "comp" : i % 2 ? "zebra" : ""} ${NOT_JUMPED.includes(r.jump.status) ? "out" : ""}">` +
+      columns.map((column) => tableCell(r.jump, column, r.best[BEST_OF[column[0]]])).join("") + "</tr>").join("");
+  }).join("");
+  const flag = state.flags.has(person.nsa) ? `<img class="title-flag" src="/flags/${person.nsa}.svg" alt="">` : "";
+  const section = document.createElement("section");
+  section.className = "ranking";
+  section.innerHTML = `<div class="round-title">${flag}${escapeHtml(person.surname || "")} ${escapeHtml(person.firstname || "")}` +
+    `<span>${[person.nsa, person.birth_year, `FIS ${person.fis_code}`, `${jumps.length} jumps`, `${events.length} events`]
+      .filter(Boolean).join(" · ")} · ranks: rank/of · bars: full = best of the round</span></div>` +
+    `<table class="ranking-table jumper-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  workspace.append(section);
+}
+
 // ---------- start ----------
 function bindEvents() {
   $("#picker-button").addEventListener("click", (event) => {
@@ -1034,7 +1160,7 @@ function bindEvents() {
     if (event.key === "Escape") closePanels();
     if (event.key === "Enter") {
       const li = $("#competition-list li.active") || $("#competition-list li[data-id]");
-      if (li) { closePanels(); selectCompetition(Number(li.dataset.id)); }
+      if (li) { closePanels(); selectItem(Number(li.dataset.id)); }
     }
   });
   $("#rounds-button").addEventListener("click", (event) => {
@@ -1082,6 +1208,10 @@ function bindEvents() {
   });
   renderFavourites();
 
+  document.querySelectorAll("#pages button").forEach((button) => {
+    button.addEventListener("click", () => { if (state.page !== button.dataset.page) setPage(button.dataset.page); });
+  });
+
   $("#refresh").addEventListener("click", updateDatabase);
   $("#update-close").addEventListener("click", () => $("#update-dialog").close());
 
@@ -1089,7 +1219,7 @@ function bindEvents() {
   let resizeTimer = null;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { if (state.comp) renderWorkspace(); }, 200);
+    resizeTimer = setTimeout(() => { if (state.comp && state.page === "competition") renderWorkspace(); }, 200);
   });
 }
 
@@ -1111,10 +1241,20 @@ async function start() {
   }
   const hash = new URLSearchParams(location.hash.slice(1));
   if (hash.get("tab")) state.tab = hash.get("tab");
+  if (hash.get("comp")) state.page = "competition";
+  if (hash.get("jumper") || hash.get("page") === "jumper") state.page = "jumper";
+  const page = state.page;
   const wanted = Number(hash.get("comp")) || saved.compId;
   const first = state.competitions.find((c) => c.id === wanted) || filteredCompetitions()[0];
+  state.page = "competition";
   if (first) await selectCompetition(first.id);
   else renderWorkspace();
+  if (page === "jumper") {
+    const jumperId = Number(hash.get("jumper")) || saved.jumperId;
+    if (jumperId) await selectJumper(jumperId);
+    state.page = "competition";
+    await setPage("jumper");
+  }
 }
 
 start();

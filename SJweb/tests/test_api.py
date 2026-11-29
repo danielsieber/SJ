@@ -72,6 +72,23 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(api.hs95(105), 99.5)
         self.assertEqual(api.competition(self.connection, 1)["hill"]["hs95"], 133.0)
 
+    def test_jumpers_with_jumps(self):
+        jumpers = {j["fis_code"]: j for j in api.jumpers(self.connection)}
+        self.assertEqual(set(jumpers), {1, 5, 900001})
+        self.assertEqual((jumpers[1]["nsa"], jumpers[1]["surname"], jumpers[1]["jumps"]), ("SUI", "IMHOF", 1))
+        self.assertEqual(jumpers[900001]["nsa"], "SLO")   # no jumper row: from the jump
+
+    def test_jumper_events_with_his_rounds(self):
+        data = api.jumper(self.connection, 1)
+        self.assertEqual(data["jumper"]["surname"], "IMHOF")
+        [event] = data["events"]
+        self.assertEqual((event["name"], event["hill"]), ("2026-03-22 M FC Zakopane HS140", {"k": 125, "hs": 140}))
+        [round_] = event["rounds"]
+        self.assertEqual((round_["tab"], round_["label"]), ("03W", "Comp 1"))
+        self.assertEqual(round_["jump"]["fis_code"], 1)
+        self.assertEqual(round_["jump"]["speed_rank"], 1)
+        self.assertIsNone(api.jumper(self.connection, 99))
+
     def test_read_only(self):
         with self.assertRaises(Exception):
             self.connection.execute("DELETE FROM competition")

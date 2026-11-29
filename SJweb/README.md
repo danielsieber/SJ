@@ -61,7 +61,7 @@ py -m sie.web
 startet den Server auf http://localhost:8000 (`--port`, `--host`, `--db`).
 Die Seite liest die DB nur (read-only).
 
-- Oben: Titel, Seiten-Tabs Competition / Jumper (folgt), Wettkampfauswahl
+- Oben: Titel, Seiten-Tabs Competition / Jumper, Wettkampfauswahl
   (neueste zuoberst, keine zukünftigen) mit Suchfeld und Toggles M / W / A
   (A = Mixed; ein einzelnes M, W oder A in der Suche filtert das Geschlecht,
   andere Wörter dürfen irgendwo im Namen stehen), Stern für die Favorit-NSA
@@ -125,8 +125,16 @@ Die Seite liest die DB nur (read-only).
     Meter Value (Training, Probedurchgang).
   - DGW (0.1 m) = Distanz + (10 − Gate) × Pkt/Gate (DGW) ÷ Meter Value +
     Windpunkte ÷ Meter Value. Ränge: 1 = höchster Wert (auch Windpunkte).
+- Jumper-Seite: statt der Wettkampfauswahl eine Springerauswahl
+  («SUI SIEBER Marius (8072)», Suche nach NSA, Name, FIS-Code; M / W;
+  Springer der Favorit-NSA zuoberst). Alle Sprünge des Springers in einer
+  Tabelle mit einer fixen Kopfzeile: je Event ein grauer Balken (Name, K, HS),
+  neuester zuoberst, darunter seine Durchgänge aufsteigend. Spalten wie in den
+  Ranglisten ohne Name, NSA, YoB, dafür Round; Ränge als «Rang/von», Balken im
+  Vergleich zum Besten des Durchgangs.
 - Die Einstellungen bleiben im Browser gespeichert; die Adresse
-  (`#comp=969&tab=Gate`) zeigt direkt einen Wettkampf.
+  (`#comp=969&tab=Gate`, `#jumper=8072`) zeigt direkt einen Wettkampf bzw.
+  Springer.
 - ECharts wird von cdn.jsdelivr.net geladen; Flaggen: `sie/static/flags`
   (flag-icons, MIT, Lizenz in `LICENSE.txt`), als Kugel unter `/flags/SUI.svg`.
 
@@ -134,6 +142,8 @@ Die Seite liest die DB nur (read-only).
 |---|---|
 | `GET /api/competitions` | Wettkämpfe bis heute, neueste zuerst |
 | `GET /api/competition/{id}` | Wettkampf mit Schanze, Runden und Sprüngen |
+| `GET /api/jumpers` | Springer mit Sprüngen (Auswahl) |
+| `GET /api/jumper/{fis_code}` | Springer mit allen Sprüngen je Event |
 | `POST /api/refresh` | Update DB (Verarbeitung folgt, liefert noch 501) |
 
 ## Tests

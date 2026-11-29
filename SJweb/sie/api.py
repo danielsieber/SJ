@@ -75,24 +75,87 @@ def competition(connection: sqlite3.Connection, comp_id: int) -> dict | None:
         "FROM round WHERE comp_id = ? ORDER BY round_no", (comp_id,)
     ).fetchall()
     round_labels(rounds)
-    columns = ", ".join(f"j.{column}" for column in JUMP_COLUMNS)
     for round_ in rounds:
-        jumps = connection.execute(
-            f"SELECT {columns}, p.surname, p.firstname, p.birth_year, p.nsa AS jumper_nsa "
-            "FROM jump j LEFT JOIN jumper p ON p.fis_code = j.fis_code "
-            "WHERE j.round_id = ? ORDER BY j.start_order", (round_["round_id"],)
-        ).fetchall()
-        add_order_and_names(jumps)
-        add_gate_in_effect(jumps)
-        round_["jumps"] = jumps
-        round_["gate_points"] = gate_points(jumps)
-        add_coach_request(jumps, round_["gate_points"], comp["hill"])
-        add_distance_points(jumps, comp["hill"])
-        add_dgw(jumps, comp["hill"])
-        add_median_deviation(jumps)
-        add_ranks(jumps)
+        load_round(connection, round_, comp["hill"])
     comp["rounds"] = rounds
     return comp
+
+
+def load_round(connection: sqlite3.Connection, round_: dict, hill: dict | None) -> None:
+    """The jumps of a round with everything computed: 'jumps', 'gate_points'."""
+    columns = ", ".join(f"j.{column}" for column in JUMP_COLUMNS)
+    jumps = connection.execute(
+        f"SELECT {columns}, p.surname, p.firstname, p.birth_year, p.nsa AS jumper_nsa "
+        "FROM jump j LEFT JOIN jumper p ON p.fis_code = j.fis_code "
+        "WHERE j.round_id = ? ORDER BY j.start_order", (round_["round_id"],)
+    ).fetchall()
+    add_order_and_names(jumps)
+    add_gate_in_effect(jumps)
+    round_["jumps"] = jumps
+    round_["gate_points"] = gate_points(jumps)
+    add_coach_request(jumps, round_["gate_points"], hill)
+    add_distance_points(jumps, hill)
+    add_dgw(jumps, hill)
+    add_median_deviation(jumps)
+    add_ranks(jumps)
+
+
+def jumpers(connection: sqlite3.Connection) -> list[dict]:
+    """All jumpers with jumps in the database (for the jumper picker)."""
+    return connection.execute(
+        "SELECT j.fis_code, COUNT(*) AS jumps, COALESCE(p.nsa, MAX(j.nsa)) AS nsa, "
+        "COALESCE(p.surname, MAX(j.name_pdf)) AS surname, p.firstname, p.gender, p.birth_year "
+        "FROM jump j LEFT JOIN jumper p ON p.fis_code = j.fis_code "
+        "GROUP BY j.fis_code ORDER BY nsa, surname, p.firstname"
+    ).fetchall()
+
+
+BEST_KEYS = ("distance", "dgw", "rpts", "total")
+
+
+def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
+    """A jumper with all his jumps: per event (newest first) the rounds he
+    jumped (ascending) with his jump, the field size and the best values of
+    the round (for the bars)."""
+    person = connection.execute("SELECT * FROM jumper WHERE fis_code = ?", (fis_code,)).fetchone()
+    rows = connection.execute(
+        "SELECT DISTINCT r.comp_id FROM jump j JOIN round r ON r.round_id = j.round_id "
+        "WHERE j.fis_code = ?", (fis_code,)
+    ).fetchall()
+    if person is None and not rows:
+        return None
+    events = []
+    for row in rows:
+        comp = connection.execute(
+            "SELECT comp_id, name, date, gender, category, hill_id FROM competition WHERE comp_id = ?",
+            (row["comp_id"],)
+        ).fetchone()
+        hill = connection.execute("SELECT * FROM hill WHERE hill_id = ?", (comp["hill_id"],)).fetchone()
+        if hill:
+            hill["hs95"] = hs95(hill["hs"])
+        comp["hill"] = {"k": hill["k"], "hs": hill["hs"]} if hill else None
+        rounds = connection.execute(
+            "SELECT round_id, jump_id, round_no, round_type, date, codex FROM round "
+            "WHERE comp_id = ? ORDER BY round_no", (comp["comp_id"],)
+        ).fetchall()
+        round_labels(rounds)
+        comp["rounds"] = []
+        for round_ in rounds:
+            if not connection.execute("SELECT 1 FROM jump WHERE round_id = ? AND fis_code = ?",
+                                      (round_["round_id"], fis_code)).fetchone():
+                continue
+            load_round(connection, round_, hill)
+            jumps = round_.pop("jumps")
+            round_.pop("gate_points")
+            round_["jump"] = next(j for j in jumps if j["fis_code"] == fis_code)
+            round_["rank_of"] = sum((j["rank"] or j["round_rank"]) is not None for j in jumps)
+            round_["best"] = {key: max((j[key] for j in jumps if j[key] is not None
+                                        and j["status"] not in NOT_JUMPED), default=None)
+                              for key in BEST_KEYS}
+            comp["rounds"].append(round_)
+        events.append(comp)
+    events.sort(key=lambda c: (c["date"] or "", c["name"]), reverse=True)
+    return {"jumper": person or {"fis_code": fis_code}, "events": events}
 
 
 def hs95(hs: float | None) -> float | None:
