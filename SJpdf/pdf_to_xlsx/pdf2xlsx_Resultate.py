@@ -1918,6 +1918,7 @@ KILIPA_LABELS = {
     "PTS": "Round Total", "ROUND POINTS": "Round Total",
     "RANK": "Round Rank", "TOTAL": "Total", "BEHIND": None,
 }
+NSA_TYPOS = {"PLO": "POL"}  # misspelt in the PDF (CHI Ruhpolding 2015, 2016JP3748RL)
 COUNTRY_CODES = {
     "andorra": "AND", "argentina": "ARG", "armenia": "ARM", "australia": "AUS", "austria": "AUT",
     "belarus": "BLR", "belgium": "BEL", "bosnia and herzegovina": "BIH", "bulgaria": "BUL",
@@ -2602,6 +2603,9 @@ def extract_results(pdf_path: Path) -> list[dict[str, Any]]:
             row.setdefault("NSA", "RUS")
             if row.get("NSA") is None:
                 row["NSA"] = "RUS"
+    for row in state.rows + state.section_rows:
+        if row.get("NSA") in NSA_TYPOS:
+            row["NSA"] = NSA_TYPOS[row["NSA"]]
     # Ranked after round 1, then DSQ/DNS in round 2: listed in both places.
     ranked = {row.get("Bib"): row for row in state.rows if row.get("Bib") is not None}
     remaining = []

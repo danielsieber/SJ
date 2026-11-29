@@ -114,7 +114,7 @@ class SjListen:
         surname ('ohne IMHOF Mauro'), swapped names ('PREMEK MIKA'), marks
         ('MIYAJIMA Ringo*'), cut or more first names ('IRASCHKO STOLZ D',
         'CHERVET Jules-Lucien'), initials ('SUNDAL KE') and an NSA no jumper
-        with real FIS code has ('PLO', 'LAD', empty); ROC, RSF, RPC and OAR
+        with real FIS code has ('LAD', 'NAT', 'MIX', empty); ROC, RSF, RPC and OAR
         are RUS. Then first names
         transcribed otherwise ('KUSTOVA Alexandra' / 'Aleksandra', 'KIM
         Hyun-Ki' / 'Hyunki') and a second surname ('HOFER-ZAUNER Michael'),
@@ -146,7 +146,7 @@ class SjListen:
                                   for j in self._by_word.get(word, [])}.values() if _fits_dob(j, dob)]
         same = [jumper for jumper in candidates if _same_person(variants, jumper.name)]
         similar = [jumper for jumper in candidates if _similar_person(variants, jumper.name)]
-        real_nsa = _nsa(nsa) in self._nations  # not 'PLO', 'LAD', 'NAT', empty
+        real_nsa = _nsa(nsa) in self._nations  # not 'LAD', 'NAT', 'MIX' (mixed teams), empty
         steps = (
             [jumper for jumper in same if not real_nsa or _nsa(jumper.nsa) == _nsa(nsa)],
             [jumper for jumper in similar if not real_nsa or _nsa(jumper.nsa) == _nsa(nsa)],

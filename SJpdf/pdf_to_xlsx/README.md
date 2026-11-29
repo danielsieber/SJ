@@ -191,8 +191,9 @@ folder (`pdf2xlsx_Listen.py`; the file is only read, it may be open in Excel):
   surname (`ohne IMHOF Mauro`), swapped names (`PREMEK MIKA`), marks (`*`),
   cut or more first names (`IRASCHKO STOLZ D`, `CHERVET Jules-Lucien`),
   initials of Olympic lists (`SUNDAL KE`) and an NSA no jumper with FIS code
-  has (`PLO`, `LAD`, `NAT`, empty; `ROC`, `RSF`, `RPC`, `OAR` count as
-  `RUS`); then first names transcribed otherwise (`KUSTOVA Alexandra` /
+  has (team codes of mixed teams `LAD`, `NAT`, `MIX`, empty; `ROC`, `RSF`,
+  `RPC`, `OAR` count as `RUS`; the misspelt `PLO` of CHI Ruhpolding 2015 is
+  written as `POL`); then first names transcribed otherwise (`KUSTOVA Alexandra` /
   `Aleksandra`, `KIM Hyun-Ki` / `Hyunki`) and a second surname
   (`HOFER-ZAUNER Michael`) with the same NSA; then the same name under
   another NSA (the jumper changed nation: `TOROK Eduard` ROU / HUN); last
