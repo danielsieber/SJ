@@ -103,7 +103,8 @@ Die Seite liest die DB nur (read-only).
   Balken: voll = Bester des Durchgangs, leer = 30 m (Dist., DGW), 60 (Rpts)
   bzw. 120 Punkte (Total) dahinter. Favorit-NSA fett auf grau.
 - Gate: pro Durchgang Gate nach Startposition (ohne DNS, Jury-Gate als
-  gestrichelte Linie) und Gate nach Speed; rechts die Gate-Punkte des
+  gestrichelte Linie) und Gate nach Speed (Median-Speed je Gate als Dreieck
+  in der Gate-Farbe unter der Gate-Linie, wie eine Waage); rechts die Gate-Punkte des
   Durchgangs (`-4.8P`). Kugeln in der Farbe des Widerstands-Codes (letzte
   Ziffer: 0 schwarz, 1 braun, 2 rot …); NPS weisse Raute und DSQ Dreieck auf
   dem Gate des Springers davor; Coach Request gepunkteter Kreis (grün ≥ HS

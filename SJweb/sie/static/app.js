@@ -441,7 +441,7 @@ const TAB_CHARTS = {
   Wind: [["order", "wind", { connect: true }], ["distance", "wind"], ["dg", "wind", { trend: true }]],
   Distance: [["order", "distance", { connect: true }], ["distance", "nsa"], ["distance", "year"]],
   DGW2: [["order", "dgw"], ["dgw", "wind"]],
-  Jury: [["distance", "jpts", { trend: true, slope: "points per m" }], ["order", "jpts"]],
+  Jury: [["distance", "jpts", { trend: true, slope: "Jury/Distance", unit: "points per m" }], ["order", "jpts"]],
   Points: [["order", "rpts"], ["dgw", "rpts", { trend: true }]],
 };
 
@@ -629,6 +629,21 @@ function gateBySpeed(element, round, jumps, gateMin, gateMax) {
   Object.assign(option.xAxis, { min, max });
   stepAxis(option.xAxis, 0.5, true);
   option.series = scatterSeries(withSpeed, round, (j) => [j.speed, j.gate + offset.get(j)]);
+  // Median speed per gate: a triangle in the gate colour just below the gate
+  // line, tip up, so the balls of the gate sit on it like on a balance.
+  const byGate = new Map();
+  for (const j of withSpeed) {
+    if (!byGate.has(j.gate)) byGate.set(j.gate, []);
+    byGate.get(j.gate).push(j.speed);
+  }
+  const medians = [...byGate].map(([gate, speeds]) => {
+    const s = speeds.sort((a, b) => a - b);
+    const m = s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+    return { value: [m, gate - 0.3],
+             itemStyle: { color: gateColor(gate), borderColor: "#333", borderWidth: 1 } };
+  });
+  option.series.push({ type: "scatter", symbol: "triangle", symbolSize: [14, 7], silent: true, z: 4,
+                       data: medians });
   makeChart(element, option);
 }
 
@@ -654,7 +669,8 @@ function renderChartTab(workspace, tab) {
 function categories(all, key) {
   const values = [...new Set(all.map((j) => (key === "nsa" ? j.country : j.birth_year))
     .filter((v) => v !== null && v !== undefined))];
-  return key === "nsa" ? values.sort() : values.sort((a, b) => a - b);
+  // Year of birth: the oldest on top (highest index).
+  return key === "nsa" ? values.sort() : values.sort((a, b) => b - a);
 }
 
 function axisSpec(key, all, across) {
@@ -704,10 +720,12 @@ function scatterChart(element, round, jumps, all, xKey, yKey, options) {
     if (line) {
       option.series.unshift({ type: "line", data: line, symbol: "none", silent: true, z: 1,
                               lineStyle: { color: "#555", width: 1 } });
-      if (options.slope) {
+      if (options.slope) {   // written in the title line of the round
         const slope = (line[1][1] - line[0][1]) / (line[1][0] - line[0][0]);
-        option.graphic = [{ type: "text", right: 64, top: 6, silent: true,
-                            style: { text: `${slope.toFixed(2)} ${options.slope}`, fontSize: 11, fill: "#444" } }];
+        const title = element.closest(".round-row").querySelector(".round-title");
+        const info = document.createElement("small");
+        info.textContent = ` · ${options.slope}: ${slope.toFixed(2)} ${options.unit}`;
+        title.append(info);
       }
     }
   }
