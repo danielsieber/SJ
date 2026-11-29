@@ -166,7 +166,7 @@ def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
         hill = connection.execute("SELECT * FROM hill WHERE hill_id = ?", (comp["hill_id"],)).fetchone()
         if hill:
             hill["hs95"] = hs95(hill["hs"])
-        comp["hill"] = {"k": hill["k"], "hs": hill["hs"]} if hill else None
+        comp["hill"] = {"k": hill["k"], "hs": hill["hs"], "pts_per_m": hill["pts_per_m"]} if hill else None
         rounds = connection.execute(
             "SELECT round_id, jump_id, round_no, round_type, date, codex, source_rl FROM round "
             "WHERE comp_id = ? ORDER BY round_no", (comp["comp_id"],)

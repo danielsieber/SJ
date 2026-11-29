@@ -100,8 +100,10 @@ Die Seite liest die DB nur (read-only).
   - Points: Roundpoints × Startposition, Roundpoints × DGW (Trend)
 - Durchgangs-Tabs: Rangliste ohne DNS (Klick auf eine Spalte sortiert):
   Rk, Bib, Name, NSA, YoB │ Speed, ±Med │ Dist., ±Med, Dpts │ Wind, Wpts,
-  Gate, Gpts │ A–E, Jpts │ Rpts, Rd Rk │ DGW, DGW Rk │ Total, Time (hh:mm,
+  Gate, Gpts │ A–E, Jpts │ Rpts, Rd Rk │ Total │ DGW, DGW Rk │ Time (hh:mm,
   falls vorhanden), Status. ±Med: Abweichung zum Median des gleichen Gates.
+  Fett: Rk, Dist., Dpts, Wpts, Gpts, Jpts, Rpts, Total.
+  Im Titel «PDF RL» und «PDF SL»: FIS-Rangliste und Startliste.
   Balken: voll = Bester des Durchgangs, leer = 30 m (Dist., DGW), 60 (Rpts)
   bzw. 120 Punkte (Total) dahinter. Favorit-NSA fett auf grau.
 - Gate: pro Durchgang Gate nach Startposition (ohne DNS, Jury-Gate als
@@ -129,8 +131,11 @@ Die Seite liest die DB nur (read-only).
   («SUI SIEBER Marius (8072)», Suche nach NSA, Name, FIS-Code; M / W;
   Springer der Favorit-NSA zuoberst). Alle Sprünge des Springers in einer
   Tabelle mit einer fixen Kopfzeile: je Event ein grauer Balken (Name, K120,
+  Mittel im Event: Speed = ±Med, Jpts = Jurypunkte ÷ 3, Dist = Rückstand der
+  Roundpoints auf den Besten des Durchgangs ÷ Meter Value in m,
   rechts die Schlussränge je Wettkampf «12./7.», nicht qualifiziert «DNQ»),
-  neuester zuoberst, darunter seine Durchgänge aufsteigend. Vorne je Sprung
+  neuester zuoberst, darunter seine Durchgänge aufsteigend; jeder Event ein
+  Block mit Abstand und Schatten (3D), der Balken mit Verlauf. Vorne je Sprung
   «PDF»: die FIS-Rangliste des Durchgangs. Spalten wie in den
   Ranglisten ohne Name, NSA, YoB, dafür Round; Ränge als «Rang/von», Balken im
   Vergleich zum Besten des Durchgangs.

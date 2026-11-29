@@ -37,6 +37,7 @@ function loadSettings() {
     else if (saved.favNsa) state.favNsas = new Set([saved.favNsa.toUpperCase()]);   // older setting
     if (saved.tab) state.tab = saved.tab;
     if (saved.page === "jumper") state.page = "jumper";
+    state.lastJumperId = saved.jumperId || null;   // shown again when switching to the jumper page
     return saved;
   } catch {
     return {};
@@ -47,7 +48,7 @@ function saveSettings() {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify({
     genders: [...state.genders], favNsas: [...state.favNsas], tab: state.tab,
     compId: state.comp ? state.comp.comp_id : null, page: state.page,
-    jumperId: state.jumper ? state.jumper.jumper.fis_code : null,
+    jumperId: state.jumper ? state.jumper.jumper.fis_code : state.lastJumperId || null,
   }));
 }
 
@@ -238,6 +239,10 @@ async function setPage(page) {
         toast(`Jumpers could not be loaded: ${error.message}`);
       }
       if (!$("#picker-panel").hidden) renderPicker();
+    }
+    if (!state.jumper && state.lastJumperId) {
+      await selectJumper(state.lastJumperId);
+      if (state.page !== "jumper") return;   // switched back meanwhile
     }
   } else {
     $("#picker-label").textContent = state.comp ? state.comp.name : "…";
@@ -1026,18 +1031,18 @@ function round1(value) {
 // [header, value, kind, options]; group: vertical line after the column;
 // bar: bar length in the column (full = best of the round, empty = so far behind).
 const TABLE_COLUMNS = [
-  ["Rk", (j) => j.rank, "num"], ["Bib", (j) => j.bib, "num"], ["Name", (j) => j.name_pdf, "text"],
+  ["Rk", (j) => j.rank, "num", { bold: true }], ["Bib", (j) => j.bib, "num"], ["Name", (j) => j.name_pdf, "text"],
   ["NSA", (j) => nsaText(j), "text"], ["YoB", (j) => j.birth_year, "num", { group: true }],
   ["Speed", (j) => j.speed, "num1"], ["±Med", (j) => j.speed_dev, "dev", { group: true }],
   ["Dist.", (j) => j.distance, "num1", { bold: true, bar: 30 }], ["±Med", (j) => j.distance_dev, "dev"],
-  ["Dpts", (j) => j.dpts, "num1", { group: true }],
-  ["Wind", (j) => j.wind, "num2"], ["Wpts", (j) => j.wpts, "num1"],
-  ["Gate", (j) => j.gate, "gate"], ["Gpts", (j) => j.gate_pts, "num1", { group: true }],
+  ["Dpts", (j) => j.dpts, "num1", { group: true, bold: true }],
+  ["Wind", (j) => j.wind, "num2"], ["Wpts", (j) => j.wpts, "num1", { bold: true }],
+  ["Gate", (j) => j.gate, "gate"], ["Gpts", (j) => j.gate_pts, "num1", { group: true, bold: true }],
   ["A", (j) => j.j_a, "num1"], ["B", (j) => j.j_b, "num1"], ["C", (j) => j.j_c, "num1"],
-  ["D", (j) => j.j_d, "num1"], ["E", (j) => j.j_e, "num1"], ["Jpts", (j) => j.jpts, "num1", { group: true }],
+  ["D", (j) => j.j_d, "num1"], ["E", (j) => j.j_e, "num1"], ["Jpts", (j) => j.jpts, "num1", { group: true, bold: true }],
   ["Rpts", (j) => j.rpts, "num1", { bold: true, bar: 60 }], ["Rd Rk", (j) => j.round_rank, "num", { group: true }],
+  ["Total", (j) => j.total, "num1", { bar: 120, group: true, bold: true }],
   ["DGW", (j) => j.dgw, "num1", { bar: 30 }], ["DGW Rk", (j) => j.dgw_rank, "num", { group: true }],
-  ["Total", (j) => j.total, "num1", { bar: 120 }],
   ["Time", (j) => (j.time ? String(j.time).slice(0, 5) : null), "text"],
   ["Status", (j) => [j.status, j.dsq_reason].filter(Boolean).join(" "), "text"],
 ];
@@ -1095,7 +1100,11 @@ function renderRoundTab(workspace, round) {
     columns.map((column, i) => cell(j, column, i)).join("") + "</tr>").join("");
   const section = document.createElement("section");
   section.className = "ranking";
-  section.innerHTML = `<div class="round-title">${round.tab} ${round.label}<span>${round.date || ""} · ` +
+  const pdfs = [["rl", "RL", "result list", round.source_rl], ["sl", "SL", "start list", round.source_sl]]
+    .filter(([, , , source]) => source)
+    .map(([kind, text, what, source]) => `<a class="pdf-button" href="/pdf/${round.round_id}/${kind}" target="_blank" ` +
+      `rel="noopener" title="FIS ${what} ${escapeHtml(source)}">PDF ${text}</a>`).join("");
+  section.innerHTML = `<div class="round-title">${round.tab} ${round.label}${pdfs}<span>${round.date || ""} · ` +
     `${jumpedOf(round).length} jumps · ±Med: difference to the median of the same gate · ` +
     `bars: full = best of the round, empty = 30 m (Dist., DGW), 60 (Rpts), 120 points (Total) behind</span></div>` +
     `<table class="ranking-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
@@ -1117,7 +1126,7 @@ const BEST_OF = { "Dist.": "distance", DGW: "dgw", Rpts: "rpts", Total: "total" 
 const JUMPER_COLUMNS = [
   ["PDF", (j) => (j.round.source_rl ? j.round.round_id : null), "pdf"],   // FIS result list
   ["Round", (j) => `${j.round.tab} ${j.round.label}`, "text"],
-  ["Rk", (j) => ofText(j.rank ?? j.round_rank, j.round.rank_of), "rank"],
+  ["Rk", (j) => ofText(j.rank ?? j.round_rank, j.round.rank_of), "rank", { bold: true }],
   ["Bib", (j) => j.bib, "num", { group: true }],
   ...TABLE_COLUMNS.filter(([name]) => !["Rk", "Bib", "Name", "NSA", "YoB"].includes(name)).map((column) => {
     if (column[0] === "Rd Rk") return ["Rd Rk", (j) => ofText(j.round_rank ?? j.rpts_rank, j.rpts_rank_of), "rank", { group: true }];
@@ -1125,6 +1134,24 @@ const JUMPER_COLUMNS = [
     return column;
   }),
 ];
+
+// Averages of the event in the bar: Speed = mean of ±Med, Jpts = mean of the
+// judges points / 3, Dist = mean distance of the round points to the best of
+// the round in metres (points / meter value).
+function eventSummary(event) {
+  const mean = (values) => (values.length ? values.reduce((s, v) => s + v, 0) / values.length : null);
+  const jumps = event.rounds.map((r) => r.jump);
+  const speed = mean(jumps.map((j) => j.speed_dev).filter((v) => v !== null && v !== undefined));
+  const judges = mean(jumps.map((j) => j.jpts).filter((v) => v !== null && v !== undefined));
+  const meter = event.hill && event.hill.pts_per_m;
+  const behind = mean(event.rounds.filter((r) => meter && r.jump.rpts !== null && r.best.rpts !== null)
+    .map((r) => (r.jump.rpts - r.best.rpts) / meter));
+  const sign = (v) => (v > 0 ? "+" : "");
+  return [speed !== null ? `Speed ${sign(speed)}${fmt(speed, 1)}` : null,
+          judges !== null ? `Jpts ${fmt(judges / 3, 1)}` : null,
+          behind !== null ? `Dist ${sign(behind)}${fmt(behind, 1)}m` : null]
+    .filter(Boolean).map((text) => ` · ${text}`).join("");
+}
 
 function renderJumperPage(workspace) {
   if (!state.jumper) {
@@ -1135,15 +1162,17 @@ function renderJumperPage(workspace) {
   const jumps = events.flatMap((e) => e.rounds.map((r) => Object.assign(r.jump, { round: r })));
   const columns = JUMPER_COLUMNS.filter(([name, value]) => name !== "Time" || jumps.some((j) => value(j)));
   const head = columns.map(([name, , , options = {}]) => `<th class="${options.group ? "group" : ""}">${name}</th>`).join("");
-  const body = events.map((event) => {
+  // Between the events a gap: the block above casts a soft shadow into it.
+  const gap = `<tr class="gap"><td colspan="${columns.length}"></td></tr>`;
+  const body = events.map((event, index) => {
     // HS is in the name already; at the right the final ranks (two competitions: 12./7.).
-    const hill = event.hill && event.hill.k ? ` · K${fmt(event.hill.k, 0)}` : "";
+    const hill = (event.hill && event.hill.k ? ` · K${fmt(event.hill.k, 0)}` : "") + eventSummary(event);
     const results = (event.results || []).map((r) => (typeof r === "number" ? `${r}.` : r)).join("/");
     const bar = `<tr class="event"><td colspan="${columns.length}">${escapeHtml(event.name)}<span>${hill}</span>` +
       (results ? `<b class="result" title="Final rank per competition (DNQ: not qualified)">${results}</b>` : "") + "</td></tr>";
-    return bar + event.rounds.map((r, i) => `<tr class="${r.round_type === "W" ? "comp" : i % 2 ? "zebra" : ""} ${NOT_JUMPED.includes(r.jump.status) ? "out" : ""}">` +
+    return (index ? gap : "") + bar + event.rounds.map((r, i) => `<tr class="${r.round_type === "W" ? "comp" : i % 2 ? "zebra" : ""} ${NOT_JUMPED.includes(r.jump.status) ? "out" : ""}">` +
       columns.map((column) => tableCell(r.jump, column, r.best[BEST_OF[column[0]]])).join("") + "</tr>").join("");
-  }).join("");
+  }).join("") + gap;
   const flag = state.flags.has(person.nsa) ? `<img class="title-flag" src="/flags/${person.nsa}.svg" alt="">` : "";
   const section = document.createElement("section");
   section.className = "ranking";

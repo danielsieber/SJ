@@ -82,7 +82,7 @@ class ApiTests(unittest.TestCase):
         data = api.jumper(self.connection, 1)
         self.assertEqual(data["jumper"]["surname"], "IMHOF")
         [event] = data["events"]
-        self.assertEqual((event["name"], event["hill"]), ("2026-03-22 M FC Zakopane HS140", {"k": 125, "hs": 140}))
+        self.assertEqual((event["name"], event["hill"]), ("2026-03-22 M FC Zakopane HS140", {"k": 125, "hs": 140, "pts_per_m": None}))
         [round_] = event["rounds"]
         self.assertEqual((round_["tab"], round_["label"]), ("03W", "Comp 1"))
         self.assertEqual(round_["jump"]["fis_code"], 1)

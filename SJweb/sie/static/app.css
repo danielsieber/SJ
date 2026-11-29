@@ -223,14 +223,26 @@ button:disabled { cursor: default; }
 
 /* ---- jumper page: one table, a grey bar per event ---- */
 .jumper-table th { cursor: default; }
-.ranking-table.jumper-table tbody tr:nth-child(even) td { background-color: transparent; }
+/* each event a block (card) on the workspace grey: no frame around the table,
+   white rows framed left and right, a gap with the shadow of the block above */
+.ranking-table.jumper-table { border: 0; background: transparent; }
+.ranking-table.jumper-table tbody tr td { background-color: #fff; }
+.ranking-table.jumper-table tbody tr:not(.gap) td:first-child { border-left: 1px solid #c8c8d0; }
+.ranking-table.jumper-table tbody tr:not(.gap) td:last-child { border-right: 1px solid #c8c8d0; }
 /* competition rounds light (transparent dark) green, the others zebra */
 .ranking-table.jumper-table tbody tr.zebra td { background-color: #f4f4f6; }
-.ranking-table.jumper-table tbody tr.comp td { background-color: rgba(20, 100, 45, 0.09); }
+.ranking-table.jumper-table tbody tr.comp td { background-color: #eaf1ec; }   /* rgba(20,100,45,.09) on white */
 .ranking-table.jumper-table tbody tr.event td {
-  padding: 5px 8px; background: var(--bar); border-top: 1px solid var(--bar-border);
-  border-bottom: 1px solid var(--bar-border); font-size: 14px; font-weight: 600;
+  padding: 5px 8px; font-size: 14px; font-weight: 600;
+  background: linear-gradient(#efeff2, #d5d5da);                  /* raised: light on top, darker below */
+  border-top: 2px solid #8e8e98; border-bottom: 1px solid #a8a8b0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .85);             /* highlight under the top edge */
 }
+.ranking-table.jumper-table tbody tr.gap td {
+  height: 12px; padding: 0; border: 0; background: transparent;
+  box-shadow: inset 0 7px 6px -6px rgba(0, 0, 0, .28);            /* shadow of the block above */
+}
+.ranking-table.jumper-table tbody tr.gap:hover td { background: transparent; }
 .ranking-table.jumper-table tr.event td span { font-weight: 400; color: var(--muted); }
 .ranking-table.jumper-table tr.event td .result { float: right; padding-right: 4px; }
 .title-flag { width: 18px; height: 18px; vertical-align: -3px; margin-right: 6px; }
@@ -241,3 +253,9 @@ button:disabled { cursor: default; }
   background: var(--bar); color: #555; font-size: 10px; font-weight: 700; line-height: 14px; text-decoration: none;
 }
 .ranking-table td.pdf a:hover { background: #d0d0d0; color: var(--text); }
+.pdf-button {
+  display: inline-block; margin-left: 8px; padding: 0 5px; border: 1px solid var(--bar-border); border-radius: 3px;
+  background: var(--bar); color: #555; font-size: 10px; font-weight: 700; line-height: 15px;
+  text-decoration: none; vertical-align: 2px;
+}
+.pdf-button:hover { background: #d0d0d0; color: var(--text); }
