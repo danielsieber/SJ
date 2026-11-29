@@ -13,7 +13,7 @@ from pdf_to_xlsx.pdf2xlsx import (
     find_result_pdfs,
     main,
 )
-from pdf_to_xlsx.pdf2xlsx_Daten import PdfParseError, extract_data_from_text
+from pdf_to_xlsx.pdf2xlsx_Daten import PdfParseError, extract_data_from_text, manual_hill_sizes
 
 
 SAMPLE_TEXT = """\
@@ -158,6 +158,31 @@ class ExtractDataTests(unittest.TestCase):
             (values["Hill Size"], values["HS 95%"], values["K-Punkt"], values["Meter Value"]),
             (105, 99.5, 95, 2),
         )
+
+    def test_hill_size_layouts_2015_to_2024(self):
+        for line, expected in (
+            # Swiss Timing 2015
+            ("A OUNILA Tiiu (ITA)   Hill Size HS / (95%)   134 m / (127 m)", (134, 127)),
+            # Swiss Timing 2016-2021, without 95%
+            ("A MALEC Pascal (FRA)   HILL SIZE HS   140m", (140, None)),
+            # Alpen Cup Oberwiesenthal 2024
+            ("Hill Size / 95 %:   105m /99m   Air Temperature 12 C", (105, 99)),
+        ):
+            with self.subTest(line=line):
+                values = extract_data_from_text(
+                    "FIS SKI JUMPING GRAND PRIX\nWisla (POL)\nLarge Hill Individual\n"
+                    f"SAT 1 AUG 2015\n{line}\nK-Point   120 m\n"
+                )
+                self.assertEqual((values["Hill Size"], values["HS 95%"]), expected)
+
+    def test_manual_hill_sizes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "hill_size_manual.csv"
+            path.write_text("Codex;Hill Size;Grund\n2016JP3746;45;CHI\nbad;x;\n", encoding="utf-8")
+            self.assertEqual(manual_hill_sizes(path), {"2016JP3746": 45})
+        # every codex of the file in the repository is valid
+        self.assertTrue(all(size > 0 for size in manual_hill_sizes().values()))
+        self.assertEqual(manual_hill_sizes().get("2016JP3746"), 45)
 
     def test_dates_of_local_organisers(self):
         for text, expected in (

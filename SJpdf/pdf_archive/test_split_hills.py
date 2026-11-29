@@ -69,6 +69,18 @@ class SplitTests(unittest.TestCase):
             self.assertFalse(folder.exists())
             self.assertEqual(split_hills._read_links(split)[0]["url"], "https://x/a")
 
+    def test_codex_without_results_and_athletes_file(self):
+        names = ["2017JP3951RL", "2017JP3952RL", "2017JP3953PROG"]
+        sizes = dict(HILL_SIZES, **{"2017JP3953PROG": 73})
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(split_hills, "extract_data", lambda p: {"Hill Size": sizes[p.stem]}):
+            folder = make_event(Path(directory), names)
+            (folder / split_hills.ATHLETES_FILE).write_text("bib;fis\n", encoding="utf-8")
+            result = split_hills.split_by_hill_size(folder, log=lambda m: None)
+            self.assertEqual([path.name[-5:] for path in result], ["HS109", "HS140"])  # no HS73
+            self.assertFalse(folder.exists())
+            self.assertTrue(all((path / split_hills.ATHLETES_FILE).is_file() for path in result))
+
     def test_one_hill_size_stays(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(split_hills, "extract_data", fake_extract):
             folder = make_event(Path(directory), ["2017JP3951RL", "2017JP3951RLT"])

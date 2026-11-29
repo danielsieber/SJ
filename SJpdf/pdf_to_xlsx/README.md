@@ -94,6 +94,13 @@ RL1, SLRF, RL), as well as the start lists of a qualification (`...SLQ.pdf`)
 and of a training (`...SLT.pdf`, `...SLT1.pdf` ...); they have no column in
 `Daten`.
 
+Hill size: read from the hill data of the PDF (`HILL SIZE HS / (95%) 140 m
+(133 m)`, Swiss Timing 2015 `134 m / (127 m)`, 2016-2021 `HILL SIZE HS 140m`
+without 95%, local organisers `Hill Size / 95 %: 105m /99m`, `Hill Size: 66`).
+A PDF that prints none (WinSpringen lists of CHI Ruhpolding, CHI Harrachov)
+gets the hill size of its codex in `hill_size_manual.csv` (`Codex;Hill
+Size;Grund`, in this folder). A codex without results needs no entry.
+
 The sheet `Ranglisten` (`pdf2xlsx_Ranglisten.py`) combines all rounds in jump
 order. Its columns are the same on every run (it is loaded into a database
 later): A `Rank`, B `Start_Order` (place in the start order of the round),

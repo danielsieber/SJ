@@ -56,7 +56,7 @@ LOG_HEADERS = ("Zeit", "Saison", "Ordner", "Datei", "Status", "Fehlende FIS-Code
 WORKBOOK_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2} .+\.xlsx$")  # written here
 FOLDER_PATTERN = re.compile(  # '2026-09-13 M FC Einsiedeln HS117' (folder_match: also 'FCM')
     r"^(?P<date>\d{4}-\d{2}-\d{2}) (?P<gender>[MWA]) (?P<type>[A-Z]+) (?P<place>.+?)"
-    r"(?: (?:SH|MH|NH|LH|FH))?(?P<split> HS\d+)?(?: \d{4})?$"
+    r"(?: (?:SH|MH|NH|LH|FH))?(?: HS\d+)*?(?P<split> HS\d+)?(?: \d{4})?$"  # 'HS44 HS72': split again
 )
 JUMPER_WARNING = re.compile(r"^Ranglisten: (kein FIS-Code|FIS-Code \d+ fehlt)")
 HILL_WARNING = re.compile(r"^Daten: SchanzenID ")

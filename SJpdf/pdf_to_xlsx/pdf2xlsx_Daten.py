@@ -318,13 +318,15 @@ def _footer_values(text: str) -> dict[str, str]:
 def local_hill_values(text: str) -> dict[str, Any]:
     """Hill data in the formats of local organisers, e.g. 'Hill Size / (95%)
     106m (100,5m)', 'Hill Size (95%) 105m (99.5m)', 'HILL-SIZE / (95%) 117m
-    (111m)', 'Hill Size: 66', 'Metre value 2.0'."""
+    (111m)', 'Hill Size / 95 %: 105m /99m', 'Hill Size: 66', 'Metre value
+    2.0', Swiss Timing 2016-2021 without 95%: 'HILL SIZE HS 140m'."""
     number = r"(\d+(?:[.,]\d+)?)"
-    # 'Hill Size', 'HILL-SIZE', optionally followed by '/ (95%)' or '(95%)' and ':'
-    hill_size = r"Hill[- ]?Size\b(?:\s*/?\s*\(\s*95\s*%\s*\))?\s*:?\s*"
+    # 'Hill Size', 'HILL-SIZE', 'HILL SIZE HS', optionally followed by
+    # '/ (95%)', '(95%)' or '/ 95 %' and ':'
+    hill_size = r"Hill[- ]?Size\b(?:\s*HS\b)?(?:\s*/?\s*\(?\s*95\s*%\s*\)?)?\s*:?\s*"
     patterns = {
         "Hill Size": rf"{hill_size}{number}\s*m?\b",
-        "HS 95%": rf"{hill_size}\d+\s*m?\s*\(\s*{number}\s*m?\s*\)",
+        "HS 95%": rf"{hill_size}\d+\s*m?\b\s*/?\s*\(?\s*{number}\s*m?\s*\)?",
         "K-Punkt": rf"K-?Point\b\s*:?\s*{number}",
         "Meter Value": rf"Met(?:er|re)\s*Value\b\s*:?\s*{number}",
         "Gate Factor": rf"Gate\s*Fa[ck]tor\b\s*:?\s*{number}",
@@ -514,8 +516,10 @@ def extract_data_from_text(text: str, pdf_name: str = "<PDF>") -> dict[str, Any]
     values.update(_information_values(text))
     values.update(_footer_values(text))
 
+    # 'HILL SIZE HS / (95%) 140 m (133 m)'; Swiss Timing 2015-2018 also
+    # '134 m / (127 m)'.
     hill_size_pattern = re.compile(
-        rf"\bHILL\b.*?95\s*%\s*\)?\s*{NUMBER}\s*m?\s*"
+        rf"\bHILL\b.*?95\s*%\s*\)?\s*{NUMBER}\s*m?\s*/?\s*"
         rf"\(\s*{NUMBER}\s*m?\s*\)",
         re.I,
     )
@@ -554,8 +558,25 @@ def extract_data_from_text(text: str, pdf_name: str = "<PDF>") -> dict[str, Any]
     return values
 
 
+HILL_SIZE_MANUAL_FILE = Path(__file__).with_name("hill_size_manual.csv")
+CODEX_PREFIX = re.compile(r"^(\d{4}JP\d{4})")
+
+
+def manual_hill_sizes(path: Path = HILL_SIZE_MANUAL_FILE) -> dict[str, int]:
+    """Codex -> Hill Size for PDFs that print none (hill_size_manual.csv)."""
+    sizes: dict[str, int] = {}
+    if not path.is_file():
+        return sizes
+    for line in path.read_text(encoding="utf-8-sig").splitlines()[1:]:
+        fields = [field.strip() for field in line.split(";")]
+        if len(fields) >= 2 and CODEX_PREFIX.match(fields[0]) and fields[1].isdigit():
+            sizes[fields[0]] = int(fields[1])
+    return sizes
+
+
 def extract_data(pdf_path: Path) -> dict[str, Any]:
-    """Open a PDF once and extract data from its pages."""
+    """Open a PDF once and extract data from its pages. A PDF without hill
+    size gets the one of its codex in hill_size_manual.csv."""
     try:
         with pymupdf.open(pdf_path) as document:
             if not document:
@@ -563,4 +584,9 @@ def extract_data(pdf_path: Path) -> dict[str, Any]:
             text = "\n".join(page.get_text(sort=True) for page in document)
     except (pymupdf.FileDataError, pymupdf.EmptyFileError) as error:
         raise PdfParseError(f"{pdf_path.name}: cannot read PDF: {error}") from error
-    return extract_data_from_text(text, pdf_path.name)
+    values = extract_data_from_text(text, pdf_path.name)
+    if values.get("Hill Size") is None:
+        codex = CODEX_PREFIX.match(pdf_path.name)
+        if codex:
+            values["Hill Size"] = manual_hill_sizes().get(codex.group(1))
+    return values

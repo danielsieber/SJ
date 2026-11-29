@@ -23,6 +23,7 @@ A codex without a readable hill size goes to the folder with most codexes.
 from __future__ import annotations
 
 import re
+import shutil
 import sys
 from collections import Counter
 from pathlib import Path
@@ -31,6 +32,7 @@ from typing import Callable
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 from pdf_to_xlsx.pdf2xlsx_Daten import PdfParseError, extract_data  # noqa: E402
+from pdf_to_xlsx.pdf2xlsx_FisAthletes import FILENAME as ATHLETES_FILE  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pdf_links  # noqa: E402
 
@@ -110,6 +112,12 @@ def _finish(
     for workbook in folder.glob("*.xlsx"):
         if WORKBOOK_PATTERN.match(workbook.name):
             workbook.unlink(missing_ok=True)  # rewritten per hill by archive_xlsx
+    athletes = folder / ATHLETES_FILE  # FIS codes of the bibs: needed by every hill
+    if athletes.is_file() and not any(folder.glob("*.pdf")):
+        for target in targets:
+            if target.is_dir() and not (target / ATHLETES_FILE).exists():
+                shutil.copy2(athletes, target / ATHLETES_FILE)
+        athletes.unlink()
     if not any(folder.iterdir()):
         folder.rmdir()
 
@@ -126,6 +134,9 @@ def split_by_hill_size(folder: Path, log: Callable[[str], None] = print) -> list
             _finish(folder, set(existing), {row["pdf"]: row for row in _read_links(folder)}, {})
         return existing or ([folder] if folder.is_dir() else [])
     sizes = codex_hill_sizes(pdfs)
+    # A codex without results (e.g. only PROG) gets no hill folder of its own.
+    with_results = {codex_of(pdf) for pdf in pdfs if RESULT_PATTERN.match(pdf.stem)}
+    sizes = {codex: size if codex in with_results else None for codex, size in sizes.items()}
     known = {size for size in sizes.values() if size is not None}
     if not existing and len(known) <= 1:
         return [folder]

@@ -21,6 +21,14 @@ class NameTests(unittest.TestCase):
         self.assertEqual(archive_xlsx.calendar_place(Path("2026-08-06 ACW Pöhla_Erzgebirge SH")),
                          "Pöhla/Erzgebirge")
 
+    def test_split_folder_of_a_folder_named_with_hill_size(self):
+        folder = Path("2023-01-28 M CHI Harrachov HS44 HS72")  # split_hills of 'Harrachov HS44'
+        self.assertEqual(archive_xlsx.calendar_place(folder), "Harrachov")
+        values = [{"Place": None, "Hill Size": 72}]
+        self.assertEqual(archive_xlsx.workbook_name(folder, values), "2023-01-28 M CHI Harrachov HS72")
+        self.assertEqual(archive_xlsx.calendar_place(Path("2015-08-14 W GP Courchevel NH HS132")),
+                         "Courchevel")
+
     def test_folder_name_without_hill(self):
         folder = Path("2024-01-06 WCM FIS Four Hills Tournament")
         self.assertEqual(archive_xlsx.workbook_name(folder, []), "2024-01-06 M WC FIS Four Hills Tournament")
