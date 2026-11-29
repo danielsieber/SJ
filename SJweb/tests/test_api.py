@@ -66,9 +66,107 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(api.short_name("PEIER", "Killian"), "KPE")
         self.assertEqual(api.short_name("DE LEEUW", "Marc"), "MDE")
 
+    def test_hs95_rounded_down_to_half_metre(self):
+        self.assertEqual(api.hs95(140), 133.0)
+        self.assertEqual(api.hs95(117), 111.0)
+        self.assertEqual(api.hs95(105), 99.5)
+        self.assertEqual(api.competition(self.connection, 1)["hill"]["hs95"], 133.0)
+
     def test_read_only(self):
         with self.assertRaises(Exception):
             self.connection.execute("DELETE FROM competition")
+
+
+def jump(order, gate=None, gate_pts=None, status=None, coach=None, gate_jury=None, distance=None,
+         wpts=None, jpts=None):
+    return {"start_order": order, "status": status, "gate": gate, "gate_jury": gate_jury,
+            "coach_gate": coach, "gate_pts": gate_pts, "distance": distance, "wpts": wpts,
+            "jpts": jpts, "dpts": None, "speed": None, "speed_rank": None, "distance_rank": None,
+            "name_pdf": "PEIER Killian", "nsa": "SUI", "jumper_nsa": "SUI",
+            "surname": None, "firstname": None}
+
+
+class RoundTests(unittest.TestCase):
+    """Zakopane HS140, Trial 1 (2026-03-21): Peier on coach request at gate 20."""
+
+    def setUp(self):
+        self.hill = {"hs": 140, "hs95": 133.0, "k": 125, "pts_per_m": 1.8, "pts_gate_dgw": 4.75}
+        self.jumps = [
+            jump(1, 17, None, distance=110.5, wpts=-0.9),
+            jump(2, 19, -9.5, distance=125.5, wpts=1.3),
+            jump(3, status="DNS"),
+            jump(4, status="NPS"),
+            jump(5, 21, -19.1, distance=123.5, wpts=-3.0),
+            jump(6, 20, -19.1, coach="CoachReq", gate_jury=21, distance=125.5, wpts=2.3),
+            jump(7, status="DSQ"),
+            jump(8, 23, -28.6, distance=131.0, wpts=-0.4),
+        ]
+        api.add_order_and_names(self.jumps)
+        api.add_gate_in_effect(self.jumps)
+        self.points = api.gate_points(self.jumps)
+
+    def test_order_counts_nps_but_not_dns(self):
+        self.assertEqual([j["order"] for j in self.jumps], [1, 2, None, 3, 4, 5, 6, 7])
+
+    def test_gate_in_effect_for_nps_and_dsq(self):
+        self.assertEqual([j["gate_now"] for j in self.jumps], [17, 19, None, 19, 21, 21, 21, 23])
+
+    def test_gate_points_known_interpolated_and_extrapolated(self):
+        self.assertEqual(self.points[17], 0.0)      # base gate: no gate points in the list
+        self.assertEqual(self.points[19], -9.5)
+        self.assertEqual(self.points[20], -14.3)    # between 19 and 21
+        self.assertEqual(self.points[22], -23.9)
+        self.assertEqual(min(self.points), 16)      # one gate more on each side
+        self.assertEqual(max(self.points), 24)
+
+    def test_no_gate_points_without_any_in_the_list(self):
+        self.assertEqual(api.gate_points([jump(1, 17), jump(2, 19)]), {})
+
+    def test_coach_request_not_reaching_hs95(self):
+        api.add_coach_request(self.jumps, self.points, self.hill)
+        peier = self.jumps[5]
+        self.assertEqual(peier["jury_gate_pts"], -19.1)
+        self.assertFalse(peier["coach_success"])
+        self.assertEqual(peier["coach_pts"], 0.0)
+        self.assertEqual(peier["coach_missed"], 4.8)
+
+    def test_coach_request_reaching_hs95(self):
+        self.jumps[5].update(distance=134.0, gate_pts=-14.3)
+        api.add_coach_request(self.jumps, self.points, self.hill)
+        peier = self.jumps[5]
+        self.assertTrue(peier["coach_success"])
+        self.assertEqual(peier["coach_pts"], 4.8)
+        self.assertNotIn("coach_missed", peier)
+
+    def test_dgw_and_ranks(self):
+        api.add_dgw(self.jumps, self.hill)
+        api.add_ranks(self.jumps)
+        peier = self.jumps[5]
+        self.assertEqual(peier["dgw"], 100.4)                   # 100.389, 0.1 m
+        self.assertIsNone(self.jumps[3]["dgw"])                 # NPS
+        self.assertEqual([j["wind_rank"] for j in self.jumps],  # 1 = most wind points
+                         [4, 2, None, None, 5, 1, None, 3])
+        self.assertEqual([j["distance_rank"] for j in self.jumps],  # computed: none in the list
+                         [5, 2, None, None, 4, 2, None, 1])
+
+    def test_distance_points_where_the_list_has_none(self):
+        self.jumps[0]["dpts"] = 99.9                            # printed: kept
+        api.add_distance_points(self.jumps, self.hill)
+        self.assertEqual([j["dpts"] for j in self.jumps],
+                         [99.9, 60.9, None, None, 57.3, 60.9, None, 70.8])
+        api.add_distance_points(self.jumps[1:2] , {"k": 200, "pts_per_m": 1.2})
+        self.assertEqual(self.jumps[1]["dpts"], 60.9)           # already set
+
+    def test_country_of_a_mixed_team(self):
+        jumps = [jump(1), jump(2)]
+        jumps[1].update(nsa="LAD", jumper_nsa="UKR")
+        api.add_order_and_names(jumps)
+        self.assertEqual([j["country"] for j in jumps], ["SUI", "UKR"])
+
+    def test_equal_values_share_the_rank(self):
+        jumps = [{"status": None, "x": v} for v in (3, 5, 5, 1)]
+        api.rank(jumps, "x", "x_rank")
+        self.assertEqual([j["x_rank"] for j in jumps], [3, 1, 1, 4])
 
 
 if __name__ == "__main__":

@@ -6,17 +6,20 @@ Serves the page (sie/static) and the JSON API:
     /api/competitions          competitions up to today, newest first
     /api/competition/{id}      a competition with hill, rounds and jumps
     /api/refresh  (POST)       «DB aktualisieren» (phase 3)
+    /flags/{NSA}.svg           round flag of an NSA (sie/static/flags, flag-icons, MIT)
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
+from functools import lru_cache
 from pathlib import Path
 
 from starlette.applications import Starlette
 from starlette.datastructures import MutableHeaders
 from starlette.middleware import Middleware
-from starlette.responses import FileResponse, JSONResponse
+from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -24,6 +27,31 @@ from . import api
 from .paths import find_db_path
 
 STATIC_DIRECTORY = Path(__file__).with_name("static")
+FLAG_DIRECTORY = STATIC_DIRECTORY / "flags"
+
+
+def flag_nsas() -> list[str]:
+    return sorted(path.stem for path in FLAG_DIRECTORY.glob("*.svg"))
+
+
+@lru_cache(maxsize=None)
+def round_flag(nsa: str) -> bytes | None:
+    """The square flag of an NSA as a glossy ball (cut round, light from top left)."""
+    path = FLAG_DIRECTORY / f"{nsa}.svg"
+    if not (nsa.isalpha() and nsa.isupper() and path.is_file()):
+        return None
+    data = base64.b64encode(path.read_bytes()).decode("ascii")
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">'
+        '<defs><clipPath id="c"><circle cx="32" cy="32" r="31"/></clipPath>'
+        '<radialGradient id="g" cx="0.35" cy="0.3" r="0.75">'
+        '<stop offset="0" stop-color="#fff" stop-opacity="0.7"/>'
+        '<stop offset="0.4" stop-color="#fff" stop-opacity="0"/>'
+        '<stop offset="1" stop-color="#000" stop-opacity="0.45"/></radialGradient></defs>'
+        f'<image href="data:image/svg+xml;base64,{data}" width="64" height="64" clip-path="url(#c)"/>'
+        '<circle cx="32" cy="32" r="31" fill="url(#g)"/>'
+        '<circle cx="32" cy="32" r="31" fill="none" stroke="#333" stroke-width="1.5"/></svg>'
+    ).encode("utf-8")
 
 
 def create_app(db_path: Path | str | None = None) -> Starlette:
@@ -41,7 +69,8 @@ def create_app(db_path: Path | str | None = None) -> Starlette:
 
     def competitions(request):
         return JSONResponse({"competitions": read(api.competitions),
-                             "last_update": read(api.last_update)})
+                             "last_update": read(api.last_update),
+                             "flags": flag_nsas()})
 
     def competition(request):
         comp = read(api.competition, request.path_params["comp_id"])
@@ -49,14 +78,21 @@ def create_app(db_path: Path | str | None = None) -> Starlette:
             return JSONResponse({"error": "Wettkampf nicht gefunden"}, status_code=404)
         return JSONResponse(comp)
 
+    def flag(request):
+        svg = round_flag(request.path_params["nsa"])
+        if svg is None:
+            return Response(status_code=404)
+        return Response(svg, media_type="image/svg+xml")
+
     def refresh(request):
-        return JSONResponse({"message": "«DB aktualisieren» folgt in Phase 3."}, status_code=501)
+        return JSONResponse({"message": "Processing of new PDFs follows in the next step."}, status_code=501)
 
     app = Starlette(routes=[
         Route("/", index),
         Route("/api/competitions", competitions),
         Route("/api/competition/{comp_id:int}", competition),
         Route("/api/refresh", refresh, methods=["POST"]),
+        Route("/flags/{nsa}.svg", flag),
         Mount("/static", StaticFiles(directory=STATIC_DIRECTORY), name="static"),
     ], middleware=[Middleware(Revalidate)])
     return app

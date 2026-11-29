@@ -61,24 +61,46 @@ py -m sie.web
 startet den Server auf http://localhost:8000 (`--port`, `--host`, `--db`).
 Die Seite liest die DB nur (read-only).
 
-- Oben: Titel, «DB aktualisieren» (folgt in Phase 3), Toggles M / W / A
-  (A = Mixed), Wettkampfauswahl mit Suche, Saison- und Kategoriefilter
-  (neueste zuoberst, keine zukünftigen), ☰ Einstellungen (Favorit-NSA,
-  Wettkampf-/Springerseite, Admin und Login folgen).
+- Oben: Titel, Seiten-Tabs Competition / Jumper (folgt), Wettkampfauswahl
+  (neueste zuoberst, keine zukünftigen) mit Suchfeld und Toggles M / W / A
+  (A = Mixed; ein einzelnes M, W oder A in der Suche filtert das Geschlecht,
+  andere Wörter dürfen irgendwo im Namen stehen), auf den Grafik-Tabs
+  «Rounds 7/7» (Liste 01T, 02P …: Durchgänge ab-/anwählen; All, None, Comp),
+  ganz rechts ☰: Favorit-NSA,
+  «Update DB» mit Popup (Verarbeitung folgt) und Alter der letzten
+  Aktualisierung (12', 3h, 4d), Admin und Login folgen.
 - Unten: Tabs Info, Gate, Speed, Wind, Distance, DGW, Jury, Points und je
   Durchgang ein Tab (01T, 02P, 03W …). Fertig ist bisher der Tab Gate.
-- Gate: pro Durchgang Gate nach Startposition (ohne DNS, mit Jury-Gate als
-  gestrichelte Linie) und Gate nach Speed. Farbe je Gate, Favorit-NSA rot
-  mit Kürzel, Coach Request als Raute, Zoom mit dem Mausrad.
+- Gate: pro Durchgang Gate nach Startposition (ohne DNS, Jury-Gate als
+  gestrichelte Linie) und Gate nach Speed; rechts die Gate-Punkte des
+  Durchgangs (`-4.8P`). Kugeln in der Farbe des Widerstands-Codes (letzte
+  Ziffer: 0 schwarz, 1 braun, 2 rot …); NPS weisse Raute und DSQ Dreieck auf
+  dem Gate des Springers davor; Coach Request gepunkteter Kreis (grün ≥ HS
+  95 %, rot darunter); Favorit-NSA als Flaggenkugel mit Kürzel (im Mixed-Team
+  die eigene NSA des Springers). Legende fix oben; Zoom (Mausrad) rastet auf
+  ganzen Gates und Startpositionen ein, Speed auf 0.5 km/h.
+- Tooltip: Speed, Gate (Jury-Gate und Coach Request: grün erfolgreich, sonst
+  die verpassten Punkte rot), Wind, Distanz (% HS), Jury, Roundpoints und DGW
+  mit Punkten und Rang im Durchgang; Status (DSQ, NPS) rot. Klick auf eine
+  Kugel heftet den Tooltip an (mehrere möglich), Klick auf ihn schliesst ihn.
+  - HS 95 % = HS × 0.95, auf 0.5 m abgerundet.
+  - Gate-Punkte je Gate von den Springern ohne Coach Request; fehlende Gates
+    dazwischen interpoliert.
+  - Fehlt es in der Liste, gerechnet: Rang Speed und Distanz (Wettkampf,
+    Qualifikation), Distanzpunkte = 60 (Flugschanze 120) + (Distanz − K) ×
+    Meter Value (Training, Probedurchgang).
+  - DGW (0.1 m) = Distanz + (10 − Gate) × Pkt/Gate (DGW) ÷ Meter Value +
+    Windpunkte ÷ Meter Value. Ränge: 1 = höchster Wert (auch Windpunkte).
 - Die Einstellungen bleiben im Browser gespeichert; die Adresse
   (`#comp=969&tab=Gate`) zeigt direkt einen Wettkampf.
-- ECharts wird von cdn.jsdelivr.net geladen.
+- ECharts wird von cdn.jsdelivr.net geladen; Flaggen: `sie/static/flags`
+  (flag-icons, MIT, Lizenz in `LICENSE.txt`), als Kugel unter `/flags/SUI.svg`.
 
 | API | Inhalt |
 |---|---|
 | `GET /api/competitions` | Wettkämpfe bis heute, neueste zuerst |
 | `GET /api/competition/{id}` | Wettkampf mit Schanze, Runden und Sprüngen |
-| `POST /api/refresh` | «DB aktualisieren» (Phase 3, liefert noch 501) |
+| `POST /api/refresh` | Update DB (Verarbeitung folgt, liefert noch 501) |
 
 ## Tests
 
