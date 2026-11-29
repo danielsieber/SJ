@@ -64,11 +64,13 @@ Die Seite liest die DB nur (read-only).
 - Oben: Titel, Seiten-Tabs Competition / Jumper (folgt), Wettkampfauswahl
   (neueste zuoberst, keine zukünftigen) mit Suchfeld und Toggles M / W / A
   (A = Mixed; ein einzelnes M, W oder A in der Suche filtert das Geschlecht,
-  andere Wörter dürfen irgendwo im Namen stehen), auf den Grafik-Tabs
+  andere Wörter dürfen irgendwo im Namen stehen), Stern für die Favorit-NSA
+  (leer: keine, voll: mindestens eine; Liste mit den NSA des Wettkampfs,
+  Klick schaltet ein/aus, mehrere möglich, None), auf den Grafik-Tabs
   «Rounds 7/7» (Liste 01T, 02P …: Durchgänge ab-/anwählen; All, None, Comp),
-  ganz rechts ☰: Favorit-NSA,
-  «Update DB» mit Popup (Verarbeitung folgt) und Alter der letzten
-  Aktualisierung (12', 3h, 4d), Admin und Login folgen.
+  ganz rechts ☰: «Update DB» mit Popup (Verarbeitung folgt) und Alter der
+  letzten Aktualisierung (12', 3h, 4d), Listen Hills und Jumpers, Admin und
+  Login folgen.
 - Unten: Tabs Info (folgt), Gate, Speed, Wind, Distance, DGW1, DGW2, Jury,
   Points und je Durchgang ein Tab (01T, 02P, 03W …). Trial und
   Qualification ohne Nummer (nur eine pro Codex).
@@ -84,11 +86,11 @@ Die Seite liest die DB nur (read-only).
     = Speed + Wind × 3.6, Wind + = Gegenwind; gleicher Massstab in km/h wie
     Speed, das Diagramm wird dafür breiter), Speed je NSA und je Skimarke
     (falls vorhanden): Abweichung zum Median des gleichen Gates, sortiert nach
-    dem Mittel im Wettkampf, schwarzer Strich = Mittel im Durchgang
+    dem Median im Wettkampf, Dreieck = Median im Durchgang
   - Wind: Wind × Startposition (mit Verbindungslinie), Wind × Distanz, Wind ×
     Distanz + Gate (Trend)
   - Distance: Distanz × Startposition (mit Verbindungslinie), NSA × Distanz,
-    Jahrgang × Distanz
+    Jahrgang × Distanz (je mit Median-Dreieck in Dunkelgrau)
   - DGW1: alle Durchgänge in einem Diagramm über den ganzen Arbeitsbereich,
     DGW-Bänder der Ränge (Podest, Top 10 … Top 80) und die Springer der
     Favorit-NSA als Linien; Lücke beim Wechsel des Codex
@@ -103,8 +105,8 @@ Die Seite liest die DB nur (read-only).
   Balken: voll = Bester des Durchgangs, leer = 30 m (Dist., DGW), 60 (Rpts)
   bzw. 120 Punkte (Total) dahinter. Favorit-NSA fett auf grau.
 - Gate: pro Durchgang Gate nach Startposition (ohne DNS, Jury-Gate als
-  gestrichelte Linie) und Gate nach Speed (Median-Speed je Gate als Dreieck
-  in der Gate-Farbe unter der Gate-Linie, wie eine Waage); rechts die Gate-Punkte des
+  gestrichelte Linie), Gate nach Speed und Gate nach Distanz (Median je Gate
+  als Dreieck in der Gate-Farbe unter der Gate-Linie, wie eine Waage); rechts die Gate-Punkte des
   Durchgangs (`-4.8P`). Kugeln in der Farbe des Widerstands-Codes (letzte
   Ziffer: 0 schwarz, 1 braun, 2 rot …); NPS weisse Raute und DSQ Dreieck auf
   dem Gate des Springers davor; Coach Request gepunkteter Kreis (grün ≥ HS

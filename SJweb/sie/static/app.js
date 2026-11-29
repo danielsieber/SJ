@@ -16,7 +16,7 @@ const state = {
   comp: null,
   tab: "Gate",
   genders: new Set(["M", "W", "A"]),
-  favNsa: "SUI",
+  favNsas: new Set(),        // favourite NSAs (star in the title bar), none by default
   hiddenRounds: new Set(),   // round tabs ('03W') not shown in the chart tabs
   charts: [],
 };
@@ -30,7 +30,8 @@ function loadSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
     if (Array.isArray(saved.genders)) state.genders = new Set(saved.genders);
-    if (saved.favNsa) state.favNsa = saved.favNsa;
+    if (Array.isArray(saved.favNsas)) state.favNsas = new Set(saved.favNsas);
+    else if (saved.favNsa) state.favNsas = new Set([saved.favNsa.toUpperCase()]);   // older setting
     if (saved.tab) state.tab = saved.tab;
     return saved;
   } catch {
@@ -40,7 +41,7 @@ function loadSettings() {
 
 function saveSettings() {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-    genders: [...state.genders], favNsa: state.favNsa, tab: state.tab,
+    genders: [...state.genders], favNsas: [...state.favNsas], tab: state.tab,
     compId: state.comp ? state.comp.comp_id : null,
   }));
 }
@@ -106,6 +107,7 @@ function closePanels() {
   $("#picker-panel").hidden = true;
   $("#menu-panel").hidden = true;
   $("#rounds-panel").hidden = true;
+  $("#fav-panel").hidden = true;
 }
 
 function moveActive(step) {
@@ -176,9 +178,7 @@ async function selectCompetition(id) {
   }
   state.hiddenRounds.clear();
   $("#picker-label").textContent = state.comp.name;
-  const nsas = new Set();
-  state.comp.rounds.forEach((r) => r.jumps.forEach((j) => j.nsa && nsas.add(j.nsa)));
-  $("#nsa-list").replaceChildren(...[...nsas].sort().map((n) => new Option(n)));
+  renderFavourites();
   const tabs = new Set([...FIXED_TABS, ...state.comp.rounds.map((r) => r.tab)]);
   if (!tabs.has(state.tab)) state.tab = "Gate";
   history.replaceState(null, "", `#comp=${id}&tab=${state.tab}`);
@@ -268,6 +268,33 @@ function renderRoundChips() {
   }
 }
 
+// Favourite NSAs: star left of «Rounds» (empty: none, full: at least one); the
+// list shows the NSAs of the competition and the chosen ones, click toggles.
+function renderFavourites() {
+  const star = $("#fav-button");
+  const favs = [...state.favNsas].sort();
+  star.textContent = favs.length ? "\u2605" : "\u2606";
+  star.classList.toggle("on", favs.length > 0);
+  star.title = favs.length ? `Favourite NSA: ${favs.join(", ")}` : "Favourite NSA: none";
+  const nsas = new Set(state.favNsas);
+  if (state.comp) state.comp.rounds.forEach((r) => r.jumps.forEach((j) => j.country && nsas.add(j.country)));
+  const list = $("#fav-list");
+  list.replaceChildren();
+  for (const nsa of [...nsas].sort()) {
+    const li = document.createElement("li");
+    li.classList.toggle("on", state.favNsas.has(nsa));
+    li.innerHTML = (state.flags.has(nsa) ? `<i style="background-image:url('/flags/${nsa}.svg')"></i>` : "<i></i>") +
+      escapeHtml(nsa);
+    li.addEventListener("click", () => {
+      if (state.favNsas.has(nsa)) state.favNsas.delete(nsa); else state.favNsas.add(nsa);
+      saveSettings();
+      renderFavourites();
+      renderWorkspace();
+    });
+    list.append(li);
+  }
+}
+
 function setRounds(which) {
   state.hiddenRounds = new Set(state.comp.rounds
     .filter((r) => (which === "none") || (which === "comp" && r.round_type !== "W"))
@@ -296,7 +323,7 @@ function sphere(color) {
 }
 
 function isFavourite(jump) {
-  return state.favNsa && jump.country === state.favNsa.toUpperCase();
+  return state.favNsas.has(jump.country);
 }
 
 function hasFlag(jump) {
@@ -439,7 +466,8 @@ const TAB_CHARTS = {
   Speed: [["speed", "wind"], ["speed", "distance", { trend: true }], ["tas", "wind", { scaleOf: "speed" }],
           ["group", "nsa"], ["group", "ski"]],
   Wind: [["order", "wind", { connect: true }], ["distance", "wind"], ["dg", "wind", { trend: true }]],
-  Distance: [["order", "distance", { connect: true }], ["distance", "nsa"], ["distance", "year"]],
+  Distance: [["order", "distance", { connect: true }], ["distance", "nsa", { median: true }],
+             ["distance", "year", { median: true }]],
   DGW2: [["order", "dgw"], ["dgw", "wind"]],
   Jury: [["distance", "jpts", { trend: true, slope: "Jury/Distance", unit: "points per m" }], ["order", "jpts"]],
   Points: [["order", "rpts"], ["dgw", "rpts", { trend: true }]],
@@ -546,13 +574,13 @@ function legend(workspace, gates, withJuryLine) {
   const element = document.createElement("div");
   element.className = "legend";
   const swatch = (color) => `background:radial-gradient(circle at 35% 30%, ${mix(color, "#ffffff", 0.75)}, ${color} 45%, ${mix(color, "#000000", 0.5)})`;
-  const fav = state.favNsa || "–";
-  const favIcon = state.flags.has(fav)
-    ? `<i class="flag" style="background-image:url('/flags/${fav}.svg')"></i>`
-    : `<i style="${swatch(FAVOURITE)}"></i>`;
+  const favIcon = (nsa) => (state.flags.has(nsa)
+    ? `<i class="flag" style="background-image:url('/flags/${nsa}.svg')"></i>`
+    : `<i style="${swatch(FAVOURITE)}"></i>`);
+  const favs = [...state.favNsas].sort();
   element.innerHTML =
     gates.map((g) => `<span><i style="${swatch(gateColor(g))}"></i>Gate ${g}</span>`).join("") +
-    `<span>${favIcon}${escapeHtml(fav)} (favourite NSA)</span>` +
+    (favs.length ? `<span>${favs.map((n) => favIcon(n) + escapeHtml(n)).join(" ")} (favourite NSA)</span>` : "") +
     '<span><i class="dotted"></i>Coach request &ge; HS 95 %</span>' +
     '<span><i class="dotted red"></i>Coach request &lt; HS 95 %</span>' +
     '<span><i class="diamond" style="background:#fff"></i>NPS</span>' +
@@ -586,16 +614,18 @@ function renderGateTab(workspace) {
   const gateMax = gates.length ? gates[gates.length - 1] + 1 : 1;
   const maxStart = Math.max(1, ...state.comp.rounds.flatMap((r) => r.jumps.map((j) => j.order || 0)));
   legend(workspace, gates, true);
+  const distanceRange = axisSpec("distance", state.comp.rounds.flatMap(jumpedOf), true).range;
   for (const round of state.comp.rounds) {
     if (state.hiddenRounds.has(round.tab)) continue;
     const jumps = round.jumps.filter((j) => j.order !== null && shownGate(j) !== null);
-    const [orderDiv, speedDiv] = roundRow(workspace, round, jumpedOf(round).length, 2);
+    const divs = roundRow(workspace, round, jumpedOf(round).length, 3);
     if (!jumps.length) {
-      orderDiv.innerHTML = speedDiv.innerHTML = '<p class="placeholder">No gate data.</p>';
+      divs.forEach((d) => { d.innerHTML = '<p class="placeholder">No gate data.</p>'; });
       continue;
     }
-    gateByStartOrder(orderDiv, round, jumps, gateMin, gateMax, maxStart);
-    gateBySpeed(speedDiv, round, jumps, gateMin, gateMax);
+    gateByStartOrder(divs[0], round, jumps, gateMin, gateMax, maxStart);
+    gateByValue(divs[1], round, jumps, gateMin, gateMax, "speed");
+    gateByValue(divs[2], round, jumps, gateMin, gateMax, "distance", distanceRange);
   }
 }
 
@@ -612,39 +642,59 @@ function gateByStartOrder(element, round, jumps, gateMin, gateMax, maxStart) {
   makeChart(element, option);
 }
 
-function gateBySpeed(element, round, jumps, gateMin, gateMax) {
-  const option = baseOption("Speed [km/h]", "Gate");
+// Gate by speed or distance; equal value and gate: the points stacked upwards.
+function gateByValue(element, round, jumps, gateMin, gateMax, key, range) {
+  const q = QUANTITIES[key];
+  const option = baseOption(q.name, "Gate");
   gateAxes(option, round, gateMin, gateMax);
-  // Equal speed and gate: stack the points upwards.
   const stack = new Map();
   const offset = new Map();
-  const withSpeed = jumps.filter((j) => j.speed !== null && j.gate !== null);
-  for (const j of withSpeed) {
-    const key = `${j.gate}|${j.speed}`;
-    const n = stack.get(key) || 0;
-    stack.set(key, n + 1);
+  const shown = jumps.filter((j) => q.value(j) !== null && q.value(j) !== undefined && j.gate !== null);
+  for (const j of shown) {
+    const id = `${j.gate}|${q.value(j)}`;
+    const n = stack.get(id) || 0;
+    stack.set(id, n + 1);
     offset.set(j, Math.min(n, 6) * 0.13);
   }
-  const [min, max] = stepRange(withSpeed.map((j) => j.speed), 0.5);
+  const [min, max] = range || stepRange(shown.map(q.value), q.step);
   Object.assign(option.xAxis, { min, max });
-  stepAxis(option.xAxis, 0.5, true);
-  option.series = scatterSeries(withSpeed, round, (j) => [j.speed, j.gate + offset.get(j)]);
-  // Median speed per gate: a triangle in the gate colour just below the gate
-  // line, tip up, so the balls of the gate sit on it like on a balance.
-  const byGate = new Map();
-  for (const j of withSpeed) {
-    if (!byGate.has(j.gate)) byGate.set(j.gate, []);
-    byGate.get(j.gate).push(j.speed);
-  }
-  const medians = [...byGate].map(([gate, speeds]) => {
-    const s = speeds.sort((a, b) => a - b);
-    const m = s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
-    return { value: [m, gate - 0.3],
-             itemStyle: { color: gateColor(gate), borderColor: "#333", borderWidth: 1 } };
-  });
-  option.series.push({ type: "scatter", symbol: "triangle", symbolSize: [14, 7], silent: true, z: 4,
-                       data: medians });
+  stepAxis(option.xAxis, q.step, q.fixed);
+  option.series = scatterSeries(shown, round, (j) => [q.value(j), j.gate + offset.get(j)]);
+  option.series.push(medianSeries(groupValues(shown, (j) => j.gate, q.value), (gate) => gate, gateColor));
+  if (key === "distance") option.series.push(distanceBands("x", [min, max]));
   makeChart(element, option);
+}
+
+// ---------- median markers ----------
+// A flat triangle just below the line of a group (gate, NSA, year ...), tip up
+// at the median, so the balls of the group sit on it like on a balance.
+function median(values) {
+  const s = [...values].sort((a, b) => a - b);
+  if (!s.length) return null;
+  return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+}
+
+function groupValues(jumps, groupOf, valueOf) {
+  const groups = new Map();
+  for (const j of jumps) {
+    const g = groupOf(j);
+    const v = valueOf(j);
+    if (g === null || g === undefined || v === null || v === undefined) continue;
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(v);
+  }
+  return groups;
+}
+
+function medianSeries(groups, lineOf, colorOf, label) {
+  const data = [...groups].map(([g, values]) => {
+    const m = median(values);
+    const point = { value: [m, lineOf(g) - 0.3],
+                    itemStyle: { color: colorOf ? colorOf(g) : "#555", borderColor: "#333", borderWidth: 1 } };
+    if (label) point.label = { show: true, position: "right", fontSize: 10, color: "#222", formatter: label(m) };
+    return point;
+  });
+  return { type: "scatter", symbol: "triangle", symbolSize: [14, 7], silent: true, z: 4, data };
 }
 
 // ---------- Speed, Wind, Distance, DGW2, Jury, Points ----------
@@ -669,8 +719,8 @@ function renderChartTab(workspace, tab) {
 function categories(all, key) {
   const values = [...new Set(all.map((j) => (key === "nsa" ? j.country : j.birth_year))
     .filter((v) => v !== null && v !== undefined))];
-  // Year of birth: the oldest on top (highest index).
-  return key === "nsa" ? values.sort() : values.sort((a, b) => b - a);
+  // The highest index is on top: NSA A..Z from the top, the oldest year on top.
+  return key === "nsa" ? values.sort().reverse() : values.sort((a, b) => b - a);
 }
 
 function axisSpec(key, all, across) {
@@ -733,6 +783,9 @@ function scatterChart(element, round, jumps, all, xKey, yKey, options) {
     option.series.unshift({ type: "line", data: shown.map((j) => [x.value(j), y.value(j)]), symbol: "none",
                             silent: true, z: 1, lineStyle: { color: "#999", width: 1 } });
   }
+  if (options.median) {   // median of x per category (NSA, year): gates mixed, so dark grey
+    option.series.push(medianSeries(groupValues(shown, y.value, x.value), (i) => i));
+  }
   if (xKey === "distance") option.series.push(distanceBands("x", x.range));
   if (yKey === "distance") option.series.push(distanceBands("y", y.range));
   if (options.scaleOf) {
@@ -766,17 +819,16 @@ function distanceBands(dim, range) {
 
 // Speed per NSA or ski brand, independent of the gate: the difference to the
 // median of the same gate (±Med); groups sorted by their mean over the
-// competition (fastest on top), the mean of the round as a black line.
+// competition (fastest on top), the median of the round as a triangle.
 function groupSpeedChart(element, round, jumps, all, group) {
   const groupOf = (j) => (group === "nsa" ? j.country : j.ski_brand) || null;
-  const mean = (list) => list.reduce((s, v) => s + v, 0) / list.length;
   const byGroup = new Map();
   for (const j of all) {
     if (j.speed_dev === null || j.speed_dev === undefined || !groupOf(j)) continue;
     if (!byGroup.has(groupOf(j))) byGroup.set(groupOf(j), []);
     byGroup.get(groupOf(j)).push(j.speed_dev);
   }
-  const list = [...byGroup.keys()].sort((a, b) => mean(byGroup.get(a)) - mean(byGroup.get(b)));
+  const list = [...byGroup.keys()].sort((a, b) => median(byGroup.get(a)) - median(byGroup.get(b)));
   const index = new Map(list.map((g, i) => [g, i]));
   const range = stepRange(all.map((j) => j.speed_dev), 0.5);
   const option = baseOption("Speed ± median of the gate [km/h]", group === "nsa" ? "NSA" : "Ski brand");
@@ -788,15 +840,8 @@ function groupSpeedChart(element, round, jumps, all, group) {
   option.yAxis.nameGap = option.grid.left - 18;
   const shown = jumps.filter((j) => j.speed_dev !== null && j.speed_dev !== undefined && index.has(groupOf(j)));
   option.series = scatterSeries(shown, round, (j) => [j.speed_dev, index.get(groupOf(j))]);
-  const means = list.map((g) => {
-    const values = shown.filter((j) => groupOf(j) === g).map((j) => j.speed_dev);
-    if (!values.length) return null;
-    const m = mean(values);
-    return { value: [m, index.get(g)], label: { show: true, position: "right", fontSize: 10, color: "#222",
-                                                 formatter: `${m > 0 ? "+" : ""}${m.toFixed(1)}` } };
-  }).filter(Boolean);
-  option.series.unshift({ type: "scatter", symbol: "rect", symbolSize: [3, 16], silent: true, z: 5,
-                          itemStyle: { color: "#222" }, data: means });
+  option.series.push(medianSeries(groupValues(shown, groupOf, (j) => j.speed_dev), (g) => index.get(g), null,
+                                  (m) => `${m > 0 ? "+" : ""}${m.toFixed(1)}`));
   option.series.push({ type: "line", silent: true, symbol: "none", data: [],
                        markLine: { silent: true, symbol: "none", lineStyle: { color: "#888", type: "dashed" },
                                    label: { show: false }, data: [{ xAxis: 0 }] } });
@@ -1022,13 +1067,20 @@ function bindEvents() {
     });
   });
 
-  $("#fav-nsa").value = state.favNsa;
-  $("#fav-nsa").addEventListener("change", () => {
-    state.favNsa = $("#fav-nsa").value.trim().toUpperCase();
-    $("#fav-nsa").value = state.favNsa;
+  $("#fav-button").addEventListener("click", (event) => {
+    event.stopPropagation();
+    const open = $("#fav-panel").hidden;
+    closePanels();
+    $("#fav-panel").hidden = !open;
+  });
+  $("#fav-panel").addEventListener("click", (event) => event.stopPropagation());
+  $("#fav-clear").addEventListener("click", () => {
+    state.favNsas.clear();
     saveSettings();
+    renderFavourites();
     renderWorkspace();
   });
+  renderFavourites();
 
   $("#refresh").addEventListener("click", updateDatabase);
   $("#update-close").addEventListener("click", () => $("#update-dialog").close());

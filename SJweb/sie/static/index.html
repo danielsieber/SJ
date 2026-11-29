@@ -29,6 +29,13 @@
       </div>
     </div>
     <div class="spacer"></div>
+    <div id="fav">
+      <button id="fav-button" aria-haspopup="listbox" title="Favourite NSA">&#9734;</button>
+      <div id="fav-panel" hidden>
+        <div class="fav-head">Favourite NSA <button id="fav-clear">None</button></div>
+        <ul id="fav-list" role="listbox"></ul>
+      </div>
+    </div>
     <div id="rounds" hidden>
       <button id="rounds-button" aria-haspopup="listbox"><span id="rounds-label">Rounds</span> <span class="caret">&#9662;</span></button>
       <div id="rounds-panel" hidden>
@@ -43,12 +50,12 @@
     <div id="menu">
       <button id="menu-button" class="icon" title="Settings">&#9776;</button>
       <div id="menu-panel" hidden>
-        <div class="menu-section">Favourite NSA</div>
-        <input id="fav-nsa" list="nsa-list" maxlength="3" size="5">
-        <datalist id="nsa-list"></datalist>
         <div class="menu-section">Database</div>
         <button id="refresh">&#x27F3; Update DB</button>
         <small id="last-update"></small>
+        <div class="menu-section">Lists</div>
+        <button disabled>Hills <em>(coming)</em></button>
+        <button disabled>Jumpers <em>(coming)</em></button>
         <div class="menu-section">More</div>
         <button disabled>Admin <em>(coming)</em></button>
         <button disabled>Login <em>(coming)</em></button>
