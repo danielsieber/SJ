@@ -1,0 +1,61 @@
+import asyncio
+import tempfile
+import unittest
+from pathlib import Path
+
+from sie import db, web
+
+
+def get(app, path):
+    """(status, headers, body) of a GET request, straight over ASGI (no httpx needed)."""
+    messages = []
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        messages.append(message)
+
+    scope = {"type": "http", "method": "GET", "path": path, "raw_path": path.encode(), "query_string": b"",
+             "headers": [], "scheme": "http", "server": ("test", 80), "client": ("test", 1),
+             "root_path": "", "http_version": "1.1"}
+    asyncio.run(app(scope, receive, send))
+    start = next(m for m in messages if m["type"] == "http.response.start")
+    body = b"".join(m.get("body", b"") for m in messages if m["type"] == "http.response.body")
+    return start["status"], {k.decode(): v.decode() for k, v in start["headers"]}, body
+
+
+class PdfLinkTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        root = Path(self.directory.name)
+        connection = db.connect(root / "sie.db")
+        connection.execute("INSERT INTO competition(comp_id, name) VALUES (1, '2026-03-22 M FC Zakopane HS140')")
+        connection.executemany(
+            "INSERT INTO round(round_id, comp_id, jump_id, source_rl, source_sl) VALUES (?, 1, ?, ?, ?)",
+            [(10, "a", "2026JP3202RLT", None), (11, "b", "2026JP3202RL", "2026JP3202SLR1"), (12, "c", None, None)])
+        connection.commit()
+        connection.close()
+        folder = root / "archive" / "2026-03-22 M FC Zakopane HS140"
+        folder.mkdir(parents=True)
+        (folder / "pdf_links.csv").write_text(
+            "﻿pdf,url\n2026JP3202RLT.pdf,https://www.fis-ski.com/DB/v2/download/competition-attachment/x.pdf\n",
+            encoding="utf-8")
+        (folder / "2026JP3202RL.pdf").write_bytes(b"%PDF-1.4 test")
+        self.app = web.create_app(root / "sie.db", root / "archive")
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_fis_link_from_pdf_links(self):
+        status, headers, _ = get(self.app, "/pdf/10/rl")
+        self.assertEqual(status, 302)
+        self.assertTrue(headers["location"].endswith("/x.pdf"))
+
+    def test_archived_pdf_without_link(self):
+        status, _, body = get(self.app, "/pdf/11/rl")
+        self.assertEqual((status, body), (200, b"%PDF-1.4 test"))
+
+    def test_missing(self):
+        for path in ("/pdf/11/sl", "/pdf/12/rl", "/pdf/10/xx"):
+            self.assertEqual(get(self.app, path)[0], 404, path)

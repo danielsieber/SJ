@@ -113,15 +113,37 @@ def jumpers(connection: sqlite3.Connection) -> list[dict]:
 BEST_KEYS = ("distance", "dgw", "rpts", "total")
 
 
-def final_ranks(rounds: list[dict]) -> list[int]:
-    """Final rank per competition (codex) of the event: the rank of his last
-    competition round (not qualified for the final round: that of round 1)."""
-    last: dict = {}
-    for round_ in rounds:
-        jump = round_["jump"]
-        if round_["round_type"] == "W" and jump["rank"] is not None and jump["status"] not in NOT_JUMPED:
-            last[round_["codex"]] = jump["rank"]
-    return list(last.values())
+def final_ranks(rounds: list[dict], mine: dict[int, dict]) -> list[int | str]:
+    """Final rank per competition (codex of the W rounds) of the event, in
+    the order of the rounds: the rank of his last competition round (not
+    qualified for the final round: that of round 1); 'DNQ' when he jumped
+    the qualification (own codex) but not the competition after it (or the
+    list says 'Not Qualified'), 'DSQ' when disqualified without a rank. rounds: all rounds of the event;
+    mine: his jump per round_id."""
+    results: dict = {}
+    for i, round_ in enumerate(rounds):
+        jump = mine.get(round_["round_id"])
+        kind = round_["round_type"]
+        if kind == "W":
+            results.setdefault(round_["codex"], None)
+            if jump and jump["rank"] is not None and jump["status"] not in NOT_JUMPED:
+                results[round_["codex"]] = jump["rank"]
+            elif jump and jump["status"] == "DSQ" and not isinstance(results[round_["codex"]], int):
+                results[round_["codex"]] = "DSQ"
+        elif kind == "Q" and jump and jump["status"] != "DNS":
+            # The competition after it; none in the data (cancelled, not yet
+            # imported): only what the list says ('Not Qualified', DSQ).
+            target = next((r["codex"] for r in rounds[i + 1:] if r["round_type"] == "W"), None)
+            if jump["status"] == "DSQ":
+                value = "DSQ"
+            elif jump["status"] == "Not Qualified" or target is not None:
+                value = "DNQ"
+            else:
+                continue
+            target = target or round_["codex"]
+            if results.get(target) is None:
+                results[target] = value   # a W rank of that codex found later replaces it
+    return [value for value in results.values() if value is not None]
 
 
 def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
@@ -146,11 +168,12 @@ def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
             hill["hs95"] = hs95(hill["hs"])
         comp["hill"] = {"k": hill["k"], "hs": hill["hs"]} if hill else None
         rounds = connection.execute(
-            "SELECT round_id, jump_id, round_no, round_type, date, codex FROM round "
+            "SELECT round_id, jump_id, round_no, round_type, date, codex, source_rl FROM round "
             "WHERE comp_id = ? ORDER BY round_no", (comp["comp_id"],)
         ).fetchall()
         round_labels(rounds)
         comp["rounds"] = []
+        mine = {}
         for round_ in rounds:
             if not connection.execute("SELECT 1 FROM jump WHERE round_id = ? AND fis_code = ?",
                                       (round_["round_id"], fis_code)).fetchone():
@@ -159,12 +182,13 @@ def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
             jumps = round_.pop("jumps")
             round_.pop("gate_points")
             round_["jump"] = next(j for j in jumps if j["fis_code"] == fis_code)
+            mine[round_["round_id"]] = round_["jump"]
             round_["rank_of"] = sum((j["rank"] or j["round_rank"]) is not None for j in jumps)
             round_["best"] = {key: max((j[key] for j in jumps if j[key] is not None
                                         and j["status"] not in NOT_JUMPED), default=None)
                               for key in BEST_KEYS}
             comp["rounds"].append(round_)
-        comp["results"] = final_ranks(comp["rounds"])
+        comp["results"] = final_ranks(rounds, mine)
         events.append(comp)
     events.sort(key=lambda c: (c["date"] or "", c["name"]), reverse=True)
     return {"jumper": person or {"fis_code": fis_code}, "events": events}
@@ -347,6 +371,21 @@ def add_ranks(jumps: list[dict]) -> None:
     rank(jumps, "wpts", "wind_rank")
     rank(jumps, "jpts", "jury_rank")
     rank(jumps, "dgw", "dgw_rank")
+
+
+def round_pdf(connection: sqlite3.Connection, round_id: int, kind: str) -> tuple[str, str] | None:
+    """(competition name = archive folder, PDF file name) of the result list
+    ('rl') or start list ('sl') of a round."""
+    column = {"rl": "source_rl", "sl": "source_sl"}.get(kind)
+    if column is None:
+        return None
+    row = connection.execute(
+        f"SELECT c.name, r.{column} AS source FROM round r JOIN competition c ON c.comp_id = r.comp_id "
+        "WHERE r.round_id = ?", (round_id,)
+    ).fetchone()
+    if not row or not row["source"]:
+        return None
+    return row["name"], f"{row['source']}.pdf"
 
 
 def last_update(connection: sqlite3.Connection) -> str | None:

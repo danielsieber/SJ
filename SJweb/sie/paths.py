@@ -35,6 +35,17 @@ def find_db_path(environ: Mapping[str, str] | None = None, platform: str = sys.p
     return default_db_path(platform)
 
 
+PDF_ARCHIVE_ENV_VARIABLE = "SIE_PDF_ARCHIVE"
+
+
+def pdf_archive_directory(environ: Mapping[str, str] | None = None) -> Path:
+    """PDF archive of SJpdf: one folder per competition with its PDFs and
+    pdf_links.csv (FIS link of each PDF)."""
+    environ = os.environ if environ is None else environ
+    configured = environ.get(PDF_ARCHIVE_ENV_VARIABLE, "").strip()
+    return Path(configured).expanduser() if configured else Path(r"C:\downloaded_FIS_pdf")
+
+
 def sjpdf_data_directory() -> Path:
     if str(SJPDF_DIRECTORY) not in sys.path:
         sys.path.insert(0, str(SJPDF_DIRECTORY))
@@ -54,3 +65,4 @@ def default_ranglisten_path() -> Path:
 if __name__ == "__main__":
     print("DB:        ", find_db_path())
     print("SJpdf data:", sjpdf_data_directory())
+    print("PDF archive:", pdf_archive_directory())

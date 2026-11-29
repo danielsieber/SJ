@@ -90,11 +90,29 @@ class ApiTests(unittest.TestCase):
         self.assertIsNone(api.jumper(self.connection, 99))
 
     def test_final_ranks_per_codex(self):
-        def round_(kind, codex, rank, status=None):
-            return {"round_type": kind, "codex": codex, "jump": {"rank": rank, "status": status}}
-        rounds = [round_("T", "A", 12), round_("W", "A", 32), round_("W", "A", 12),   # final round: 12.
-                  round_("Q", "B", 5), round_("W", "B", 7), round_("W", "B", None)]  # not qualified: 7.
-        self.assertEqual(api.final_ranks(rounds), [12, 7])
+        rounds, mine = [], {}
+
+        def round_(kind, codex, rank=None, status=None, jumped=True):
+            rounds.append({"round_id": len(rounds), "round_type": kind, "codex": codex})
+            if jumped:
+                mine[len(rounds) - 1] = {"rank": rank, "status": status}
+        round_("T", "A", 12)
+        round_("W", "A", 32)
+        round_("W", "A", 12)                    # final round: 12.
+        round_("Q", "QB", 5)                    # qualification: own codex
+        round_("W", "B", 7)
+        round_("W", "B", None)                  # not qualified for round 2: 7.
+        round_("Q", "QC", 55)
+        round_("W", "C", jumped=False)          # not qualified: DNQ
+        round_("Q", "QD", None, "DSQ")
+        round_("W", "D", jumped=False)          # disqualified in the qualification
+        round_("Q", "QE", 60, "Not Qualified")  # no competition in the data: the list says it
+        round_("Q", "QF", 8)                    # no competition in the data: unknown
+        self.assertEqual(api.final_ranks(rounds, mine), [12, 7, "DNQ", "DSQ", "DNQ"])
+
+    def test_round_pdf(self):
+        self.assertIsNone(api.round_pdf(self.connection, 12, "rl"))   # no source in the test data
+        self.assertIsNone(api.round_pdf(self.connection, 12, "xx"))
 
     def test_read_only(self):
         with self.assertRaises(Exception):

@@ -8,6 +8,8 @@ Serves the page (sie/static) and the JSON API:
     /api/jumpers               jumpers with jumps (jumper picker)
     /api/jumper/{fis_code}     a jumper with all his jumps per event
     /api/refresh  (POST)       «DB aktualisieren» (phase 3)
+    /pdf/{round_id}/rl         result list of a round: the FIS link (pdf_links.csv of
+                               the PDF archive), else the archived PDF; sl: start list
     /flags/{NSA}.svg           round flag of an NSA (sie/static/flags, flag-icons, MIT)
 """
 
@@ -15,18 +17,19 @@ from __future__ import annotations
 
 import argparse
 import base64
+import csv
 from functools import lru_cache
 from pathlib import Path
 
 from starlette.applications import Starlette
 from starlette.datastructures import MutableHeaders
 from starlette.middleware import Middleware
-from starlette.responses import FileResponse, JSONResponse, Response
+from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from . import api
-from .paths import find_db_path
+from .paths import find_db_path, pdf_archive_directory
 
 STATIC_DIRECTORY = Path(__file__).with_name("static")
 FLAG_DIRECTORY = STATIC_DIRECTORY / "flags"
@@ -56,8 +59,18 @@ def round_flag(nsa: str) -> bytes | None:
     ).encode("utf-8")
 
 
-def create_app(db_path: Path | str | None = None) -> Starlette:
+def fis_link(folder: Path, pdf: str) -> str | None:
+    """The FIS link of a PDF from pdf_links.csv of its archive folder."""
+    links = folder / "pdf_links.csv"
+    if not links.is_file():
+        return None
+    with links.open(encoding="utf-8-sig", newline="") as handle:
+        return next((row["url"] for row in csv.DictReader(handle) if row.get("pdf") == pdf and row.get("url")), None)
+
+
+def create_app(db_path: Path | str | None = None, archive: Path | str | None = None) -> Starlette:
     db_path = Path(db_path) if db_path else find_db_path()
+    archive = Path(archive) if archive else pdf_archive_directory()
 
     def read(function, *args):
         connection = api.open_readonly(db_path)
@@ -89,6 +102,18 @@ def create_app(db_path: Path | str | None = None) -> Starlette:
             return JSONResponse({"error": "Springer nicht gefunden"}, status_code=404)
         return JSONResponse(data)
 
+    def pdf(request):
+        source = read(api.round_pdf, request.path_params["round_id"], request.path_params["kind"])
+        if source is None:
+            return JSONResponse({"error": "PDF nicht gefunden"}, status_code=404)
+        folder = archive / source[0]
+        url = fis_link(folder, source[1])
+        if url:
+            return RedirectResponse(url, status_code=302)
+        if (folder / source[1]).is_file():
+            return FileResponse(folder / source[1], media_type="application/pdf")
+        return JSONResponse({"error": f"{source[1]} nicht im Archiv"}, status_code=404)
+
     def flag(request):
         svg = round_flag(request.path_params["nsa"])
         if svg is None:
@@ -105,6 +130,7 @@ def create_app(db_path: Path | str | None = None) -> Starlette:
         Route("/api/jumpers", jumpers),
         Route("/api/jumper/{fis_code:int}", jumper),
         Route("/api/refresh", refresh, methods=["POST"]),
+        Route("/pdf/{round_id:int}/{kind}", pdf),
         Route("/flags/{nsa}.svg", flag),
         Mount("/static", StaticFiles(directory=STATIC_DIRECTORY), name="static"),
     ], middleware=[Middleware(Revalidate)])

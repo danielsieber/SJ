@@ -1057,6 +1057,10 @@ function tableCell(j, [, get, kind, options = {}], best) {
   }
   if (v === null || v === undefined || v === "") return `<td class="${classes.join(" ")}"></td>`;
   if (kind === "text") return `<td class="${classes.join(" ")}">${escapeHtml(v)}</td>`;
+  if (kind === "pdf") {
+    return `<td class="${classes.join(" ")} pdf"><a href="/pdf/${v}/rl" target="_blank" rel="noopener" ` +
+      `title="FIS result list ${escapeHtml(j.round.source_rl)}">PDF</a></td>`;
+  }
   if (kind === "rank") return `<td class="${classes.join(" ")} num">${escapeHtml(v)}</td>`;
   if (kind === "dev") {
     classes.push("num", v > 0 ? "green" : v < 0 ? "red" : "");
@@ -1111,6 +1115,7 @@ function renderRoundTab(workspace, round) {
 const ofText = (rank, of) => (rank === null || rank === undefined ? null : of ? `${rank}/${of}` : String(rank));
 const BEST_OF = { "Dist.": "distance", DGW: "dgw", Rpts: "rpts", Total: "total" };
 const JUMPER_COLUMNS = [
+  ["PDF", (j) => (j.round.source_rl ? j.round.round_id : null), "pdf"],   // FIS result list
   ["Round", (j) => `${j.round.tab} ${j.round.label}`, "text"],
   ["Rk", (j) => ofText(j.rank ?? j.round_rank, j.round.rank_of), "rank"],
   ["Bib", (j) => j.bib, "num", { group: true }],
@@ -1133,9 +1138,9 @@ function renderJumperPage(workspace) {
   const body = events.map((event) => {
     // HS is in the name already; at the right the final ranks (two competitions: 12./7.).
     const hill = event.hill && event.hill.k ? ` · K${fmt(event.hill.k, 0)}` : "";
-    const results = (event.results || []).map((r) => `${r}.`).join("/");
+    const results = (event.results || []).map((r) => (typeof r === "number" ? `${r}.` : r)).join("/");
     const bar = `<tr class="event"><td colspan="${columns.length}">${escapeHtml(event.name)}<span>${hill}</span>` +
-      (results ? `<b class="result" title="Final rank per competition">${results}</b>` : "") + "</td></tr>";
+      (results ? `<b class="result" title="Final rank per competition (DNQ: not qualified)">${results}</b>` : "") + "</td></tr>";
     return bar + event.rounds.map((r, i) => `<tr class="${r.round_type === "W" ? "comp" : i % 2 ? "zebra" : ""} ${NOT_JUMPED.includes(r.jump.status) ? "out" : ""}">` +
       columns.map((column) => tableCell(r.jump, column, r.best[BEST_OF[column[0]]])).join("") + "</tr>").join("");
   }).join("");
