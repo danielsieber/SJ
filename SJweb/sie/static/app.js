@@ -140,6 +140,7 @@ function closePanels() {
   $("#menu-panel").hidden = true;
   $("#rounds-panel").hidden = true;
   $("#fav-panel").hidden = true;
+  $("#info-panel").hidden = true;
 }
 
 function moveActive(step) {
@@ -1230,6 +1231,17 @@ function bindEvents() {
     });
   });
 
+  $("#info-button").addEventListener("click", (event) => {
+    event.stopPropagation();
+    const open = $("#info-panel").hidden;
+    closePanels();
+    // Only the sections (and lines) that apply to the page shown.
+    document.querySelectorAll("#info-panel [data-pages]").forEach((element) => {
+      element.hidden = !element.dataset.pages.split(" ").includes(state.page);
+    });
+    $("#info-panel").hidden = !open;
+  });
+  $("#info-panel").addEventListener("click", (event) => event.stopPropagation());
   $("#fav-button").addEventListener("click", (event) => {
     event.stopPropagation();
     const open = $("#fav-panel").hidden;

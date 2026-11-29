@@ -64,7 +64,8 @@ Die Seite liest die DB nur (read-only).
 - Oben: Titel, Seiten-Tabs Competition / Jumper, Wettkampfauswahl
   (neueste zuoberst, keine zukünftigen) mit Suchfeld und Toggles M / W / A
   (A = Mixed; ein einzelnes M, W oder A in der Suche filtert das Geschlecht,
-  andere Wörter dürfen irgendwo im Namen stehen), Stern für die Favorit-NSA
+  andere Wörter dürfen irgendwo im Namen stehen), Info-Knopf ⓘ (Symbole,
+  Formeln, Ränge und Balken), Stern für die Favorit-NSA
   (leer: keine, voll: mindestens eine; Liste mit den NSA des Wettkampfs,
   Klick schaltet ein/aus, mehrere möglich, None), auf den Grafik-Tabs
   «Rounds 7/7» (Liste 01T, 02P …: Durchgänge ab-/anwählen; All, None, Comp),

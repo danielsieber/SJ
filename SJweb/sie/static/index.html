@@ -29,6 +29,57 @@
       </div>
     </div>
     <div class="spacer"></div>
+    <div id="info">
+      <button id="info-button" title="Info: symbols and formulas"><span class="info-icon">i</span></button>
+      <div id="info-panel" hidden>
+        <section data-pages="competition">
+        <h3>Symbols</h3>
+        <ul>
+          <li>Ball colour: last digit of the gate (resistor code: 0 black, 1 brown, 2 red, 3 orange, 4 yellow, 5 green, 6 blue, 7 violet, 8 grey, 9 white)</li>
+          <li>Flag ball with short name: favourite NSA (&#9733;)</li>
+          <li>White diamond: NPS · triangle: DSQ (both at the gate of the jumper before)</li>
+          <li>Dotted circle: coach request, green = distance &ge; HS 95 %, red = below</li>
+          <li>Dashed line: jury gate · flat triangle below a line: median of the group</li>
+          <li>Distance background: K&minus;(HS&minus;K)..K blue, K..HS light red, beyond HS red</li>
+        </ul>
+        </section>
+        <section data-pages="competition jumper">
+        <h3>Formulas</h3>
+        <ul>
+          <li>HS 95 % = HS &times; 0.95, rounded down to 0.5 m</li>
+          <li>DGW [m] = distance + (10 &minus; gate) &times; points per gate (DGW) &divide; meter value + wind points &divide; meter value</li>
+          <li>TAS (true air speed) = speed + wind &times; 3.6 (wind + = headwind)</li>
+          <li>&plusmn;Med = difference to the median of the jumpers of the same gate</li>
+          <li>Coach request: points of the lower gate only when distance &ge; HS 95 %</li>
+          <li>Distance points where the list has none: 60 (flying hill 120) + (distance &minus; K) &times; meter value</li>
+        </ul>
+        </section>
+        <section data-pages="competition jumper">
+        <h3>Ranks and bars</h3>
+        <ul>
+          <li>Rank 1 = highest value (also wind points); &laquo;7/20&raquo; = rank 7 of 20</li>
+          <li data-pages="competition">Tooltip: speed and distance among the jumpers of the same gate, the others in the round</li>
+          <li>Bars: full = best of the round, empty = 30 m (Dist., DGW), 60 (Rpts), 120 points (Total) behind</li>
+        </ul>
+        </section>
+        <section data-pages="competition">
+        <h3>Round tabs</h3>
+        <ul>
+          <li>Ranking of the round without DNS; a click on a column header sorts</li>
+          <li>PDF RL / PDF SL: FIS result list / start list of the round</li>
+          <li>Bold row: favourite NSA (&#9733;)</li>
+        </ul>
+        </section>
+        <section data-pages="jumper">
+        <h3>Jumper page</h3>
+        <ul>
+          <li>Event bar: K, mean Speed &plusmn;Med, Jpts &divide; 3, Dist = round points behind the best &divide; meter value; right: final rank per competition (DNQ, DSQ)</li>
+          <li>Green rows: competition rounds · PDF: FIS result list</li>
+        </ul>
+        </section>
+        <p class="info-source">Data: FIS result and start lists (PDF), SJ-Listen. Charts: ECharts · flags: flag-icons (MIT).</p>
+      </div>
+    </div>
     <div id="fav">
       <button id="fav-button" aria-haspopup="listbox" title="Favourite NSA">&#9734;</button>
       <div id="fav-panel" hidden>
