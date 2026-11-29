@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import math
 import sqlite3
+import statistics
 from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path
 
 ROUND_NAMES = {"T": "Training", "P": "Trial", "Q": "Qualification", "W": "Comp"}
+SINGLE_ROUNDS = ("P", "Q")
 JUMP_COLUMNS = (
     "fis_code", "rank", "start_order", "bib", "name_pdf", "nsa", "status", "dsq_reason",
     "speed", "distance", "fall", "gate", "gate_jury", "coach_gate", "gate_pts",
@@ -46,13 +48,15 @@ def short_name(surname: str | None, firstname: str | None) -> str:
 
 
 def round_labels(rounds: list[dict]) -> None:
-    """Add 'label' ('Comp 2') to each round: numbered per type and codex."""
+    """Add 'label' ('Comp 2', 'Trial') to each round: numbered per type and codex."""
     seen: Counter = Counter()
     for round_ in rounds:
         kind = round_["round_type"] or ""
         seen[(round_["codex"], kind)] += 1
         round_["tab"] = f"{round_['round_no']:02d}{kind}"
-        round_["label"] = f"{ROUND_NAMES.get(kind, kind)} {seen[(round_['codex'], kind)]}"
+        name = ROUND_NAMES.get(kind, kind)
+        # Trial and qualification: only one per codex, no number.
+        round_["label"] = name if kind in SINGLE_ROUNDS else f"{name} {seen[(round_['codex'], kind)]}"
 
 
 def competition(connection: sqlite3.Connection, comp_id: int) -> dict | None:
@@ -84,6 +88,7 @@ def competition(connection: sqlite3.Connection, comp_id: int) -> dict | None:
         add_coach_request(jumps, round_["gate_points"], comp["hill"])
         add_distance_points(jumps, comp["hill"])
         add_dgw(jumps, comp["hill"])
+        add_median_deviation(jumps)
         add_ranks(jumps)
     comp["rounds"] = rounds
     return comp
@@ -203,11 +208,30 @@ def add_dgw(jumps: list[dict], hill: dict | None) -> None:
     meter = hill and hill["pts_per_m"]
     per_gate = hill and hill["pts_gate_dgw"]
     for jump in jumps:
-        jump["dgw"] = None
+        jump["dgw"] = jump["dg"] = None
         if (meter and per_gate is not None and jump["distance"] is not None
                 and jump["gate"] is not None and jump["status"] not in NOT_JUMPED):
-            jump["dgw"] = round(jump["distance"] + (DGW_BASE_GATE - jump["gate"]) * per_gate / meter
-                                + (jump["wpts"] or 0.0) / meter, 1) + 0.0
+            distance_gate = jump["distance"] + (DGW_BASE_GATE - jump["gate"]) * per_gate / meter
+            jump["dg"] = round(distance_gate, 1) + 0.0     # D + G: without the wind
+            jump["dgw"] = round(distance_gate + (jump["wpts"] or 0.0) / meter, 1) + 0.0
+    for jump in jumps:
+        # True air speed: ground speed + wind (m/s -> km/h; FIS: + = headwind).
+        jump["tas"] = (round(jump["speed"] + jump["wind"] * 3.6, 1) + 0.0
+                       if jump["speed"] is not None and jump["wind"] is not None else None)
+
+
+def add_median_deviation(jumps: list[dict]) -> None:
+    """'speed_dev', 'distance_dev': difference to the median of the jumpers of
+    the same gate in the round."""
+    for key in ("speed", "distance"):
+        by_gate: dict = defaultdict(list)
+        for jump in jumps:
+            if jump[key] is not None and jump["gate"] is not None and jump["status"] not in NOT_JUMPED:
+                by_gate[jump["gate"]].append(jump[key])
+        medians = {gate: statistics.median(values) for gate, values in by_gate.items()}
+        for jump in jumps:
+            median = medians.get(jump["gate"]) if jump[key] is not None else None
+            jump[f"{key}_dev"] = None if median is None or jump["status"] in NOT_JUMPED                 else round(jump[key] - median, 2) + 0.0
 
 
 def rank(jumps: list[dict], key: str, target: str, lowest_first: bool = False) -> None:

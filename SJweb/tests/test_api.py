@@ -53,7 +53,7 @@ class ApiTests(unittest.TestCase):
         comp = api.competition(self.connection, 1)
         self.assertEqual(comp["hill"]["k"], 125)
         self.assertEqual([(r["tab"], r["label"]) for r in comp["rounds"]],
-                         [("01T", "Training 1"), ("02P", "Trial 1"), ("03W", "Comp 1"),
+                         [("01T", "Training 1"), ("02P", "Trial"), ("03W", "Comp 1"),
                           ("04W", "Comp 2"), ("05W", "Comp 1")])
         jumps = comp["rounds"][2]["jumps"]
         self.assertEqual([j["start_order"] for j in jumps], [0, 1, 2])
@@ -143,11 +143,28 @@ class RoundTests(unittest.TestCase):
         api.add_ranks(self.jumps)
         peier = self.jumps[5]
         self.assertEqual(peier["dgw"], 100.4)                   # 100.389, 0.1 m
+        self.assertEqual(peier["dg"], 99.1)                     # without the wind
         self.assertIsNone(self.jumps[3]["dgw"])                 # NPS
         self.assertEqual([j["wind_rank"] for j in self.jumps],  # 1 = most wind points
                          [4, 2, None, None, 5, 1, None, 3])
         self.assertEqual([j["distance_rank"] for j in self.jumps],  # computed: none in the list
                          [5, 2, None, None, 4, 2, None, 1])
+
+    def test_true_air_speed(self):
+        jumps = [jump(1, 20, distance=100.0), jump(2, 20, distance=100.0)]
+        jumps[0].update(speed=92.9, wind=-1.0)
+        jumps[1].update(speed=92.0, wind=None)
+        api.add_dgw(jumps, self.hill)
+        self.assertEqual([j["tas"] for j in jumps], [89.3, None])
+
+    def test_median_deviation_per_gate(self):
+        jumps = [jump(1, 20, distance=100.0), jump(2, 20, distance=110.0), jump(3, 20, distance=104.0),
+                 jump(4, 21, distance=120.0), jump(5, status="NPS")]
+        for j, speed in zip(jumps, (90.0, 91.0, 92.0, 93.0, None)):
+            j["speed"] = speed
+        api.add_median_deviation(jumps)
+        self.assertEqual([j["distance_dev"] for j in jumps], [-4.0, 6.0, 0.0, 0.0, None])
+        self.assertEqual([j["speed_dev"] for j in jumps], [-1.0, 0.0, 1.0, 0.0, None])
 
     def test_distance_points_where_the_list_has_none(self):
         self.jumps[0]["dpts"] = 99.9                            # printed: kept

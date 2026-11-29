@@ -69,16 +69,38 @@ Die Seite liest die DB nur (read-only).
   ganz rechts ☰: Favorit-NSA,
   «Update DB» mit Popup (Verarbeitung folgt) und Alter der letzten
   Aktualisierung (12', 3h, 4d), Admin und Login folgen.
-- Unten: Tabs Info, Gate, Speed, Wind, Distance, DGW, Jury, Points und je
-  Durchgang ein Tab (01T, 02P, 03W …). Fertig ist bisher der Tab Gate.
+- Unten: Tabs Info (folgt), Gate, Speed, Wind, Distance, DGW1, DGW2, Jury,
+  Points und je Durchgang ein Tab (01T, 02P, 03W …). Trial und
+  Qualification ohne Nummer (nur eine pro Codex).
+- Diagramme: Grösse aus dem Fenster (3 pro Zeile, 3 Zeilen pro Bildschirm,
+  mindestens 470 × 220 px), ein Durchgang pro Zeile; Zoom mit dem Mausrad in
+  beide Richtungen um den Mauszeiger; Beschriftung und Gitter nur auf ganzen
+  Schritten (Gate und Startposition 1, Speed 0.5 km/h). Gleiche Achsen für
+  alle Durchgänge eines Wettkampfs.
+  - Speed: Distanz × Speed, Distanz × TAS (je mit Trendlinie), Wind × Speed;
+    TAS = Speed + Wind × 3.6 (Wind + = Gegenwind)
+  - Wind: Wind × Startposition, Wind × Distanz, Wind × Distanz + Gate (Trend)
+  - Distance: Distanz × Startposition, NSA × Distanz, Jahrgang × Distanz
+  - DGW1: alle Durchgänge in einem Diagramm über den ganzen Arbeitsbereich,
+    DGW-Bänder der Ränge (Podest, Top 10 … Top 80) und die Springer der
+    Favorit-NSA als Linien; Lücke beim Wechsel des Codex
+  - DGW2: je Durchgang DGW × Startposition und Wind × DGW
+  - Jury (nur Durchgänge mit Jurypunkten): Jurypunkte × Distanz (Trend),
+    Jurypunkte × Startposition
+  - Points: Roundpoints × Startposition, Roundpoints × DGW (Trend)
+- Durchgangs-Tabs: Rangliste ohne DNS (Klick auf eine Spalte sortiert):
+  Rk, Bib, Name, NSA, YoB │ Speed, ±Med │ Dist., ±Med, Dpts │ Wind, Wpts,
+  Gate, Gpts │ A–E, Jpts │ Rpts, Rd Rk │ DGW, DGW Rk │ Total, Time (hh:mm,
+  falls vorhanden), Status. ±Med: Abweichung zum Median des gleichen Gates.
+  Balken: voll = Bester des Durchgangs, leer = 30 m (Dist., DGW), 60 (Rpts)
+  bzw. 120 Punkte (Total) dahinter. Favorit-NSA fett auf grau.
 - Gate: pro Durchgang Gate nach Startposition (ohne DNS, Jury-Gate als
   gestrichelte Linie) und Gate nach Speed; rechts die Gate-Punkte des
   Durchgangs (`-4.8P`). Kugeln in der Farbe des Widerstands-Codes (letzte
   Ziffer: 0 schwarz, 1 braun, 2 rot …); NPS weisse Raute und DSQ Dreieck auf
   dem Gate des Springers davor; Coach Request gepunkteter Kreis (grün ≥ HS
   95 %, rot darunter); Favorit-NSA als Flaggenkugel mit Kürzel (im Mixed-Team
-  die eigene NSA des Springers). Legende fix oben; Zoom (Mausrad) rastet auf
-  ganzen Gates und Startpositionen ein, Speed auf 0.5 km/h.
+  die eigene NSA des Springers). Legende fix oben.
 - Tooltip: Speed, Gate (Jury-Gate und Coach Request: grün erfolgreich, sonst
   die verpassten Punkte rot), Wind, Distanz (% HS), Jury, Roundpoints und DGW
   mit Punkten und Rang im Durchgang; Status (DSQ, NPS) rot. Klick auf eine
