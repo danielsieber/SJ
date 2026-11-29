@@ -113,6 +113,17 @@ def jumpers(connection: sqlite3.Connection) -> list[dict]:
 BEST_KEYS = ("distance", "dgw", "rpts", "total")
 
 
+def final_ranks(rounds: list[dict]) -> list[int]:
+    """Final rank per competition (codex) of the event: the rank of his last
+    competition round (not qualified for the final round: that of round 1)."""
+    last: dict = {}
+    for round_ in rounds:
+        jump = round_["jump"]
+        if round_["round_type"] == "W" and jump["rank"] is not None and jump["status"] not in NOT_JUMPED:
+            last[round_["codex"]] = jump["rank"]
+    return list(last.values())
+
+
 def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
     """A jumper with all his jumps: per event (newest first) the rounds he
     jumped (ascending) with his jump, the field size and the best values of
@@ -153,6 +164,7 @@ def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
                                         and j["status"] not in NOT_JUMPED), default=None)
                               for key in BEST_KEYS}
             comp["rounds"].append(round_)
+        comp["results"] = final_ranks(comp["rounds"])
         events.append(comp)
     events.sort(key=lambda c: (c["date"] or "", c["name"]), reverse=True)
     return {"jumper": person or {"fis_code": fis_code}, "events": events}

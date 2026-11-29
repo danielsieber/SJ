@@ -1131,8 +1131,11 @@ function renderJumperPage(workspace) {
   const columns = JUMPER_COLUMNS.filter(([name, value]) => name !== "Time" || jumps.some((j) => value(j)));
   const head = columns.map(([name, , , options = {}]) => `<th class="${options.group ? "group" : ""}">${name}</th>`).join("");
   const body = events.map((event) => {
-    const hill = event.hill && event.hill.k ? ` · K ${fmt(event.hill.k, 0)} · HS ${fmt(event.hill.hs, 0)}` : "";
-    const bar = `<tr class="event"><td colspan="${columns.length}">${escapeHtml(event.name)}<span>${hill}</span></td></tr>`;
+    // HS is in the name already; at the right the final ranks (two competitions: 12./7.).
+    const hill = event.hill && event.hill.k ? ` · K${fmt(event.hill.k, 0)}` : "";
+    const results = (event.results || []).map((r) => `${r}.`).join("/");
+    const bar = `<tr class="event"><td colspan="${columns.length}">${escapeHtml(event.name)}<span>${hill}</span>` +
+      (results ? `<b class="result" title="Final rank per competition">${results}</b>` : "") + "</td></tr>";
     return bar + event.rounds.map((r, i) => `<tr class="${r.round_type === "W" ? "comp" : i % 2 ? "zebra" : ""} ${NOT_JUMPED.includes(r.jump.status) ? "out" : ""}">` +
       columns.map((column) => tableCell(r.jump, column, r.best[BEST_OF[column[0]]])).join("") + "</tr>").join("");
   }).join("");

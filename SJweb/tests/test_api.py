@@ -89,6 +89,13 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(round_["jump"]["speed_rank"], 1)
         self.assertIsNone(api.jumper(self.connection, 99))
 
+    def test_final_ranks_per_codex(self):
+        def round_(kind, codex, rank, status=None):
+            return {"round_type": kind, "codex": codex, "jump": {"rank": rank, "status": status}}
+        rounds = [round_("T", "A", 12), round_("W", "A", 32), round_("W", "A", 12),   # final round: 12.
+                  round_("Q", "B", 5), round_("W", "B", 7), round_("W", "B", None)]  # not qualified: 7.
+        self.assertEqual(api.final_ranks(rounds), [12, 7])
+
     def test_read_only(self):
         with self.assertRaises(Exception):
             self.connection.execute("DELETE FROM competition")

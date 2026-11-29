@@ -232,5 +232,6 @@ button:disabled { cursor: default; }
   border-bottom: 1px solid var(--bar-border); font-size: 14px; font-weight: 600;
 }
 .ranking-table.jumper-table tr.event td span { font-weight: 400; color: var(--muted); }
+.ranking-table.jumper-table tr.event td .result { float: right; padding-right: 4px; }
 .title-flag { width: 18px; height: 18px; vertical-align: -3px; margin-right: 6px; }
 #tabs[hidden], #genders button[hidden] { display: none; }

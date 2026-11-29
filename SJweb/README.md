@@ -128,8 +128,8 @@ Die Seite liest die DB nur (read-only).
 - Jumper-Seite: statt der Wettkampfauswahl eine Springerauswahl
   («SUI SIEBER Marius (8072)», Suche nach NSA, Name, FIS-Code; M / W;
   Springer der Favorit-NSA zuoberst). Alle Sprünge des Springers in einer
-  Tabelle mit einer fixen Kopfzeile: je Event ein grauer Balken (Name, K, HS),
-  neuester zuoberst, darunter seine Durchgänge aufsteigend. Spalten wie in den
+  Tabelle mit einer fixen Kopfzeile: je Event ein grauer Balken (Name, K120,
+  rechts die Schlussränge je Wettkampf «12./7.»), neuester zuoberst, darunter seine Durchgänge aufsteigend. Spalten wie in den
   Ranglisten ohne Name, NSA, YoB, dafür Round; Ränge als «Rang/von», Balken im
   Vergleich zum Besten des Durchgangs.
 - Die Einstellungen bleiben im Browser gespeichert; die Adresse
