@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SIE - Skijumping Irrelevant Engine</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+</head>
+<body>
+  <header id="topbar">
+    <div id="title">SIE - Skijumping Irrelevant Engine</div>
+    <button id="refresh" class="icon" title="DB aktualisieren">&#x27F3;</button>
+    <div id="genders" role="group" aria-label="Gender">
+      <button class="toggle" data-gender="M" title="Men">M</button>
+      <button class="toggle" data-gender="W" title="Women">W</button>
+      <button class="toggle" data-gender="A" title="Mixed">A</button>
+    </div>
+    <div id="picker">
+      <button id="picker-button" aria-haspopup="listbox"><span id="picker-label">…</span><span class="caret">&#9662;</span></button>
+      <div id="picker-panel" hidden>
+        <div class="filters">
+          <input id="search" type="search" placeholder="Search (place, date, HS …)" autocomplete="off">
+          <select id="season" title="Season"><option value="">All seasons</option></select>
+          <select id="category" title="Category"><option value="">All categories</option></select>
+        </div>
+        <ul id="competition-list" role="listbox"></ul>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <div id="menu">
+      <button id="menu-button" class="icon" title="Settings">&#9776;</button>
+      <div id="menu-panel" hidden>
+        <div class="menu-section">Page</div>
+        <label><input type="radio" name="page" value="competition" checked> Competition</label>
+        <label class="disabled"><input type="radio" name="page" value="jumper" disabled> Jumper <em>(coming)</em></label>
+        <div class="menu-section">Favourite NSA</div>
+        <input id="fav-nsa" list="nsa-list" maxlength="3" size="5">
+        <datalist id="nsa-list"></datalist>
+        <div class="menu-section">More</div>
+        <button disabled>Admin <em>(coming)</em></button>
+        <button disabled>Login <em>(coming)</em></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="workspace"></main>
+
+  <nav id="tabs"></nav>
+  <div id="toast" hidden></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

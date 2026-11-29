@@ -51,6 +51,35 @@ py -m sie.importer
 | `round` | Runde (JumpID), Typ T/P/Q/W, Codex, Quell-PDFs |
 | `jump` | eine Zeile der Ranglisten; Schlüssel (Runde, FIS-Code) |
 
+## Webseite
+
+```powershell
+cd C:\repos\SJ\SJweb
+py -m sie.web
+```
+
+startet den Server auf http://localhost:8000 (`--port`, `--host`, `--db`).
+Die Seite liest die DB nur (read-only).
+
+- Oben: Titel, «DB aktualisieren» (folgt in Phase 3), Toggles M / W / A
+  (A = Mixed), Wettkampfauswahl mit Suche, Saison- und Kategoriefilter
+  (neueste zuoberst, keine zukünftigen), ☰ Einstellungen (Favorit-NSA,
+  Wettkampf-/Springerseite, Admin und Login folgen).
+- Unten: Tabs Info, Gate, Speed, Wind, Distance, DGW, Jury, Points und je
+  Durchgang ein Tab (01T, 02P, 03W …). Fertig ist bisher der Tab Gate.
+- Gate: pro Durchgang Gate nach Startposition (ohne DNS, mit Jury-Gate als
+  gestrichelte Linie) und Gate nach Speed. Farbe je Gate, Favorit-NSA rot
+  mit Kürzel, Coach Request als Raute, Zoom mit dem Mausrad.
+- Die Einstellungen bleiben im Browser gespeichert; die Adresse
+  (`#comp=969&tab=Gate`) zeigt direkt einen Wettkampf.
+- ECharts wird von cdn.jsdelivr.net geladen.
+
+| API | Inhalt |
+|---|---|
+| `GET /api/competitions` | Wettkämpfe bis heute, neueste zuerst |
+| `GET /api/competition/{id}` | Wettkampf mit Schanze, Runden und Sprüngen |
+| `POST /api/refresh` | «DB aktualisieren» (Phase 3, liefert noch 501) |
+
 ## Tests
 
 ```powershell
