@@ -73,20 +73,28 @@ Die Seite liest die DB nur (read-only).
   Points und je Durchgang ein Tab (01T, 02P, 03W …). Trial und
   Qualification ohne Nummer (nur eine pro Codex).
 - Diagramme: Grösse aus dem Fenster (3 pro Zeile, 3 Zeilen pro Bildschirm,
-  mindestens 470 × 220 px), ein Durchgang pro Zeile; Zoom mit dem Mausrad in
+  mindestens 470 × 220 px), ein Durchgang pro Zeile, alle Diagramme eines
+  Durchgangs nebeneinander (sonst seitwärts scrollen); Zoom mit dem Mausrad in
   beide Richtungen um den Mauszeiger; Beschriftung und Gitter nur auf ganzen
   Schritten (Gate und Startposition 1, Speed 0.5 km/h). Gleiche Achsen für
-  alle Durchgänge eines Wettkampfs.
-  - Speed: Distanz × Speed, Distanz × TAS (je mit Trendlinie), Wind × Speed;
-    TAS = Speed + Wind × 3.6 (Wind + = Gegenwind)
-  - Wind: Wind × Startposition, Wind × Distanz, Wind × Distanz + Gate (Trend)
-  - Distance: Distanz × Startposition, NSA × Distanz, Jahrgang × Distanz
+  alle Durchgänge eines Wettkampfs. Distanz-Achsen mit Hintergrund: K − (HS −
+  K) bis K hellblau, K bis HS hellrot, ab HS dunkler rot; «K» und «HS» oben
+  (bzw. rechts).
+  - Speed: Wind × Speed, Distanz × Speed (Trend), Wind × True Air Speed (TAS
+    = Speed + Wind × 3.6, Wind + = Gegenwind; gleicher Massstab in km/h wie
+    Speed, das Diagramm wird dafür breiter), Speed je NSA und je Skimarke
+    (falls vorhanden): Abweichung zum Median des gleichen Gates, sortiert nach
+    dem Mittel im Wettkampf, schwarzer Strich = Mittel im Durchgang
+  - Wind: Wind × Startposition (mit Verbindungslinie), Wind × Distanz, Wind ×
+    Distanz + Gate (Trend)
+  - Distance: Distanz × Startposition (mit Verbindungslinie), NSA × Distanz,
+    Jahrgang × Distanz
   - DGW1: alle Durchgänge in einem Diagramm über den ganzen Arbeitsbereich,
     DGW-Bänder der Ränge (Podest, Top 10 … Top 80) und die Springer der
     Favorit-NSA als Linien; Lücke beim Wechsel des Codex
   - DGW2: je Durchgang DGW × Startposition und Wind × DGW
-  - Jury (nur Durchgänge mit Jurypunkten): Jurypunkte × Distanz (Trend),
-    Jurypunkte × Startposition
+  - Jury (nur Durchgänge mit Jurypunkten): Jurypunkte × Distanz (Trend, mit
+    Steigung in Punkten pro m), Jurypunkte × Startposition
   - Points: Roundpoints × Startposition, Roundpoints × DGW (Trend)
 - Durchgangs-Tabs: Rangliste ohne DNS (Klick auf eine Spalte sortiert):
   Rk, Bib, Name, NSA, YoB │ Speed, ±Med │ Dist., ±Med, Dpts │ Wind, Wpts,
@@ -103,7 +111,8 @@ Die Seite liest die DB nur (read-only).
   die eigene NSA des Springers). Legende fix oben.
 - Tooltip: Speed, Gate (Jury-Gate und Coach Request: grün erfolgreich, sonst
   die verpassten Punkte rot), Wind, Distanz (% HS), Jury, Roundpoints und DGW
-  mit Punkten und Rang im Durchgang; Status (DSQ, NPS) rot. Klick auf eine
+  mit Punkten und Rang «7/20»: Speed und Distanz unter den Springern des
+  gleichen (gesprungenen) Gates, die anderen im ganzen Durchgang; Status (DSQ, NPS) rot. Klick auf eine
   Kugel heftet den Tooltip an (mehrere möglich), Klick auf ihn schliesst ihn.
   - HS 95 % = HS × 0.95, auf 0.5 m abgerundet.
   - Gate-Punkte je Gate von den Springern ohne Coach Request; fehlende Gates

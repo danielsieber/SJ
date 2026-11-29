@@ -15,10 +15,11 @@ JUMP_COLUMNS = (
     "fis_code", "rank", "start_order", "bib", "name_pdf", "nsa", "status", "dsq_reason",
     "speed", "distance", "fall", "gate", "gate_jury", "coach_gate", "gate_pts",
     "wind", "wpts", "jpts", "rpts", "round_rank", "total", "time",
-    "speed_rank", "distance_rank", "dpts", "j_a", "j_b", "j_c", "j_d", "j_e",
+    "speed_rank", "distance_rank", "dpts", "j_a", "j_b", "j_c", "j_d", "j_e", "ski_brand",
 )
 NOT_JUMPED = ("DNS", "NPS", "DSQ")   # no result of their own
 TEAM_CODES = ("LAD", "NAT", "MIX")   # mixed teams of A events instead of the NSA
+SKI_BRANDS = {"Fischer-Werke": "Fischer", "Van Deer Racing": "Van Deer"}   # one name per brand
 DGW_BASE_GATE = 10
 
 
@@ -113,6 +114,8 @@ def add_order_and_names(jumps: list[dict]) -> None:
         jump["short"] = short_name(surname, firstname)
         # Country for flag and favourite: the jumper's own NSA in a mixed team.
         jump["country"] = (jump["jumper_nsa"] or jump["nsa"]) if jump["nsa"] in TEAM_CODES else jump["nsa"]
+        if jump.get("ski_brand"):
+            jump["ski_brand"] = SKI_BRANDS.get(jump["ski_brand"], jump["ski_brand"])
 
 
 def add_gate_in_effect(jumps: list[dict]) -> None:
@@ -236,7 +239,7 @@ def add_median_deviation(jumps: list[dict]) -> None:
 
 def rank(jumps: list[dict], key: str, target: str, lowest_first: bool = False) -> None:
     """Rank 1 = highest value (lowest with lowest_first); equal values share
-    the rank (1, 2, 2, 4)."""
+    the rank (1, 2, 2, 4). '<target>_of': number of jumpers ranked."""
     values = sorted((j[key] for j in jumps if j[key] is not None and j["status"] not in NOT_JUMPED),
                     reverse=not lowest_first)
     first = {}
@@ -244,15 +247,28 @@ def rank(jumps: list[dict], key: str, target: str, lowest_first: bool = False) -
         first.setdefault(value, position)
     for jump in jumps:
         value = jump[key]
-        jump[target] = first.get(value) if value is not None and jump["status"] not in NOT_JUMPED else None
+        ranked = value is not None and jump["status"] not in NOT_JUMPED
+        jump[target] = first.get(value) if ranked else None
+        jump[f"{target}_of"] = len(values) if ranked else None
 
 
 def add_ranks(jumps: list[dict]) -> None:
-    """Ranks in the round; speed and distance from the list, where it prints
-    none (competition, qualification) computed."""
+    """Ranks in the round ('_of': of how many); speed and distance from the
+    list, where it prints none (competition, qualification) computed, and
+    among the jumpers of the same gate."""
     for key in ("speed", "distance"):
         if all(j[f"{key}_rank"] is None for j in jumps):
             rank(jumps, key, f"{key}_rank")
+        # Among the jumpers of the same (jumped) gate: '7' of '20'.
+        by_gate: dict = defaultdict(list)
+        for jump in jumps:
+            by_gate[jump["gate"]].append(jump)
+        for gate, group in by_gate.items():
+            rank(group, key, f"{key}_gate_rank")
+            if gate is None:
+                for jump in group:
+                    jump[f"{key}_gate_rank"] = jump[f"{key}_gate_rank_of"] = None
+    rank(jumps, "rpts", "rpts_rank")
     rank(jumps, "wpts", "wind_rank")
     rank(jumps, "jpts", "jury_rank")
     rank(jumps, "dgw", "dgw_rank")

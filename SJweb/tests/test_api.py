@@ -81,7 +81,7 @@ def jump(order, gate=None, gate_pts=None, status=None, coach=None, gate_jury=Non
          wpts=None, jpts=None):
     return {"start_order": order, "status": status, "gate": gate, "gate_jury": gate_jury,
             "coach_gate": coach, "gate_pts": gate_pts, "distance": distance, "wpts": wpts,
-            "jpts": jpts, "dpts": None, "speed": None, "speed_rank": None, "distance_rank": None,
+            "jpts": jpts, "rpts": None, "dpts": None, "speed": None, "speed_rank": None, "distance_rank": None,
             "name_pdf": "PEIER Killian", "nsa": "SUI", "jumper_nsa": "SUI",
             "surname": None, "firstname": None}
 
@@ -179,6 +179,15 @@ class RoundTests(unittest.TestCase):
         jumps[1].update(nsa="LAD", jumper_nsa="UKR")
         api.add_order_and_names(jumps)
         self.assertEqual([j["country"] for j in jumps], ["SUI", "UKR"])
+
+    def test_ranks_per_gate_of_how_many(self):
+        api.add_dgw(self.jumps, self.hill)
+        api.add_ranks(self.jumps)
+        # distances: gate 17: 110.5; 19: 125.5; 21: 123.5; 20: 125.5 (coach); 23: 131.0
+        self.assertEqual([(j["distance_gate_rank"], j["distance_gate_rank_of"]) for j in self.jumps],
+                         [(1, 1), (1, 1), (None, None), (None, None), (1, 1), (1, 1), (None, None), (1, 1)])
+        self.assertEqual(self.jumps[0]["wind_rank_of"], 5)
+        self.assertIsNone(self.jumps[3]["wind_rank_of"])   # NPS
 
     def test_equal_values_share_the_rank(self):
         jumps = [{"status": None, "x": v} for v in (3, 5, 5, 1)]

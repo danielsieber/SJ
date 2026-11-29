@@ -365,8 +365,9 @@ function fmt(value, digits = 1) {
   return value === null || value === undefined ? "" : Number(value).toFixed(digits);
 }
 
-function rankText(rank) {
-  return rank === null || rank === undefined ? "" : `${rank}.`;
+function rankText(rank, of) {
+  if (rank === null || rank === undefined) return "";
+  return of ? `${rank}/${of}` : `${rank}.`;
 }
 
 function nsaText(jump) {
@@ -379,7 +380,7 @@ function tooltip(jump, round) {
   const row = (label, pts = "", rank = "", cls = "") =>
     rows.push(`<tr class="${cls}"><td>${label}</td><td class="pts">${pts}</td><td class="rank">${rank}</td></tr>`);
 
-  if (jump.speed !== null) row(`Speed ${fmt(jump.speed)} km/h`, "", rankText(jump.speed_rank));
+  if (jump.speed !== null) row(`Speed ${fmt(jump.speed)} km/h`, "", rankText(jump.speed_gate_rank, jump.speed_gate_rank_of));
   if (jump.coach_gate && jump.gate_jury !== null) {
     row(`Gate ${jump.gate_jury} (Jury)`, fmt(jump.jury_gate_pts));
     const missed = jump.coach_missed !== undefined && jump.coach_missed !== null
@@ -391,21 +392,21 @@ function tooltip(jump, round) {
     row(`Gate ${jump.gate}`, fmt(jump.gate_pts ?? (hasGatePoints ? 0 : null)));
   }
   if (jump.wind !== null || jump.wpts !== null) {
-    row(`Wind ${fmt(jump.wind, 2)} m/s`, fmt(jump.wpts), rankText(jump.wind_rank));
+    row(`Wind ${fmt(jump.wind, 2)} m/s`, fmt(jump.wpts), rankText(jump.wind_rank, jump.wind_rank_of));
   }
   if (jump.distance !== null) {
     const share = hill.hs ? ` (${fmt(jump.distance / hill.hs * 100)}%)` : "";
-    row(`Distance ${fmt(jump.distance)} m${share}`, fmt(jump.dpts), rankText(jump.distance_rank));
+    row(`Distance ${fmt(jump.distance)} m${share}`, fmt(jump.dpts), rankText(jump.distance_gate_rank, jump.distance_gate_rank_of));
   }
   if (jump.jpts !== null) {
     const judges = [jump.j_a, jump.j_b, jump.j_c, jump.j_d, jump.j_e]
       .filter((v) => v !== null).map((v) => fmt(v)).join(" ");
-    row(`Jury <span class="judges">${judges}</span>`, fmt(jump.jpts), rankText(jump.jury_rank));
+    row(`Jury <span class="judges">${judges}</span>`, fmt(jump.jpts), rankText(jump.jury_rank, jump.jury_rank_of));
   }
-  if (jump.rpts !== null) row("Roundpoints", fmt(jump.rpts), rankText(jump.round_rank), "total");
+  if (jump.rpts !== null) row("Roundpoints", fmt(jump.rpts), rankText(jump.round_rank ?? jump.rpts_rank, jump.rpts_rank_of), "total");
   if (jump.dgw !== null) {
     rows.push('<tr class="gap"><td colspan="3"></td></tr>');
-    row("DGW", fmt(jump.dgw), rankText(jump.dgw_rank));
+    row("DGW", fmt(jump.dgw), rankText(jump.dgw_rank, jump.dgw_rank_of));
   }
   if (jump.status) row(escapeHtml(jump.status), escapeHtml(jump.dsq_reason || ""), "", "status");
 
@@ -424,7 +425,7 @@ const QUANTITIES = {
   order:    { name: "Start order", value: (j) => j.order, step: 1 },
   gate:     { name: "Gate", value: (j) => shownGate(j), step: 1, fixed: true },
   speed:    { name: "Speed [km/h]", value: (j) => j.speed, step: 0.5, fixed: true },
-  tas:      { name: "TAS [km/h]", value: (j) => j.tas, step: 1 },
+  tas:      { name: "True Air Speed (TAS) [km/h]", value: (j) => j.tas, step: 0.5, fixed: true },
   distance: { name: "Distance [m]", value: (j) => j.distance, step: 5 },
   wind:     { name: "Wind [m/s]", value: (j) => j.wind, step: 0.5 },
   dg:       { name: "Distance + Gate [m]", value: (j) => j.dg, step: 5 },
@@ -435,11 +436,12 @@ const QUANTITIES = {
 
 // Charts of the tabs: [x, y, options] per chart of a round.
 const TAB_CHARTS = {
-  Speed: [["speed", "distance", { trend: true }], ["tas", "distance", { trend: true }], ["speed", "wind"]],
-  Wind: [["order", "wind"], ["distance", "wind"], ["dg", "wind", { trend: true }]],
-  Distance: [["order", "distance"], ["distance", "nsa"], ["distance", "year"]],
+  Speed: [["speed", "wind"], ["speed", "distance", { trend: true }], ["tas", "wind", { scaleOf: "speed" }],
+          ["group", "nsa"], ["group", "ski"]],
+  Wind: [["order", "wind", { connect: true }], ["distance", "wind"], ["dg", "wind", { trend: true }]],
+  Distance: [["order", "distance", { connect: true }], ["distance", "nsa"], ["distance", "year"]],
   DGW2: [["order", "dgw"], ["dgw", "wind"]],
-  Jury: [["distance", "jpts", { trend: true }], ["order", "jpts"]],
+  Jury: [["distance", "jpts", { trend: true, slope: "points per m" }], ["order", "jpts"]],
   Points: [["order", "rpts"], ["dgw", "rpts", { trend: true }]],
 };
 
@@ -640,8 +642,11 @@ function renderChartTab(workspace, tab) {
     if (state.hiddenRounds.has(round.tab)) continue;
     const jumps = jumpedOf(round);
     if (tab === "Jury" && !jumps.some((j) => j.jpts !== null)) continue;   // training: no judges
-    const elements = roundRow(workspace, round, jumps.length, specs.length);
-    specs.forEach(([x, y, options], i) => scatterChart(elements[i], round, jumps, all, x, y, options || {}));
+    const used = specs.filter(([, y]) => y !== "ski" || all.some((j) => j.ski_brand));
+    const elements = roundRow(workspace, round, jumps.length, used.length);
+    used.forEach(([x, y, options], i) => (x === "group"
+      ? groupSpeedChart(elements[i], round, jumps, all, y)
+      : scatterChart(elements[i], round, jumps, all, x, y, options || {})));
   }
 }
 
@@ -696,9 +701,87 @@ function scatterChart(element, round, jumps, all, xKey, yKey, options) {
   option.series = scatterSeries(shown, round, (j) => [x.value(j), y.value(j)]);
   if (options.trend) {
     const line = trendLine(shown.map((j) => [x.value(j), y.value(j)]));
-    if (line) option.series.unshift({ type: "line", data: line, symbol: "none", silent: true, z: 1,
-                                      lineStyle: { color: "#555", width: 1 } });
+    if (line) {
+      option.series.unshift({ type: "line", data: line, symbol: "none", silent: true, z: 1,
+                              lineStyle: { color: "#555", width: 1 } });
+      if (options.slope) {
+        const slope = (line[1][1] - line[0][1]) / (line[1][0] - line[0][0]);
+        option.graphic = [{ type: "text", right: 64, top: 6, silent: true,
+                            style: { text: `${slope.toFixed(2)} ${options.slope}`, fontSize: 11, fill: "#444" } }];
+      }
+    }
   }
+  if (options.connect) {   // in the order of the start list, like the jury gate line
+    option.series.unshift({ type: "line", data: shown.map((j) => [x.value(j), y.value(j)]), symbol: "none",
+                            silent: true, z: 1, lineStyle: { color: "#999", width: 1 } });
+  }
+  if (xKey === "distance") option.series.push(distanceBands("x", x.range));
+  if (yKey === "distance") option.series.push(distanceBands("y", y.range));
+  if (options.scaleOf) {
+    // Same km/h per pixel as the speed charts: the chart gets wider.
+    const other = axisSpec(options.scaleOf, all, true).range;
+    const plot = element.clientWidth - option.grid.left - option.grid.right;
+    const factor = (x.range[1] - x.range[0]) / (other[1] - other[0]);
+    element.style.width = `${Math.round(plot * factor + option.grid.left + option.grid.right)}px`;
+  }
+  makeChart(element, option);
+}
+
+// Background of a distance axis: K-(HS-K)..K light blue, K..HS light red, from HS
+// darker red; "K" and "HS" written at the top (right on an upright axis).
+function distanceBands(dim, range) {
+  const hill = state.comp.hill || {};
+  const { k, hs } = hill;
+  if (!k || !hs || hs <= k) return { type: "scatter", data: [], silent: true };
+  const key = dim === "x" ? "xAxis" : "yAxis";
+  const clip = (v) => Math.max(range[0], Math.min(range[1], v));
+  const band = (from, to, color) => [{ [key]: clip(from), itemStyle: { color } }, { [key]: clip(to) }];
+  return {
+    type: "scatter", data: [], silent: true, z: 0,
+    markArea: { silent: true, data: [band(k - (hs - k), k, "#e4efff"), band(k, hs, "#fde3e3"),
+                                      band(hs, range[1], "#f6c4c4")] },
+    markLine: { silent: true, symbol: "none", lineStyle: { color: "rgba(0,0,0,0)" },
+                label: { position: "end", color: "#555", fontSize: 10, fontWeight: 600 },
+                data: [{ [key]: k, label: { formatter: "K" } }, { [key]: hs, label: { formatter: "HS" } }] },
+  };
+}
+
+// Speed per NSA or ski brand, independent of the gate: the difference to the
+// median of the same gate (±Med); groups sorted by their mean over the
+// competition (fastest on top), the mean of the round as a black line.
+function groupSpeedChart(element, round, jumps, all, group) {
+  const groupOf = (j) => (group === "nsa" ? j.country : j.ski_brand) || null;
+  const mean = (list) => list.reduce((s, v) => s + v, 0) / list.length;
+  const byGroup = new Map();
+  for (const j of all) {
+    if (j.speed_dev === null || j.speed_dev === undefined || !groupOf(j)) continue;
+    if (!byGroup.has(groupOf(j))) byGroup.set(groupOf(j), []);
+    byGroup.get(groupOf(j)).push(j.speed_dev);
+  }
+  const list = [...byGroup.keys()].sort((a, b) => mean(byGroup.get(a)) - mean(byGroup.get(b)));
+  const index = new Map(list.map((g, i) => [g, i]));
+  const range = stepRange(all.map((j) => j.speed_dev), 0.5);
+  const option = baseOption("Speed ± median of the gate [km/h]", group === "nsa" ? "NSA" : "Ski brand");
+  Object.assign(option.xAxis, { min: range[0], max: range[1] });
+  Object.assign(option.yAxis, { min: -1, max: list.length });
+  stepAxis(option.xAxis, 0.5, true);
+  stepAxis(option.yAxis, 1, true, (v) => list[v] ?? "");
+  option.grid.left = group === "nsa" ? 52 : 84;
+  option.yAxis.nameGap = option.grid.left - 18;
+  const shown = jumps.filter((j) => j.speed_dev !== null && j.speed_dev !== undefined && index.has(groupOf(j)));
+  option.series = scatterSeries(shown, round, (j) => [j.speed_dev, index.get(groupOf(j))]);
+  const means = list.map((g) => {
+    const values = shown.filter((j) => groupOf(j) === g).map((j) => j.speed_dev);
+    if (!values.length) return null;
+    const m = mean(values);
+    return { value: [m, index.get(g)], label: { show: true, position: "right", fontSize: 10, color: "#222",
+                                                 formatter: `${m > 0 ? "+" : ""}${m.toFixed(1)}` } };
+  }).filter(Boolean);
+  option.series.unshift({ type: "scatter", symbol: "rect", symbolSize: [3, 16], silent: true, z: 5,
+                          itemStyle: { color: "#222" }, data: means });
+  option.series.push({ type: "line", silent: true, symbol: "none", data: [],
+                       markLine: { silent: true, symbol: "none", lineStyle: { color: "#888", type: "dashed" },
+                                   label: { show: false }, data: [{ xAxis: 0 }] } });
   makeChart(element, option);
 }
 
