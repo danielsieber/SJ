@@ -58,7 +58,10 @@ from raceid_crawler.fis_raceid_crawler import (  # noqa: E402
     second_categories,
 )
 
-OUTPUT_DIRECTORY = Path(r"C:\downloaded_FIS_pdf")
+import sys as _sys  # noqa: E402
+_sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import sj_paths as _sj_paths  # noqa: E402
+OUTPUT_DIRECTORY = _sj_paths.pdf_archive()  # SIE_PDF_ARCHIVE, else C:\downloaded_FIS_pdf
 FIRST_SEASON = 2016
 LOG_FILENAME = "archiv_log.csv"
 EXCLUDED_FILENAME = "Ausgeschlossen.csv"  # Codex;Ordner;Grund: events not downloaded again

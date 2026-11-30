@@ -75,7 +75,10 @@ _spec.loader.exec_module(_downloader)
 
 OUTPUT_FILE = DATA_DIRECTORY / "Fehlende_FIS_Code.xlsx"
 # PDF archive of pdf_archive/fis_pdf_archive.py: PDFs found there are not downloaded again.
-ARCHIVE_DIRECTORY = Path(r"C:\downloaded_FIS_pdf")
+import sys as _sys  # noqa: E402
+_sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import sj_paths as _sj_paths  # noqa: E402
+ARCHIVE_DIRECTORY = _sj_paths.pdf_archive()  # SIE_PDF_ARCHIVE, else C:\downloaded_FIS_pdf
 MAX_SKIPPED_HILL_SIZE = 30  # competitions on hills up to HS30 are not evaluated
 ARCHIVE_LINKS_FILENAME = "pdf_links.csv"
 CACHE_DIRECTORY = (

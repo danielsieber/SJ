@@ -47,7 +47,10 @@ from pdf_to_xlsx.pdf2xlsx_Listen import (  # noqa: E402
     read_sj_listen,
 )
 
-OUTPUT_DIRECTORY = Path(r"C:\downloaded_FIS_pdf")
+import sys as _sys  # noqa: E402
+_sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import sj_paths as _sj_paths  # noqa: E402
+OUTPUT_DIRECTORY = _sj_paths.pdf_archive()  # SIE_PDF_ARCHIVE, else C:\downloaded_FIS_pdf
 ARCHIVE_LOG = "archiv_log.csv"  # written by fis_pdf_archive.py: season of each folder
 LOG_FILENAME = "xlsx_log.csv"
 MAX_SKIPPED_HILL_SIZE = 30  # events on hills up to HS30 are not evaluated

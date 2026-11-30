@@ -30,7 +30,10 @@ from fis_season_check import RESULTS_URL, Fetcher, parse_seasons, results_athlet
 from pdf_to_xlsx.pdf2xlsx_FisAthletes import read_fis_athletes, write_fis_athletes  # noqa: E402
 from raceid_crawler.fis_raceid_crawler import _competition_rows  # noqa: E402
 
-ARCHIVE_DIRECTORY = Path(r"C:\downloaded_FIS_pdf")
+import sys as _sys  # noqa: E402
+_sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import sj_paths as _sj_paths  # noqa: E402
+ARCHIVE_DIRECTORY = _sj_paths.pdf_archive()  # SIE_PDF_ARCHIVE, else C:\downloaded_FIS_pdf
 
 
 def archive_folders(directory: Path) -> dict[str, list[Path]]:

@@ -146,13 +146,11 @@
   <div id="toast" hidden></div>
 
   <dialog id="update-dialog">
-    <header>Update database <button id="update-close" title="Close">&#x2715;</button></header>
+    <header>Update database <button id="update-close" title="Close (the update keeps running)">&#x2715;</button></header>
     <p id="update-status"></p>
-    <table id="update-log">
-      <thead><tr><th>Codex</th><th>List</th><th>Steps</th></tr></thead>
-      <tbody></tbody>
-    </table>
-    <p id="update-summary"></p>
+    <ol id="update-steps"></ol>
+    <pre id="update-output"></pre>
+    <div id="update-missing"></div>
   </dialog>
   <dialog id="login-dialog">
     <header>Login <button class="dialog-close" title="Close">&#x2715;</button></header>

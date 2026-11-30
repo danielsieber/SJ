@@ -74,6 +74,14 @@ def sie_database(environ: Mapping[str, str] | None = None) -> Path:
     return Path(r"C:\SJdata\sie.db") if sys.platform.startswith("win") else Path("/var/lib/sie/sie.db")
 
 
+def pdf_archive(environ: Mapping[str, str] | None = None) -> Path:
+    """The PDF archive (one folder per event): SIE_PDF_ARCHIVE, else
+    C:\\downloaded_FIS_pdf (server:/mnt/storage/sie/pdf-archive via the service)."""
+    environ = os.environ if environ is None else environ
+    configured = environ.get("SIE_PDF_ARCHIVE", "").strip()
+    return Path(configured).expanduser() if configured else Path(r"C:\downloaded_FIS_pdf")
+
+
 def lists_in_database(database: Path | None = None) -> bool:
     """True when the SIE database keeps the lists (meta lists_master = 'db',
     set by the first edit on the page): no SJ-Listen.xlsm needed."""

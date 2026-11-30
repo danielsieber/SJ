@@ -189,7 +189,7 @@ button:disabled { cursor: default; }
 .pinned-tip .round { font-size: 11px; color: var(--muted); }
 
 /* ---- update dialog ---- */
-#update-dialog { width: 560px; max-width: 92vw; padding: 0; border: 1px solid var(--bar-border);
+#update-dialog { width: 680px; max-width: 92vw; padding: 0; border: 1px solid var(--bar-border);
   border-radius: 6px; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
 #update-dialog::backdrop { background: rgba(0,0,0,.25); }
 #update-dialog header { display: flex; justify-content: space-between; align-items: center;
@@ -197,11 +197,20 @@ button:disabled { cursor: default; }
 #update-dialog header button { border: 0; background: none; font-size: 16px; }
 #update-dialog p { margin: 10px 14px; font-size: 14px; }
 #update-status.error { color: var(--favourite); }
-#update-log { width: calc(100% - 28px); margin: 0 14px; border-collapse: collapse; font-size: 13px; }
-#update-log th { text-align: left; color: var(--muted); font-weight: 400; border-bottom: 1px solid #ddd; }
-#update-log td { padding: 2px 8px 2px 0; }
-#update-log td.error { color: var(--favourite); }
-#update-log:not(:has(tbody tr)) { display: none; }
+#update-status.ok { color: #2d7a2d; }
+#update-steps { display: flex; flex-wrap: wrap; gap: 4px 18px; list-style: none; margin: 0 14px; padding: 0; font-size: 14px; }
+#update-steps li { color: var(--muted); }
+#update-steps li.running { color: var(--accent); font-weight: 600; }
+#update-steps li.done { color: var(--text); }
+#update-steps li.done .icon { color: #2d7a2d; }
+#update-steps li.error { color: var(--favourite); font-weight: 600; }
+#update-steps small { color: var(--muted); font-weight: 400; }
+#update-output { margin: 10px 14px; height: 220px; overflow: auto; padding: 6px 8px; background: #f6f6f8;
+  border: 1px solid #ddd; border-radius: 4px; font-size: 11.5px; line-height: 1.35; white-space: pre-wrap; }
+#update-output:empty { display: none; }
+#update-missing ul { margin: 0 14px 12px; padding: 0; list-style: none; max-height: 160px; overflow: auto; font-size: 13px; }
+#update-missing li { padding: 2px 4px; cursor: pointer; border-radius: 3px; }
+#update-missing li:hover { background: #eef2ff; color: var(--accent); }
 
 /* ---- tabs ---- */
 #tabs {

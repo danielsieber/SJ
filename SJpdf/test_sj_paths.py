@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import sj_paths
 from sj_paths import ENV_VARIABLE, SYNCED_RELATIVE_PATH, find_data_directory, lists_in_database, sie_database
 
 
@@ -65,3 +66,12 @@ class SieDatabaseTests(unittest.TestCase):
             connection.commit()
             connection.close()
             self.assertTrue(lists_in_database(path))
+
+
+class PdfArchiveTests(unittest.TestCase):
+    def test_environment_wins(self):
+        self.assertEqual(sj_paths.pdf_archive({"SIE_PDF_ARCHIVE": "/mnt/storage/sie/pdf-archive"}),
+                         Path("/mnt/storage/sie/pdf-archive"))
+
+    def test_default(self):
+        self.assertEqual(sj_paths.pdf_archive({}), Path(r"C:\downloaded_FIS_pdf"))

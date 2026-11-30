@@ -7,7 +7,7 @@ Serves the page (sie/static) and the JSON API:
     /api/competition/{id}      a competition with hill, rounds and jumps
     /api/jumpers               jumpers with jumps (jumper picker)
     /api/jumper/{fis_code}     a jumper with all his jumps per event
-    /api/refresh  (POST)       «DB aktualisieren» (phase 3)
+    /api/refresh               POST starts «Update DB» (sie/update.py), GET its progress
     /login                     login page; every other page and API needs a login
                                (create_app(require_login=False) or SIE_OPEN=1 opens it)
     /api/me, /api/login, /api/logout   session
@@ -35,7 +35,7 @@ from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Re
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from . import api, lists, users
+from . import api, lists, update, users
 from .db import connect
 from .paths import find_db_path, pdf_archive_directory
 
@@ -191,8 +191,14 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         except sqlite3.Error as error:
             return JSONResponse({"error": f"Datenbank: {error}"}, status_code=500)
 
+    updater = update.Updater(db_path, archive)
+
     def refresh(request):
-        return JSONResponse({"message": "Processing of new PDFs follows in the next step."}, status_code=501)
+        """POST starts «Update DB» (one job at a time), GET its progress."""
+        if request.method == "POST":
+            started, job = updater.start(request.session.get("user"))
+            return JSONResponse(dict(job.status(), started_now=started))
+        return JSONResponse(updater.status() or {"running": False, "steps": []})
 
     app = Starlette(routes=[
         Route("/", index),
@@ -201,7 +207,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         Route("/api/competition/{comp_id:int}", competition),
         Route("/api/jumpers", jumpers),
         Route("/api/jumper/{fis_code:int}", jumper),
-        Route("/api/refresh", refresh, methods=["POST"]),
+        Route("/api/refresh", refresh, methods=["GET", "POST"]),
         Route("/api/me", me),
         Route("/api/login", login, methods=["POST"]),
         Route("/api/logout", logout, methods=["POST"]),

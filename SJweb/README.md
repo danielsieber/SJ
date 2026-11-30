@@ -83,9 +83,8 @@ Die Seite liest die DB nur (read-only).
   (leer: keine, voll: mindestens eine; Liste mit den NSA des Wettkampfs,
   Klick schaltet ein/aus, mehrere möglich, None), auf den Grafik-Tabs
   «Rounds 7/7» (Liste 01T, 02P …: Durchgänge ab-/anwählen; All, None, Comp),
-  ganz rechts ☰: «Update DB» mit Popup (Verarbeitung folgt) und Alter der
-  letzten Aktualisierung (12', 3h, 4d), Listen Hills und Jumpers, Admin und
-  Login folgen.
+  ganz rechts ☰: «Update DB» (siehe unten) und Alter der letzten
+  Aktualisierung (12', 3h, 4d), Listen Hills und Jumpers, Logout.
 - Unten: Tabs Info (folgt), Gate, Speed, Wind, Distance, DGW1, DGW2, Jury,
   Points und je Durchgang ein Tab (01T, 02P, 03W …). Trial und
   Qualification ohne Nummer (nur eine pro Codex).
@@ -184,7 +183,30 @@ Die Seite liest die DB nur (read-only).
 | `GET /api/jumpers` | Springer mit Sprüngen (Auswahl) |
 | `GET /api/jumper/{fis_code}` | Springer mit allen Sprüngen je Event |
 | `GET /pdf/{round_id}/rl` | FIS-Rangliste des Durchgangs (`sl`: Startliste): Weiterleitung auf den FIS-Link aus `pdf_links.csv` des PDF-Archivs (`SIE_PDF_ARCHIVE`, sonst `C:\downloaded_FIS_pdf`), sonst das archivierte PDF |
-| `POST /api/refresh` | Update DB (Verarbeitung folgt, liefert noch 501) |
+| `POST /api/refresh` | Update DB starten (ein Lauf aufs Mal); `GET`: Fortschritt |
+
+## Update DB
+
+☰ › «Update DB» startet auf dem Server die ganze Kette für die aktuelle
+FIS-Saison (`sie/update.py`, im Terminal `py -m sie.update`):
+
+1. Calendar: Race-ID-Crawler → Tabelle `calendar` (nur wenn die DB die
+   Listen führt)
+2. FIS PDFs: `fis_pdf_archive.py` lädt neue PDFs ins Archiv
+3. Workbooks: `archive_xlsx.py` schreibt die xlsx je Event-Ordner
+4. Import: `sie.importer --archive`
+
+Das Popup zeigt die Schritte, die letzten Ausgabezeilen und am Schluss
+neue Wettkämpfe / Sprünge sowie Springer ohne Eintrag in der Liste; ein
+Klick öffnet «New jumper» vorausgefüllt. Schliessen lässt den Lauf weiter
+laufen; erneutes Öffnen zeigt ihn wieder. Pfade: `SIE_DB`,
+`SIE_PDF_ARCHIVE` (SJpdf: `sj_paths.pdf_archive()`).
+
+## Server (sieberlab)
+
+Benutzerdienst `sie.service` (Port 8791) aus `deploy/sie.service`;
+Aktualisieren mit `bash deploy/update.sh` (pull, Tests, Neustart). Jede
+Seite verlangt ein Login (`/login`); lokal öffnet `SIE_OPEN=1` sie ohne.
 
 ## Listen und Login (ohne Excel)
 

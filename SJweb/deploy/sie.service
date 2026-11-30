@@ -7,6 +7,7 @@ Type=simple
 WorkingDirectory=/srv/sieberlab/services/sie/app/SJweb
 Environment=SIE_DB=/srv/sieberlab/services/sie/data/sie.db
 Environment=SIE_PDF_ARCHIVE=/mnt/storage/sie/pdf-archive
+Environment=SJPDF_DATA_DIR=/srv/sieberlab/services/sie/data/sjpdf
 ExecStart=/srv/sieberlab/.venvs/sie/bin/python -m sie.web --host 0.0.0.0 --port 8791
 Restart=on-failure
 RestartSec=3

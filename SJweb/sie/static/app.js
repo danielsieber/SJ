@@ -188,32 +188,94 @@ function showLastUpdate() {
   $("#last-update").textContent =
     `Last update: ${state.lastUpdate.replace("T", " ")} (${age(state.lastUpdate)})`;
 }
+// «Update DB»: FIS calendar → new PDFs → workbooks → import, as a job on the
+// server (sie/update.py). The popup follows its steps and output; a running
+// job is shown again when the popup is opened later.
+const STEP_ICONS = { waiting: "○", running: "◐", done: "✓", error: "✗" };
+
 async function updateDatabase() {
   closePanels();
-  const dialog = $("#update-dialog");
-  const status = $("#update-status");
-  const body = $("#update-log tbody");
-  body.replaceChildren();
-  $("#update-summary").textContent = "";
-  status.className = "";
-  status.textContent = "Checking FIS for new PDFs …";
-  dialog.showModal();
+  $("#update-status").className = "";
+  $("#update-status").textContent = "Starting …";
+  $("#update-steps").replaceChildren();
+  $("#update-output").textContent = "";
+  $("#update-missing").replaceChildren();
+  $("#update-dialog").showModal();
   try {
-    const data = await getJson("/api/refresh", { method: "POST" });
-    status.textContent = data.message || "Done.";
-    for (const item of data.items || []) {
-      const row = body.insertRow();
-      row.insertCell().textContent = item.codex;
-      row.insertCell().textContent = item.list;
-      const steps = row.insertCell();
-      steps.textContent = (item.steps || []).join(" → ") + (item.error ? ` · ${item.error}` : "");
-      if (item.error) steps.className = "error";
-    }
-    $("#update-summary").textContent = data.summary || "";
+    showUpdate(await getJson("/api/refresh", { method: "POST" }));
   } catch (error) {
-    status.className = "error";
-    status.textContent = error.message;
+    $("#update-status").className = "error";
+    $("#update-status").textContent = error.message;
   }
+}
+
+function showUpdate(job) {
+  clearTimeout(state.updateTimer);
+  const status = $("#update-status");
+  const others = job.user && job.user !== state.user ? ` (started by ${job.user})` : "";
+  status.className = job.running ? "" : (job.ok ? "ok" : "error");
+  status.textContent = job.running
+    ? `Season ${job.season}: running since ${(job.started || "").slice(11, 16)}${others} …`
+    : (job.summary || "Done.");
+  $("#update-steps").replaceChildren(...(job.steps || []).map((step) => {
+    const li = document.createElement("li");
+    li.className = step.state;
+    li.innerHTML = `<span class="icon">${STEP_ICONS[step.state] || ""}</span> ${step.label}` +
+      (step.seconds !== null && step.seconds !== undefined ? ` <small>${step.seconds} s</small>` : "");
+    return li;
+  }));
+  const output = $("#update-output");
+  const atBottom = output.scrollTop + output.clientHeight >= output.scrollHeight - 8;
+  output.textContent = (job.log || []).join("\n");
+  if (atBottom) output.scrollTop = output.scrollHeight;
+  renderMissingJumpers(job.missing || []);
+  if (job.running) {
+    state.updateTimer = setTimeout(async () => {
+      if (!$("#update-dialog").open) return;
+      try { showUpdate(await getJson("/api/refresh")); } catch (error) { status.textContent = error.message; }
+    }, 1500);
+  } else if (job.ok) {
+    reloadCompetitions();
+  }
+}
+
+function renderMissingJumpers(missing) {
+  const box = $("#update-missing");
+  box.replaceChildren();
+  if (!missing.length) return;
+  const title = document.createElement("p");
+  title.textContent = `${missing.length} jumper${missing.length > 1 ? "s" : ""} not in the list – click to add (☰ › Lists › Jumpers):`;
+  const list = document.createElement("ul");
+  for (const jumper of missing) {
+    const li = document.createElement("li");
+    li.textContent = `${jumper.nsa || "?"} ${jumper.name || "?"} (${jumper.fis_code}) · ${jumper.jumps} jumps · ${jumper.last || ""}`;
+    li.addEventListener("click", () => addMissingJumper(jumper));
+    list.append(li);
+  }
+  box.append(title, list);
+}
+
+async function addMissingJumper(jumper) {
+  $("#update-dialog").close();
+  state.listKind = "jumpers";
+  state.listSearch = "";
+  await setPage("lists");
+  // PDF names are "SURNAME Firstname": the words in capitals are the surname.
+  const words = (jumper.name || "").split(/\s+/).filter(Boolean);
+  const upper = words.filter((w) => w === w.toUpperCase() && /\p{L}/u.test(w));
+  openListItem(null, {
+    fis_code: jumper.fis_code, nsa: jumper.nsa || "",
+    surname: upper.join(" "), firstname: words.filter((w) => !upper.includes(w)).join(" "),
+  });
+}
+
+async function reloadCompetitions() {
+  try {
+    const data = await getJson("/api/competitions");
+    state.competitions = data.competitions;
+    state.lastUpdate = data.last_update;
+    showLastUpdate();
+  } catch (error) { /* the next page load shows them */ }
 }
 
 // ---------- competition ----------
@@ -1753,7 +1815,7 @@ function renderListsPage(workspace) {
 }
 
 // The edit dialog of a jumper or hill (item null: a new one).
-function openListItem(item) {
+function openListItem(item, prefill) {
   const kind = state.listKind;
   const isNew = !item;
   state.editing = { kind, isNew, item };
@@ -1768,7 +1830,7 @@ function openListItem(item) {
     text.htmlFor = id;
     text.textContent = label;
     let input;
-    let value = item ? item[key] : "";
+    let value = item ? item[key] : (prefill && prefill[key] !== undefined ? prefill[key] : "");
     if (type === "lines") {
       input = document.createElement("textarea");
       value = (value || []).join("\n");
