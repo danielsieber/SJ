@@ -18,6 +18,25 @@ SPEC.loader.exec_module(downloader)
 
 
 class PdfDownloadTests(unittest.TestCase):
+    def test_candidates_from_the_calendar_of_the_sie_database(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "sie.db"
+            connection = sqlite3.connect(path)
+            connection.execute('''CREATE TABLE calendar (codex TEXT PRIMARY KEY, season INTEGER, date TEXT, eventid TEXT, raceid TEXT,
+                       place TEXT, hill TEXT, cat1 TEXT, cat2 TEXT, gender TEXT, event_nr INTEGER, list_event TEXT)''')
+            connection.execute("INSERT INTO calendar VALUES ('2027JP0279', 2027, '2026-09-13', '62788', '7701', "
+                               "'Einsiedeln', 'LH', 'FIS', 'FC', 'm', 5, '005 ...')")
+            connection.execute("INSERT INTO calendar VALUES ('2026JP0280', 2026, '2025-09-13', '1', '2', "
+                               "'X', 'LH', 'FIS', 'FC', 'M', 5, '005 ...')")
+            connection.commit()
+            connection.close()
+            candidates = downloader.read_workbook_candidates(path, "0279")
+        self.assertEqual(len(candidates), 1)
+        self.assertEqual((candidates[0].season, candidates[0].eventid, candidates[0].gender, candidates[0].place,
+                          candidates[0].event_date, candidates[0].category),
+                         (2027, "62788", "M", "Einsiedeln", date(2026, 9, 13), "FIS"))
+
     def test_default_paths_use_shared_data_directory(self):
         self.assertEqual(downloader.PDF_DIRECTORY, downloader.DATA_DIRECTORY / "pdf")
         self.assertEqual(

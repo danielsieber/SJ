@@ -1,5 +1,6 @@
 import argparse
 import re
+import sqlite3
 import sys
 import time
 from datetime import date, timedelta
@@ -7,7 +8,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from sj_paths import DATA_DIRECTORY  # noqa: E402
+from sj_paths import DATA_DIRECTORY, lists_in_database, sie_database  # noqa: E402
 from fis_web import (  # noqa: E402
     REQUEST_DELAY_SECONDS,
     SECTOR_CODE,
@@ -23,7 +24,8 @@ from fis_web import (  # noqa: E402
 
 DEFAULT_SEASON = current_season()
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_OUTPUT_PATH = DATA_DIRECTORY / "SJ-Listen.xlsm"
+# The SIE database once it keeps the lists (no Excel needed), else SJ-Listen.xlsm.
+DEFAULT_OUTPUT_PATH = sie_database() if lists_in_database() else DATA_DIRECTORY / "SJ-Listen.xlsm"
 SHEET_NAME = "Event_ID"
 HEADERS = (
     "season",
@@ -410,6 +412,43 @@ def write_event_sheet(records: list[dict], workbook_path: Path, excel_factory=No
         excel.Quit()
 
 
+def calendar_rows(records: list[dict]) -> list[tuple]:
+    """The rows of the table calendar of the SIE database: the values of
+    sheet_rows (EventNr, cat2, list_event), the codex with the season
+    ('2027JP0284') and the date as yyyy-mm-dd."""
+    rows = sheet_rows(records)
+    headers = rows[0]
+    result = []
+    for row in rows[1:]:
+        values = dict(zip(headers, row))
+        season = int(values["season"])
+        result.append((
+            f"{season}JP{str(values['codex']).zfill(4)}", season,
+            (EXCEL_EPOCH + timedelta(days=int(values["date"]))).isoformat(),
+            values["eventid"], values["raceid"], values["place"], values["hill"], values["cat1"],
+            values["cat2"], values["gender"], values["EventNr"], values["list_event"],
+        ))
+    return result
+
+
+def write_event_db(records: list[dict], database: Path) -> None:
+    """Replace the calendar of the crawled season(s) in the SIE database
+    (table calendar; other seasons stay). No Excel needed."""
+    if not records:
+        raise ValueError("Keine Wettkämpfe gefunden; der Kalender bleibt unverändert.")
+    if not database.is_file():
+        raise FileNotFoundError(f"SIE-Datenbank nicht gefunden: {database}")
+    rows = calendar_rows(records)
+    connection = sqlite3.connect(database)
+    try:
+        with connection:
+            for season in {row[1] for row in rows}:
+                connection.execute("DELETE FROM calendar WHERE season = ?", (season,))
+            connection.executemany("INSERT OR REPLACE INTO calendar VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+    finally:
+        connection.close()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Erstellt eine Excel-Liste der FIS-Skisprung-Wettkämpfe."
@@ -424,19 +463,29 @@ def main() -> None:
         "--output",
         type=Path,
         default=DEFAULT_OUTPUT_PATH,
-        help="Excel-Datei mit dem Sheet Event_ID (Standard: SJ-Listen.xlsm im SJpdf-Datenordner)",
+        help="SIE-Datenbank (.db, Tabelle calendar) oder Excel-Datei mit dem Sheet Event_ID "
+             f"(Standard: {DEFAULT_OUTPUT_PATH})",
     )
     args = parser.parse_args()
 
+    to_database = args.output.suffix.lower() == ".db"
     print(f"FIS Ski Jumping ({SECTOR_CODE}), Saison {args.season}")
     try:
-        check_writable(args.output)
+        if to_database:
+            if not args.output.is_file():
+                raise FileNotFoundError(f"SIE-Datenbank nicht gefunden: {args.output}")
+        else:
+            check_writable(args.output)
         records = crawl_season(args.season)
-        write_event_sheet(records, args.output)
-    except (WorkbookOpenError, FileNotFoundError, ValueError) as error:
+        if to_database:
+            write_event_db(records, args.output)
+        else:
+            write_event_sheet(records, args.output)
+    except (WorkbookOpenError, FileNotFoundError, ValueError, sqlite3.Error) as error:
         print(f"Fehler: {error}", file=sys.stderr)
         raise SystemExit(1) from error
-    print(f"{len(records)} Wettkämpfe in {args.output} (Sheet {SHEET_NAME}) gespeichert.")
+    where = "Tabelle calendar" if to_database else f"Sheet {SHEET_NAME}"
+    print(f"{len(records)} Wettkämpfe in {args.output} ({where}) gespeichert.")
 
 
 if __name__ == "__main__":

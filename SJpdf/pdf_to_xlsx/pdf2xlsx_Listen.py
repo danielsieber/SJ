@@ -40,15 +40,7 @@ from typing import Any, Iterable
 from openpyxl import load_workbook
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from sj_paths import DATA_DIRECTORY  # noqa: E402
-
-
-def sie_database() -> Path:
-    """The SIE database (SJweb/sie/paths.py): SIE_DB, else the place of the platform."""
-    configured = os.environ.get("SIE_DB", "").strip()
-    if configured:
-        return Path(configured).expanduser()
-    return Path(r"C:\SJdata\sie.db") if sys.platform.startswith("win") else Path("/var/lib/sie/sie.db")
+from sj_paths import DATA_DIRECTORY, lists_in_database, sie_database  # noqa: E402
 
 
 def default_listen_file() -> Path:
@@ -56,18 +48,8 @@ def default_listen_file() -> Path:
     configured = os.environ.get("SJ_LISTEN", "").strip()
     if configured:
         return Path(configured).expanduser()
-    database = sie_database()
-    if database.is_file():
-        try:
-            connection = sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True)
-            try:
-                row = connection.execute("SELECT value FROM meta WHERE key = 'lists_master'").fetchone()
-            finally:
-                connection.close()
-            if row and row[0] == "db":
-                return database
-        except sqlite3.Error:
-            pass
+    if lists_in_database():
+        return sie_database()
     return DATA_DIRECTORY / "SJ-Listen.xlsm"
 
 

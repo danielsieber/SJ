@@ -2,6 +2,7 @@ import csv
 import queue
 import re
 import shutil
+import sqlite3
 import sys
 import threading
 import time
@@ -17,7 +18,7 @@ from urllib.parse import parse_qs, urlparse
 from openpyxl import load_workbook
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from sj_paths import DATA_DIRECTORY  # noqa: E402
+from sj_paths import DATA_DIRECTORY, lists_in_database, sie_database  # noqa: E402
 from fis_web import (  # noqa: E402
     REQUEST_DELAY_SECONDS,
     SECTOR_CODE,
@@ -33,7 +34,8 @@ from fis_web import (  # noqa: E402
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 # Sheet Event_ID is written by raceid_crawler/fis_raceid_crawler.py.
-RACEID_FILE = DATA_DIRECTORY / "SJ-Listen.xlsm"
+# The SIE database once it keeps the lists and the calendar, else SJ-Listen.xlsm.
+RACEID_FILE = sie_database() if lists_in_database() else DATA_DIRECTORY / "SJ-Listen.xlsm"
 EVENT_SHEET = "Event_ID"
 PDF_DIRECTORY = DATA_DIRECTORY / "pdf"
 # Original FIS link of every downloaded PDF (read by pdf_to_xlsx).
@@ -112,7 +114,25 @@ def _event_sheet_names(workbook) -> list[str]:
     return names
 
 
+def read_database_candidates(database: Path, codex: str) -> list[Candidate]:
+    """The competitions of a codex from the calendar of the SIE database."""
+    if not database.is_file():
+        raise FileNotFoundError(f"SIE-Datenbank nicht gefunden: {database}")
+    connection = sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True)
+    try:
+        rows = connection.execute(
+            "SELECT season, eventid, codex, gender, place, date, cat1 FROM calendar "
+            "WHERE substr(codex, -4) = ? ORDER BY season, date, eventid", (codex,)).fetchall()
+    finally:
+        connection.close()
+    return [Candidate(season=season, eventid=str(eventid or ""), codex=full[-4:], gender=str(gender or "").upper(),
+                      place=place or "", event_date=date.fromisoformat(day) if day else "", category=cat1 or "")
+            for season, eventid, full, gender, place, day, cat1 in rows if eventid]
+
+
 def read_workbook_candidates(workbook_path: Path, codex: str) -> list[Candidate]:
+    if Path(workbook_path).suffix.lower() == ".db":
+        return read_database_candidates(Path(workbook_path), codex)
     if not workbook_path.is_file():
         raise FileNotFoundError(f"Excel-Datei mit dem Sheet Event_ID nicht gefunden: {workbook_path}")
 

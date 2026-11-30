@@ -24,7 +24,9 @@ from fis_raceid_crawler import (
     event_numbers,
     list_event,
     second_category,
+    calendar_rows,
     sheet_rows,
+    write_event_db,
     write_event_sheet,
 )
 
@@ -47,8 +49,33 @@ class FisCrawlerTests(unittest.TestCase):
     def test_default_output_is_in_shared_data_directory(self):
         from sj_paths import DATA_DIRECTORY
 
-        self.assertEqual(DEFAULT_OUTPUT_PATH, DATA_DIRECTORY / "SJ-Listen.xlsm")
+        from sj_paths import lists_in_database, sie_database
+
+        expected = sie_database() if lists_in_database() else DATA_DIRECTORY / "SJ-Listen.xlsm"
+        self.assertEqual(DEFAULT_OUTPUT_PATH, expected)
         self.assertEqual(SHEET_NAME, "Event_ID")
+
+    def test_calendar_into_the_sie_database(self):
+        import sqlite3
+        records = [record("0281", date(2026, 9, 12)), record("0282", date(2026, 9, 13))]
+        rows = calendar_rows(records)
+        self.assertEqual(rows[0][:3], ("2027JP0281", 2027, "2026-09-12"))
+        self.assertEqual(rows[0][-2:], (1, "001 2026-09-12 GPM Klingenthal LH 0281"))
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "sie.db"
+            connection = sqlite3.connect(path)
+            connection.execute('''CREATE TABLE calendar (codex TEXT PRIMARY KEY, season INTEGER, date TEXT, eventid TEXT, raceid TEXT,
+                       place TEXT, hill TEXT, cat1 TEXT, cat2 TEXT, gender TEXT, event_nr INTEGER, list_event TEXT)''')
+            connection.execute("INSERT INTO calendar(codex, season) VALUES ('2026JP3000', 2026)")
+            connection.execute("INSERT INTO calendar(codex, season) VALUES ('2027JP0999', 2027)")
+            connection.commit()
+            connection.close()
+            write_event_db(records, path)
+            connection = sqlite3.connect(path)
+            codes = [r[0] for r in connection.execute("SELECT codex FROM calendar ORDER BY codex")]
+            connection.close()
+        # the crawled season replaced, older seasons kept
+        self.assertEqual(codes, ["2026JP3000", "2027JP0281", "2027JP0282"])
 
     def test_calendar_events_extract_event_id_and_place(self):
         html = """
@@ -246,7 +273,9 @@ class FisCrawlerTests(unittest.TestCase):
         excel.Quit.assert_called_once()
 
     def test_excel_writes_only_event_sheet(self):
-        source = DEFAULT_OUTPUT_PATH
+        from sj_paths import DATA_DIRECTORY
+
+        source = DATA_DIRECTORY / "SJ-Listen.xlsm"
         try:
             import win32com.client  # noqa: F401
         except ImportError:

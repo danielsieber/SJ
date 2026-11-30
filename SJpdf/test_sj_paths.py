@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from sj_paths import ENV_VARIABLE, SYNCED_RELATIVE_PATH, find_data_directory
+from sj_paths import ENV_VARIABLE, SYNCED_RELATIVE_PATH, find_data_directory, lists_in_database, sie_database
 
 
 class FindDataDirectoryTests(unittest.TestCase):
@@ -46,3 +46,22 @@ class FindDataDirectoryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SieDatabaseTests(unittest.TestCase):
+    def test_database_from_environment(self):
+        self.assertEqual(sie_database({"SIE_DB": "D:/x/sie.db"}), Path("D:/x/sie.db"))
+
+    def test_lists_in_database_only_with_meta_db(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "sie.db"
+            self.assertFalse(lists_in_database(path))           # no database
+            connection = sqlite3.connect(path)
+            connection.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
+            connection.commit()
+            self.assertFalse(lists_in_database(path))           # lists still from SJ-Listen.xlsm
+            connection.execute("INSERT INTO meta VALUES ('lists_master', 'db')")
+            connection.commit()
+            connection.close()
+            self.assertTrue(lists_in_database(path))

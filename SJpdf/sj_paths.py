@@ -7,11 +7,19 @@ Search order:
 4. ``data`` inside this checkout (fallback)
 
 Running ``python sj_paths.py`` prints the folder that is used.
+
+The SIE database (SJweb) is found by ``sie_database()``: ``SIE_DB``, else
+``C:\\SJdata\\sie.db`` on Windows, ``/var/lib/sie/sie.db`` elsewhere. Once the
+lists (jumpers, hills) are edited on the page, the database keeps them and the
+calendar (``lists_in_database()``); SJpdf then reads and writes them there
+instead of SJ-Listen.xlsm.
 """
 
 from __future__ import annotations
 
 import os
+import sqlite3
+import sys
 from pathlib import Path
 from typing import Mapping
 
@@ -55,6 +63,32 @@ def find_data_directory(
 
 
 DATA_DIRECTORY = find_data_directory()
+
+
+def sie_database(environ: Mapping[str, str] | None = None) -> Path:
+    """The SIE database: SIE_DB, else the place of the platform."""
+    environ = os.environ if environ is None else environ
+    configured = environ.get("SIE_DB", "").strip()
+    if configured:
+        return Path(configured).expanduser()
+    return Path(r"C:\SJdata\sie.db") if sys.platform.startswith("win") else Path("/var/lib/sie/sie.db")
+
+
+def lists_in_database(database: Path | None = None) -> bool:
+    """True when the SIE database keeps the lists (meta lists_master = 'db',
+    set by the first edit on the page): no SJ-Listen.xlsm needed."""
+    database = database or sie_database()
+    if not database.is_file():
+        return False
+    try:
+        connection = sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True)
+        try:
+            row = connection.execute("SELECT value FROM meta WHERE key = 'lists_master'").fetchone()
+        finally:
+            connection.close()
+    except sqlite3.Error:
+        return False
+    return bool(row) and row[0] == "db"
 
 
 if __name__ == "__main__":

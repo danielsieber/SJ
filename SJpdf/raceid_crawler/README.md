@@ -6,6 +6,14 @@ Wettkämpfe im Sheet `Event_ID` von `SJ-Listen.xlsm` im SJpdf-Datenordner
 (siehe `SJpdf/README.md`). PDFs liegen im selben Datenordner unter `pdf`.
 Standardmäßig wird die aktuelle Saison (2027) verwendet.
 
+Ohne Excel: Sobald die SIE-Datenbank die Listen führt (erste Änderung auf
+der Seite unter ☰ › Lists, `meta lists_master = db`), schreibt der Crawler
+die Wettkämpfe in die Tabelle `calendar` der SIE-Datenbank statt in das Sheet
+(gleiche Werte, `codex` mit Saison wie `2027JP0284`, Datum `yyyy-mm-dd`;
+die gecrawlte Saison wird ersetzt, ältere bleiben). `--output C:\SJdata\sie.db`
+wählt die Datenbank auch vorher, `--output ...xlsm` das Sheet.
+`pdf_download` liest den Kalender dann ebenfalls aus der Datenbank.
+
 Die FIS verwendet zwei unterschiedliche IDs:
 
 - `eventid` identifiziert die Veranstaltung und steht in der Kalender-URL,

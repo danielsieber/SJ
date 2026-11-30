@@ -205,7 +205,9 @@ bzw. Wettkämpfe) nach dem Login (☰ › Login).
 - Ab der ersten Änderung ist die DB der Master der Listen (`meta
   lists_master = db`): `sie.importer` liest SJ-Listen.xlsm nicht mehr ein
   (`--lists-from-xlsm` übernimmt sie wieder und überschreibt die
-  Änderungen), und SJpdf liest Springer und Schanzen aus der DB.
+  Änderungen), und SJpdf liest Springer und Schanzen aus der DB; der
+  Race-ID-Crawler schreibt den Kalender in die Tabelle `calendar`, und der
+  PDF-Download liest ihn dort (kein Excel nötig).
 
 ## Tests
 
