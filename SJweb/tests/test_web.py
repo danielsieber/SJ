@@ -10,7 +10,15 @@ def get(app, path):
     """(status, headers, body) of a GET request, straight over ASGI (no httpx needed)."""
     messages = []
 
+    received = []
+
     async def receive():
+        # First the request; afterwards wait (newer Starlette listens for a
+        # disconnect while it sends a file and cancels this when done).
+        if received:
+            await asyncio.sleep(3600)
+            return {"type": "http.disconnect"}
+        received.append(1)
         return {"type": "http.request", "body": b"", "more_body": False}
 
     async def send(message):
