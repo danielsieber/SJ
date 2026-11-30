@@ -42,7 +42,7 @@ class PdfLinkTests(unittest.TestCase):
             "﻿pdf,url\n2026JP3202RLT.pdf,https://www.fis-ski.com/DB/v2/download/competition-attachment/x.pdf\n",
             encoding="utf-8")
         (folder / "2026JP3202RL.pdf").write_bytes(b"%PDF-1.4 test")
-        self.app = web.create_app(root / "sie.db", root / "archive")
+        self.app = web.create_app(root / "sie.db", root / "archive", require_login=False)
 
     def tearDown(self):
         self.directory.cleanup()
@@ -59,3 +59,29 @@ class PdfLinkTests(unittest.TestCase):
     def test_missing(self):
         for path in ("/pdf/11/sl", "/pdf/12/rl", "/pdf/10/xx"):
             self.assertEqual(get(self.app, path)[0], 404, path)
+
+
+class LoginGateTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        path = Path(self.directory.name) / "sie.db"
+        db.connect(path).close()
+        self.app = web.create_app(path, Path(self.directory.name), require_login=True)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_page_redirects_to_login(self):
+        status, headers, _ = get(self.app, "/")
+        self.assertEqual((status, headers["location"]), (302, "/login"))
+
+    def test_api_needs_login(self):
+        self.assertEqual(get(self.app, "/api/competitions")[0], 401)
+        self.assertEqual(get(self.app, "/pdf/1/rl")[0], 302)
+
+    def test_login_page_open(self):
+        status, _, body = get(self.app, "/login")
+        self.assertEqual(status, 200)
+        self.assertIn(b"/api/login", body)
+        self.assertEqual(get(self.app, "/static/app.css")[0], 200)
+        self.assertEqual(get(self.app, "/static/app.js")[0], 302)

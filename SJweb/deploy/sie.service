@@ -1,0 +1,17 @@
+[Unit]
+Description=SIE - Skijumping Irrelevant Engine
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/srv/sieberlab/services/sie/app/SJweb
+Environment=SIE_DB=/srv/sieberlab/services/sie/data/sie.db
+Environment=SIE_PDF_ARCHIVE=/mnt/storage/sie/pdf-archive
+ExecStart=/srv/sieberlab/.venvs/sie/bin/python -m sie.web --host 0.0.0.0 --port 8791
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=default.target

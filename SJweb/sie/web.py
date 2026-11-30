@@ -8,7 +8,9 @@ Serves the page (sie/static) and the JSON API:
     /api/jumpers               jumpers with jumps (jumper picker)
     /api/jumper/{fis_code}     a jumper with all his jumps per event
     /api/refresh  (POST)       «DB aktualisieren» (phase 3)
-    /api/me, /api/login, /api/logout   session (login to edit the lists)
+    /login                     login page; every other page and API needs a login
+                               (create_app(require_login=False) or SIE_OPEN=1 opens it)
+    /api/me, /api/login, /api/logout   session
     /api/lists/jumpers|hills   the lists; POST saves, DELETE removes (login)
     /pdf/{round_id}/rl         result list of a round: the FIS link (pdf_links.csv of
                                the PDF archive), else the archived PDF; sl: start list
@@ -74,7 +76,11 @@ def fis_link(folder: Path, pdf: str) -> str | None:
         return next((row["url"] for row in csv.DictReader(handle) if row.get("pdf") == pdf and row.get("url")), None)
 
 
-def create_app(db_path: Path | str | None = None, archive: Path | str | None = None) -> Starlette:
+def create_app(db_path: Path | str | None = None, archive: Path | str | None = None,
+               require_login: bool | None = None) -> Starlette:
+    import os
+    if require_login is None:
+        require_login = os.environ.get("SIE_OPEN", "").strip() not in ("1", "true", "yes")
     db_path = Path(db_path) if db_path else find_db_path()
     archive = Path(archive) if archive else pdf_archive_directory()
 
@@ -87,6 +93,11 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
 
     def index(request):
         return FileResponse(STATIC_DIRECTORY / "index.html")
+
+    def login_page(request):
+        if request.session.get("user"):
+            return RedirectResponse("/", status_code=302)
+        return FileResponse(STATIC_DIRECTORY / "login.html")
 
     def competitions(request):
         return JSONResponse({"competitions": read(api.competitions),
@@ -135,7 +146,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
 
     # ---------- login ----------
     def me(request):
-        return JSONResponse({"user": request.session.get("user")})
+        return JSONResponse({"user": request.session.get("user"), "login_required": require_login})
 
     async def login(request):
         data = await request.json()
@@ -144,7 +155,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             request.session["user"] = name
             return JSONResponse({"user": name})
         await asyncio.sleep(1)   # slows down guessing
-        return JSONResponse({"error": "Name oder Passwort falsch."}, status_code=401)
+        return JSONResponse({"error": "Wrong name or password."}, status_code=401)
 
     def logout(request):
         request.session.clear()
@@ -185,6 +196,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
 
     app = Starlette(routes=[
         Route("/", index),
+        Route("/login", login_page),
         Route("/api/competitions", competitions),
         Route("/api/competition/{comp_id:int}", competition),
         Route("/api/jumpers", jumpers),
@@ -201,8 +213,30 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         Mount("/static", StaticFiles(directory=STATIC_DIRECTORY), name="static"),
     ], middleware=[Middleware(Revalidate),
                    Middleware(SessionMiddleware, secret_key=users.session_secret(db_path),
-                              session_cookie="sie_session", max_age=30 * 24 * 3600, same_site="lax")])
+                              session_cookie="sie_session", max_age=30 * 24 * 3600, same_site="lax"),
+                   Middleware(LoginGate, enabled=require_login)])
     return app
+
+
+class LoginGate:
+    """Without a login only the login page is open: pages redirect to /login,
+    the API answers 401."""
+
+    OPEN = {"/login", "/api/login", "/api/me", "/static/app.css", "/favicon.ico"}
+
+    def __init__(self, app, enabled: bool = True):
+        self.app = app
+        self.enabled = enabled
+
+    async def __call__(self, scope, receive, send):
+        if (not self.enabled or scope["type"] != "http" or scope["path"] in self.OPEN
+                or scope.get("session", {}).get("user")):
+            return await self.app(scope, receive, send)
+        if scope["path"].startswith("/api/"):
+            response = JSONResponse({"error": "Please log in."}, status_code=401)
+        else:
+            response = RedirectResponse("/login", status_code=302)
+        await response(scope, receive, send)
 
 
 class Revalidate:

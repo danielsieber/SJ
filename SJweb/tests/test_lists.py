@@ -96,7 +96,10 @@ class ListTests(unittest.TestCase):
     def test_web_login_and_edit(self):
         users.add_user(self.connection, "daniel", "geheim123")
         app = web.create_app(self.path, Path(self.directory.name))
-        status, data, _ = request(app, "GET", "/api/lists/jumpers")
+        status, _, _ = request(app, "GET", "/api/lists/jumpers")
+        self.assertEqual(status, 401)                                   # everything needs a login
+        status, data, _ = request(web.create_app(self.path, Path(self.directory.name), require_login=False),
+                                  "GET", "/api/lists/jumpers")
         self.assertEqual((status, data["items"][0]["surname"]), (200, "SIEBER"))
         status, data, _ = request(app, "POST", "/api/lists/jumpers", {"item": {"fis_code": 1}, "new": True})
         self.assertEqual(status, 401)                                   # not logged in
@@ -118,4 +121,4 @@ class ListTests(unittest.TestCase):
         self.assertTrue(users.check_password("geheim123", stored))
         self.assertFalse(users.check_password("geheim124", stored))
         with self.assertRaises(ValueError):
-            users.add_user(self.connection, "x", "kurz")
+            users.add_user(self.connection, "x", "abc")

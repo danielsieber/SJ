@@ -73,6 +73,10 @@ function toast(message) {
 
 async function getJson(url, options) {
   const response = await fetch(url, options);
+  if (response.status === 401 && state.loginRequired && url !== "/api/login") {
+    location.href = "/login";   // session expired
+    throw new Error("Please log in.");
+  }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.message || data.error || response.statusText);
   return data;
@@ -1638,6 +1642,7 @@ async function login() {
 
 async function logout() {
   await getJson("/api/logout", { method: "POST" }).catch(() => null);
+  if (state.loginRequired) { location.href = "/login"; return; }
   state.user = null;
   showUser();
   toast("Logged out");
@@ -1978,7 +1983,9 @@ async function start() {
     toast(`Competitions could not be loaded: ${error.message}`);
     return;
   }
-  getJson("/api/me").then((data) => { state.user = data.user; showUser(); }).catch(() => null);
+  getJson("/api/me").then((data) => {
+    state.user = data.user; state.loginRequired = !!data.login_required; showUser();
+  }).catch(() => null);
   const hash = new URLSearchParams(location.hash.slice(1));
   if (hash.get("tab")) state.tab = hash.get("tab");
   if (hash.get("comp")) state.page = "competition";

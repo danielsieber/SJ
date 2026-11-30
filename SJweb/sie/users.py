@@ -1,6 +1,7 @@
 """Users of the page (login for editing the lists).
 
     py -m sie.users add daniel        # asks for the password twice
+    echo pw | py -m sie.users add marius --password-stdin
     py -m sie.users list
     py -m sie.users remove daniel
 
@@ -42,8 +43,8 @@ def check_password(password: str, stored: str | None) -> bool:
 
 
 def add_user(connection: sqlite3.Connection, name: str, password: str) -> None:
-    if len(password) < 8:
-        raise ValueError("Das Passwort braucht mindestens 8 Zeichen.")
+    if len(password) < 4:
+        raise ValueError("Das Passwort braucht mindestens 4 Zeichen.")
     with connection:
         connection.execute(
             "INSERT INTO user(name, password_hash, created) VALUES (?,?,?) "
@@ -82,6 +83,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("action", choices=["add", "list", "remove"])
     parser.add_argument("name", nargs="?")
     parser.add_argument("--db", type=Path)
+    parser.add_argument("--password-stdin", action="store_true",
+                        help="read the password from the first line of stdin (for scripts)")
     args = parser.parse_args(argv)
     connection = connect(args.db or paths.find_db_path())
     try:
@@ -95,6 +98,11 @@ def main(argv: list[str] | None = None) -> int:
             with connection:
                 connection.execute("DELETE FROM user WHERE name = ?", (args.name,))
             print(f"{args.name} entfernt")
+            return 0
+        if args.password_stdin:
+            import sys
+            add_user(connection, args.name, sys.stdin.readline().rstrip("\r\n"))
+            print(f"{args.name} gespeichert")
             return 0
         password = getpass.getpass("Passwort: ")
         if password != getpass.getpass("Passwort wiederholen: "):
