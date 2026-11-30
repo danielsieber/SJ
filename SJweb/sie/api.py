@@ -128,13 +128,20 @@ def round_points(jump: dict) -> float | None:
 
 
 def final_ranks(rounds: list[dict], mine: dict[int, dict]) -> list[int | str]:
+    """The values of final_results."""
+    return [value for value, _ in final_results(rounds, mine)]
+
+
+def final_results(rounds: list[dict], mine: dict[int, dict]) -> list[tuple[int | str, int]]:
     """Final rank per competition (codex of the W rounds) of the event, in
     the order of the rounds: the rank of his last competition round (not
     qualified for the final round: that of round 1); 'DNQ' when he jumped
     the qualification (own codex) but not the competition after it (or the
     list says 'Not Qualified'), 'DSQ' when disqualified without a rank. rounds: all rounds of the event;
-    mine: his jump per round_id."""
+    mine: his jump per round_id. Returns (value, round_id of the round it
+    comes from) per competition."""
     results: dict = {}
+    source: dict = {}
     for i, round_ in enumerate(rounds):
         jump = mine.get(round_["round_id"])
         kind = round_["round_type"]
@@ -142,8 +149,10 @@ def final_ranks(rounds: list[dict], mine: dict[int, dict]) -> list[int | str]:
             results.setdefault(round_["codex"], None)
             if jump and jump["rank"] is not None and jump["status"] not in NOT_JUMPED:
                 results[round_["codex"]] = jump["rank"]
+                source[round_["codex"]] = round_["round_id"]
             elif jump and jump["status"] == "DSQ" and not isinstance(results[round_["codex"]], int):
                 results[round_["codex"]] = "DSQ"
+                source[round_["codex"]] = round_["round_id"]
         elif kind == "Q" and jump and jump["status"] != "DNS":
             # The competition after it; none in the data (cancelled, not yet
             # imported): only what the list says ('Not Qualified', DSQ).
@@ -157,7 +166,8 @@ def final_ranks(rounds: list[dict], mine: dict[int, dict]) -> list[int | str]:
             target = target or round_["codex"]
             if results.get(target) is None:
                 results[target] = value   # a W rank of that codex found later replaces it
-    return [value for value in results.values() if value is not None]
+                source[target] = round_["round_id"]
+    return [(value, source[codex]) for codex, value in results.items() if value is not None]
 
 
 def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
@@ -214,7 +224,9 @@ def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
                 round_["best"][f"{key}_10"] = ranked[9] if len(ranked) >= 10 else None
                 round_["best"][f"{key}_30"] = ranked[29] if len(ranked) >= 30 else None
             comp["rounds"].append(round_)
-        comp["results"] = final_ranks(rounds, mine)
+        results = final_results(rounds, mine)
+        comp["results"] = [value for value, _ in results]
+        comp["result_rounds"] = [round_id for _, round_id in results]   # the jump behind each result
         events.append(comp)
     events.sort(key=lambda c: (c["date"] or "", c["name"]), reverse=True)
     return {"jumper": person or {"fis_code": fis_code}, "events": events}

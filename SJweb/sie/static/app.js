@@ -1323,6 +1323,10 @@ function timeOption(yName) {
   option.xAxis = { type: "time", axisLabel: { fontSize: 10 }, splitLine: { show: true, lineStyle: { color: "#eeeef2" } } };
   option.grid = { left: 56, right: 24, top: 130, bottom: 30 };   // legend: fixed above the chart
   option.tooltip.confine = true;   // big tooltip: kept inside the chart
+  // Zoom only along the time; the time axis ends today.
+  option.dataZoom = [{ type: "inside", xAxisIndex: 0, filterMode: "none" }];
+  const today = new Date();
+  option.xAxis.max = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 23, 59).getTime();
   return option;
 }
 
@@ -1452,8 +1456,10 @@ function renderResultsChart(workspace, name) {
   const element = fullChart(workspace, `Results · ${escapeHtml(name)}`,
     "final rank per competition, colour: level (AC, FC, COC, WC, WM) · DNQ: not qualified");
   const events = state.jumper.events.filter(eventShown);
-  const entries = events.flatMap((event) => (event.results || [])
-    .map((result, i) => ({ event, result, date: `${event.date}T${String(8 + i * 8).padStart(2, "0")}:00` })));
+  const entries = events.flatMap((event) => (event.results || []).map((result, i) => ({
+    event, result, date: `${event.date}T${String(8 + i * 8).padStart(2, "0")}:00`,
+    round: event.rounds.find((r) => r.round_id === (event.result_rounds || [])[i]),
+  })));
   const ranks = entries.map((e) => e.result).filter((r) => typeof r === "number");
   const worst = Math.max(30, ...ranks);
   const out = Math.ceil((worst + 5) / 10) * 10;   // level of DNQ / DSQ
@@ -1465,7 +1471,10 @@ function renderResultsChart(workspace, name) {
     const data = entries.filter((e) => groupOf(e.event) === group).map((e) => ({
       value: [e.date, typeof e.result === "number" ? e.result : out],
       symbol: typeof e.result === "number" ? "circle" : "diamond",
-      tip: `<div class="round">${escapeHtml(e.event.name)}</div><div>Final rank: <b>${typeof e.result === "number" ? `${e.result}.` : e.result}</b></div>`,
+      // The tooltip of the jump the result comes from (last competition round, DNQ: qualification).
+      tip: e.round ? jumpTip({ event: e.event, round: e.round, jump: e.round.jump },
+                             ["Final rank", typeof e.result === "number" ? `${e.result}.` : e.result])
+        : `<div class="round">${escapeHtml(e.event.name)}</div><div>Final rank: <b>${typeof e.result === "number" ? `${e.result}.` : e.result}</b></div>`,
     }));
     if (!data.length) continue;
     option.series.push({ name: group, type: "scatter", symbolSize: 10,

@@ -118,6 +118,7 @@ class ApiTests(unittest.TestCase):
         round_("Q", "QE", 60, "Not Qualified")  # no competition in the data: the list says it
         round_("Q", "QF", 8)                    # no competition in the data: unknown
         self.assertEqual(api.final_ranks(rounds, mine), [12, 7, "DNQ", "DSQ", "DNQ"])
+        self.assertEqual([r for _, r in api.final_results(rounds, mine)], [2, 4, 6, 8, 10])
 
     def test_round_pdf(self):
         self.assertIsNone(api.round_pdf(self.connection, 12, "rl"))   # no source in the test data

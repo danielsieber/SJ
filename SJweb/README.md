@@ -141,7 +141,7 @@ Die Seite liest die DB nur (read-only).
   Ranglisten ohne Name, NSA, YoB, dafür Round; Ränge als «Rang/von», Balken im
   Vergleich zum Besten des Durchgangs.
 - Jumper-Tabs: Jumps (Tabelle), Form (Rückstand der Punkte auf den Besten
-  des Durchgangs ÷ Meter Value über die Zeit, Linie = Mittel pro Event; Legende fix oben;
+  des Durchgangs ÷ Meter Value über die Zeit, Linie = Mittel pro Event; Legende fix oben; Zoom nur auf der Zeitachse, die bis heute reicht;
   Qualifikation: Dpts + Jpts + Wpts + Gpts), Results (Schlussränge, Farbe =
   Kategorie, DNQ unten), Speed (±Med, Wechsel der Skimarke), Jury (Jpts ÷ 3, Linie = Median pro Event),
   Hills (nach HS absteigend, mit K; pro Schanze aufklappbar: Jahre ›
