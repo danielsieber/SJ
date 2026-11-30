@@ -135,7 +135,7 @@ button:disabled { cursor: default; }
   background: var(--panel); border: 1px solid var(--bar-border);
   box-shadow: 0 8px 24px rgba(0,0,0,.15); display: flex; flex-direction: column; gap: 4px;
 }
-#menu-panel[hidden], #picker-panel[hidden] { display: none; }
+#menu-panel[hidden], #picker-panel[hidden], #picker[hidden] { display: none; }
 .menu-section { margin-top: 8px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 #menu-panel label { font-size: 15px; }
 #menu-panel .disabled, #menu-panel em { color: var(--muted); }
@@ -325,3 +325,37 @@ button:disabled { cursor: default; }
 .round-title .ref-toggles { margin-left: 10px; vertical-align: 1px; }
 .hills-table tr.l0 .k { font-weight: 400; color: var(--muted); }
 .tip tr.chart-value td { padding-top: 3px; padding-bottom: 3px; border-bottom: 1px solid #ddd; }
+
+/* ---- lists (☰ › Lists): table and dialogs ---- */
+.lists-head { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 6;
+  height: 40px; background: #f5f5f7; }
+.lists-head input { font: inherit; font-size: 14px; padding: 4px 8px; width: 320px; }
+.lists-head button { font-size: 14px; padding: 3px 12px; border: 1px solid var(--bar-border); border-radius: 4px; background: #fff; }
+.lists-head .count { color: var(--muted); font-size: 13px; }
+.lists-table th { top: 40px; cursor: default; }
+.lists-table tbody tr { cursor: pointer; }
+.lists-table td.aliases { max-width: 360px; overflow: hidden; text-overflow: ellipsis; color: #555; }
+#login-dialog, #edit-dialog { padding: 0; border: 1px solid var(--bar-border); border-radius: 6px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+#login-dialog { width: 340px; }
+#edit-dialog { width: 560px; max-width: 94vw; }
+#login-dialog::backdrop, #edit-dialog::backdrop { background: rgba(0,0,0,.25); }
+#login-dialog header, #edit-dialog header { display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 14px; background: var(--bar); font-weight: 600; }
+.dialog-close { border: 0; background: none; font-size: 16px; }
+#login-form, #edit-form { padding: 10px 14px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+#login-form label { display: flex; flex-direction: column; gap: 2px; }
+#edit-fields { display: grid; grid-template-columns: 150px 1fr; gap: 6px 10px; align-items: center; }
+#edit-fields label { color: #444; align-self: start; padding-top: 4px; }
+#edit-fields input, #edit-fields select, #edit-fields textarea, #login-form input { font: inherit; font-size: 14px; padding: 3px 6px; }
+#edit-fields textarea { min-height: 80px; resize: vertical; }
+#edit-fields small { grid-column: 2; color: var(--muted); margin-top: -4px; }
+.dialog-error { margin: 0; color: var(--favourite); min-height: 1em; }
+.dialog-note { margin: 0; color: var(--muted); font-size: 13px; }
+.dialog-buttons { display: flex; gap: 8px; }
+.dialog-buttons .spacer { flex: 1; }
+.dialog-buttons button { padding: 4px 14px; border: 1px solid var(--bar-border); border-radius: 4px; background: #f3f3f3; }
+.dialog-buttons button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.dialog-buttons button.danger { color: var(--favourite); }
+.dialog-buttons button:disabled { opacity: .45; }
+#pages button.inactive { font-weight: 400; box-shadow: none; background: transparent; }

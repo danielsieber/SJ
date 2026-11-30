@@ -17,8 +17,10 @@ open in Excel.
 
 The same lists can come from the SIE database instead (a path ending in .db,
 tables jumper, jumper_alias, hill, hill_alias; see SJweb): the way to work
-without Excel. The environment variable SJ_LISTEN chooses the default source
-(a .xlsm or a .db), otherwise SJ-Listen.xlsm of the data folder.
+without Excel. The default source: the environment variable SJ_LISTEN (a
+.xlsm or a .db); else the SIE database once the lists are kept there (meta
+lists_master = 'db', set when a list is edited on the page); else
+SJ-Listen.xlsm of the data folder.
 """
 
 from __future__ import annotations
@@ -41,7 +43,35 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sj_paths import DATA_DIRECTORY  # noqa: E402
 
 
-SJ_LISTEN_FILE = Path(os.environ.get("SJ_LISTEN") or DATA_DIRECTORY / "SJ-Listen.xlsm")
+def sie_database() -> Path:
+    """The SIE database (SJweb/sie/paths.py): SIE_DB, else the place of the platform."""
+    configured = os.environ.get("SIE_DB", "").strip()
+    if configured:
+        return Path(configured).expanduser()
+    return Path(r"C:\SJdata\sie.db") if sys.platform.startswith("win") else Path("/var/lib/sie/sie.db")
+
+
+def default_listen_file() -> Path:
+    """SJ_LISTEN; else the SIE database when the lists are kept there; else SJ-Listen.xlsm."""
+    configured = os.environ.get("SJ_LISTEN", "").strip()
+    if configured:
+        return Path(configured).expanduser()
+    database = sie_database()
+    if database.is_file():
+        try:
+            connection = sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True)
+            try:
+                row = connection.execute("SELECT value FROM meta WHERE key = 'lists_master'").fetchone()
+            finally:
+                connection.close()
+            if row and row[0] == "db":
+                return database
+        except sqlite3.Error:
+            pass
+    return DATA_DIRECTORY / "SJ-Listen.xlsm"
+
+
+SJ_LISTEN_FILE = default_listen_file()
 JUMPER_SHEET = "FIS_Code"
 JUMPER_KEY = "FISpage_Code"
 HILL_SHEET = "Liste_Schanzen_ID"

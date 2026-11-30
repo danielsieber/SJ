@@ -8,6 +8,8 @@ Serves the page (sie/static) and the JSON API:
     /api/jumpers               jumpers with jumps (jumper picker)
     /api/jumper/{fis_code}     a jumper with all his jumps per event
     /api/refresh  (POST)       «DB aktualisieren» (phase 3)
+    /api/me, /api/login, /api/logout   session (login to edit the lists)
+    /api/lists/jumpers|hills   the lists; POST saves, DELETE removes (login)
     /pdf/{round_id}/rl         result list of a round: the FIS link (pdf_links.csv of
                                the PDF archive), else the archived PDF; sl: start list
     /flags/{NSA}.svg           round flag of an NSA (sie/static/flags, flag-icons, MIT)
@@ -16,19 +18,23 @@ Serves the page (sie/static) and the JSON API:
 from __future__ import annotations
 
 import argparse
+import asyncio
 import base64
 import csv
+import sqlite3
 from functools import lru_cache
 from pathlib import Path
 
 from starlette.applications import Starlette
 from starlette.datastructures import MutableHeaders
 from starlette.middleware import Middleware
+from starlette.middleware.sessions import SessionMiddleware
 from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from . import api
+from . import api, lists, users
+from .db import connect
 from .paths import find_db_path, pdf_archive_directory
 
 STATIC_DIRECTORY = Path(__file__).with_name("static")
@@ -120,6 +126,60 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             return Response(status_code=404)
         return Response(svg, media_type="image/svg+xml")
 
+    def write(function, *args):
+        connection = connect(db_path)
+        try:
+            return function(connection, *args)
+        finally:
+            connection.close()
+
+    # ---------- login ----------
+    def me(request):
+        return JSONResponse({"user": request.session.get("user")})
+
+    async def login(request):
+        data = await request.json()
+        name = str(data.get("name") or "").strip()
+        if name and write(users.login, name, str(data.get("password") or "")):
+            request.session["user"] = name
+            return JSONResponse({"user": name})
+        await asyncio.sleep(1)   # slows down guessing
+        return JSONResponse({"error": "Name oder Passwort falsch."}, status_code=401)
+
+    def logout(request):
+        request.session.clear()
+        return JSONResponse({"user": None})
+
+    # ---------- lists ----------
+    LISTS = {"jumpers": (lists.jumper_list, lists.save_jumper, lists.delete_jumper, int),
+             "hills": (lists.hill_list, lists.save_hill, lists.delete_hill, str)}
+
+    def list_items(request):
+        kind = request.path_params["kind"]
+        if kind not in LISTS:
+            return JSONResponse({"error": "Liste nicht gefunden"}, status_code=404)
+        return JSONResponse({"items": write(LISTS[kind][0]), "user": request.session.get("user")})
+
+    async def list_change(request):
+        kind = request.path_params["kind"]
+        if kind not in LISTS:
+            return JSONResponse({"error": "Liste nicht gefunden"}, status_code=404)
+        user = request.session.get("user")
+        if not user:
+            return JSONResponse({"error": "Zum Bearbeiten anmelden (☰ › Login)."}, status_code=401)
+        try:
+            if request.method == "DELETE":
+                key = LISTS[kind][3](request.path_params["key"])
+                write(LISTS[kind][2], key, user)
+                return JSONResponse({"deleted": key})
+            data = await request.json()
+            item = write(LISTS[kind][1], data.get("item") or {}, user, bool(data.get("new")))
+            return JSONResponse({"item": item})
+        except (lists.ListError, ValueError) as error:
+            return JSONResponse({"error": str(error)}, status_code=400)
+        except sqlite3.Error as error:
+            return JSONResponse({"error": f"Datenbank: {error}"}, status_code=500)
+
     def refresh(request):
         return JSONResponse({"message": "Processing of new PDFs follows in the next step."}, status_code=501)
 
@@ -130,10 +190,18 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         Route("/api/jumpers", jumpers),
         Route("/api/jumper/{fis_code:int}", jumper),
         Route("/api/refresh", refresh, methods=["POST"]),
+        Route("/api/me", me),
+        Route("/api/login", login, methods=["POST"]),
+        Route("/api/logout", logout, methods=["POST"]),
+        Route("/api/lists/{kind}", list_items),
+        Route("/api/lists/{kind}", list_change, methods=["POST"]),
+        Route("/api/lists/{kind}/{key:path}", list_change, methods=["DELETE"]),
         Route("/pdf/{round_id:int}/{kind}", pdf),
         Route("/flags/{nsa}.svg", flag),
         Mount("/static", StaticFiles(directory=STATIC_DIRECTORY), name="static"),
-    ], middleware=[Middleware(Revalidate)])
+    ], middleware=[Middleware(Revalidate),
+                   Middleware(SessionMiddleware, secret_key=users.session_secret(db_path),
+                              session_cookie="sie_session", max_age=30 * 24 * 3600, same_site="lax")])
     return app
 
 

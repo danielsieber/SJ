@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 from . import paths
-from .db import connect, now, set_meta
+from .db import connect, get_meta, now, set_meta
 from .import_listen import import_listen
 from .import_ranglisten import import_ranglisten
 
@@ -25,6 +25,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="xlsx mit Sheet Ranglisten (Standard: FIS-Ranglisten 2016-27.xlsx)")
     parser.add_argument("--skip-listen", action="store_true")
     parser.add_argument("--skip-ranglisten", action="store_true")
+    parser.add_argument("--lists-from-xlsm", action="store_true",
+                        help="Listen wieder aus SJ-Listen.xlsm übernehmen, auch wenn sie auf der Seite "
+                             "bearbeitet wurden (überschreibt diese Änderungen)")
     args = parser.parse_args(argv)
 
     db_path = args.db or paths.find_db_path()
@@ -32,7 +35,14 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Datenbank: {db_path}")
     status = 0
     try:
-        if not args.skip_listen:
+        master_db = get_meta(connection, "lists_master") == "db"
+        if not args.skip_listen and master_db and not args.lists_from_xlsm:
+            print("Listen: werden auf der Seite gepflegt (☰ › Lists), SJ-Listen.xlsm nicht eingelesen "
+                  "(--lists-from-xlsm überschreibt sie).")
+        elif not args.skip_listen:
+            if master_db:
+                with connection:
+                    set_meta(connection, "lists_master", "xlsm")
             listen = args.listen or paths.default_listen_path()
             started = time.perf_counter()
             counts = import_listen(connection, listen)

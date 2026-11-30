@@ -18,6 +18,10 @@ const state = {
   jumpers: null,             // jumper picker list (loaded on the first visit)
   jumper: null,              // the jumper shown: {jumper, events}
   jumperTab: "Jumps",        // tab of the jumper page
+  listKind: "jumpers",       // lists page: jumpers / hills
+  lists: {},                 // loaded lists {jumpers: [...], hills: [...]}
+  listSearch: "",
+  user: null,                // logged in (may edit the lists)
   hiddenTypes: new Set(),    // round types (T, P, Q, W) hidden on the jumper page
   hiddenGroups: new Set(),   // competition levels (AC, FC, COC, WC, WM) hidden on the jumper page
   hillsRef: "",              // Hills, Form: behind the 1st (""), 10th ("_10") or 30th ("_30") of the round
@@ -231,6 +235,15 @@ async function selectCompetition(id) {
 async function setPage(page) {
   state.page = page;
   document.querySelectorAll("#pages button").forEach((b) => b.classList.toggle("active", b.dataset.page === page));
+  $("#picker").hidden = page === "lists";
+  if (page === "lists") {
+    renderTabs();
+    history.replaceState(null, "", `#list=${state.listKind}`);
+    renderFavourites();
+    renderWorkspace();
+    loadList(state.listKind);
+    return;
+  }
   const jumperPage = page === "jumper";
   renderTabs();
   document.querySelector('#genders [data-gender="A"]').hidden = jumperPage;
@@ -297,6 +310,7 @@ function renderJumperTabs() {
 
 function renderTabs() {
   if (state.page === "jumper") { renderJumperTabs(); return; }
+  if (state.page === "lists") { renderListTabs(); return; }
   const nav = $("#tabs");
   nav.replaceChildren();
   const rounds = state.comp ? state.comp.rounds : [];
@@ -338,6 +352,10 @@ function renderWorkspace() {
   document.querySelectorAll("#groups .toggle").forEach((b) => b.setAttribute("aria-pressed", !state.hiddenGroups.has(b.dataset.group)));
   if (state.page === "jumper") {
     renderJumperPage(workspace);
+    return;
+  }
+  if (state.page === "lists") {
+    renderListsPage(workspace);
     return;
   }
   if (!state.comp) {
@@ -1590,6 +1608,242 @@ function renderHillsTable(workspace, name, items) {
   }));
 }
 
+// ---------- login ----------
+function showUser() {
+  $("#login-button").textContent = state.user ? `Logout (${state.user})` : "Login";
+}
+
+function openLogin() {
+  $("#login-error").textContent = "";
+  $("#login-password").value = "";
+  $("#login-dialog").showModal();
+  $("#login-name").focus();
+}
+
+async function login() {
+  try {
+    const data = await getJson("/api/login", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: $("#login-name").value, password: $("#login-password").value }),
+    });
+    state.user = data.user;
+    $("#login-dialog").close();
+    showUser();
+    toast(`Logged in as ${state.user}`);
+    if (state.page === "lists") renderWorkspace();
+  } catch (error) {
+    $("#login-error").textContent = error.message;
+  }
+}
+
+async function logout() {
+  await getJson("/api/logout", { method: "POST" }).catch(() => null);
+  state.user = null;
+  showUser();
+  toast("Logged out");
+  if (state.page === "lists") renderWorkspace();
+}
+
+// ---------- lists: jumpers and hills (☰ › Lists) ----------
+// Read for everybody; new, change and delete after login. The database is
+// then the master of the lists (no longer SJ-Listen.xlsm).
+const LIST_KINDS = { jumpers: "Jumpers", hills: "Hills" };
+const LIST_COLUMNS = {
+  jumpers: [["FIS code", "fis_code"], ["NSA", "nsa"], ["Surname", "surname"], ["First name", "firstname"],
+            ["G", "gender"], ["DoB", "dob"], ["YoB", "birth_year"], ["Club", "club"], ["Skis", "skis"],
+            ["Other names", (x) => x.aliases.join(" · "), "aliases"], ["Jumps", "jumps", "num"]],
+  hills: [["SchanzenID", "hill_id"], ["HS", "hs", "num"], ["HS 95 %", "hs95", "num"], ["K", "k", "num"],
+          ["Pts./m", "pts_per_m", "num"], ["Headwind", "headwind", "num"], ["Tailwind", "tailwind", "num"],
+          ["Gate factor", "gate_factor", "num"], ["Pts / Gate DGW", "pts_gate_dgw", "num"],
+          ["UTC summer", "utc_summer", "num"], ["UTC winter", "utc_winter", "num"],
+          ["Spellings of the PDFs", (x) => x.aliases.map((a) => a.name_pdf).join(" · "), "aliases"],
+          ["Competitions", "competitions", "num"]],
+};
+const LIST_FIELDS = {
+  jumpers: [["fis_code", "FIS code", "number", "key"], ["nsa", "NSA", "text"], ["surname", "Surname", "text"],
+            ["firstname", "First name", "text"], ["gender", "Gender", "select:,M,W"], ["dob", "Date of birth", "date"],
+            ["birth_year", "Year of birth", "number"], ["club", "Club", "text"], ["skis", "Skis", "text"],
+            ["aliases", "Other names", "lines", "one per line: NSA NAME FIRSTNAME (AUT EDER LISA) or FIS 7863 (second FIS code)"]],
+  hills: [["hill_id", "SchanzenID", "text", "key", "place and hill size, e.g. Einsiedeln HS117"], ["hs", "HS", "number"],
+          ["hs95", "HS 95 %", "number", "", "empty: HS × 0.95, down to 0.5 m"], ["k", "K", "number"],
+          ["pts_per_m", "Pts./m", "number"], ["headwind", "Headwind Pts./m/s", "number"],
+          ["tailwind", "Tailwind Pts./m/s", "number", "", "empty: headwind × 1.5"],
+          ["gate_factor", "Gate factor Pts./m", "number"], ["pts_gate_dgw", "Pts / Gate DGW", "number"],
+          ["utc_summer", "UTC summer", "number"], ["utc_winter", "UTC winter", "number"],
+          ["aliases", "Spellings of the PDFs", "spellings", "one per line: spelling ; Pts / Gate DGW (empty: the hill's)"]],
+};
+
+function renderListTabs() {
+  const nav = $("#tabs");
+  nav.replaceChildren();
+  for (const [kind, name] of Object.entries(LIST_KINDS)) {
+    const button = document.createElement("button");
+    button.textContent = name;
+    if (kind === state.listKind) button.classList.add("active");
+    button.addEventListener("click", () => {
+      state.listKind = kind;
+      state.listSearch = "";
+      history.replaceState(null, "", `#list=${kind}`);
+      renderListTabs();
+      renderWorkspace();
+      loadList(kind);
+    });
+    nav.append(button);
+  }
+}
+
+async function loadList(kind, force = false) {
+  if (state.lists[kind] && !force) return;
+  try {
+    const data = await getJson(`/api/lists/${kind}`);
+    state.lists[kind] = data.items;
+    state.user = data.user;
+    showUser();
+  } catch (error) {
+    toast(`List could not be loaded: ${error.message}`);
+  }
+  if (state.page === "lists" && state.listKind === kind) renderWorkspace();
+}
+
+function listValue(item, [, key]) {
+  const value = typeof key === "function" ? key(item) : item[key];
+  return value === null || value === undefined ? "" : value;
+}
+
+function renderListsPage(workspace) {
+  const kind = state.listKind;
+  const items = state.lists[kind];
+  const section = document.createElement("section");
+  section.className = "ranking";
+  const columns = LIST_COLUMNS[kind];
+  const words = state.listSearch.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = (items || []).filter((item) => {
+    const text = columns.map((c) => listValue(item, c)).join(" ").toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+  const limit = 500;
+  section.innerHTML = `<div class="lists-head round-title">${LIST_KINDS[kind]}` +
+    `<input id="list-search" type="search" placeholder="Search (any column)" value="${escapeHtml(state.listSearch)}">` +
+    (state.user ? `<button id="list-new">+ New</button>` : "") +
+    `<span class="count">${items ? `${shown.length} of ${items.length}${shown.length > limit ? `, first ${limit} shown` : ""}` : "Loading …"}` +
+    `${state.user ? "" : " · login to edit (☰ › Login)"}</span></div>` +
+    `<table class="ranking-table lists-table"><thead><tr>${columns.map(([name, , cls]) =>
+      `<th class="${cls === "num" ? "num" : ""}">${name}</th>`).join("")}</tr></thead><tbody>` +
+    shown.slice(0, limit).map((item, i) => `<tr data-index="${items.indexOf(item)}">` + columns.map((column) =>
+      `<td class="${column[2] || ""}">${escapeHtml(listValue(item, column))}</td>`).join("") + "</tr>").join("") +
+    "</tbody></table>";
+  workspace.append(section);
+  const search = section.querySelector("#list-search");
+  search.addEventListener("input", () => {
+    state.listSearch = search.value;
+    renderWorkspace();
+    const again = $("#list-search");
+    again.focus();
+    again.setSelectionRange(again.value.length, again.value.length);
+  });
+  const add = section.querySelector("#list-new");
+  if (add) add.addEventListener("click", () => openListItem(null));
+  section.querySelectorAll("tbody tr").forEach((tr) => tr.addEventListener("click", () =>
+    openListItem(items[Number(tr.dataset.index)])));
+}
+
+// The edit dialog of a jumper or hill (item null: a new one).
+function openListItem(item) {
+  const kind = state.listKind;
+  const isNew = !item;
+  state.editing = { kind, isNew, item };
+  const editable = Boolean(state.user);
+  $("#edit-title").textContent = isNew ? `New ${kind === "jumpers" ? "jumper" : "hill"}`
+    : (kind === "jumpers" ? item.label || `${item.surname} ${item.firstname || ""}` : item.hill_id);
+  const fields = $("#edit-fields");
+  fields.replaceChildren();
+  for (const [key, label, type, flag, hint] of LIST_FIELDS[kind]) {
+    const id = `edit-${key}`;
+    const text = document.createElement("label");
+    text.htmlFor = id;
+    text.textContent = label;
+    let input;
+    let value = item ? item[key] : "";
+    if (type === "lines") {
+      input = document.createElement("textarea");
+      value = (value || []).join("\n");
+    } else if (type === "spellings") {
+      input = document.createElement("textarea");
+      value = (value || []).map((a) => (a.pts_gate_dgw === null || a.pts_gate_dgw === undefined
+        ? a.name_pdf : `${a.name_pdf} ; ${a.pts_gate_dgw}`)).join("\n");
+    } else if (type.startsWith("select:")) {
+      input = document.createElement("select");
+      for (const option of type.slice(7).split(",")) input.append(new Option(option || "–", option));
+    } else {
+      input = document.createElement("input");
+      input.type = type === "number" ? "text" : type;
+      if (type === "number") input.inputMode = "decimal";
+    }
+    input.id = id;
+    input.value = value === null || value === undefined ? "" : value;
+    input.disabled = !editable || (flag === "key" && !isNew);
+    fields.append(text, input);
+    if (hint) {
+      const small = document.createElement("small");
+      small.textContent = hint;
+      fields.append(small);
+    }
+  }
+  const uses = item ? (kind === "jumpers" ? `${item.jumps} jumps` : `${item.competitions} competitions`) : "";
+  $("#edit-note").textContent = editable
+    ? (isNew ? "" : `${uses} · deleting is only possible without ${kind === "jumpers" ? "jumps" : "competitions"}`)
+    : "Read only: login to edit (☰ › Login).";
+  $("#edit-error").textContent = "";
+  $("#edit-save").disabled = !editable;
+  $("#edit-delete").hidden = !editable || isNew;
+  $("#edit-dialog").showModal();
+}
+
+function editedItem() {
+  const { kind } = state.editing;
+  const item = {};
+  for (const [key, , type] of LIST_FIELDS[kind]) {
+    const value = $(`#edit-${key}`).value;
+    if (type === "lines") item[key] = value.split("\n").map((v) => v.trim()).filter(Boolean);
+    else if (type === "spellings") {
+      item[key] = value.split("\n").map((v) => v.trim()).filter(Boolean).map((line) => {
+        const [name, dgw] = line.split(";").map((v) => v.trim());
+        return { name_pdf: name, pts_gate_dgw: dgw || null };
+      });
+    } else item[key] = value.trim();
+  }
+  return item;
+}
+
+async function saveListItem() {
+  const { kind, isNew } = state.editing;
+  try {
+    const data = await getJson(`/api/lists/${kind}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ item: editedItem(), new: isNew }),
+    });
+    $("#edit-dialog").close();
+    toast(`Saved: ${kind === "jumpers" ? data.item.label : data.item.hill_id}`);
+    await loadList(kind, true);
+  } catch (error) {
+    $("#edit-error").textContent = error.message;
+  }
+}
+
+async function deleteListItem() {
+  const { kind, item } = state.editing;
+  const key = kind === "jumpers" ? item.fis_code : item.hill_id;
+  if (!confirm(`Delete ${kind === "jumpers" ? item.label : item.hill_id}?`)) return;
+  try {
+    await getJson(`/api/lists/${kind}/${encodeURIComponent(key)}`, { method: "DELETE" });
+    $("#edit-dialog").close();
+    toast(`Deleted: ${key}`);
+    await loadList(kind, true);
+  } catch (error) {
+    $("#edit-error").textContent = error.message;
+  }
+}
+
 // ---------- start ----------
 function bindEvents() {
   $("#picker-button").addEventListener("click", (event) => {
@@ -1681,6 +1935,22 @@ function bindEvents() {
     button.addEventListener("click", () => { if (state.page !== button.dataset.page) setPage(button.dataset.page); });
   });
 
+  document.querySelectorAll("#menu-panel [data-list]").forEach((button) => button.addEventListener("click", () => {
+    closePanels();
+    state.listKind = button.dataset.list;
+    state.listSearch = "";
+    setPage("lists");
+  }));
+  $("#login-button").addEventListener("click", () => {
+    closePanels();
+    if (state.user) logout(); else openLogin();
+  });
+  $("#login-form").addEventListener("submit", (event) => { event.preventDefault(); login(); });
+  $("#edit-form").addEventListener("submit", (event) => { event.preventDefault(); saveListItem(); });
+  $("#edit-delete").addEventListener("click", deleteListItem);
+  document.querySelectorAll("dialog .dialog-close, dialog .dialog-cancel").forEach((button) =>
+    button.addEventListener("click", () => button.closest("dialog").close()));
+
   $("#refresh").addEventListener("click", updateDatabase);
   $("#update-close").addEventListener("click", () => $("#update-dialog").close());
 
@@ -1708,6 +1978,7 @@ async function start() {
     toast(`Competitions could not be loaded: ${error.message}`);
     return;
   }
+  getJson("/api/me").then((data) => { state.user = data.user; showUser(); }).catch(() => null);
   const hash = new URLSearchParams(location.hash.slice(1));
   if (hash.get("tab")) state.tab = hash.get("tab");
   if (hash.get("comp")) state.page = "competition";
@@ -1723,6 +1994,10 @@ async function start() {
     if (jumperId) await selectJumper(jumperId);
     state.page = "competition";
     await setPage("jumper");
+  }
+  if (LIST_KINDS[hash.get("list")]) {
+    state.listKind = hash.get("list");
+    await setPage("lists");
   }
 }
 

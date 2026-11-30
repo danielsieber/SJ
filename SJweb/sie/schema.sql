@@ -140,3 +140,22 @@ CREATE TABLE IF NOT EXISTS import_log (
     rows     INTEGER,
     warnings TEXT
 );
+
+-- Users of the page (login to edit the lists); password as PBKDF2 hash (sie/users.py).
+CREATE TABLE IF NOT EXISTS user (
+    name          TEXT PRIMARY KEY,
+    password_hash TEXT NOT NULL,
+    created       TEXT
+);
+
+-- Every change of the lists on the page: who, when, what (before / after as JSON).
+CREATE TABLE IF NOT EXISTS change_log (
+    id      INTEGER PRIMARY KEY,
+    time    TEXT NOT NULL,
+    user    TEXT,
+    list    TEXT NOT NULL,                  -- jumper / hill
+    key     TEXT NOT NULL,                  -- FIS code / SchanzenID
+    action  TEXT NOT NULL,                  -- new / change / delete
+    before  TEXT,
+    after   TEXT
+);

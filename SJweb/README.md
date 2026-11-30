@@ -180,6 +180,27 @@ Die Seite liest die DB nur (read-only).
 | `GET /pdf/{round_id}/rl` | FIS-Rangliste des Durchgangs (`sl`: Startliste): Weiterleitung auf den FIS-Link aus `pdf_links.csv` des PDF-Archivs (`SIE_PDF_ARCHIVE`, sonst `C:\downloaded_FIS_pdf`), sonst das archivierte PDF |
 | `POST /api/refresh` | Update DB (Verarbeitung folgt, liefert noch 501) |
 
+## Listen und Login (ohne Excel)
+
+☰ › Lists › Jumpers / Hills zeigt die Springer (FIS-Code, NSA, Name,
+Geschlecht, Geburtsdatum, Club, Ski, andere Namen, Anzahl Sprünge) und
+Schanzen (K, HS, HS 95 %, Pts./m, Wind- und Gate-Faktoren, Pts / Gate DGW,
+UTC, Schreibweisen der PDFs mit eigenem DGW, Anzahl Wettkämpfe) mit Suche.
+Ein Klick öffnet den Eintrag; Neu, Ändern und Löschen (nur ohne Sprünge
+bzw. Wettkämpfe) nach dem Login (☰ › Login).
+
+- Benutzer: `py -m sie.users add <name>` (Passwort zweimal; gespeichert
+  als PBKDF2-Hash), `list`, `remove <name>`. Sitzung als signiertes Cookie
+  (30 Tage), Geheimnis `SIE_SECRET` oder einmal erzeugt in `meta`.
+- Gerechnet: JumperID «NSA NAME Vorname (Code)», Jahrgang aus dem
+  Geburtsdatum, HS 95 % (leer: HS × 0.95 auf 0.5 m), Tailwind (leer:
+  Headwind × 1.5).
+- Jede Änderung steht in `change_log` (wer, wann, vorher / nachher).
+- Ab der ersten Änderung ist die DB der Master der Listen (`meta
+  lists_master = db`): `sie.importer` liest SJ-Listen.xlsm nicht mehr ein
+  (`--lists-from-xlsm` übernimmt sie wieder und überschreibt die
+  Änderungen), und SJpdf liest Springer und Schanzen aus der DB.
+
 ## Tests
 
 ```powershell
