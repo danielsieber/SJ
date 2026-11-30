@@ -43,7 +43,8 @@ def main(argv: list[str] | None = None) -> int:
                 started = time.perf_counter()
                 result = import_ranglisten(connection, path)
                 print(f"{path.name}: {result.rows} Sprünge, {result.rounds} Runden, "
-                      f"{result.competitions} Wettkämpfe, {result.skipped} übersprungen "
+                      f"{result.competitions} Wettkämpfe, {result.skipped} übersprungen, "
+                      f"{result.removed} alte Runden ersetzt "
                       f"({time.perf_counter() - started:.1f} s)")
                 for warning in result.warnings[:20]:
                     print("  Warnung:", warning)

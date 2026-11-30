@@ -114,6 +114,22 @@ class ImportTests(unittest.TestCase):
         import_listen(c, self.folder / "SJ-Listen.xlsm")
         self.assertEqual(c.execute("SELECT COUNT(*) FROM jumper").fetchone()[0], 2)
 
+    def test_renamed_event_replaces_the_old_copy(self):
+        # Saturday: the folder has Saturday's date; Sunday: the same rounds under Sunday's date.
+        path = self.folder / "r.xlsx"
+        old, new = "2026-11-27 M WC Ruka HS142", "2026-11-29 M WC Ruka HS142"
+        write_ranglisten(path, [jump_row(f"{old} 01T", 1001, "AMMANN Simon", 120, source="2027JP0316RLT"),
+                                jump_row(f"{old} 02T", 1001, "AMMANN Simon", 121, source="2027JP0316RLT")])
+        import_ranglisten(self.connection, path)
+        write_ranglisten(path, [jump_row(f"{new} 01T", 1001, "AMMANN Simon", 120, source="2027JP0316RLT"),
+                                jump_row(f"{new} 02T", 1001, "AMMANN Simon", 121, source="2027JP0316RLT"),
+                                jump_row(f"{new} 03C", 1001, "AMMANN Simon", 130, source="2027JP0007RL1")])
+        result = import_ranglisten(self.connection, path)
+        c = self.connection
+        self.assertEqual(result.removed, 2)
+        self.assertEqual([r[0] for r in c.execute("SELECT name FROM competition")], [new])
+        self.assertEqual(c.execute("SELECT COUNT(*) FROM jump").fetchone()[0], 3)
+
     def test_ranglisten(self):
         name = "2026-09-13 M FC Einsiedeln HS117"
         path = self.folder / "r.xlsx"

@@ -71,6 +71,7 @@ class ImportResult:
     rounds: int = 0
     competitions: int = 0
     skipped: int = 0
+    removed: int = 0       # old rounds replaced by a renamed copy (Saturday -> Sunday)
     warnings: list[str] = field(default_factory=list)
 
 
@@ -177,6 +178,25 @@ class _Writer:
         return round_id
 
 
+def remove_replaced_rounds(connection: sqlite3.Connection, written: set[int]) -> int:
+    """Every jump only once: a round of the same codex and list (Source_RL) as
+    a round just written, but under another JumpID, is an old copy (the
+    event folder got the date of Sunday after Saturday's import) and goes,
+    with its competition when that has no rounds left. Returns the number of
+    rounds removed."""
+    rounds = connection.execute("SELECT round_id, comp_id, codex, source_rl FROM round").fetchall()
+    lists = {(codex, source) for round_id, _, codex, source in rounds if round_id in written}
+    stale = [(round_id, comp_id) for round_id, comp_id, codex, source in rounds
+             if round_id not in written and (codex, source) in lists]
+    for round_id, _ in stale:
+        connection.execute("DELETE FROM jump WHERE round_id = ?", (round_id,))
+        connection.execute("DELETE FROM round WHERE round_id = ?", (round_id,))
+    for comp_id in {comp_id for _, comp_id in stale}:
+        connection.execute("DELETE FROM competition WHERE comp_id = ? AND NOT EXISTS "
+                           "(SELECT 1 FROM round WHERE round.comp_id = competition.comp_id)", (comp_id,))
+    return len(stale)
+
+
 def import_ranglisten(connection: sqlite3.Connection, path: Path, sheet: str = "Ranglisten") -> ImportResult:
     """Import the sheet ``sheet`` of ``path``; one transaction per file."""
     started = now()
@@ -220,6 +240,7 @@ def import_ranglisten(connection: sqlite3.Connection, path: Path, sheet: str = "
                     result.warnings.append(f"Zeile {line}: FIS_Code {code} doppelt in {jump_id}")
                 else:
                     result.rows += 1
+            result.removed = remove_replaced_rounds(connection, set(writer.rounds.values()))
             connection.execute(
                 "INSERT INTO import_log(started, finished, kind, source, rows, warnings) VALUES (?,?,?,?,?,?)",
                 (started, now(), "ranglisten", str(path), result.rows,

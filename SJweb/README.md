@@ -30,7 +30,10 @@ py -m sie.importer
   jedem Lauf ersetzt, der Kalender behält ältere Saisons.
 - liest das Sheet `Ranglisten` von `FIS-Ranglisten 2016-27.xlsx` (rund
   300'000 Sprünge, gut 1 Minute). Jede Runde (JumpID) in der Datei ersetzt
-  die Sprünge dieser Runde in der DB, andere Runden bleiben.
+  die Sprünge dieser Runde in der DB, andere Runden bleiben. Jeder Sprung nur
+  einmal: Eine Runde mit gleichem Codex und gleicher Liste (Source_RL), aber
+  anderer JumpID (Event-Ordner am Sonntag mit dem Datum des Sonntags
+  umbenannt), ersetzt die alte; ein Wettkampf ohne Runden wird gelöscht.
 - `--ranglisten <xlsx> ...` liest stattdessen die xlsx einzelner
   Event-Ordner, `--skip-listen` / `--skip-ranglisten` lassen einen Teil weg,
   `--db` wählt eine andere Datenbank.
