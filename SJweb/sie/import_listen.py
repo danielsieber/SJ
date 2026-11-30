@@ -130,7 +130,7 @@ def import_listen(connection: sqlite3.Connection, path: Path) -> dict[str, int]:
         connection.execute("DELETE FROM jumper")
         connection.executemany("INSERT OR REPLACE INTO jumper VALUES (?,?,?,?,?,?,?,?,?,?)", jumpers)
         connection.execute("DELETE FROM jumper_alias")
-        connection.executemany("INSERT OR REPLACE INTO jumper_alias VALUES (?,?)", aliases)
+        connection.executemany("INSERT OR IGNORE INTO jumper_alias VALUES (?,?)", aliases)
         connection.execute("DELETE FROM hill_alias")
         connection.execute("DELETE FROM hill")
         connection.executemany(
@@ -153,8 +153,9 @@ def import_listen(connection: sqlite3.Connection, path: Path) -> dict[str, int]:
             ],
         )
         connection.executemany(
-            "INSERT OR REPLACE INTO hill_alias VALUES (?,?)",
-            [(_text(r["schanzenid_pdf"]), _text(r["schanzenid"])) for r in hill_rows],
+            "INSERT OR REPLACE INTO hill_alias VALUES (?,?,?)",
+            [(_text(r["schanzenid_pdf"]), _text(r["schanzenid"]),
+              hill_value(r, "pts / gate für dgw", "pts / gate f�r dgw")) for r in hill_rows],
         )
         connection.executemany(
             "INSERT OR REPLACE INTO calendar VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",

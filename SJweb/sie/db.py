@@ -17,8 +17,28 @@ def connect(path: Path | str) -> sqlite3.Connection:
     connection.execute("PRAGMA foreign_keys = ON")
     if str(path) != ":memory:":
         connection.execute("PRAGMA journal_mode = WAL")
+    migrate(connection)
     connection.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
     return connection
+
+
+def migrate(connection: sqlite3.Connection) -> None:
+    """Bring tables of an older database to the schema: jumper_alias with the
+    key (alias, fis_code), hill_alias with pts_gate_dgw."""
+    def columns(table: str) -> list[tuple]:
+        return connection.execute(f"PRAGMA table_info({table})").fetchall()
+
+    alias = columns("jumper_alias")
+    if alias and [c[1] for c in alias if c[5]] == ["alias"]:
+        with connection:
+            connection.execute("ALTER TABLE jumper_alias RENAME TO jumper_alias_old")
+            connection.execute("CREATE TABLE jumper_alias (alias TEXT NOT NULL, fis_code INTEGER NOT NULL, "
+                               "PRIMARY KEY (alias, fis_code))")
+            connection.execute("INSERT INTO jumper_alias SELECT alias, fis_code FROM jumper_alias_old")
+            connection.execute("DROP TABLE jumper_alias_old")
+    hill_alias = columns("hill_alias")
+    if hill_alias and "pts_gate_dgw" not in [c[1] for c in hill_alias]:
+        connection.execute("ALTER TABLE hill_alias ADD COLUMN pts_gate_dgw REAL")
 
 
 def now() -> str:

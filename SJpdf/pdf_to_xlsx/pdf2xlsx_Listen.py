@@ -14,12 +14,19 @@
 
 The workbook is only read (openpyxl, cached values of formulas), so it may be
 open in Excel.
+
+The same lists can come from the SIE database instead (a path ending in .db,
+tables jumper, jumper_alias, hill, hill_alias; see SJweb): the way to work
+without Excel. The environment variable SJ_LISTEN chooses the default source
+(a .xlsm or a .db), otherwise SJ-Listen.xlsm of the data folder.
 """
 
 from __future__ import annotations
 
 import difflib
+import os
 import re
+import sqlite3
 import sys
 import unicodedata
 import warnings
@@ -34,7 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sj_paths import DATA_DIRECTORY  # noqa: E402
 
 
-SJ_LISTEN_FILE = DATA_DIRECTORY / "SJ-Listen.xlsm"
+SJ_LISTEN_FILE = Path(os.environ.get("SJ_LISTEN") or DATA_DIRECTORY / "SJ-Listen.xlsm")
 JUMPER_SHEET = "FIS_Code"
 JUMPER_KEY = "FISpage_Code"
 HILL_SHEET = "Liste_Schanzen_ID"
@@ -402,7 +409,75 @@ def _table(workbook, sheet_name: str, key_header: str) -> tuple[dict[str, int], 
     raise ListenError(f"Spalte {key_header} fehlt im Sheet {sheet_name}.")
 
 
+def _add_alias(listen: SjListen, alias: Any, code: Any) -> None:
+    """A row of the sheet SpringerID: 'FIS 7863' -> 7862 (second FIS code) or
+    'AUT EDER LISA' -> 7183 (other name)."""
+    code = _code(code)
+    words = str(alias or "").split()
+    if code and len(words) == 2 and words[0].upper() == "FIS" and _code(words[1]):
+        listen.replaced[_code(words[1])] = code
+    elif code and len(words) >= 3:
+        nation = words[0].upper()
+        key = " ".join([nation, *_alias_words(" ".join(words[1:3]))])
+        listen.aliases.setdefault(key, set()).add(code)
+
+
+def _jumper(code: int, nsa: Any, surname: Any, first_name: Any, gender: Any, dob: Any, year: Any,
+            club: Any, label: Any) -> Jumper:
+    surname = " ".join(str(surname or "").split())
+    first_name = " ".join(str(first_name or "").split())
+    gender = str(gender or "").strip().upper()
+    return Jumper(
+        code, " ".join(part for part in (surname, first_name) if part), str(nsa or "").strip(),
+        {"W": "F"}.get(gender, gender) if gender in ("M", "W", "F") else None,
+        dob, year, str(club).strip() if club else None, label,
+    )
+
+
+def read_sj_listen_db(path: Path) -> SjListen:
+    """The lists from the SIE database (read-only): jumper, jumper_alias,
+    hill and hill_alias, filled from SJ-Listen.xlsm or edited on the page."""
+    if not path.is_file():
+        raise ListenError(f"{path} nicht gefunden.")
+    try:
+        connection = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+    except sqlite3.Error as error:
+        raise ListenError(f"{path.name} kann nicht gelesen werden: {error}") from error
+    try:
+        listen = SjListen()
+        for row in connection.execute(
+            "SELECT fis_code, nsa, surname, firstname, gender, dob, birth_year, club, label "
+            "FROM jumper ORDER BY rowid"
+        ):
+            if _code(row[0]) is not None:
+                listen.jumpers.append(_jumper(_code(row[0]), *row[1:]))
+        for alias, code in connection.execute("SELECT alias, fis_code FROM jumper_alias ORDER BY rowid"):
+            _add_alias(listen, alias, code)
+        # As the sheet: each spelling (row) with its own DGW value, in the order
+        # of the rows (the first row of a SchanzenID gives its value).
+        dgw = dict(connection.execute("SELECT hill_id, pts_gate_dgw FROM hill"))
+        names = connection.execute(
+            "SELECT name_pdf, hill_id, pts_gate_dgw FROM hill_alias ORDER BY rowid").fetchall()
+        for name_pdf, hill_id, value in [*names, *((hill_id, hill_id, dgw[hill_id]) for hill_id in dgw)]:
+            hill_id = " ".join(str(hill_id or "").split())
+            for key in (name_pdf, hill_id):
+                if key and hill_id:
+                    listen.hill_dgw.setdefault(_key(key), value)
+                    listen.hills.setdefault(_key(key), hill_id)
+        if not listen.jumpers or not listen.hills:
+            raise ListenError(f"{path.name}: keine Springer oder Schanzen in der Datenbank.")
+        return listen
+    except sqlite3.Error as error:
+        raise ListenError(f"{path.name} kann nicht gelesen werden: {error}") from error
+    finally:
+        connection.close()
+
+
 def read_sj_listen(path: Path) -> SjListen:
+    """The lists of SJ-Listen.xlsm, or of the SIE database for a .db path."""
+    path = Path(path)
+    if path.suffix.lower() == ".db":
+        return read_sj_listen_db(path)
     if not path.is_file():
         raise ListenError(f"{path} nicht gefunden.")
     try:
@@ -427,16 +502,10 @@ def read_sj_listen(path: Path) -> SjListen:
             code = _code(value(row, "fispage_code"))
             if code is None:
                 continue
-            surname = " ".join(str(value(row, "fispage_name") or "").split())
-            first_name = " ".join(str(value(row, "fispage_vorname") or "").split())
-            gender = str(value(row, "fispage_gender", "wispage_gender", "gender") or "").strip().upper()
-            club = value(row, "fispage_club")
-            listen.jumpers.append(Jumper(
-                code, " ".join(part for part in (surname, first_name) if part),
-                str(value(row, "fispage_nsa") or "").strip(),
-                {"W": "F"}.get(gender, gender) if gender in ("M", "W", "F") else None,
-                value(row, "fispage_dob"), value(row, "fispage_jg"),
-                str(club).strip() if club else None, value(row, "jumperid"),
+            listen.jumpers.append(_jumper(
+                code, value(row, "fispage_nsa"), value(row, "fispage_name"), value(row, "fispage_vorname"),
+                value(row, "fispage_gender", "wispage_gender", "gender"), value(row, "fispage_dob"),
+                value(row, "fispage_jg"), value(row, "fispage_club"), value(row, "jumperid"),
             ))
 
         if ALIAS_SHEET in workbook.sheetnames:
@@ -445,14 +514,7 @@ def read_sj_listen(path: Path) -> SjListen:
             for row in rows:
                 if code_column is None or not row or len(row) <= code_column:
                     continue
-                code = _code(row[code_column])
-                words = str(row[columns["jumperid"]] or "").split()
-                if code and len(words) == 2 and words[0].upper() == "FIS" and _code(words[1]):
-                    listen.replaced[_code(words[1])] = code
-                elif code and len(words) >= 3:
-                    nation = words[0].upper()
-                    key = " ".join([nation, *_alias_words(" ".join(words[1:3]))])
-                    listen.aliases.setdefault(key, set()).add(code)
+                _add_alias(listen, row[columns["jumperid"]], row[code_column])
 
         columns, rows = _table(workbook, HILL_SHEET, "SchanzenID")
         dgw_column = columns.get(_key(DGW_HEADER))

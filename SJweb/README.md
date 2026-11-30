@@ -37,6 +37,11 @@ py -m sie.importer
 - `--ranglisten <xlsx> ...` liest stattdessen die xlsx einzelner
   Event-Ordner, `--skip-listen` / `--skip-ranglisten` lassen einen Teil weg,
   `--db` wählt eine andere Datenbank.
+- SJpdf kann Springer und Schanzen auch aus der DB lesen statt aus
+  SJ-Listen.xlsm (`--listen C:\SJdata\sie.db` oder `SJ_LISTEN`): Schritt
+  zum Betrieb ohne Excel. Ein Alias darf auf zwei Springer zeigen (Vater und
+  Sohn), jede Schreibweise einer Schanze behält ihren DGW-Wert; ältere
+  Datenbanken werden beim Öffnen angepasst (`db.migrate`).
 - Ein Ersatz-FIS-Code, der in `SpringerID` als `FIS 900027` -> `7549`
   steht, wird durch den richtigen Code ersetzt. Ein FIS-Code zweimal in einer
   JumpID wird nur einmal übernommen (Warnung).

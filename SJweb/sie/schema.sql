@@ -22,8 +22,9 @@ CREATE TABLE IF NOT EXISTS hill (
 
 -- Spelling of the PDFs (column SchanzenID_pdf) -> SchanzenID
 CREATE TABLE IF NOT EXISTS hill_alias (
-    name_pdf TEXT PRIMARY KEY,
-    hill_id  TEXT NOT NULL REFERENCES hill(hill_id)
+    name_pdf     TEXT PRIMARY KEY,
+    hill_id      TEXT NOT NULL REFERENCES hill(hill_id),
+    pts_gate_dgw REAL                        -- value of this row (spellings of other years may differ)
 );
 
 -- Sheet FIS_Code: one row per jumper; FIS code 900000+ is a substitute code.
@@ -41,9 +42,11 @@ CREATE TABLE IF NOT EXISTS jumper (
 );
 
 -- Sheet SpringerID: other names of a jumper and replaced FIS codes ('FIS 7863').
+-- One alias may stand for two jumpers ('SUI VON GRUENIGEN': father and son).
 CREATE TABLE IF NOT EXISTS jumper_alias (
-    alias    TEXT PRIMARY KEY,
-    fis_code INTEGER NOT NULL
+    alias    TEXT NOT NULL,
+    fis_code INTEGER NOT NULL,
+    PRIMARY KEY (alias, fis_code)
 );
 
 -- Sheet Event_ID: FIS calendar of the seasons read by the race-ID crawler.

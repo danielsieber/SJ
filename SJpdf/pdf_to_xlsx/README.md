@@ -160,6 +160,13 @@ the order is estimated), AJ `Source_RL` (result PDF of the row), AK
 Jumpers and hills are checked against `SJ-Listen.xlsm` in the SJpdf data
 folder (`pdf2xlsx_Listen.py`; the file is only read, it may be open in Excel):
 
+The same lists can come from the SIE database instead, the way to work
+without Excel: a path ending in `.db` (e.g. `archive_xlsx.py --listen
+C:\SJdata\sie.db`) or the environment variable `SJ_LISTEN` for the default
+(`.xlsm` or `.db`). The tables `jumper`, `jumper_alias`, `hill` and
+`hill_alias` give the same lists as the sheets, each spelling of a hill with
+its own `Pts / Gate für DGW`.
+
 - `FIS_Code` (column AK) is the key of a jumper. It comes from
   `fis_athletes.csv` in the folder of the PDFs (FIS results page of each
   competition, written by `pdf_archive/fis_athletes.py`,

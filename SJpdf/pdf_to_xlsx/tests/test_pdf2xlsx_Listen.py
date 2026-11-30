@@ -259,6 +259,57 @@ class ReadTests(unittest.TestCase):
                 read_sj_listen(path)
 
 
+def write_listen_db(path: Path) -> Path:
+    """A small SIE database with the tables of the lists (as SJweb writes them)."""
+    import sqlite3
+    connection = sqlite3.connect(path)
+    connection.executescript("""
+        CREATE TABLE jumper (fis_code INTEGER PRIMARY KEY, nsa TEXT, surname TEXT, firstname TEXT,
+                             gender TEXT, dob TEXT, birth_year INTEGER, club TEXT, skis TEXT, label TEXT);
+        CREATE TABLE jumper_alias (alias TEXT NOT NULL, fis_code INTEGER NOT NULL, PRIMARY KEY (alias, fis_code));
+        CREATE TABLE hill (hill_id TEXT PRIMARY KEY, hs REAL, hs95 REAL, k REAL, pts_per_m REAL, headwind REAL,
+                           tailwind REAL, gate_factor REAL, pts_gate_dgw REAL, utc_summer REAL, utc_winter REAL);
+        CREATE TABLE hill_alias (name_pdf TEXT PRIMARY KEY, hill_id TEXT NOT NULL, pts_gate_dgw REAL);
+        INSERT INTO jumper VALUES (8100, 'SUI', 'HOESLI', 'Lion', 'M', '2005-03-01', 2005, NULL, NULL,
+                                   'SUI HOESLI Lion (8100)');
+        INSERT INTO jumper VALUES (6730, 'SUI', 'VON GRUENIGEN', 'Hans', 'W', NULL, 1980, NULL, NULL, NULL);
+        INSERT INTO jumper VALUES (8440, 'SUI', 'VON GRUENIGEN', 'Felix', 'M', NULL, 2008, NULL, NULL, NULL);
+        INSERT INTO jumper_alias VALUES ('SUI VON GRUENIGEN', 6730), ('SUI VON GRUENIGEN', 8440),
+                                        ('FIS 8101', 8100);
+        INSERT INTO hill VALUES ('Predazzo HS107', 107, NULL, 98, 2.0, NULL, NULL, NULL, 4.55, NULL, NULL);
+        INSERT INTO hill_alias VALUES ('Predazzo Ski Jumping HS107', 'Predazzo HS107', 4.5333),
+                                      ('Predazzo HS107', 'Predazzo HS107', 4.55);
+    """)
+    connection.commit()
+    connection.close()
+    return path
+
+
+class DatabaseTests(unittest.TestCase):
+    def test_lists_from_the_sie_database(self):
+        with tempfile.TemporaryDirectory() as folder:
+            listen = read_sj_listen(write_listen_db(Path(folder) / "sie.db"))
+        self.assertEqual(listen.fis_code_of_name("HOESLI Lion", "SUI"), 8100)
+        self.assertEqual(listen.by_fis_code(8100).gender, "M")
+        self.assertEqual(listen.by_fis_code(6730).gender, "F")       # W in the list
+        self.assertEqual(listen.fis_code(8101), 8100)                 # second FIS code
+        self.assertEqual(listen.aliases["SUI VON GRUENI"], {6730, 8440})
+        # each spelling keeps its own DGW value; the SchanzenID that of its first row
+        self.assertEqual(listen.dgw("Predazzo Ski Jumping HS107"), 4.5333)
+        self.assertEqual(listen.hill_id("predazzo ski jumping hs107"), "Predazzo HS107")
+        self.assertEqual(listen.dgw("Predazzo HS107"), 4.5333)
+
+    def test_missing_database_or_tables(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaises(ListenError):
+                read_sj_listen(Path(folder) / "sie.db")
+            path = Path(folder) / "empty.db"
+            sqlite3.connect(path).close()
+            with self.assertRaises(ListenError):
+                read_sj_listen(path)
+
+
 class WorkbookTests(unittest.TestCase):
     def convert(self, folder, listen_file):
         output_file = Path(folder) / "latest event.xlsx"

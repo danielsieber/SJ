@@ -130,6 +130,22 @@ class ImportTests(unittest.TestCase):
         self.assertEqual([r[0] for r in c.execute("SELECT name FROM competition")], [new])
         self.assertEqual(c.execute("SELECT COUNT(*) FROM jump").fetchone()[0], 3)
 
+    def test_old_database_is_migrated(self):
+        import sqlite3
+        path = self.folder / "old.db"
+        old = sqlite3.connect(path)
+        old.executescript("CREATE TABLE jumper_alias (alias TEXT PRIMARY KEY, fis_code INTEGER NOT NULL);"
+                          "INSERT INTO jumper_alias VALUES ('SUI VON GRUENIGEN', 6730);"
+                          "CREATE TABLE hill_alias (name_pdf TEXT PRIMARY KEY, hill_id TEXT NOT NULL);")
+        old.commit()
+        old.close()
+        c = connect(path)
+        c.execute("INSERT INTO jumper_alias VALUES ('SUI VON GRUENIGEN', 8440)")   # a second jumper
+        c.execute("INSERT INTO hill(hill_id) VALUES ('Predazzo HS107')")
+        c.execute("INSERT INTO hill_alias VALUES ('Predazzo HS107', 'Predazzo HS107', 4.55)")
+        self.assertEqual(c.execute("SELECT COUNT(*) FROM jumper_alias").fetchone()[0], 2)
+        c.close()
+
     def test_ranglisten(self):
         name = "2026-09-13 M FC Einsiedeln HS117"
         path = self.folder / "r.xlsx"
