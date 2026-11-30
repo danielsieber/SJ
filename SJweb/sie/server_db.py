@@ -67,7 +67,11 @@ def fetch(local: Path) -> Path | None:
             run(["scp", "-q", "-o", "BatchMode=yes", f"{SERVER}:{REMOTE_COPY}", str(download)])
         finally:
             subprocess.run(["ssh", "-o", "BatchMode=yes", SERVER, f"rm -f {REMOTE_COPY}"], capture_output=True)
-        check = sqlite3.connect(download).execute("PRAGMA integrity_check").fetchone()[0]
+        connection = sqlite3.connect(download)
+        try:
+            check = connection.execute("PRAGMA integrity_check").fetchone()[0]
+        finally:
+            connection.close()  # Windows cannot delete the temp folder while the file is open
         if check != "ok":
             raise RuntimeError(f"the downloaded copy is damaged: {check}")
         backup = None
