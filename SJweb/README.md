@@ -207,6 +207,14 @@ laufen; erneutes Öffnen zeigt ihn wieder. Pfade: `SIE_DB`,
 Benutzerdienst `sie.service` (Port 8791) aus `deploy/sie.service`;
 Aktualisieren mit `bash deploy/update.sh` (pull, Tests, Neustart). Jede
 Seite verlangt ein Login (`/login`); lokal öffnet `SIE_OPEN=1` sie ohne.
+Öffentlich: https://skijumping.sie.beer (Cloudflare → Traefik → Container
+`sie-proxy` → Port 8791).
+
+Arbeitsweise: Code lokal entwickeln, testen, pushen, auf dem Server
+`update.sh`. Die Daten (Update DB, Listen) pflegt der Server; am PC holt
+`get-server-db.bat` (`py -m sie.server_db`) eine Kopie der Server-DB nach
+`C:\SJdata\sie.db` (alte lokale DB nach `C:\SJdataackups`). Vorher einen
+lokalen Webserver stoppen.
 
 ## Listen und Login (ohne Excel)
 
