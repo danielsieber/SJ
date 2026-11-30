@@ -6,13 +6,16 @@ import sqlite3
 import sys
 import threading
 import time
-import tkinter as tk
 import warnings
 from dataclasses import dataclass
 from datetime import date, datetime
 from email.message import Message
 from pathlib import Path
-from tkinter import messagebox, ttk
+try:  # only the window needs tkinter; the server (no tkinter) uses the functions
+    import tkinter as tk
+    from tkinter import messagebox, ttk
+except ImportError:
+    tk = messagebox = ttk = None
 from urllib.parse import parse_qs, urlparse
 
 from openpyxl import load_workbook
@@ -547,7 +550,7 @@ def download_candidate(
 
 
 class PdfDownloadApp:
-    def __init__(self, root: tk.Tk):
+    def __init__(self, root: "tk.Tk"):
         self.root = root
         self.events = queue.Queue()
         self.root.title("FIS Ranglisten-PDF Download")
