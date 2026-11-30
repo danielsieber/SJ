@@ -200,6 +200,8 @@ def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
             round_["jump"] = next(j for j in jumps if j["fis_code"] == fis_code)
             mine[round_["round_id"]] = round_["jump"]
             round_["rank_of"] = sum((j["rank"] or j["round_rank"]) is not None for j in jumps)
+            # No gate in the list (no gate/wind compensation, e.g. OPA, FC): DGW unknown.
+            round_["no_gate"] = all(j["gate"] is None for j in jumps)
             round_["best"] = {key: max((j[key] for j in jumps if j[key] is not None
                                         and j["status"] not in NOT_JUMPED), default=None)
                               for key in BEST_KEYS}

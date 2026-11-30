@@ -321,5 +321,7 @@ button:disabled { cursor: default; }
 .hills-table .hs-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
 .hills-table td.bar { width: 160px; }
 .hills-table th.group, .hills-table td.group { border-right: 1px solid #9a9aa6; }
+.hills-table td.estimated b { font-style: italic; font-weight: 400; color: #8a8a92; }
 .round-title .ref-toggles { margin-left: 10px; vertical-align: 1px; }
 .hills-table tr.l0 .k { font-weight: 400; color: var(--muted); }
+.tip tr.chart-value td { padding-top: 3px; padding-bottom: 3px; border-bottom: 1px solid #ddd; }

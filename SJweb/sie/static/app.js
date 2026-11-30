@@ -519,8 +519,10 @@ function nsaText(jump) {
   return jump.country && jump.country !== jump.nsa ? `${jump.nsa} (${jump.country})` : (jump.nsa || "");
 }
 
-function tooltip(jump, round) {
-  const hill = state.comp.hill || {};
+// head: rows on top instead of name and start (jumper page: event, round, the
+// value of the chart); hill: of the event (jumper page) or of the competition.
+function tooltip(jump, round, hill = null, head = null) {
+  hill = hill || (state.comp && state.comp.hill) || {};
   const rows = [];
   const row = (label, pts = "", rank = "", cls = "") =>
     rows.push(`<tr class="${cls}"><td>${label}</td><td class="pts">${pts}</td><td class="rank">${rank}</td></tr>`);
@@ -556,9 +558,9 @@ function tooltip(jump, round) {
   if (jump.status) row(escapeHtml(jump.status), escapeHtml(jump.dsq_reason || ""), "", "status");
 
   const start = `Start ${jump.order ?? "–"} (start list ${jump.start_order ?? "–"}) · Bib ${escapeHtml(jump.bib ?? "–")}`;
-  return `<table class="tip">` +
+  return `<table class="tip">` + (head ||
     `<tr class="head"><td colspan="3"><b>${escapeHtml(jump.name_pdf)}</b> ${escapeHtml(nsaText(jump))}</td></tr>` +
-    `<tr><td colspan="3">${start}</td></tr>${rows.join("")}</table>`;
+    `<tr><td colspan="3">${start}</td></tr>`) + `${rows.join("")}</table>`;
 }
 
 // ---------- charts ----------
@@ -1271,18 +1273,13 @@ function jumperJumps() {
     .map((round) => ({ event, round, jump: round.jump, date: round.date || event.date })));
 }
 
-function jumpTip({ event, round, jump }) {
-  const line = (label, value) => (value === null || value === undefined || value === "" ? ""
-    : `<tr><td>${label}</td><td class="pts">${value}</td></tr>`);
-  const behind = behindBest(event, round);
-  return `<div class="round">${escapeHtml(event.name)}</div>` +
-    `<div>${round.tab} ${round.label} · ${round.date || event.date}</div><table class="tip">` +
-    line("Rank", ofText(jump.rank ?? jump.round_rank, round.rank_of)) +
-    line("Distance", jump.distance !== null ? `${fmt(jump.distance)} m` : null) +
-    line("Behind the best", behind !== null ? `${fmt(behind)} m` : null) +
-    line("Speed ±Med", jump.speed_dev !== null ? `${jump.speed_dev > 0 ? "+" : ""}${fmt(jump.speed_dev)} km/h` : null) +
-    line("Jpts ÷ 3", jump.jpts !== null ? fmt(jump.jpts / 3) : null) +
-    line("Ski", jump.ski_brand) + "</table>";
+function jumpTip({ event, round, jump }, value = null) {
+  const rank = ofText(jump.rank ?? jump.round_rank, round.rank_of);
+  const head = `<tr class="head"><td colspan="3"><b>${escapeHtml(event.name)}</b></td></tr>` +
+    `<tr><td colspan="3">${round.tab} ${round.label} · ${round.date || event.date}` +
+    `${rank ? ` · Rk ${rank}` : ""} · Bib ${escapeHtml(jump.bib ?? "–")}${jump.ski_brand ? ` · ${escapeHtml(jump.ski_brand)}` : ""}</td></tr>` +
+    (value ? `<tr class="bold chart-value"><td>${value[0]}</td><td class="pts">${value[1]}</td><td></td></tr>` : "");
+  return tooltip(jump, round, event.hill, head);
 }
 
 function fullChart(workspace, title, info, toggles) {
@@ -1325,6 +1322,7 @@ function timeOption(yName) {
   const option = baseOption("", yName);
   option.xAxis = { type: "time", axisLabel: { fontSize: 10 }, splitLine: { show: true, lineStyle: { color: "#eeeef2" } } };
   option.grid = { left: 56, right: 24, top: 130, bottom: 30 };   // legend: fixed above the chart
+  option.tooltip.confine = true;   // big tooltip: kept inside the chart
   return option;
 }
 
@@ -1357,10 +1355,12 @@ function eventBands(option, events) {
 }
 
 // Balls per round type over the time and the mean (or median) per event as a line.
-function timeSeries(option, items, valueOf, useMedian = false) {
+const signedText = (v, digits = 1) => `${v > 0 ? "+" : ""}${fmt(v, digits)}`;
+
+function timeSeries(option, items, valueOf, useMedian = false, tipValue = null) {
   for (const type of ["T", "P", "Q", "W"]) {
     const data = items.filter((x) => x.round.round_type === type && valueOf(x) !== null)
-      .map((x) => ({ value: [x.date, valueOf(x)], tip: jumpTip(x) }));
+      .map((x) => ({ value: [x.date, valueOf(x)], tip: jumpTip(x, tipValue && tipValue(valueOf(x))) }));
     if (!data.length) continue;
     option.series.push({ name: TYPE_NAMES[type], type: "scatter", symbolSize: 8, z: type === "W" ? 4 : 3,
                          itemStyle: { color: sphere(TYPE_COLORS[type]), borderColor: "#333", borderWidth: 0.4 },
@@ -1398,7 +1398,8 @@ function renderJumperChart(workspace, tab) {
       { refs: REFS, current: ref, change: (value) => { state.formRef = value; } });
     const option = timeOption(`Behind the ${refName(ref)} [m]`);
     option.series = [];
-    timeSeries(option, items, (x) => behindBest(x.event, x.round, `points${ref}`));
+    timeSeries(option, items, (x) => behindBest(x.event, x.round, `points${ref}`), false,
+               (v) => [`Behind the ${refName(ref)}`, `${signedText(v)} m`]);
     eventBands(option, [...new Set(items.map((x) => x.event))]);
     makeChart(element, option);
   } else if (tab === "Speed") {
@@ -1411,7 +1412,9 @@ function renderJumperChart(workspace, tab) {
     const option = timeOption(ref === "all" ? "Speed ±Med [km/h]"
       : `Speed vs the ${ref === "" ? "fastest" : `${refName(ref)} fastest`} [km/h]`);
     option.series = [];
-    timeSeries(option, items, (x) => (ref === "all" ? x.jump.speed_dev ?? null : behindValue(x.round, "speed_dev", ref)));
+    timeSeries(option, items, (x) => (ref === "all" ? x.jump.speed_dev ?? null : behindValue(x.round, "speed_dev", ref)), false,
+               (v) => [ref === "all" ? "Speed ±Med" : `Speed vs the ${ref === "" ? "fastest" : `${refName(ref)} fastest`}`,
+                       `${signedText(v, 2)} km/h`]);
     // A vertical line where the ski brand changes.
     const marks = [];
     let brand = null;
@@ -1431,7 +1434,8 @@ function renderJumperChart(workspace, tab) {
       "judges points ÷ 3 (mean mark of a judge) · line: median per event");
     const option = timeOption("Jpts ÷ 3");
     option.series = [];
-    timeSeries(option, items.filter((x) => x.jump.jpts !== null), (x) => Math.round(x.jump.jpts / 3 * 10) / 10, true);
+    timeSeries(option, items.filter((x) => x.jump.jpts !== null), (x) => Math.round(x.jump.jpts / 3 * 10) / 10, true,
+               (v) => ["Jpts ÷ 3", fmt(v)]);
     option.series.pop();   // no zero line
     option.yAxis.scale = true;
     eventBands(option, [...new Set(items.filter((x) => x.jump.jpts !== null).map((x) => x.event))]);
@@ -1479,7 +1483,9 @@ function renderResultsChart(workspace, name) {
 // 3 the jumps. DGW and distance behind the 1st, 10th or 30th of the round [m].
 function renderHillsTable(workspace, name, items) {
   const ref = state.hillsRef;
-  const behindDgw = (x) => behindValue(x.round, "dgw", ref);
+  // Rounds without gate and wind in the list: everybody under the same
+  // conditions, DGW behind = distance behind (shown grey and italic).
+  const behindDgw = (x) => behindValue(x.round, x.round.no_gate ? "distance" : "dgw", ref);
   const behindDistance = (x) => behindValue(x.round, "distance", ref);
   const shown = items.filter((x) => behindDgw(x) !== null || behindDistance(x) !== null);
   const mean = (list) => list.reduce((s, v) => s + v, 0) / list.length;
@@ -1510,6 +1516,8 @@ function renderHillsTable(workspace, name, items) {
   const signed = (v) => (v === null ? "" : `${v > 0 ? "+" : ""}${fmt(v)}`);
   const row = (level, key, label, list, extra = "") => {
     const dgw = meanOf(list, behindDgw);
+    const estimated = list.every((x) => x.round.no_gate);
+    const someEstimated = !estimated && list.some((x) => x.round.no_gate && behindDgw(x) !== null);
     const distance = meanOf(list, behindDistance);
     const meanDistance = meanOf(list, (x) => x.jump.distance);
     const openable = level < 3;
@@ -1517,7 +1525,9 @@ function renderHillsTable(workspace, name, items) {
     const caret = openable ? `<span class="caret-toggle">${open ? "&#9662;" : "&#9656;"}</span>` : "";
     return `<tr class="l${level}${openable ? " open-able" : ""}" data-key="${escapeHtml(key)}">` +
       `<td>${caret}${label}</td><td class="num group">${list.length}</td>` +
-      `<td class="num"><b>${signed(dgw)}</b></td><td class="bar group" style="${bar(dgw, true)}"></td>` +
+      `<td class="num${estimated ? " estimated" : ""}"${estimated || someEstimated
+        ? ' title="No gate and wind in the list (no compensation): DGW behind = distance behind"' : ""}>` +
+      `<b>${signed(dgw)}${someEstimated ? "*" : ""}</b></td><td class="bar group" style="${bar(dgw, !estimated)}"></td>` +
       `<td class="num">${signed(distance)}</td><td class="bar" style="${bar(distance, false)}"></td>` +
       `<td class="num group">${meanDistance === null ? "" : fmt(meanDistance)}</td><td>${extra}</td></tr>`;
   };
@@ -1552,7 +1562,7 @@ function renderHillsTable(workspace, name, items) {
   const section = document.createElement("section");
   section.className = "ranking";
   section.innerHTML = `<div class="round-title hills-head">Hills · ${escapeHtml(name)}${refToggles(REFS, ref)}` +
-    `<span>behind the ${refName(ref)} DGW and distance of the round [m] · ` +
+    `<span>behind the ${refName(ref)} DGW and distance of the round [m] · grey italic / *: no gate in the list, DGW = distance · ` +
     `click a row: years › competitions › jumps · dot: normal / large / flying hill</span></div>` +
     `<table class="hills-table"><thead><tr><th>Hill / year / competition / jump</th><th class="num group">Jumps</th>` +
     `<th class="num">Ø behind DGW</th><th class="group"></th><th class="num">Ø behind Dist.</th><th></th>` +

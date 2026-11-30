@@ -147,7 +147,8 @@ Die Seite liest die DB nur (read-only).
   Hills (nach HS absteigend, mit K; pro Schanze aufklappbar: Jahre ›
   Wettkämpfe › Sprünge, neueste zuoberst; Kopf mit Top 1/10/30 fix; Rückstand
   DGW (kräftiger Balken) und Distanz auf den 1., 10. oder 30. des Durchgangs, Ø
-  Distanz). Form: Top 1/10/30 = Rückstand der Punkte auf den 1., 10., 30.;
+  Distanz; Durchgänge ohne Gate in der Liste, z. B. OPA, FC: DGW-Rückstand =
+  Distanz-Rückstand, grau kursiv bzw. *). Form: Top 1/10/30 = Rückstand der Punkte auf den 1., 10., 30.;
   Speed: All = ±Med, Top 1/10/30 = gegenüber der schnellsten, 10.- bzw.
   30.-schnellsten Speed, alle mit den Gate-Medianen auf sein Gate umgerechnet.
   Durchgangsart W (Wettkampf) heisst in der Anzeige C (Competition): «03C». Toggles T / P / Q / C
