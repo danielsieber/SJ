@@ -171,4 +171,8 @@ das Sheet `Ranglisten` aller xlsx des Archivs nacheinander in das Sheet
 Spalten, mit Filter). xlsx mit „Results not imported“ werden übersprungen.
 Nach einem neuen `archive_xlsx.py`-Lauf erneut starten.
 
+Für die SIE-Datenbank braucht es die Datei nicht mehr: `py -m sie.importer`
+(SJweb) liest dieselben Zeilen mit `archive_rows` direkt aus den xlsx der
+Event-Ordner. Die grosse xlsx bleibt nur noch zum Anschauen in Excel.
+
 Tests: `python -m unittest` (aus diesem Ordner).

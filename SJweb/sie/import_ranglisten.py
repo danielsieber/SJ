@@ -199,53 +199,61 @@ def remove_replaced_rounds(connection: sqlite3.Connection, written: set[int]) ->
 
 def import_ranglisten(connection: sqlite3.Connection, path: Path, sheet: str = "Ranglisten") -> ImportResult:
     """Import the sheet ``sheet`` of ``path``; one transaction per file."""
-    started = now()
-    result = ImportResult()
     workbook = openpyxl.load_workbook(path, read_only=True, data_only=True)
     try:
         if sheet not in workbook.sheetnames:
+            result = ImportResult()
             result.warnings.append(f"{path.name}: kein Sheet {sheet}")
             return result
         rows = workbook[sheet].iter_rows(values_only=True)
         headers = [str(h).strip() if h is not None else "" for h in next(rows, ())]
-        missing = [h for h in REQUIRED if h not in headers]
-        if missing:
-            result.warnings.append(f"{path.name}: Spalten fehlen: {', '.join(missing)}")
-            return result
-        columns = [(index, JUMP_COLUMNS[h]) for index, h in enumerate(headers) if h in JUMP_COLUMNS]
-        insert = (
-            f"INSERT INTO jump(round_id, fis_code, {', '.join(c for _, c in columns)}) "
-            f"VALUES ({', '.join('?' * (len(columns) + 2))}) ON CONFLICT DO NOTHING"
-        )
-        with connection:
-            writer = _Writer(connection, result)
-            for line, values in enumerate(rows, start=2):
-                row = dict(zip(headers, values))
-                jump_id = str(row.get("JumpID") or "").strip()
-                code = row.get("FIS_Code")
-                if not jump_id or not row.get("Source_RL") or code in (None, ""):
-                    if any(v is not None for v in values):
-                        result.skipped += 1
-                        result.warnings.append(f"Zeile {line}: JumpID, Source_RL oder FIS_Code fehlt")
-                    continue
-                code = int(code)
-                code = writer.replaced_codes.get(code, code)
-                round_id = writer.round_id(jump_id, row)
-                cursor = connection.execute(
-                    insert,
-                    (round_id, code, *(_value(c, values[i] if i < len(values) else None) for i, c in columns)),
-                )
-                if cursor.rowcount == 0:
-                    result.skipped += 1
-                    result.warnings.append(f"Zeile {line}: FIS_Code {code} doppelt in {jump_id}")
-                else:
-                    result.rows += 1
-            result.removed = remove_replaced_rounds(connection, set(writer.rounds.values()))
-            connection.execute(
-                "INSERT INTO import_log(started, finished, kind, source, rows, warnings) VALUES (?,?,?,?,?,?)",
-                (started, now(), "ranglisten", str(path), result.rows,
-                 "\n".join(result.warnings) or None),
-            )
+        return import_rows(connection, ((headers, row) for row in rows), str(path), path.name)
     finally:
         workbook.close()
+
+
+def import_rows(connection: sqlite3.Connection, rows, source: str, name: str = "") -> ImportResult:
+    """Import Ranglisten rows, given as (headers, row) (the sheet of an xlsx, or
+    the rows of the PDF archive without the big xlsx); one transaction."""
+    started = now()
+    result = ImportResult()
+    insert = columns = None
+    with connection:
+        writer = _Writer(connection, result)
+        for line, (headers, values) in enumerate(rows, start=2):
+            if columns is None:
+                missing = [h for h in REQUIRED if h not in headers]
+                if missing:
+                    result.warnings.append(f"{name}: Spalten fehlen: {', '.join(missing)}")
+                    return result
+                columns = [(index, JUMP_COLUMNS[h]) for index, h in enumerate(headers) if h in JUMP_COLUMNS]
+                insert = (
+                    f"INSERT INTO jump(round_id, fis_code, {', '.join(c for _, c in columns)}) "
+                    f"VALUES ({', '.join('?' * (len(columns) + 2))}) ON CONFLICT DO NOTHING"
+                )
+            row = dict(zip(headers, values))
+            jump_id = str(row.get("JumpID") or "").strip()
+            code = row.get("FIS_Code")
+            if not jump_id or not row.get("Source_RL") or code in (None, ""):
+                if any(v is not None for v in values):
+                    result.skipped += 1
+                    result.warnings.append(f"Zeile {line}: JumpID, Source_RL oder FIS_Code fehlt")
+                continue
+            code = int(code)
+            code = writer.replaced_codes.get(code, code)
+            round_id = writer.round_id(jump_id, row)
+            cursor = connection.execute(
+                insert,
+                (round_id, code, *(_value(c, values[i] if i < len(values) else None) for i, c in columns)),
+            )
+            if cursor.rowcount == 0:
+                result.skipped += 1
+                result.warnings.append(f"Zeile {line}: FIS_Code {code} doppelt in {jump_id}")
+            else:
+                result.rows += 1
+        result.removed = remove_replaced_rounds(connection, set(writer.rounds.values()))
+        connection.execute(
+            "INSERT INTO import_log(started, finished, kind, source, rows, warnings) VALUES (?,?,?,?,?,?)",
+            (started, now(), "ranglisten", source, result.rows, "\n".join(result.warnings) or None),
+        )
     return result

@@ -78,36 +78,32 @@ def duplicate_jump_ids(paths: list[Path], log=print) -> dict[str, str]:
     return dropped
 
 
-def merge(archive: Path, output: Path, log=print) -> tuple[int, int, int]:
-    """Write all Ranglisten rows into output: (workbooks, rows, skipped);
-    a round found in two workbooks only once (duplicate_jump_ids)."""
+def archive_rows(archive: Path, counts: dict | None = None, log=print):
+    """All Ranglisten rows of the archive, without writing a file: yields
+    (headers, row) with the row in the order of headers (the columns of the
+    first workbook); a round found in two workbooks only once
+    (duplicate_jump_ids). counts gets workbooks, rows and skipped. Used by
+    merge (the big xlsx) and by the SIE import straight into the database."""
+    counts = {} if counts is None else counts
+    counts.update(workbooks=0, rows=0, skipped=0)
     paths = workbooks(archive)
     dropped = duplicate_jump_ids(paths, log)
-    out = Workbook(write_only=True)
-    sheet = out.create_sheet(SHEET)
     headers: list[str] = []
-    copied = rows = skipped = 0
     for index, path in enumerate(paths, start=1):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", UserWarning)
             book = load_workbook(path, read_only=True)
         try:
             if SHEET not in book.sheetnames:
-                skipped += 1
+                counts["skipped"] += 1
                 continue
             values = book[SHEET].iter_rows(values_only=True)
             header = [str(value) if value is not None else "" for value in next(values, ())]
             if "Name" not in header:  # 'Results not imported: ...'
-                skipped += 1
+                counts["skipped"] += 1
                 continue
             if not headers:
                 headers = header
-                sheet.freeze_panes = "A2"
-                bold = Font(bold=True)
-                sheet.append([_cell(sheet, name, font=bold) for name in headers])
-                for column, name in enumerate(headers, start=1):
-                    width = 40 if name in ("JumpID", "Name", "Club", "DSQ_Reason") else 16 if name.startswith("Source") else 12
-                    sheet.column_dimensions[get_column_letter(column)].width = width
             # columns by name: a workbook with other or further columns still fits
             for name in header:
                 if name and name not in headers:
@@ -119,18 +115,36 @@ def merge(archive: Path, output: Path, log=print) -> tuple[int, int, int]:
                     continue
                 if jump_column is not None and jump_column < len(row) and row[jump_column] in dropped:
                     continue
-                sheet.append([_cell(sheet, row[position[name]], DATE_FORMATS.get(name))
-                              if name in position and position[name] < len(row) else None for name in headers])
-                rows += 1
-            copied += 1
+                yield headers, tuple(row[position[name]] if name in position and position[name] < len(row) else None
+                                     for name in headers)
+                counts["rows"] += 1
+            counts["workbooks"] += 1
         finally:
             book.close()
         if index % 100 == 0:
-            log(f"[{index}] {rows} Zeilen")
-    if headers:
-        sheet.auto_filter.ref = f"A1:{get_column_letter(len(headers))}{rows + 1}"
+            log(f"[{index}] {counts['rows']} Zeilen")
+
+
+def merge(archive: Path, output: Path, log=print) -> tuple[int, int, int]:
+    """Write all Ranglisten rows into output: (workbooks, rows, skipped)."""
+    out = Workbook(write_only=True)
+    sheet = out.create_sheet(SHEET)
+    counts: dict = {}
+    written: list[str] = []
+    for headers, row in archive_rows(archive, counts, log):
+        if not written:
+            written = headers
+            sheet.freeze_panes = "A2"
+            bold = Font(bold=True)
+            sheet.append([_cell(sheet, name, font=bold) for name in headers])
+            for column, name in enumerate(headers, start=1):
+                width = 40 if name in ("JumpID", "Name", "Club", "DSQ_Reason") else 16 if name.startswith("Source") else 12
+                sheet.column_dimensions[get_column_letter(column)].width = width
+        sheet.append([_cell(sheet, value, DATE_FORMATS.get(name)) for name, value in zip(headers, row)])
+    if written:
+        sheet.auto_filter.ref = f"A1:{get_column_letter(len(written))}{counts['rows'] + 1}"
     out.save(output)
-    return copied, rows, skipped
+    return counts["workbooks"], counts["rows"], counts["skipped"]
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -1,6 +1,7 @@
 """Build or refresh the SIE database.
 
-    py -m sie.importer                       # lists + merged Ranglisten
+    py -m sie.importer                       # lists + all Ranglisten of the PDF archive
+    py -m sie.importer --merged              # Ranglisten of "FIS-Ranglisten 2016-27.xlsx" instead
     py -m sie.importer --ranglisten "C:\\downloaded_FIS_pdf\\<Ordner>\\<Ordner>.xlsx"
     py -m sie.importer --skip-ranglisten     # only SJ-Listen.xlsm
 """
@@ -14,7 +15,7 @@ from pathlib import Path
 from . import paths
 from .db import connect, get_meta, now, set_meta
 from .import_listen import import_listen
-from .import_ranglisten import import_ranglisten
+from .import_ranglisten import import_ranglisten, import_rows
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -22,7 +23,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--db", type=Path, help=f"Datenbank (Standard: {paths.find_db_path()})")
     parser.add_argument("--listen", type=Path, help="SJ-Listen.xlsm (Standard: SJpdf-Datenordner)")
     parser.add_argument("--ranglisten", type=Path, nargs="*",
-                        help="xlsx mit Sheet Ranglisten (Standard: FIS-Ranglisten 2016-27.xlsx)")
+                        help="xlsx mit Sheet Ranglisten (Standard: die xlsx aller Event-Ordner des PDF-Archivs, "
+                             "ohne die grosse Ranglisten-xlsx)")
+    parser.add_argument("--archive", type=Path, help=f"PDF-Archiv (Standard: {paths.pdf_archive_directory()})")
+    parser.add_argument("--merged", action="store_true",
+                        help="die grosse FIS-Ranglisten 2016-27.xlsx einlesen (wie früher)")
     parser.add_argument("--skip-listen", action="store_true")
     parser.add_argument("--skip-ranglisten", action="store_true")
     parser.add_argument("--lists-from-xlsm", action="store_true",
@@ -49,9 +54,15 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{listen.name}: " + ", ".join(f"{k} {v}" for k, v in counts.items())
                   + f" ({time.perf_counter() - started:.1f} s)")
         if not args.skip_ranglisten:
-            for path in args.ranglisten or [paths.default_ranglisten_path()]:
+            sources = args.ranglisten or ([paths.default_ranglisten_path()] if args.merged else [None])
+            for path in sources:
                 started = time.perf_counter()
-                result = import_ranglisten(connection, path)
+                if path is None:   # straight from the event folders of the PDF archive
+                    archive = args.archive or paths.pdf_archive_directory()
+                    result = import_rows(connection, archive_rows(archive), str(archive), archive.name)
+                    path = archive
+                else:
+                    result = import_ranglisten(connection, path)
                 print(f"{path.name}: {result.rows} Sprünge, {result.rounds} Runden, "
                       f"{result.competitions} Wettkämpfe, {result.skipped} übersprungen, "
                       f"{result.removed} alte Runden ersetzt "
@@ -69,6 +80,18 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         connection.close()
     return status
+
+
+def archive_rows(archive: Path):
+    """The Ranglisten rows of all event folders (SJpdf pdf_archive/merge_ranglisten.py:
+    the same rows as the big xlsx, a round in two folders only once)."""
+    import sys
+    folder = str(paths.SJPDF_DIRECTORY / "pdf_archive")
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    from merge_ranglisten import archive_rows as rows   # noqa: E402  (SJpdf module)
+
+    return rows(archive, log=lambda text: print(" ", text))
 
 
 if __name__ == "__main__":

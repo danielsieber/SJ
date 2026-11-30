@@ -28,12 +28,18 @@ py -m sie.importer
   `Event_ID` von `SJ-Listen.xlsm` (Werte, wie Excel sie zuletzt berechnet
   hat; die Datei darf in Excel offen sein). Springer und Schanzen werden bei
   jedem Lauf ersetzt, der Kalender behält ältere Saisons.
-- liest das Sheet `Ranglisten` von `FIS-Ranglisten 2016-27.xlsx` (rund
-  300'000 Sprünge, gut 1 Minute). Jede Runde (JumpID) in der Datei ersetzt
+- liest die Sheets `Ranglisten` der xlsx aller Event-Ordner des
+  PDF-Archivs direkt (`archive_rows` von SJpdf `merge_ranglisten.py`: eine
+  Runde in zwei Ordnern nur einmal; rund 300'000 Sprünge, knapp 3 Minuten),
+  ohne die grosse `FIS-Ranglisten 2016-27.xlsx` (mit `--merged` liest er
+  wie früher diese Datei; `--archive` wählt ein anderes Archiv). Ergibt
+  dieselbe DB wie über die grosse xlsx. Jede Runde (JumpID) ersetzt
   die Sprünge dieser Runde in der DB, andere Runden bleiben. Jeder Sprung nur
   einmal: Eine Runde mit gleichem Codex und gleicher Liste (Source_RL), aber
   anderer JumpID (Event-Ordner am Sonntag mit dem Datum des Sonntags
   umbenannt), ersetzt die alte; ein Wettkampf ohne Runden wird gelöscht.
+  Kette ohne Excel: `fis_pdf_archive.py` → `archive_xlsx.py` →
+  `py -m sie.importer`.
 - `--ranglisten <xlsx> ...` liest stattdessen die xlsx einzelner
   Event-Ordner, `--skip-listen` / `--skip-ranglisten` lassen einen Teil weg,
   `--db` wählt eine andere Datenbank.

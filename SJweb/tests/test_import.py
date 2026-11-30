@@ -146,6 +146,19 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(c.execute("SELECT COUNT(*) FROM jumper_alias").fetchone()[0], 2)
         c.close()
 
+    def test_rows_straight_from_the_pdf_archive(self):
+        from sie.import_ranglisten import import_rows
+        from sie.importer import archive_rows
+        archive = self.folder / "archive"
+        name = "2026-09-13 M FC Einsiedeln HS117"
+        (archive / name).mkdir(parents=True)
+        write_ranglisten(archive / name / f"{name}.xlsx", [
+            jump_row(f"{name} 01C", 1001, "AMMANN Simon", 115.5, source="2027JP0281RL1"),
+            jump_row(f"{name} 01C", 900001, "DESCHWANDEN Gregor", 110, rank=2, order=2, source="2027JP0281RL1")])
+        result = import_rows(self.connection, archive_rows(archive), str(archive))
+        self.assertEqual((result.rows, result.rounds, result.competitions), (2, 1, 1))
+        self.assertEqual(self.connection.execute("SELECT name FROM competition").fetchone()[0], name)
+
     def test_ranglisten(self):
         name = "2026-09-13 M FC Einsiedeln HS117"
         path = self.folder / "r.xlsx"
