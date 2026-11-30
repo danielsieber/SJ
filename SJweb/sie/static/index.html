@@ -29,6 +29,19 @@
       </div>
     </div>
     <div class="spacer"></div>
+    <div id="types" role="group" aria-label="Round types" hidden>
+      <button class="toggle" data-type="T" title="Training">T</button>
+      <button class="toggle" data-type="P" title="Trial">P</button>
+      <button class="toggle" data-type="Q" title="Qualification">Q</button>
+      <button class="toggle" data-type="W" title="Competition">C</button>
+    </div>
+    <div id="groups" role="group" aria-label="Competition levels" hidden>
+      <button class="toggle" data-group="AC" title="Alpen Cup, OPA, YOG, EYOF, children, juniors">AC</button>
+      <button class="toggle" data-group="FC" title="FIS Cup">FC</button>
+      <button class="toggle" data-group="COC" title="Continental Cup, Inter-Continental Cup, Universiade">COC</button>
+      <button class="toggle" data-group="WC" title="World Cup, Grand Prix">WC</button>
+      <button class="toggle" data-group="WM" title="World Championships, Junior WCh, Olympics">WM</button>
+    </div>
     <div id="info">
       <button id="info-button" title="Info: symbols and formulas"><span class="info-icon">i</span></button>
       <div id="info-panel" hidden>
@@ -75,6 +88,19 @@
         <ul>
           <li>Event bar: K, mean Speed &plusmn;Med, Jpts &divide; 3, Dist = round points behind the best &divide; meter value; right: final rank per competition (DNQ, DSQ)</li>
           <li>Green rows: competition rounds · PDF: FIS result list</li>
+        </ul>
+        <h3>Jumper charts</h3>
+        <ul>
+          <li>Form: points of the round behind the best of the round &divide; meter value [m] (qualification: Dpts + Jpts + Wpts + Gpts); line: mean per event</li>
+          <li>Results: final rank per competition, colour = category; DNQ at the bottom</li>
+          <li>Speed: &plusmn;Med per jump; dotted lines: change of the ski brand</li>
+          <li>Jury: judges points &divide; 3</li>
+          <li>Hills: per hill the mean behind the best (Top 1), the 10th or the 30th of the round; click: years &rsaquo; competitions &rsaquo; jumps</li>
+          <li>Background and event bars: level of the competition &mdash; WM (WSC, WJC, OWG) light blue, WC (WC, GP) light red, COC (COC, ICOC, UVS) light brown, FC light orange, AC (AC, OPA, YOG, EYOF, CHI, JUN) light green; hill names on top (zoom in for all)</li>
+          <li>Form: behind the 1st, 10th or 30th of the round (Top 1 / 10 / 30)</li>
+          <li>Speed: All = &plusmn;Med of the same gate; Top 1 / 10 / 30 = behind the fastest, 10th, 30th fastest of the round, all speeds corrected to his gate with the gate medians</li>
+          <li>Hills: behind the 1st / 10th / 30th DGW and distance of the round</li>
+          <li>T P Q C and AC FC COC WC WM: show or hide round types (C = competition) and levels</li>
         </ul>
         </section>
         <p class="info-source">Data: FIS result and start lists (PDF), SJ-Listen. Charts: ECharts · flags: flag-icons (MIT).</p>

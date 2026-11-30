@@ -11,6 +11,7 @@ from pathlib import Path
 
 ROUND_NAMES = {"T": "Training", "P": "Trial", "Q": "Qualification", "W": "Comp"}
 SINGLE_ROUNDS = ("P", "Q")
+TAB_LETTERS = {"W": "C"}   # shown: C = competition (the lists and the DB keep W, German Wettkampf)
 JUMP_COLUMNS = (
     "fis_code", "rank", "start_order", "bib", "name_pdf", "nsa", "status", "dsq_reason",
     "speed", "distance", "fall", "gate", "gate_jury", "coach_gate", "gate_pts",
@@ -54,7 +55,7 @@ def round_labels(rounds: list[dict]) -> None:
     for round_ in rounds:
         kind = round_["round_type"] or ""
         seen[(round_["codex"], kind)] += 1
-        round_["tab"] = f"{round_['round_no']:02d}{kind}"
+        round_["tab"] = f"{round_['round_no']:02d}{TAB_LETTERS.get(kind, kind)}"
         name = ROUND_NAMES.get(kind, kind)
         # Trial and qualification: only one per codex, no number.
         round_["label"] = name if kind in SINGLE_ROUNDS else f"{name} {seen[(round_['codex'], kind)]}"
@@ -110,7 +111,20 @@ def jumpers(connection: sqlite3.Connection) -> list[dict]:
     ).fetchall()
 
 
-BEST_KEYS = ("distance", "dgw", "rpts", "total")
+BEST_KEYS = ("distance", "dgw", "rpts", "total", "points")
+REFERENCE_KEYS = ("points", "dgw", "distance", "speed_dev")
+
+
+def round_points(jump: dict) -> float | None:
+    """Points of the round: Rpts, where the list prints none (qualification)
+    Dpts + Jpts + Wpts + Gpts."""
+    if jump["status"] in NOT_JUMPED:
+        return None
+    if jump["rpts"] is not None:
+        return jump["rpts"]
+    if jump["dpts"] is None:
+        return None
+    return round(jump["dpts"] + (jump["jpts"] or 0) + (jump["wpts"] or 0) + (jump["gate_pts"] or 0), 1) + 0.0
 
 
 def final_ranks(rounds: list[dict], mine: dict[int, dict]) -> list[int | str]:
@@ -181,12 +195,22 @@ def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
             load_round(connection, round_, hill)
             jumps = round_.pop("jumps")
             round_.pop("gate_points")
+            for j in jumps:
+                j["points"] = round_points(j)
             round_["jump"] = next(j for j in jumps if j["fis_code"] == fis_code)
             mine[round_["round_id"]] = round_["jump"]
             round_["rank_of"] = sum((j["rank"] or j["round_rank"]) is not None for j in jumps)
             round_["best"] = {key: max((j[key] for j in jumps if j[key] is not None
                                         and j["status"] not in NOT_JUMPED), default=None)
                               for key in BEST_KEYS}
+            # The 1st, 10th and 30th value of the round (references Top 1 / 10 / 30):
+            # points, DGW, distance and ±Med of the speed (the fastest, gate corrected).
+            for key in REFERENCE_KEYS:
+                ranked = sorted((j[key] for j in jumps if j.get(key) is not None
+                                 and j["status"] not in NOT_JUMPED), reverse=True)
+                round_["best"][key] = ranked[0] if ranked else None
+                round_["best"][f"{key}_10"] = ranked[9] if len(ranked) >= 10 else None
+                round_["best"][f"{key}_30"] = ranked[29] if len(ranked) >= 30 else None
             comp["rounds"].append(round_)
         comp["results"] = final_ranks(rounds, mine)
         events.append(comp)

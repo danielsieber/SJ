@@ -165,6 +165,8 @@ button:disabled { cursor: default; }
   border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 11px solid #666; }
 .legend i.flag { width: 13px; height: 13px; border: 0; background-size: cover; }
 .legend i.line.solid { border-top-style: solid; border-top-width: 1px; border-top-color: #555; }
+.legend i.band { width: 14px; height: 12px; border: 1px solid #c8c8d0; border-radius: 2px; }
+.legend .legend-gap { width: 14px; }
 .legend i.line { width: 18px; height: 0; border: 0; border-top: 2px dashed #888; border-radius: 0; vertical-align: 3px; }
 
 /* ---- tooltip ---- */
@@ -278,3 +280,46 @@ button:disabled { cursor: default; }
   text-decoration: none; vertical-align: 2px;
 }
 .pdf-button:hover { background: #d0d0d0; color: var(--text); }
+
+/* ---- jumper charts: round type toggles in the title bar ---- */
+#types, #groups { display: flex; flex: none; align-items: center; padding: 0 10px; gap: 0; border-left: 1px solid var(--bar-border); }
+#types[hidden], #groups[hidden] { display: none; }
+#types .toggle, #groups .toggle { height: 28px; border: 1px solid var(--bar-border); border-right: 0; }
+#groups .toggle { width: auto; padding: 0 8px; }
+#types .toggle:first-child, #groups .toggle:first-child { border-radius: 4px 0 0 4px; }
+#types .toggle:last-child, #groups .toggle:last-child { border-right: 1px solid var(--bar-border); border-radius: 0 4px 4px 0; }
+
+/* competition levels: event bars of the jumper table (raised, light colours) */
+.ranking-table.jumper-table tbody tr.event.g-WM td { background: linear-gradient(#edf4fd, #c6dbf5); }
+.ranking-table.jumper-table tbody tr.event.g-WC td { background: linear-gradient(#fdf0f0, #f5c8c8); }
+.ranking-table.jumper-table tbody tr.event.g-COC td { background: linear-gradient(#f5ede3, #dcc6aa); }
+.ranking-table.jumper-table tbody tr.event.g-FC td { background: linear-gradient(#fef2e3, #f8d0a0); }
+.ranking-table.jumper-table tbody tr.event.g-AC td { background: linear-gradient(#f5f9e4, #d8e6a6); }
+
+/* hills: expandable table hill > year > competition > jump */
+/* title with Top 1 / 10 / 30 fixed at the top, the table header below it */
+.hills-head { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 12px;
+  height: 34px; margin: 0; background: #f5f5f7; }
+.ref-toggles { display: inline-flex; }
+.ref-toggles button { height: 24px; padding: 0 10px; border: 1px solid var(--bar-border); border-right: 0;
+  background: #f3f3f3; color: #9aa3c7; font-size: 13px; font-weight: 700; }
+.ref-toggles button:first-child { border-radius: 4px 0 0 4px; }
+.ref-toggles button:last-child { border-right: 1px solid var(--bar-border); border-radius: 0 4px 4px 0; }
+.ref-toggles button.on { background: #fff; color: var(--accent); }
+.hills-table { border-collapse: collapse; background: #fff; font-size: 13px; border: 1px solid #dcdce0; min-width: 760px; }
+.hills-table th { position: sticky; top: 34px; z-index: 5; padding: 4px 8px; background: #e9e9ee;
+  border-bottom: 1px solid #c8c8d0; font-weight: 600; text-align: left; white-space: nowrap; }
+.hills-table td { padding: 2px 8px; border-bottom: 1px solid #eeeef2; white-space: nowrap; }
+.hills-table td.num, .hills-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.hills-table tr.open-able { cursor: pointer; }
+.hills-table tr.open-able:hover td { background-color: #eef2ff; }
+.hills-table tr.l0 td { font-weight: 600; background-color: #f4f4f6; border-top: 1px solid #c8c8d0; }
+.hills-table tr.l1 td:first-child { padding-left: 26px; }
+.hills-table tr.l2 td:first-child { padding-left: 44px; }
+.hills-table tr.l3 td:first-child { padding-left: 62px; color: #555; }
+.hills-table .caret-toggle { display: inline-block; width: 14px; color: #777; }
+.hills-table .hs-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+.hills-table td.bar { width: 160px; }
+.hills-table th.group, .hills-table td.group { border-right: 1px solid #9a9aa6; }
+.round-title .ref-toggles { margin-left: 10px; vertical-align: 1px; }
+.hills-table tr.l0 .k { font-weight: 400; color: var(--muted); }

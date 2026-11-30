@@ -17,6 +17,13 @@ const state = {
   page: "competition",       // competition / jumper
   jumpers: null,             // jumper picker list (loaded on the first visit)
   jumper: null,              // the jumper shown: {jumper, events}
+  jumperTab: "Jumps",        // tab of the jumper page
+  hiddenTypes: new Set(),    // round types (T, P, Q, W) hidden on the jumper page
+  hiddenGroups: new Set(),   // competition levels (AC, FC, COC, WC, WM) hidden on the jumper page
+  hillsRef: "",              // Hills, Form: behind the 1st (""), 10th ("_10") or 30th ("_30") of the round
+  formRef: "",
+  speedRef: "all",           // Speed: ±Med of the gate ("all") or behind the 1st / 10th / 30th fastest
+  hillsOpen: new Set(),      // Hills: rows opened (hill, hill|year, hill|year|event)
   tab: "Gate",
   genders: new Set(["M", "W", "A"]),
   favNsas: new Set(),        // favourite NSAs (star in the title bar), none by default
@@ -225,7 +232,7 @@ async function setPage(page) {
   state.page = page;
   document.querySelectorAll("#pages button").forEach((b) => b.classList.toggle("active", b.dataset.page === page));
   const jumperPage = page === "jumper";
-  $("#tabs").hidden = jumperPage;
+  renderTabs();
   document.querySelector('#genders [data-gender="A"]').hidden = jumperPage;
   $("#search").placeholder = jumperPage ? "Search (NSA, name, FIS code · M / W)"
     : "Search (place, date, WC, HS … · M / W / A)";
@@ -270,7 +277,26 @@ async function selectJumper(fisCode) {
 }
 
 // ---------- tabs ----------
+const JUMPER_TABS = ["Jumps", "Form", "Results", "Speed", "Jury", "Hills"];
+
+function renderJumperTabs() {
+  const nav = $("#tabs");
+  nav.replaceChildren();
+  for (const name of JUMPER_TABS) {
+    const button = document.createElement("button");
+    button.textContent = name;
+    if (name === state.jumperTab) button.classList.add("active");
+    button.addEventListener("click", () => {
+      state.jumperTab = name;
+      renderJumperTabs();
+      renderWorkspace();
+    });
+    nav.append(button);
+  }
+}
+
 function renderTabs() {
+  if (state.page === "jumper") { renderJumperTabs(); return; }
   const nav = $("#tabs");
   nav.replaceChildren();
   const rounds = state.comp ? state.comp.rounds : [];
@@ -305,6 +331,11 @@ function renderWorkspace() {
   workspace.replaceChildren();
   renderRoundChips();
   chartSize();
+  const jumperShown = state.page === "jumper" && Boolean(state.jumper);
+  $("#types").hidden = !(jumperShown && state.jumperTab !== "Results");
+  $("#groups").hidden = !jumperShown;
+  document.querySelectorAll("#types .toggle").forEach((b) => b.setAttribute("aria-pressed", !state.hiddenTypes.has(b.dataset.type)));
+  document.querySelectorAll("#groups .toggle").forEach((b) => b.setAttribute("aria-pressed", !state.hiddenGroups.has(b.dataset.group)));
   if (state.page === "jumper") {
     renderJumperPage(workspace);
     return;
@@ -582,7 +613,8 @@ function baseOption(xName, yName) {
     animation: false,
     grid: { left: 48, right: 16, top: 28, bottom: 38 },
     tooltip: { trigger: "item", borderColor: "#e06666", padding: [6, 10],
-               formatter: (p) => (p.data && p.data.jump ? tooltip(p.data.jump, p.data.round) : "") },
+               formatter: (p) => (p.data && p.data.tip ? p.data.tip
+                 : p.data && p.data.jump ? tooltip(p.data.jump, p.data.round) : "") },
     xAxis: { type: "value", name: xName, nameLocation: "middle", nameGap: 24,
              nameTextStyle: { fontWeight: 600, fontSize: 11 }, axisLabel: { fontSize: 10 } },
     yAxis: { type: "value", name: yName, nameLocation: "middle", nameGap: 34,
@@ -613,12 +645,12 @@ function stepRange(values, step) {
 // Click on a ball: its tooltip stays (several possible); click on it closes it.
 function pinOnClick(chart, element) {
   chart.on("click", (params) => {
-    if (!params.data || !params.data.jump) return;
+    if (!params.data || !(params.data.jump || params.data.tip)) return;
     const workspace = $("#workspace");
     const box = document.createElement("div");
     box.className = "pinned-tip";
     box.title = "Click to close";
-    box.innerHTML = `<div class="round">${params.data.round.tab} ${params.data.round.label}</div>` +
+    box.innerHTML = params.data.tip || `<div class="round">${params.data.round.tab} ${params.data.round.label}</div>` +
       tooltip(params.data.jump, params.data.round);
     const area = element.getBoundingClientRect();
     const frame = workspace.getBoundingClientRect();
@@ -1145,8 +1177,7 @@ function eventSummary(event) {
   const speed = mean(jumps.map((j) => j.speed_dev).filter((v) => v !== null && v !== undefined));
   const judges = mean(jumps.map((j) => j.jpts).filter((v) => v !== null && v !== undefined));
   const meter = event.hill && event.hill.pts_per_m;
-  const behind = mean(event.rounds.filter((r) => meter && r.jump.rpts !== null && r.best.rpts !== null)
-    .map((r) => (r.jump.rpts - r.best.rpts) / meter));
+  const behind = mean(event.rounds.map((r) => behindBest(event, r)).filter((v) => v !== null));
   const sign = (v) => (v > 0 ? "+" : "");
   return [speed !== null ? `Speed ${sign(speed)}${fmt(speed, 1)}` : null,
           judges !== null ? `Jpts ${fmt(judges / 3, 1)}` : null,
@@ -1154,24 +1185,69 @@ function eventSummary(event) {
     .filter(Boolean).map((text) => ` · ${text}`).join("");
 }
 
+// Points of the round behind the best of the round, in metres (÷ meter value).
+function behindBest(event, round, reference = "points") {
+  const meter = event.hill && event.hill.pts_per_m;
+  const points = round.jump.points;
+  const best = round.best[reference];
+  if (!meter || points === null || points === undefined || best === null || best === undefined) return null;
+  return Math.round((points - best) / meter * 10) / 10;
+}
+
+// His value minus the 1st / 10th / 30th of the round (suffix "", "_10", "_30").
+function behindValue(round, key, suffix = "") {
+  const value = round.jump[key];
+  const reference = round.best[key + suffix];
+  if (value === null || value === undefined || reference === null || reference === undefined) return null;
+  return Math.round((value - reference) * 100) / 100;
+}
+
+const REFS = [["", "Top 1"], ["_10", "Top 10"], ["_30", "Top 30"]];
+const refName = (suffix) => ({ "": "1st", _10: "10th", _30: "30th" }[suffix]);
+
+// Toggle buttons (one chosen) in a title line.
+function refToggles(refs, current) {
+  return `<span class="ref-toggles">${refs.map(([key, text]) =>
+    `<button data-ref="${key}" class="${key === current ? "on" : ""}">${text}</button>`).join("")}</span>`;
+}
+
+// ---------- competition levels ----------
+const GROUP_OF = { WSC: "WM", WJC: "WM", OWG: "WM", SFWM: "WM", WC: "WC", GP: "WC", SFWC: "WC",
+                   COC: "COC", ICOC: "COC", UVS: "COC", FC: "FC",
+                   AC: "AC", OPA: "AC", YOG: "AC", EYOF: "AC", FESA: "AC", CHI: "AC", JUN: "AC" };
+const GROUP_BACKGROUND = { WM: "#e2edfb", WC: "#fde3e3", COC: "#efe4d6", FC: "#fdead3", AC: "#ebf3d2" };
+const GROUP_COLORS = { WM: "#1f5fd6", WC: "#d93025", COC: "#8b5a2b", FC: "#f08c00", AC: "#6aa31a" };
+const groupOf = (event) => GROUP_OF[event.category] || "AC";
+const eventShown = (event) => !state.hiddenGroups.has(groupOf(event));
+// "2026-08-02 M GP Wisla HS134" -> "Wisla HS134"
+const placeOf = (event) => event.name.split(" ").slice(3).join(" ");
+
 function renderJumperPage(workspace) {
   if (!state.jumper) {
     workspace.innerHTML = '<p class="placeholder">Choose a jumper.</p>';
     return;
   }
-  const { jumper: person, events } = state.jumper;
+  if (state.jumperTab !== "Jumps") {
+    renderJumperChart(workspace, state.jumperTab);
+    return;
+  }
+  const { jumper: person } = state.jumper;
+  // Events of the levels shown, with the rounds of the types shown; empty events left out.
+  const events = state.jumper.events.filter(eventShown)
+    .map((event) => ({ event, rounds: event.rounds.filter((r) => !state.hiddenTypes.has(r.round_type)) }))
+    .filter((e) => e.rounds.length);
   const jumps = events.flatMap((e) => e.rounds.map((r) => Object.assign(r.jump, { round: r })));
   const columns = JUMPER_COLUMNS.filter(([name, value]) => name !== "Time" || jumps.some((j) => value(j)));
   const head = columns.map(([name, , , options = {}]) => `<th class="${options.group ? "group" : ""}">${name}</th>`).join("");
   // Between the events a gap: the block above casts a soft shadow into it.
   const gap = `<tr class="gap"><td colspan="${columns.length}"></td></tr>`;
-  const body = events.map((event, index) => {
+  const body = events.map(({ event, rounds }, index) => {
     // HS is in the name already; at the right the final ranks (two competitions: 12./7.).
     const hill = (event.hill && event.hill.k ? ` · K${fmt(event.hill.k, 0)}` : "") + eventSummary(event);
     const results = (event.results || []).map((r) => (typeof r === "number" ? `${r}.` : r)).join("/");
-    const bar = `<tr class="event"><td colspan="${columns.length}">${escapeHtml(event.name)}<span>${hill}</span>` +
+    const bar = `<tr class="event g-${groupOf(event)}"><td colspan="${columns.length}">${escapeHtml(event.name)}<span>${hill}</span>` +
       (results ? `<b class="result" title="Final rank per competition (DNQ: not qualified)">${results}</b>` : "") + "</td></tr>";
-    return (index ? gap : "") + bar + event.rounds.map((r, i) => `<tr class="${r.round_type === "W" ? "comp" : i % 2 ? "zebra" : ""} ${NOT_JUMPED.includes(r.jump.status) ? "out" : ""}">` +
+    return (index ? gap : "") + bar + rounds.map((r, i) => `<tr class="${r.round_type === "W" ? "comp" : i % 2 ? "zebra" : ""} ${NOT_JUMPED.includes(r.jump.status) ? "out" : ""}">` +
       columns.map((column) => tableCell(r.jump, column, r.best[BEST_OF[column[0]]])).join("") + "</tr>").join("");
   }).join("") + gap;
   const flag = state.flags.has(person.nsa) ? `<img class="title-flag" src="/flags/${person.nsa}.svg" alt="">` : "";
@@ -1182,6 +1258,317 @@ function renderJumperPage(workspace) {
       .filter(Boolean).join(" · ")} · ranks: rank/of · bars: full = best of the round</span></div>` +
     `<table class="ranking-table jumper-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
   workspace.append(section);
+}
+
+// ---------- jumper charts ----------
+const TYPE_COLORS = { W: "#2e8b57", Q: "#1f5fd6", P: "#a0a0a8", T: "#c8c8d0" };
+const TYPE_NAMES = { W: "Competition", Q: "Qualification", P: "Trial", T: "Training" };
+
+// His jumps (not DNS, NPS, DSQ) of the round types shown.
+function jumperJumps() {
+  return state.jumper.events.filter(eventShown).flatMap((event) => event.rounds
+    .filter((round) => !NOT_JUMPED.includes(round.jump.status) && !state.hiddenTypes.has(round.round_type))
+    .map((round) => ({ event, round, jump: round.jump, date: round.date || event.date })));
+}
+
+function jumpTip({ event, round, jump }) {
+  const line = (label, value) => (value === null || value === undefined || value === "" ? ""
+    : `<tr><td>${label}</td><td class="pts">${value}</td></tr>`);
+  const behind = behindBest(event, round);
+  return `<div class="round">${escapeHtml(event.name)}</div>` +
+    `<div>${round.tab} ${round.label} · ${round.date || event.date}</div><table class="tip">` +
+    line("Rank", ofText(jump.rank ?? jump.round_rank, round.rank_of)) +
+    line("Distance", jump.distance !== null ? `${fmt(jump.distance)} m` : null) +
+    line("Behind the best", behind !== null ? `${fmt(behind)} m` : null) +
+    line("Speed ±Med", jump.speed_dev !== null ? `${jump.speed_dev > 0 ? "+" : ""}${fmt(jump.speed_dev)} km/h` : null) +
+    line("Jpts ÷ 3", jump.jpts !== null ? fmt(jump.jpts / 3) : null) +
+    line("Ski", jump.ski_brand) + "</table>";
+}
+
+function fullChart(workspace, title, info, toggles) {
+  const section = document.createElement("section");
+  section.className = "round-row";
+  section.innerHTML = `<div class="round-title">${title}${toggles ? refToggles(toggles.refs, toggles.current) : ""}` +
+    `<span>${info}</span></div><div class="chart full"></div>`;
+  workspace.append(section);
+  if (toggles) {
+    section.querySelectorAll(".ref-toggles button").forEach((button) => button.addEventListener("click", () => {
+      toggles.change(button.dataset.ref);
+      renderWorkspace();
+    }));
+  }
+  const element = section.querySelector(".chart");
+  element.style.width = `${workspace.clientWidth - 32}px`;
+  const legendHeight = workspace.querySelector(".legend") ? workspace.querySelector(".legend").offsetHeight : 0;
+  element.style.height = `${Math.max(380, workspace.clientHeight - legendHeight - TITLE_HEIGHT - 24)}px`;
+  return element;
+}
+
+// Legend of the jumper charts, fixed at the top: round types (with the line
+// per event) and / or the levels (background colours).
+function jumperLegend(workspace, withTypes, lineName) {
+  const element = document.createElement("div");
+  element.className = "legend";
+  const ball = (color) => `<i style="background:radial-gradient(circle at 35% 30%, ${mix(color, "#ffffff", 0.75)}, ${color} 45%, ${mix(color, "#000000", 0.5)})"></i>`;
+  const band = (group) => `<i class="band" style="background:${GROUP_BACKGROUND[group]}"></i>`;
+  const levels = { AC: "AC", FC: "FC", COC: "COC", WC: "WC (GP)", WM: "WM" };
+  element.innerHTML =
+    (withTypes ? ["T", "P", "Q", "W"].map((t) => `<span>${ball(TYPE_COLORS[t])}${TYPE_NAMES[t]}</span>`).join("") +
+                 `<span><i class="line solid"></i>${lineName}</span>`
+      : ["AC", "FC", "COC", "WC", "WM"].map((g) => `<span>${ball(GROUP_COLORS[g])}${levels[g]}</span>`).join("")) +
+    `<span class="legend-gap"></span>` +
+    ["AC", "FC", "COC", "WC", "WM"].map((g) => `<span>${band(g)}${levels[g]}</span>`).join("");
+  workspace.append(element);
+}
+
+function timeOption(yName) {
+  const option = baseOption("", yName);
+  option.xAxis = { type: "time", axisLabel: { fontSize: 10 }, splitLine: { show: true, lineStyle: { color: "#eeeef2" } } };
+  option.grid = { left: 56, right: 24, top: 130, bottom: 30 };   // legend: fixed above the chart
+  return option;
+}
+
+// Per event a background band in the colour of its level (first to last day)
+// and the hill written upright above the chart; overlapping names hidden
+// (zoom in to see them all).
+function eventBands(option, events) {
+  const day = (date, add = 0) => new Date(new Date(`${date}T00:00:00Z`).getTime() + add * 86400000).toISOString().slice(0, 10);
+  const span = (event) => {
+    const dates = event.rounds.map((r) => r.date).filter(Boolean).sort();
+    return [dates[0] || event.date, day(dates[dates.length - 1] || event.date, 1)];
+  };
+  option.series.push({
+    type: "scatter", data: [], silent: true, z: 0,
+    markArea: { silent: true, data: events.map((event) => {
+      const [from, to] = span(event);
+      return [{ xAxis: from, itemStyle: { color: GROUP_BACKGROUND[groupOf(event)] } }, { xAxis: to }];
+    }) },
+  });
+  option.yAxis = [option.yAxis, { type: "value", min: 0, max: 1, show: false }];
+  option.series.push({
+    type: "scatter", yAxisIndex: 1, symbolSize: 1, silent: true, z: 1, itemStyle: { color: "transparent" },
+    labelLayout: { hideOverlap: true },
+    data: events.map((event) => ({
+      value: [span(event)[0], 0.999],
+      label: { show: true, formatter: placeOf(event), position: "top", rotate: 90, align: "left",
+               verticalAlign: "middle", distance: 4, fontSize: 10, color: "#666" },
+    })),
+  });
+}
+
+// Balls per round type over the time and the mean (or median) per event as a line.
+function timeSeries(option, items, valueOf, useMedian = false) {
+  for (const type of ["T", "P", "Q", "W"]) {
+    const data = items.filter((x) => x.round.round_type === type && valueOf(x) !== null)
+      .map((x) => ({ value: [x.date, valueOf(x)], tip: jumpTip(x) }));
+    if (!data.length) continue;
+    option.series.push({ name: TYPE_NAMES[type], type: "scatter", symbolSize: 8, z: type === "W" ? 4 : 3,
+                         itemStyle: { color: sphere(TYPE_COLORS[type]), borderColor: "#333", borderWidth: 0.4 },
+                         data });
+  }
+  const byEvent = new Map();
+  for (const x of items) {
+    const v = valueOf(x);
+    if (v === null) continue;
+    if (!byEvent.has(x.event)) byEvent.set(x.event, []);
+    byEvent.get(x.event).push(v);
+  }
+  const means = [...byEvent].map(([event, values]) => [event.date, useMedian ? median(values)
+    : values.reduce((a, b) => a + b, 0) / values.length])
+    .sort((a, b) => a[0].localeCompare(b[0]));
+  option.series.push({ name: useMedian ? "Median per event" : "Mean per event", type: "line", data: means, symbol: "none", silent: true, z: 2,
+                       lineStyle: { color: "#555", width: 1.2 }, itemStyle: { color: "#555" } });
+  option.series.push({ type: "line", data: [], silent: true,
+                       markLine: { silent: true, symbol: "none", label: { show: false },
+                                   lineStyle: { color: "#888", type: "dashed" }, data: [{ yAxis: 0 }] } });
+}
+
+function renderJumperChart(workspace, tab) {
+  const items = jumperJumps();
+  const name = `${state.jumper.jumper.surname || ""} ${state.jumper.jumper.firstname || ""}`;
+  if (tab === "Results") {
+    jumperLegend(workspace, false);
+  } else if (tab !== "Hills") {
+    jumperLegend(workspace, true, tab === "Jury" ? "Median per event" : "Mean per event");
+  }
+  if (tab === "Form") {
+    const ref = state.formRef;
+    const element = fullChart(workspace, `Form · ${escapeHtml(name)}`,
+      `points of the round behind the ${refName(ref)} of the round ÷ meter value [m] · line: mean per event`,
+      { refs: REFS, current: ref, change: (value) => { state.formRef = value; } });
+    const option = timeOption(`Behind the ${refName(ref)} [m]`);
+    option.series = [];
+    timeSeries(option, items, (x) => behindBest(x.event, x.round, `points${ref}`));
+    eventBands(option, [...new Set(items.map((x) => x.event))]);
+    makeChart(element, option);
+  } else if (tab === "Speed") {
+    const ref = state.speedRef;
+    const element = fullChart(workspace, `Speed · ${escapeHtml(name)}`,
+      (ref === "all" ? "speed ± median of the same gate [km/h]"
+        : `speed behind the ${ref === "" ? "fastest" : `${refName(ref)} fastest`} of the round, all corrected to his gate with the gate medians [km/h]`) +
+      " · line: mean per event · vertical lines: ski brand",
+      { refs: [["all", "All"], ...REFS], current: ref, change: (value) => { state.speedRef = value; } });
+    const option = timeOption(ref === "all" ? "Speed ±Med [km/h]"
+      : `Speed vs the ${ref === "" ? "fastest" : `${refName(ref)} fastest`} [km/h]`);
+    option.series = [];
+    timeSeries(option, items, (x) => (ref === "all" ? x.jump.speed_dev ?? null : behindValue(x.round, "speed_dev", ref)));
+    // A vertical line where the ski brand changes.
+    const marks = [];
+    let brand = null;
+    for (const x of [...items].sort((a, b) => a.date.localeCompare(b.date))) {
+      if (x.jump.ski_brand && x.jump.ski_brand !== brand) {
+        brand = x.jump.ski_brand;
+        marks.push({ xAxis: x.date, label: { formatter: brand } });
+      }
+    }
+    option.series.push({ type: "line", data: [], silent: true,
+                         markLine: { silent: true, symbol: "none", lineStyle: { color: "#7b2fd6", type: "dotted" },
+                                     label: { position: "insideEndTop", fontSize: 10, color: "#7b2fd6" }, data: marks } });
+    eventBands(option, [...new Set(items.map((x) => x.event))]);
+    makeChart(element, option);
+  } else if (tab === "Jury") {
+    const element = fullChart(workspace, `Jury · ${escapeHtml(name)}`,
+      "judges points ÷ 3 (mean mark of a judge) · line: median per event");
+    const option = timeOption("Jpts ÷ 3");
+    option.series = [];
+    timeSeries(option, items.filter((x) => x.jump.jpts !== null), (x) => Math.round(x.jump.jpts / 3 * 10) / 10, true);
+    option.series.pop();   // no zero line
+    option.yAxis.scale = true;
+    eventBands(option, [...new Set(items.filter((x) => x.jump.jpts !== null).map((x) => x.event))]);
+    makeChart(element, option);
+  } else if (tab === "Results") {
+    renderResultsChart(workspace, name);
+  } else if (tab === "Hills") {
+    renderHillsTable(workspace, name, items);
+  }
+}
+
+// Final rank per competition over the time, rank 1 on top; DNQ / DSQ below.
+function renderResultsChart(workspace, name) {
+  const element = fullChart(workspace, `Results · ${escapeHtml(name)}`,
+    "final rank per competition, colour: level (AC, FC, COC, WC, WM) · DNQ: not qualified");
+  const events = state.jumper.events.filter(eventShown);
+  const entries = events.flatMap((event) => (event.results || [])
+    .map((result, i) => ({ event, result, date: `${event.date}T${String(8 + i * 8).padStart(2, "0")}:00` })));
+  const ranks = entries.map((e) => e.result).filter((r) => typeof r === "number");
+  const worst = Math.max(30, ...ranks);
+  const out = Math.ceil((worst + 5) / 10) * 10;   // level of DNQ / DSQ
+  const option = timeOption("Final rank");
+  Object.assign(option.yAxis, { inverse: true, min: 0, max: out, interval: 10,
+                                axisLabel: { fontSize: 10, formatter: (v) => (v === out ? "DNQ" : v === 0 ? "1" : v) } });
+  option.series = [];
+  for (const group of ["AC", "FC", "COC", "WC", "WM"]) {
+    const data = entries.filter((e) => groupOf(e.event) === group).map((e) => ({
+      value: [e.date, typeof e.result === "number" ? e.result : out],
+      symbol: typeof e.result === "number" ? "circle" : "diamond",
+      tip: `<div class="round">${escapeHtml(e.event.name)}</div><div>Final rank: <b>${typeof e.result === "number" ? `${e.result}.` : e.result}</b></div>`,
+    }));
+    if (!data.length) continue;
+    option.series.push({ name: group, type: "scatter", symbolSize: 10,
+                         itemStyle: { color: sphere(GROUP_COLORS[group]), borderColor: "#333", borderWidth: 0.4 }, data });
+  }
+  option.series.push({ type: "line", data: [], silent: true,
+                       markLine: { silent: true, symbol: "none", lineStyle: { color: "#999", type: "dashed" },
+                                   label: { position: "insideStartTop", fontSize: 10, color: "#777" },
+                                   data: [10, 30, 50].filter((r) => r < out).map((r) => ({ yAxis: r + 0.5, label: { formatter: `Top ${r}` } })) } });
+  eventBands(option, [...new Set(entries.map((e) => e.event))]);
+  makeChart(element, option);
+}
+
+// Hills: per hill an expandable row; level 1 the years, 2 the competitions,
+// 3 the jumps. DGW and distance behind the 1st, 10th or 30th of the round [m].
+function renderHillsTable(workspace, name, items) {
+  const ref = state.hillsRef;
+  const behindDgw = (x) => behindValue(x.round, "dgw", ref);
+  const behindDistance = (x) => behindValue(x.round, "distance", ref);
+  const shown = items.filter((x) => behindDgw(x) !== null || behindDistance(x) !== null);
+  const mean = (list) => list.reduce((s, v) => s + v, 0) / list.length;
+  const groupBy = (list, keyOf) => {
+    const map = new Map();
+    for (const x of list) {
+      const key = keyOf(x);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(x);
+    }
+    return map;
+  };
+  const size = (hs) => (!hs ? "#8c8c8c" : hs >= 185 ? "#1f4e79" : hs >= 110 ? "#5b9bd5" : "#9dc3e6");
+  // Bar around 0 (at 70 %): behind to the left, ahead to the right; 30 m = full.
+  // DGW in strong colours (the better measure), distance light.
+  const bar = (v, strong) => {
+    if (v === null) return "";
+    const length = Math.min(1, Math.abs(v) / 30);
+    const [from, to] = v < 0 ? [70 - length * 70, 70] : [70, 70 + length * 30];
+    const color = v < 0 ? (strong ? "#5b8fd0" : "#cfe0f3") : (strong ? "#5aa02c" : "#cde6bd");
+    return `background-image:linear-gradient(to right, transparent 69.6%, #888 69.6%, #888 70.2%, transparent 70.2%),` +
+      `linear-gradient(to right, transparent ${from}%, ${color} ${from}%, ${color} ${to}%, transparent ${to}%)`;
+  };
+  const meanOf = (list, valueOf) => {
+    const values = list.map(valueOf).filter((v) => v !== null && v !== undefined);
+    return values.length ? mean(values) : null;
+  };
+  const signed = (v) => (v === null ? "" : `${v > 0 ? "+" : ""}${fmt(v)}`);
+  const row = (level, key, label, list, extra = "") => {
+    const dgw = meanOf(list, behindDgw);
+    const distance = meanOf(list, behindDistance);
+    const meanDistance = meanOf(list, (x) => x.jump.distance);
+    const openable = level < 3;
+    const open = state.hillsOpen.has(key);
+    const caret = openable ? `<span class="caret-toggle">${open ? "&#9662;" : "&#9656;"}</span>` : "";
+    return `<tr class="l${level}${openable ? " open-able" : ""}" data-key="${escapeHtml(key)}">` +
+      `<td>${caret}${label}</td><td class="num group">${list.length}</td>` +
+      `<td class="num"><b>${signed(dgw)}</b></td><td class="bar group" style="${bar(dgw, true)}"></td>` +
+      `<td class="num">${signed(distance)}</td><td class="bar" style="${bar(distance, false)}"></td>` +
+      `<td class="num group">${meanDistance === null ? "" : fmt(meanDistance)}</td><td>${extra}</td></tr>`;
+  };
+  // Biggest hill (HS) on top; below the newest year, competition first.
+  const hsOf = (list) => (list[0].event.hill && list[0].event.hill.hs) || 0;
+  const hills = [...groupBy(shown, (x) => x.event.hill_id || placeOf(x.event))]
+    .map(([hill, list]) => ({ hill, list }))
+    .sort((a, b) => hsOf(b.list) - hsOf(a.list) || a.hill.localeCompare(b.hill));
+  let body = "";
+  for (const { hill, list } of hills) {
+    const { hs, k } = list[0].event.hill || {};
+    body += row(0, hill, `<i class="hs-dot" style="background:${size(hs)}"></i>${escapeHtml(hill)}` +
+                (k ? `<span class="k"> · K${fmt(k, 0)}</span>` : ""), list,
+                (({ size }) => `${size} event${size === 1 ? "" : "s"}`)(new Set(list.map((x) => x.event))));
+    if (!state.hillsOpen.has(hill)) continue;
+    for (const [year, yearList] of [...groupBy(list, (x) => x.date.slice(0, 4))].sort().reverse()) {
+      const yearKey = `${hill}|${year}`;
+      body += row(1, yearKey, year, yearList);
+      if (!state.hillsOpen.has(yearKey)) continue;
+      for (const [event, eventList] of [...groupBy(yearList, (x) => x.event)].sort((a, b) => b[0].date.localeCompare(a[0].date))) {
+        const eventKey = `${yearKey}|${event.comp_id}`;
+        const results = (event.results || []).map((r) => (typeof r === "number" ? `${r}.` : r)).join("/");
+        body += row(2, eventKey, escapeHtml(event.name), eventList, results ? `Final ${results}` : "");
+        if (!state.hillsOpen.has(eventKey)) continue;
+        for (const x of eventList) {
+          body += row(3, `${eventKey}|${x.round.round_id}`, `${x.round.tab} ${x.round.label} · ${x.date}`, [x],
+                      `Rk ${ofText(x.jump.rank ?? x.jump.round_rank, x.round.rank_of) ?? "–"}`);
+        }
+      }
+    }
+  }
+  const section = document.createElement("section");
+  section.className = "ranking";
+  section.innerHTML = `<div class="round-title hills-head">Hills · ${escapeHtml(name)}${refToggles(REFS, ref)}` +
+    `<span>behind the ${refName(ref)} DGW and distance of the round [m] · ` +
+    `click a row: years › competitions › jumps · dot: normal / large / flying hill</span></div>` +
+    `<table class="hills-table"><thead><tr><th>Hill / year / competition / jump</th><th class="num group">Jumps</th>` +
+    `<th class="num">Ø behind DGW</th><th class="group"></th><th class="num">Ø behind Dist.</th><th></th>` +
+    `<th class="num group">Ø Dist. [m]</th><th></th></tr></thead><tbody>${body}</tbody></table>`;
+  workspace.append(section);
+  section.querySelectorAll(".ref-toggles button").forEach((button) => button.addEventListener("click", () => {
+    state.hillsRef = button.dataset.ref;
+    renderWorkspace();
+  }));
+  section.querySelectorAll("tr.open-able").forEach((tr) => tr.addEventListener("click", () => {
+    const key = tr.dataset.key;
+    if (state.hillsOpen.has(key)) state.hillsOpen.delete(key); else state.hillsOpen.add(key);
+    const scroll = workspace.scrollTop;
+    renderWorkspace();
+    workspace.scrollTop = scroll;
+  }));
 }
 
 // ---------- start ----------
@@ -1231,6 +1618,20 @@ function bindEvents() {
     });
   });
 
+  document.querySelectorAll("#types .toggle").forEach((button) => {
+    button.addEventListener("click", () => {
+      const type = button.dataset.type;
+      if (state.hiddenTypes.has(type)) state.hiddenTypes.delete(type); else state.hiddenTypes.add(type);
+      renderWorkspace();
+    });
+  });
+  document.querySelectorAll("#groups .toggle").forEach((button) => {
+    button.addEventListener("click", () => {
+      const group = button.dataset.group;
+      if (state.hiddenGroups.has(group)) state.hiddenGroups.delete(group); else state.hiddenGroups.add(group);
+      renderWorkspace();
+    });
+  });
   $("#info-button").addEventListener("click", (event) => {
     event.stopPropagation();
     const open = $("#info-panel").hidden;

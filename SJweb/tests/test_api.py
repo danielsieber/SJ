@@ -53,8 +53,8 @@ class ApiTests(unittest.TestCase):
         comp = api.competition(self.connection, 1)
         self.assertEqual(comp["hill"]["k"], 125)
         self.assertEqual([(r["tab"], r["label"]) for r in comp["rounds"]],
-                         [("01T", "Training 1"), ("02P", "Trial"), ("03W", "Comp 1"),
-                          ("04W", "Comp 2"), ("05W", "Comp 1")])
+                         [("01T", "Training 1"), ("02P", "Trial"), ("03C", "Comp 1"),
+                          ("04C", "Comp 2"), ("05C", "Comp 1")])
         jumps = comp["rounds"][2]["jumps"]
         self.assertEqual([j["start_order"] for j in jumps], [0, 1, 2])
         self.assertEqual([j["short"] for j in jumps], ["", "JKO", "RIM"])  # without jumper row: from the PDF name
@@ -84,10 +84,19 @@ class ApiTests(unittest.TestCase):
         [event] = data["events"]
         self.assertEqual((event["name"], event["hill"]), ("2026-03-22 M FC Zakopane HS140", {"k": 125, "hs": 140, "pts_per_m": None}))
         [round_] = event["rounds"]
-        self.assertEqual((round_["tab"], round_["label"]), ("03W", "Comp 1"))
+        self.assertEqual((round_["tab"], round_["label"]), ("03C", "Comp 1"))
+        self.assertEqual(round_["round_type"], "W")
+        self.assertEqual((round_["best"]["speed_dev"], round_["best"]["speed_dev_10"]), (0.0, None))   # alone at his gate
         self.assertEqual(round_["jump"]["fis_code"], 1)
         self.assertEqual(round_["jump"]["speed_rank"], 1)
         self.assertIsNone(api.jumper(self.connection, 99))
+
+    def test_round_points_without_rpts(self):
+        base = {"status": None, "rpts": None, "dpts": 64.5, "jpts": 51.0, "wpts": -3.1, "gate_pts": 7.2}
+        self.assertEqual(api.round_points(base), 119.6)
+        self.assertEqual(api.round_points({**base, "rpts": 120.0}), 120.0)
+        self.assertIsNone(api.round_points({**base, "dpts": None}))
+        self.assertIsNone(api.round_points({**base, "status": "DSQ"}))
 
     def test_final_ranks_per_codex(self):
         rounds, mine = [], {}
