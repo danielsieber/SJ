@@ -96,6 +96,7 @@ def load_round(connection: sqlite3.Connection, round_: dict, hill: dict | None) 
     round_["gate_points"] = gate_points(jumps)
     add_coach_request(jumps, round_["gate_points"], hill)
     add_distance_points(jumps, hill)
+    add_round_points(jumps)
     add_dgw(jumps, hill)
     add_median_deviation(jumps)
     add_ranks(jumps)
@@ -340,6 +341,14 @@ def add_distance_points(jumps: list[dict], hill: dict | None) -> None:
     for jump in jumps:
         if jump["dpts"] is None and jump["distance"] is not None and jump["status"] not in NOT_JUMPED:
             jump["dpts"] = round(base + (jump["distance"] - hill["k"]) * hill["pts_per_m"], 1) + 0.0
+
+
+def add_round_points(jumps: list[dict]) -> None:
+    """Round points where the list prints none (qualification, some trainings):
+    Dpts + Jpts + Wpts + Gpts (round_points)."""
+    for jump in jumps:
+        if jump["rpts"] is None:
+            jump["rpts"] = round_points(jump)
 
 
 def add_dgw(jumps: list[dict], hill: dict | None) -> None:

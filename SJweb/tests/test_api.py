@@ -98,6 +98,13 @@ class ApiTests(unittest.TestCase):
         self.assertIsNone(api.round_points({**base, "dpts": None}))
         self.assertIsNone(api.round_points({**base, "status": "DSQ"}))
 
+    def test_round_points_filled_where_the_list_has_none(self):
+        # Qualification lists print no round points: the tooltip and P1 need them.
+        base = {"status": None, "rpts": None, "dpts": 105.0, "jpts": 55.5, "wpts": 1.9, "gate_pts": 5.3}
+        jumps = [dict(base), {**base, "rpts": 150.0}, {**base, "status": "DNS", "dpts": None}]
+        api.add_round_points(jumps)
+        self.assertEqual([j["rpts"] for j in jumps], [167.7, 150.0, None])
+
     def test_final_ranks_per_codex(self):
         rounds, mine = [], {}
 

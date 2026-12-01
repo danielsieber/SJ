@@ -85,13 +85,19 @@ Die Seite liest die DB nur (read-only).
   «Rounds 7/7» (Liste 01T, 02P …: Durchgänge ab-/anwählen; All, None, Comp),
   ganz rechts ☰: «Update DB» (siehe unten) und Alter der letzten
   Aktualisierung (12', 3h, 4d), Listen Hills und Jumpers, Logout.
-- Unten: Tabs Info (folgt), Gate, Speed, Wind, Distance, DGW1, DGW2, Jury,
-  Points und je Durchgang ein Tab (01T, 02P, 03W …). Trial und
+- Unten: Tabs Info (folgt), Density, Gate, Speed, Wind, Distance, D1, D2, D3,
+  DGW1, DGW2, DGW3, Judges, P1, P2 und je Durchgang ein Tab (01T, 02P, 03W …), Tabs
+  einer Art in derselben Pastellfarbe. Trial und
   Qualification ohne Nummer (nur eine pro Codex).
 - Diagramme: Grösse aus dem Fenster (3 pro Zeile, 3 Zeilen pro Bildschirm,
   mindestens 470 × 220 px), ein Durchgang pro Zeile, alle Diagramme eines
-  Durchgangs nebeneinander (sonst seitwärts scrollen); Zoom mit dem Mausrad in
-  beide Richtungen um den Mauszeiger; Beschriftung und Gitter nur auf ganzen
+  Durchgangs nebeneinander (sonst seitwärts scrollen), über dem 2. und 3.
+  Diagramm das Kürzel des Durchgangs; Zoom mit Mausrad oder Touchpad (fein,
+  nach Weg der Bewegung): zuerst wird leerer Rand weggeschnitten, bis die
+  Punkte eine Achse füllen, dann die andere, erst dann in beide Richtungen um
+  den Mauszeiger. In Listen-Diagrammen (D1, D2, D3, P2, Springerseite):
+  zwei Finger hoch/runter scrollt die Seite, seitwärts verschiebt das
+  gezoomte Diagramm, Pinch (oder Ctrl + Mausrad) zoomt; Beschriftung und Gitter nur auf ganzen
   Schritten (Gate und Startposition 1, Speed 0.5 km/h). Gleiche Achsen für
   alle Durchgänge eines Wettkampfs. Distanz-Achsen mit Hintergrund: K − (HS −
   K) bis K hellblau, K bis HS hellrot, ab HS dunkler rot; «K» und «HS» oben
@@ -105,13 +111,35 @@ Die Seite liest die DB nur (read-only).
     Distanz + Gate (Trend)
   - Distance: Distanz × Startposition (mit Verbindungslinie), NSA × Distanz,
     Jahrgang × Distanz (je mit Median-Dreieck in Dunkelgrau)
-  - DGW1: alle Durchgänge in einem Diagramm über den ganzen Arbeitsbereich,
-    DGW-Bänder der Ränge (Podest, Top 10 … Top 80) und die Springer der
-    Favorit-NSA als Linien; Lücke beim Wechsel des Codex
+  - D1 / P1 / DGW1: Durchgänge verglichen, eine Zeile pro Durchgang mit Box
+    (mittlere Hälfte), Median und 10–90 %; Distanz / Roundpoints / DGW. In
+    einem Durchgang liegen die Punkte nach Wind (oben Gegenwind, unten
+    Rückenwind, pro Durchgang skaliert); die Sprünge eines Springers der
+    Favorit-NSA sind verbunden, Farbe pro NSA wie die Gate-Farben (1. braun,
+    2. rot …), Hover hebt Linie und Kugeln hervor
+  - DGW3: alle Durchgänge in einem Diagramm über den ganzen Arbeitsbereich,
+    DGW-Bänder der Ränge (Podest, Top 10 … Top 80; Hover: Durchgang und DGW
+    am oberen und unteren Rang), Lücke beim Wechsel des Codex. Springer der
+    Favorit-NSA als grosse Kugeln im Farbcode nach Alter (ältester braun,
+    dann rot …), von
+    Durchgang zu Durchgang verbunden (auch über die Lücke, gestrichelt bei
+    ausgelassenem Durchgang), Kurzname links mit Linie zur ersten Kugel; alle
+    anderen als kleine hellgraue Kugeln (Tooltip). DGW-Achse rechts
+  - Density: Leistungsdichte je Durchgang (DGW), vier Diagramme 2 × 2. Oben
+    links ein Durchgang (Knöpfe darüber): Plätze gewonnen (grün) bzw.
+    verloren (rot) mit 2 / 5 / 10 m mehr bzw. weniger je Rang, die Springer
+    als Kugeln auf der 0-Linie, Hover: gelber Balken und wen er erreicht
+    hätte. Oben rechts die DGW-Bänder je Durchgang liegend (Farben wie DGW3),
+    rechtsbündig: 0 = der Beste, links davon −10 m, −20 m … Rückstand. Unten links Rückstand auf den
+    Besten nach Rang (eine Linie pro Durchgang im Farbcode, Favorit-NSA mit
+    Flagge). Unten rechts Anzahl Springer innerhalb 2 m, 2–5 m, 5–10 m (grün)
+    und 10–15, 15–20, 20–25 m (blau) vom Besten, liegend gestapelt und
+    rechtsbündig (innerhalb 2 m rechts)
   - DGW2: je Durchgang DGW × Startposition und Wind × DGW
   - Jury (nur Durchgänge mit Jurypunkten): Jurypunkte × Distanz (Trend, mit
     Steigung in Punkten pro m), Jurypunkte × Startposition
-  - Points: Roundpoints × Startposition, Roundpoints × DGW (Trend)
+  - P2: Roundpoints × Startposition und Wind × Distanz mit blauen Linien
+    gleicher Distanz- plus Windpunkte; Gatepunkte als Diamant (÷ Meterwert)
 - Durchgangs-Tabs: Rangliste ohne DNS (Klick auf eine Spalte sortiert):
   Rk, Bib, Name, NSA, YoB │ Speed, ±Med │ Dist., ±Med, Dpts │ Wind, Wpts,
   Gate, Gpts │ A–E, Jpts │ Rpts, Rd Rk │ Total │ DGW, DGW Rk │ Time (hh:mm,

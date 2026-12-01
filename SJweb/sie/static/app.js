@@ -1,8 +1,13 @@
 "use strict";
 // SIE competition page: top bar, competition picker, tabs and the Gate tab.
 
-const FIXED_TABS = ["Info", "Gate", "Speed", "Wind", "Distance", "DGW1", "DGW2", "Jury", "Points"];
+const FIXED_TABS = ["Info", "Density", "Gate", "Speed", "Wind", "Distance", "D1", "D2", "D3", "DGW1", "DGW2", "DGW3", "Judges", "P1", "P2"];
 const CHART_TABS = FIXED_TABS.filter((tab) => tab !== "Info");
+// Tabs of one kind in the same pastel colour (app.css, #tabs button[data-group]).
+const TAB_GROUPS = { Gate: "gate", Speed: "speed", Wind: "wind",
+                     Distance: "distance", D1: "distance", D2: "distance", D3: "distance",
+                     DGW1: "dgw", DGW2: "dgw", DGW3: "dgw", Judges: "judges", P1: "points", P2: "points",
+                     Density: "density" };
 // Resistor colour code by the last digit of the gate: 0 black, 1 brown, 2 red …
 const GATE_COLORS = ["#111111", "#8b4513", "#e00000", "#ff8c00", "#ffd800",
                      "#1e9e3a", "#1f5fd6", "#8a2be2", "#8c8c8c", "#ffffff"];
@@ -356,7 +361,7 @@ async function selectJumper(fisCode) {
 }
 
 // ---------- tabs ----------
-const JUMPER_TABS = ["Jumps", "Form", "Results", "Speed", "Jury", "Hills"];
+const JUMPER_TABS = ["Jumps", "Form", "Results", "Speed", "Judges", "Hills"];
 
 function renderJumperTabs() {
   const nav = $("#tabs");
@@ -383,6 +388,7 @@ function renderTabs() {
   const add = (name, extraClass, title) => {
     const button = document.createElement("button");
     button.textContent = name;
+    if (TAB_GROUPS[name]) button.dataset.group = TAB_GROUPS[name];   // pastel colour, app.css
     if (title) button.title = title;
     if (extraClass) button.classList.add(extraClass);
     if (name === state.tab) button.classList.add("active");
@@ -401,6 +407,7 @@ function renderTabs() {
 
 // ---------- workspace ----------
 function disposeCharts() {
+  document.body.classList.remove("has-maximized");
   state.charts.forEach((chart) => chart.dispose());
   state.charts = [];
 }
@@ -431,8 +438,12 @@ function renderWorkspace() {
   const round = state.comp.rounds.find((r) => r.tab === state.tab);
   if (state.tab === "Gate") {
     renderGateTab(workspace);
-  } else if (state.tab === "DGW1") {
-    renderDgw1(workspace);
+  } else if (state.tab === "DGW3") {
+    renderDgw3(workspace);
+  } else if (state.tab === "P2") {
+    renderP2(workspace);
+  } else if (typeof DISTANCE_VIEWS !== "undefined" && DISTANCE_VIEWS[state.tab]) {
+    DISTANCE_VIEWS[state.tab](workspace);   // experiment: distance-views.js
   } else if (TAB_CHARTS[state.tab]) {
     renderChartTab(workspace, state.tab);
   } else if (round) {
@@ -632,7 +643,7 @@ function tooltip(jump, round, hill = null, head = null) {
   if (jump.jpts !== null) {
     const judges = [jump.j_a, jump.j_b, jump.j_c, jump.j_d, jump.j_e]
       .filter((v) => v !== null).map((v) => fmt(v)).join(" ");
-    row(`Jury <span class="judges">${judges}</span>`, fmt(jump.jpts), rankText(jump.jury_rank, jump.jury_rank_of));
+    row(`Judges <span class="judges">${judges}</span>`, fmt(jump.jpts), rankText(jump.jury_rank, jump.jury_rank_of));
   }
   if (jump.rpts !== null) row("Roundpoints", fmt(jump.rpts), rankText(jump.round_rank ?? jump.rpts_rank, jump.rpts_rank_of), "total");
   if (jump.dgw !== null) {
@@ -661,7 +672,7 @@ const QUANTITIES = {
   wind:     { name: "Wind [m/s]", value: (j) => j.wind, step: 0.5 },
   dg:       { name: "Distance + Gate [m]", value: (j) => j.dg, step: 5 },
   dgw:      { name: "DGW [m]", value: (j) => j.dgw, step: 5 },
-  jpts:     { name: "Jury points", value: (j) => j.jpts, step: 1 },
+  jpts:     { name: "Judges points", value: (j) => j.jpts, step: 1 },
   rpts:     { name: "Round points", value: (j) => j.rpts, step: 5 },
 };
 
@@ -673,18 +684,21 @@ const TAB_CHARTS = {
   Distance: [["order", "distance", { connect: true }], ["distance", "nsa", { median: true }],
              ["distance", "year", { median: true }]],
   DGW2: [["order", "dgw"], ["dgw", "wind"]],
-  Jury: [["distance", "jpts", { trend: true, slope: "Jury/Distance", unit: "points per m" }], ["order", "jpts"]],
-  Points: [["order", "rpts"], ["dgw", "rpts", { trend: true }]],
+  Judges: [["distance", "jpts", { trend: true, slope: "Judges/Distance", unit: "points per m" }], ["order", "jpts"]],
 };
 
 const TITLE_HEIGHT = 30;   // round title above a row of charts
 const ROW_GAP = 14;
 
+// 3 x 3 charts per screen on a large screen, 2 x 2 on a laptop (14" at 175 %:
+// about 1650 x 1030 CSS pixels); the third chart of a row: scroll sideways.
 function chartSize() {
   const workspace = $("#workspace");
-  const width = Math.max(470, Math.floor((workspace.clientWidth - 32 - 2 * 10) / 3));
+  const columns = workspace.clientWidth >= 1800 ? 3 : 2;
+  const rows = workspace.clientHeight >= 1000 ? 3 : 2;
+  const width = Math.max(470, Math.floor((workspace.clientWidth - 32 - (columns - 1) * 10) / columns));
   const legendHeight = 34;
-  const height = Math.max(220, Math.floor((workspace.clientHeight - legendHeight - 3 * (TITLE_HEIGHT + ROW_GAP) - 10) / 3));
+  const height = Math.max(220, Math.floor((workspace.clientHeight - legendHeight - rows * (TITLE_HEIGHT + ROW_GAP) - 10) / rows));
   workspace.style.setProperty("--chart-width", `${width}px`);
   workspace.style.setProperty("--chart-height", `${height}px`);
 }
@@ -749,10 +763,173 @@ function pinOnClick(chart, element) {
   });
 }
 
+// Double-click on a chart: full window; again (or Escape): back to normal.
+function toggleMaximized(element) {
+  const on = element.classList.toggle("maximized");
+  document.body.classList.toggle("has-maximized", on);
+  const chart = echarts.getInstanceByDom(element);
+  if (chart) chart.resize();
+}
+
+document.addEventListener("keydown", (event) => {
+  const open = document.querySelector(".chart.maximized");
+  if (event.key === "Escape" && open) toggleMaximized(open);
+});
+
+// ---------- zoom with the wheel / touchpad ----------
+// ECharts zooms a fixed step per wheel event: on a touchpad a small pinch is
+// already full zoom. Here the zoom follows the size of the movement (finer).
+// Zooming in first cuts the empty space, the balls stay in the window: both
+// axes until one of them is filled by the balls, then only the other one until
+// it is filled too; only then around the pointer in both directions. Zooming
+// out: around the pointer, at most to the full scale (the same for all rounds).
+// Charts zoomed only sideways (lists): see listLike in wheelZoom.
+const WHEEL_STEP = 0.0015;   // mouse wheel / two-finger scroll, per pixel
+const PINCH_STEP = 0.01;     // touchpad pinch (wheel with ctrlKey), per pixel
+
+// The inside dataZooms of the option: wheel off (done here), [{ index, dim }].
+function ownWheelZoom(option) {
+  const axes = [];
+  (option.dataZoom || []).forEach((zoom, index) => {
+    if (zoom.type !== "inside") return;
+    zoom.zoomOnMouseWheel = false;
+    zoom.moveOnMouseWheel = false;
+    if (zoom.xAxisIndex !== undefined) axes.push({ index, dim: 0 });
+    else if (zoom.yAxisIndex !== undefined) axes.push({ index, dim: 1 });
+  });
+  return axes;
+}
+
+// Values of the scatter points (balls, diamonds …) per dimension: [min, max].
+function scatterExtent(option, dim) {
+  const values = (option.series || []).filter((s) => s.type === "scatter").flatMap((s) => (s.data || [])
+    .map((d) => (Array.isArray(d) ? d : d && d.value)).filter(Array.isArray).map((v) => v[dim]))
+    .filter((v) => typeof v === "number" && Number.isFinite(v));
+  return values.length ? [Math.min(...values), Math.max(...values)] : null;
+}
+
+// The points of one axis with a little room, inside the full scale, or null.
+function paddedExtent(extent, full) {
+  if (!extent) return null;
+  const pad = Math.max((extent[1] - extent[0]) * 0.04, (full[1] - full[0]) * 0.015);
+  return [Math.max(full[0], extent[0] - pad), Math.min(full[1], extent[1] + pad)];
+}
+
+// New windows [start, end] of the axes for one wheel step. now, full, extent
+// (padded or null) and at (pointer value) per axis; factor < 1 zooms in.
+// null: this axis stays as it is.
+function zoomWindows(now, full, extent, at, factor) {
+  const n = now.length;
+  const width = (i) => now[i][1] - now[i][0];
+  const around = (i, w) => {   // around the pointer, inside the full scale
+    const [a, b] = now[i];
+    const p = Math.max(a, Math.min(b, at[i]));
+    const start = p - (p - a) * (w / (b - a));
+    return Math.max(full[i][0], Math.min(full[i][1] - w, start));
+  };
+  const limit = (i, w) => Math.min(full[i][1] - full[i][0], Math.max((full[i][1] - full[i][0]) / 1000, w));
+  const empty = (i) => factor < 1 && extent[i] && width(i) - (extent[i][1] - extent[i][0]) > width(i) * 0.005;
+  const result = [];
+  const anyEmpty = [...Array(n).keys()].some(empty);
+  for (let i = 0; i < n; i++) {
+    if (anyEmpty && !empty(i)) { result.push(null); continue; }   // filled: waits for the others
+    if (anyEmpty) {   // cut empty space, keep all points
+      const [lo, hi] = extent[i];
+      const w = Math.max(hi - lo, width(i) * factor);
+      const start = Math.max(hi - w, Math.min(lo, around(i, w)));
+      result.push([start, start + w]);
+      continue;
+    }
+    const w = limit(i, width(i) * factor);
+    const start = around(i, w);
+    result.push([start, start + w]);
+  }
+  return result;
+}
+
+function wheelZoom(chart, element, option, axes) {
+  const finder = (dim) => (dim === 0 ? { xAxisIndex: 0 } : { yAxisIndex: 0 });
+  const windowOf = (dim) => {
+    const r = chart.getModel().getComponent("grid").coordinateSystem.getRect();
+    const ends = dim === 0 ? [r.x, r.x + r.width] : [r.y + r.height, r.y];
+    const [a, b] = ends.map((px) => chart.convertFromPixel(finder(dim), px));
+    return [Math.min(a, b), Math.max(a, b)];
+  };
+  let full;
+  try { full = axes.map((axis) => windowOf(axis.dim)); } catch (error) { return; }
+  if (full.some((w) => !w.every(Number.isFinite))) return;
+  const extents = axes.map((axis, i) => paddedExtent(scatterExtent(option, axis.dim), full[i]));
+  // Charts zoomed only sideways (D1, D2, D3, P2, jumper page): lists that are
+  // often taller than the screen. There two fingers up / down scroll the page,
+  // sideways move the zoomed chart; pinch (or Ctrl + wheel) zooms.
+  const listLike = axes.every((axis) => axis.dim === 0);
+  element.addEventListener("wheel", (event) => {
+    if (chart.isDisposed()) return;
+    const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+    if (listLike && !event.ctrlKey) {
+      if (!sideways || !panX(event)) scrollPage(element, event);
+      return;
+    }
+    if (!event.ctrlKey && sideways) { scrollPage(element, event); return; }   // sideways: scroll the page
+    event.preventDefault();
+    const delta = event.deltaY * (event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? 400 : 1);
+    const factor = Math.max(0.5, Math.min(2, Math.exp(delta * (event.ctrlKey ? PINCH_STEP : WHEEL_STEP))));
+    const box = element.getBoundingClientRect();
+    const pointer = [event.clientX - box.left, event.clientY - box.top];
+    const now = axes.map((axis) => windowOf(axis.dim));
+    const at = axes.map((axis) => chart.convertFromPixel(finder(axis.dim), pointer[axis.dim]));
+    const batch = zoomWindows(now, full, extents, at, factor)
+      .map((w, i) => (w ? { dataZoomIndex: axes[i].index, startValue: w[0], endValue: w[1] } : null))
+      .filter(Boolean);
+    if (batch.length) chart.dispatchAction({ type: "dataZoom", batch });
+  }, { passive: false, capture: true });   // capture: ECharts stops the wheel event inside the chart
+
+  // Move a zoomed x axis by the sideways movement; false: not zoomed.
+  function panX(event) {
+    const i = axes.findIndex((axis) => axis.dim === 0);
+    const [a, b] = windowOf(0);
+    const [lo, hi] = full[i];
+    if (b - a >= (hi - lo) * 0.999) return false;
+    event.preventDefault();
+    const r = chart.getModel().getComponent("grid").coordinateSystem.getRect();
+    const delta = event.deltaX * (event.deltaMode === 1 ? 33 : 1) * (b - a) / r.width;
+    const start = Math.max(lo, Math.min(hi - (b - a), a + delta));
+    chart.dispatchAction({ type: "dataZoom", dataZoomIndex: axes[i].index, startValue: start, endValue: start + (b - a) });
+    return true;
+  }
+}
+
+// ECharts swallows the wheel inside a chart: scroll the page (the nearest
+// scrolling box around the chart) ourselves.
+function scrollPage(element, event) {
+  event.preventDefault();
+  const unit = event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? 400 : 1;
+  let box = element.parentElement;
+  while (box && box !== document.body) {
+    const style = getComputedStyle(box);
+    const canY = /(auto|scroll)/.test(style.overflowY) && box.scrollHeight > box.clientHeight;
+    const canX = /(auto|scroll)/.test(style.overflowX) && box.scrollWidth > box.clientWidth;
+    if ((event.deltaY && canY) || (event.deltaX && canX)) break;
+    box = box.parentElement;
+  }
+  (box && box !== document.body ? box : document.scrollingElement)
+    .scrollBy({ left: event.deltaX * unit, top: event.deltaY * unit });
+}
+
 function makeChart(element, option) {
+  // Round («01T») over the 2nd, 3rd … chart of a row: the round title is only
+  // above the first one and is gone when the row is scrolled sideways.
+  const row = element.closest(".round-row");
+  if (row && row.dataset.round && element !== row.querySelector(".chart") && !option.title) {
+    option.title = { text: row.dataset.round, left: option.grid.left, top: 4,
+                     textStyle: { fontSize: 12, fontWeight: 600, color: "#333" } };
+  }
+  const zoomAxes = ownWheelZoom(option);
   const chart = echarts.init(element);
   chart.setOption(option);
+  if (zoomAxes.length) wheelZoom(chart, element, option, zoomAxes);
   pinOnClick(chart, element);
+  element.addEventListener("dblclick", () => toggleMaximized(element));
   state.charts.push(chart);
   return chart;
 }
@@ -775,7 +952,8 @@ function gateAxes(option, round, gateMin, gateMax) {
   option.dataZoom[1].yAxisIndex = [0, 1];
 }
 
-function legend(workspace, gates, withJuryLine) {
+// last: true = jury gate line, false = trend line, a string = own entries (P2).
+function legend(workspace, gates, last) {
   const element = document.createElement("div");
   element.className = "legend";
   const swatch = (color) => `background:radial-gradient(circle at 35% 30%, ${mix(color, "#ffffff", 0.75)}, ${color} 45%, ${mix(color, "#000000", 0.5)})`;
@@ -790,7 +968,8 @@ function legend(workspace, gates, withJuryLine) {
     '<span><i class="dotted red"></i>Coach request &lt; HS 95 %</span>' +
     '<span><i class="diamond" style="background:#fff"></i>NPS</span>' +
     '<span><i class="triangle"></i>DSQ</span>' +
-    (withJuryLine ? '<span><i class="line"></i>Jury gate</span>' : '<span><i class="line solid"></i>Trend</span>');
+    (typeof last === "string" ? last
+      : last ? '<span><i class="line"></i>Jury gate</span>' : '<span><i class="line solid"></i>Trend</span>');
   workspace.append(element);
 }
 
@@ -803,6 +982,7 @@ function competitionGates() {
 function roundRow(workspace, round, count, charts) {
   const row = document.createElement("section");
   row.className = "round-row";
+  row.dataset.round = round.tab;
   row.innerHTML = `<div class="round-title">${round.tab} ${round.label}` +
     `<span>${round.date || ""} · ${count} jumps</span></div>` +
     `<div class="charts">${'<div class="chart"></div>'.repeat(charts)}</div>`;
@@ -902,7 +1082,7 @@ function medianSeries(groups, lineOf, colorOf, label) {
   return { type: "scatter", symbol: "triangle", symbolSize: [14, 7], silent: true, z: 4, data };
 }
 
-// ---------- Speed, Wind, Distance, DGW2, Jury, Points ----------
+// ---------- Speed, Wind, Distance, DGW2, Judges ----------
 function renderChartTab(workspace, tab) {
   legend(workspace, competitionGates(), false);
   const specs = TAB_CHARTS[tab];
@@ -911,7 +1091,7 @@ function renderChartTab(workspace, tab) {
   for (const round of state.comp.rounds) {
     if (state.hiddenRounds.has(round.tab)) continue;
     const jumps = jumpedOf(round);
-    if (tab === "Jury" && !jumps.some((j) => j.jpts !== null)) continue;   // training: no judges
+    if (tab === "Judges" && !jumps.some((j) => j.jpts !== null)) continue;   // training: no judges
     const used = specs.filter(([, y]) => y !== "ski" || all.some((j) => j.ski_brand));
     const elements = roundRow(workspace, round, jumps.length, used.length);
     used.forEach(([x, y, options], i) => (x === "group"
@@ -921,16 +1101,22 @@ function renderChartTab(workspace, tab) {
 }
 
 // Category axis (NSA, year of birth): values are the index in the list.
-function categories(all, key) {
+// sortBy (NSA only): by the median of that value over the competition, the
+// highest median on top.
+function categories(all, key, sortBy = null) {
   const values = [...new Set(all.map((j) => (key === "nsa" ? j.country : j.birth_year))
     .filter((v) => v !== null && v !== undefined))];
+  if (key === "nsa" && sortBy) {
+    const medians = new Map([...groupValues(all, (j) => j.country, sortBy)].map(([g, v]) => [g, median(v)]));
+    return values.sort((a, b) => (medians.get(a) ?? -Infinity) - (medians.get(b) ?? -Infinity) || b.localeCompare(a));
+  }
   // The highest index is on top: NSA A..Z from the top, the oldest year on top.
   return key === "nsa" ? values.sort().reverse() : values.sort((a, b) => b - a);
 }
 
-function axisSpec(key, all, across) {
+function axisSpec(key, all, across, sortBy = null) {
   if (key === "nsa" || key === "year") {
-    const list = categories(all, key);
+    const list = categories(all, key, sortBy);
     const index = new Map(list.map((v, i) => [v, i]));
     return {
       name: key === "nsa" ? "NSA" : "Year of birth", step: 1, fixed: true, text: (v) => list[v] ?? "",
@@ -960,7 +1146,11 @@ function trendLine(points) {
 
 function scatterChart(element, round, jumps, all, xKey, yKey, options) {
   const x = axisSpec(xKey, all, true);
-  const y = axisSpec(yKey, all, false);
+  // NSA with medians: only the NSAs of this round, sorted by their median in it.
+  const byRound = options.median && yKey === "nsa";
+  const y = byRound
+    ? axisSpec(yKey, jumps.filter((j) => x.value(j) !== null && x.value(j) !== undefined), false, x.value)
+    : axisSpec(yKey, all, false);
   const option = baseOption(x.name, y.name);
   Object.assign(option.xAxis, { min: x.range[0], max: x.range[1] });
   Object.assign(option.yAxis, { min: y.range[0], max: y.range[1] });
@@ -1003,32 +1193,253 @@ function scatterChart(element, round, jumps, all, xKey, yKey, options) {
   makeChart(element, option);
 }
 
+// ---------- P2: points on the wind / distance chart ----------
+// Like Wind / Distance, plus blue lines of equal points (distance + wind points,
+// every 10 points, the value written at the top). Gate points as a hollow
+// diamond in the gate colour: shifted by gate points ÷ meter value (right =
+// gate points received, left = deducted), with a line to the ball; read on the
+// blue lines it gives the round points without judges. Balls grey, only the
+// favourite NSAs in colour.
+const P2_LINE = "#2f5bd3";
+
+// Wind points per m/s of the round from its jumps (head and tail wind apart),
+// without data: the factor of the other side (tail = head × 1.5).
+function windFactors(jumps) {
+  const per = (test) => median(jumps.filter((j) => j.wind !== null && j.wind !== undefined && j.wpts !== null
+    && j.wpts !== undefined && Math.abs(j.wind) >= 0.2 && test(j.wind)).map((j) => -j.wpts / j.wind));
+  let head = per((w) => w > 0);
+  let tail = per((w) => w < 0);
+  if (head === null && tail !== null) head = tail / 1.5;
+  if (tail === null && head !== null) tail = head * 1.5;
+  return head === null ? null : { head, tail };
+}
+
+const gateShift = (j, meter) => (j.gate_pts ? j.gate_pts / meter : 0);
+
+function renderP2(workspace) {
+  const hill = state.comp.hill || {};
+  if (!hill.k || !hill.pts_per_m) {
+    workspace.innerHTML = '<p class="placeholder">P2: no K point or meter value for this hill.</p>';
+    return;
+  }
+  const base = hill.k >= 170 ? 120 : 60;
+  legend(workspace, competitionGates(),
+    `<span><i class="line p1"></i>Distance + wind points (${base} = K at 0 m/s)</span>` +
+    '<span><i class="diamond p1"></i>With gate points (gate points ÷ meter value), line in the gate colour</span>');
+  const all = state.comp.rounds.flatMap(jumpedOf);
+  const meter = hill.pts_per_m;
+  const y = axisSpec("wind", all, false);
+  // Distance axis with room for the diamonds.
+  const xRange = stepRange(all.flatMap((j) => (j.distance === null || j.distance === undefined
+    ? [] : [j.distance, j.distance + gateShift(j, meter)])), 5);
+  for (const round of state.comp.rounds) {
+    if (state.hiddenRounds.has(round.tab)) continue;
+    const jumps = jumpedOf(round);
+    const [left, element] = roundRow(workspace, round, jumps.length, 2);
+    scatterChart(left, round, jumps, all, "order", "rpts", {});
+    p2Chart(element, round, jumps, xRange, y);
+  }
+}
+
+function p2Chart(element, round, jumps, xRange, y) {
+  const hill = state.comp.hill;
+  const meter = hill.pts_per_m;
+  const option = baseOption("Distance [m]", y.name);
+  Object.assign(option.xAxis, { min: xRange[0], max: xRange[1] });
+  Object.assign(option.yAxis, { min: y.range[0], max: y.range[1] });
+  stepAxis(option.xAxis, 5, false);
+  stepAxis(option.yAxis, y.step, y.fixed);
+  const shown = jumps.filter((j) => j.distance !== null && j.distance !== undefined
+                                 && j.wind !== null && j.wind !== undefined);
+  const grey = (item) => {
+    if (!isFavourite(item.jump)) item.itemStyle = { ...item.itemStyle, color: sphere("#b4b4b4") };
+    return item;
+  };
+  const series = scatterSeries(shown, round, (j) => [j.distance, j.wind]);
+  series[1].data = series[1].data.map(grey);
+
+  // Gate points: line from the ball and hollow diamond, both in the gate colour.
+  const gated = shown.filter((j) => j.gate_pts);
+  const lines = gated.map((j) => ({
+    type: "line", silent: true, z: 2, symbol: "none", jump: j,
+    data: [[j.distance, j.wind], [j.distance + gateShift(j, meter), j.wind]],
+    lineStyle: { color: gateColor(shownGate(j)), width: 1.2 },
+  }));
+  const diamonds = {
+    type: "scatter", z: 3,
+    data: gated.map((j) => ({
+      value: [j.distance + gateShift(j, meter), j.wind], jump: j, round, symbol: "diamond", symbolSize: 9,
+      itemStyle: { color: "#ffffff", borderColor: gateColor(shownGate(j)), borderWidth: 1.5 },
+    })),
+  };
+  series[0].z = 4;
+  series[1].z = 5;
+  series[2].z = 6;
+  const iso = isoGeometry(jumps);
+  option.series = [...(iso ? isoLines(iso, xRange, y.range) : []), ...lines, diamonds, ...series,
+                   distanceBands("x", xRange)];
+  const chart = makeChart(element, option);
+  if (iso) {
+    const update = () => { if (!chart.isDisposed()) isoLabels(chart, iso); };
+    update();
+    chart.on("datazoom", update);
+    chart.on("restore", update);
+    new ResizeObserver(() => requestAnimationFrame(update)).observe(element);
+  }
+  linkHover(chart, meter);
+}
+
+// Hover on a ball or diamond: the ball, its diamond and the line between them
+// are highlighted together, drawn on top as one overlay (ring around the ball,
+// thick line, large diamond) and removed when the pointer leaves.
+function linkHover(chart, meter) {
+  const zr = chart.getZr();
+  let overlay = null;
+  const off = () => {
+    if (overlay) zr.remove(overlay);
+    overlay = null;
+  };
+  chart.on("mouseover", (params) => {
+    const jump = params.data && params.data.jump;
+    off();
+    if (!jump || chart.isDisposed()) return;
+    const color = gateColor(shownGate(jump));
+    const ball = chart.convertToPixel({ gridIndex: 0 }, [jump.distance, jump.wind]);
+    overlay = new echarts.graphic.Group({ silent: true, z: 100 });
+    overlay.add(new echarts.graphic.Circle({ silent: true, z: 100, shape: { cx: ball[0], cy: ball[1], r: 11 },
+      style: { fill: "none", stroke: color === "#ffffff" ? "#555" : color, lineWidth: 2.5 } }));
+    if (jump.gate_pts) {
+      const [dx, dy] = chart.convertToPixel({ gridIndex: 0 }, [jump.distance + gateShift(jump, meter), jump.wind]);
+      const r = 8;
+      overlay.add(new echarts.graphic.Line({ silent: true, z: 100,
+        shape: { x1: ball[0], y1: ball[1], x2: dx, y2: dy }, style: { stroke: color, lineWidth: 3.5 } }));
+      overlay.add(new echarts.graphic.Polygon({ silent: true, z: 101,
+        shape: { points: [[dx, dy - r], [dx + r, dy], [dx, dy + r], [dx - r, dy]] },
+        style: { fill: "#ffffff", stroke: color, lineWidth: 2.5 } }));
+    }
+    zr.add(overlay);
+  });
+  chart.on("mouseout", off);
+  chart.on("globalout", off);
+  chart.on("datazoom", off);
+}
+
+// Distance + wind points of a round: distance = K + (P - base - windpoints) / meter.
+function isoGeometry(jumps) {
+  const hill = state.comp.hill;
+  const factors = windFactors(jumps);
+  if (!factors) return null;
+  const meter = hill.pts_per_m;
+  const base = hill.k >= 170 ? 120 : 60;
+  const windPts = (w) => -(w >= 0 ? factors.head : factors.tail) * w;
+  return {
+    points: (d, w) => base + (d - hill.k) * meter + windPts(w),
+    distance: (p, w) => hill.k + (p - base - windPts(w)) / meter,
+  };
+}
+
+// Point values from 0 in steps of 10 that cross the window x0..x1 × y0..y1.
+function isoValues(iso, [x0, x1], [y0, y1]) {
+  const low = Math.max(0, Math.ceil(Math.min(iso.points(x0, y0), iso.points(x0, y1)) / 10) * 10);
+  const high = Math.floor(Math.max(iso.points(x1, y0), iso.points(x1, y1)) / 10) * 10;
+  const values = [];
+  for (let p = low; p <= high; p += 10) values.push(p);
+  return values;
+}
+
+// The blue lines, clipped to the chart.
+function isoLines(iso, xRange, yRange) {
+  const [y0, y1] = yRange;
+  return isoValues(iso, xRange, yRange).map((p) => {
+    const corners = [y0, ...(y0 < 0 && y1 > 0 ? [0] : []), y1].map((w) => [iso.distance(p, w), w]);
+    return { type: "line", silent: true, z: 1, symbol: "none", data: clipLine(corners, ...xRange),
+             lineStyle: { color: P2_LINE, width: 1, opacity: 0.8 } };
+  }).filter((s) => s.data.length >= 2);
+}
+
+// The point values written on the lines, parallel to them, in the upper part
+// of the visible window (the balls are mostly near 0 m/s); again after every
+// zoom, so they stay visible.
+function isoLabels(chart, iso) {
+  const grid = chart.getModel().getComponent("grid").coordinateSystem.getRect();
+  const [xa, ya] = chart.convertFromPixel({ gridIndex: 0 }, [grid.x, grid.y + grid.height]);
+  const [xb, yb] = chart.convertFromPixel({ gridIndex: 0 }, [grid.x + grid.width, grid.y]);
+  const margin = (xb - xa) * 0.03;
+  const height = yb - ya;
+  const elements = [];
+  for (const p of isoValues(iso, [xa, xb], [ya, yb])) {
+    let at = null;
+    for (let share = 0.08; share <= 0.92 && !at; share += 0.06) {
+      const w = yb - height * share;
+      const d = iso.distance(p, w);
+      if (d > xa + margin && d < xb - margin) at = [d, w];
+    }
+    if (!at) continue;
+    const [px, py] = chart.convertToPixel({ gridIndex: 0 }, at);
+    const w2 = at[1] + height * 0.05;
+    const [qx, qy] = chart.convertToPixel({ gridIndex: 0 }, [iso.distance(p, w2), w2]);
+    elements.push({
+      type: "text", x: px, y: py, rotation: Math.atan2(py - qy, qx - px), silent: true, z: 2,
+      style: { text: String(p), fill: P2_LINE, font: "600 11px sans-serif", align: "center",
+               verticalAlign: "bottom", padding: [0, 0, 1, 0] },
+    });
+  }
+  chart.setOption({ graphic: elements }, { replaceMerge: ["graphic"] });
+}
+
+// Part of a polyline with x0 <= x <= x1 (x rises along the line).
+function clipLine(points, x0, x1) {
+  const out = [];
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    const inside = p[0] >= x0 && p[0] <= x1;
+    if (i > 0) {
+      const q = points[i - 1];
+      for (const edge of [x0, x1]) {
+        if ((q[0] - edge) * (p[0] - edge) < 0) {
+          const t = (edge - q[0]) / (p[0] - q[0]);
+          out.push([edge, q[1] + t * (p[1] - q[1])]);
+        }
+      }
+    }
+    if (inside) out.push(p);
+  }
+  return out;
+}
+
 // Background of a distance axis: K-(HS-K)..K light blue, K..HS light red, from HS
-// darker red; "K" and "HS" written at the top (right on an upright axis).
+// darker red; dashed red line at HS 95 %; "K", "95" and "HS" written at the top
+// (right on an upright axis).
 function distanceBands(dim, range) {
   const hill = state.comp.hill || {};
   const { k, hs } = hill;
+  const hs95 = hill.hs95 || (hs ? Math.floor(hs * 0.95 * 2) / 2 : null);
   if (!k || !hs || hs <= k) return { type: "scatter", data: [], silent: true };
   const key = dim === "x" ? "xAxis" : "yAxis";
   const clip = (v) => Math.max(range[0], Math.min(range[1], v));
   const band = (from, to, color) => [{ [key]: clip(from), itemStyle: { color } }, { [key]: clip(to) }];
   return {
     type: "scatter", data: [], silent: true, z: 0,
-    markArea: { silent: true, data: [band(k - (hs - k), k, "#e4efff"), band(k, hs, "#fde3e3"),
-                                      band(hs, range[1], "#f6c4c4")] },
+    // Half transparent, so the grid lines stay visible (on white the same
+    // colours as before: #e4efff, #fde3e3, #f6c4c4).
+    markArea: { silent: true, data: [band(k - (hs - k), k, "rgba(201,223,255,0.5)"),
+                                      band(k, hs, "rgba(251,199,199,0.5)"),
+                                      band(hs, range[1], "rgba(240,157,157,0.6)")] },
     markLine: { silent: true, symbol: "none", lineStyle: { color: "rgba(0,0,0,0)" },
                 label: { position: "end", color: "#555", fontSize: 10, fontWeight: 600 },
-                data: [{ [key]: k, label: { formatter: "K" } }, { [key]: hs, label: { formatter: "HS" } }] },
+                data: [{ [key]: k, label: { formatter: "K" } }, { [key]: hs, label: { formatter: "HS" } },
+                       { [key]: hs95, label: { formatter: "95", color: "#d02020" },
+                         lineStyle: { color: "#d02020", type: "dashed", width: 1.2 } }] },
   };
 }
 
 // Speed per NSA or ski brand, independent of the gate: the difference to the
-// median of the same gate (±Med); groups sorted by their mean over the
-// competition (fastest on top), the median of the round as a triangle.
+// median of the same gate (±Med); only the groups of this round, sorted by
+// their median in the round (fastest on top), the median as a triangle.
 function groupSpeedChart(element, round, jumps, all, group) {
   const groupOf = (j) => (group === "nsa" ? j.country : j.ski_brand) || null;
   const byGroup = new Map();
-  for (const j of all) {
+  for (const j of jumps) {
     if (j.speed_dev === null || j.speed_dev === undefined || !groupOf(j)) continue;
     if (!byGroup.has(groupOf(j))) byGroup.set(groupOf(j), []);
     byGroup.get(groupOf(j)).push(j.speed_dev);
@@ -1053,18 +1464,62 @@ function groupSpeedChart(element, round, jumps, all, group) {
   makeChart(element, option);
 }
 
-// ---------- DGW1: all rounds in one chart over the whole workspace ----------
-// Bands of the DGW of the ranks (podium, top 10 … top 80) and the jumpers of
-// the favourite NSA as lines; a gap between the rounds of two codexes.
+// ---------- DGW3: all rounds in one chart over the whole workspace ----------
+// Bands of the DGW of the ranks (podium, top 10 … top 80; hover: the round and
+// the DGW at the upper and lower rank of the band), a gap between the rounds of
+// two codexes. Jumpers of the favourite NSA: large balls in the colour code
+// by age (oldest brown, then red, orange …) joined from round to round, also across the gap;
+// dashed where he left out a round; his short name left of the first column
+// with a line to his first ball. All other jumpers: small light grey balls.
 const DGW_BANDS = [
-  ["Podium", 3, "#ffc000"], ["Top 10", 10, "#70ad47"], ["Top 20", 20, "#a9d18e"],
-  ["Top 30", 30, "#c5e0b4"], ["Top 40", 40, "#5b9bd5"], ["Top 50", 50, "#9dc3e6"],
-  ["Top 60", 60, "#bdd7ee"], ["Top 70", 70, "#ed7d31"], ["Top 80", 80, "#f4b183"],
+  ["Podium", 3, "#f2b84b"], ["Top 10", 10, "#3f9a6b"], ["Top 20", 20, "#79c095"],
+  ["Top 30", 30, "#b6e0c4"], ["Top 40", 40, "#4a78c2"], ["Top 50", 50, "#85a9dd"],
+  ["Top 60", 60, "#c0d3ef"], ["Top 70", 70, "#e8875a"], ["Top 80", 80, "#f5bd9e"],
 ];
-const FAVOURITE_SYMBOLS = ["circle", "diamond", "triangle", "rect", "roundRect", "arrow"];
-const FAVOURITE_COLORS = ["#ff00ff", "#00c8e0", "#ff8c00", "#7b2fd6", "#ffd800", "#1e9e3a"];
+const DGW3_LABEL_WIDTH = 90;    // room for the names left of the first column
 
-function renderDgw1(workspace) {
+// Stacked bars of the DGW bands, one bar per list (DGW of a round, best
+// first): an invisible base up to the last rank, then the bands between the
+// DGW of the ranks n (last), 80, 70 … 10, 3 and 1. A band is named by the group
+// of its lower rank (37 jumpers: rank 37-30 = Top 40); hover: the round and the
+// DGW at the upper and lower rank of the band. DGW3 upright, Density lying.
+// text(value, slot): the value in the tooltip (Density: the lists are shifted).
+function dgwBandSeries(lists, tabs, barWidth = "55%", text = (v) => `DGW ${fmt(v)} m`) {
+  const at = (list, rank) => list[rank - 1];
+  const rankName = (rank, n) => (rank === 1 ? "1st"
+    : rank === n && ![3, 10, 20, 30, 40, 50, 60, 70, 80].includes(rank) ? `Last (${n}.)`
+      : rank === 3 ? "Top 3" : `Top ${rank}`);
+  const heights = new Map([["base", []], ...[...DGW_BANDS].reverse().map(([name]) => [name, []])]);
+  lists.forEach((list, slot) => {
+    heights.forEach((data) => data.push(null));
+    const n = list.length;
+    if (!n) return;
+    const bounds = [n, ...[80, 70, 60, 50, 40, 30, 20, 10, 3].filter((r) => r < n), 1];
+    const base = heights.get("base");
+    base[base.length - 1] = at(list, n);
+    for (let k = 0; k + 1 < bounds.length; k += 1) {
+      const [low, high] = [bounds[k], bounds[k + 1]];
+      const band = DGW_BANDS.find(([, rank]) => rank >= low) || DGW_BANDS[DGW_BANDS.length - 1];
+      const data = heights.get(band[0]);
+      const last = data[data.length - 1];
+      const height = round1((last ? last.value : 0) + at(list, high) - at(list, low));
+      // A band of two pieces (more than 80 jumpers: n-80 and 80-70 are Top 80): both together.
+      const [top, bottom] = last ? [Math.min(last.top, high), last.bottom] : [high, low];
+      const tip = `<b>${tabs[slot]}</b><br>${rankName(top, n)}: ${text(at(list, top), slot)}` +
+        `<br>${rankName(bottom, n)}: ${text(at(list, bottom), slot)}`;
+      data[data.length - 1] = { value: height, tip, top, bottom };
+    }
+  });
+  const series = [{ name: "base", type: "bar", stack: "dgw", barWidth, silent: true,
+                    itemStyle: { color: "transparent" }, data: heights.get("base") }];
+  for (const [name, , color] of [...DGW_BANDS].reverse()) {
+    series.push({ name, type: "bar", stack: "dgw", barWidth, itemStyle: { color }, emphasis: { disabled: true },
+                  data: heights.get(name) });
+  }
+  return series;
+}
+
+function renderDgw3(workspace) {
   const shown = state.comp.rounds.filter((r) => !state.hiddenRounds.has(r.tab));
   // Categories: the rounds, an empty one at each change of codex (gap).
   const slots = [];
@@ -1072,7 +1527,7 @@ function renderDgw1(workspace) {
     if (i > 0 && r.codex !== shown[i - 1].codex) slots.push(null);
     slots.push(r);
   });
-  const sorted = slots.map((r) => (r ? jumpedOf(r).map((j) => j.dgw).filter((v) => v !== null)
+  const sorted = slots.map((r) => (r ? jumpedOf(r).map((j) => j.dgw).filter((v) => v !== null && v !== undefined)
     .sort((a, b) => b - a) : []));
   if (!sorted.some((list) => list.length)) {
     workspace.innerHTML = '<p class="placeholder">No DGW in this competition.</p>';
@@ -1080,66 +1535,117 @@ function renderDgw1(workspace) {
   }
   const section = document.createElement("section");
   section.className = "round-row";
-  section.innerHTML = '<div class="round-title">DGW of all rounds<span>bands: DGW of the ranks · lines: favourite NSA</span></div>' +
+  section.innerHTML = '<div class="round-title">DGW of all rounds<span>bands: DGW of the ranks · ' +
+    'balls joined: favourite NSA (dashed: round left out) · grey: the others</span></div>' +
     '<div class="chart full"></div>';
   workspace.append(section);
   const element = section.querySelector(".chart");
   element.style.width = `${workspace.clientWidth - 32}px`;
   element.style.height = `${Math.max(380, workspace.clientHeight - TITLE_HEIGHT - 24)}px`;
 
-  // Bands between the DGW of the ranks n (last), 80, 70 … 10, 3 and 1: a band
-  // is named by the group of its lower rank (37 jumpers: rank 37-30 = Top 40).
-  const at = (list, rank) => list[rank - 1];
-  const heights = new Map([["base", []], ...[...DGW_BANDS].reverse().map(([name]) => [name, []])]);
-  for (const list of sorted) {
-    heights.forEach((data) => data.push(null));
-    const n = list.length;
-    if (!n) continue;
-    const bounds = [n, ...[80, 70, 60, 50, 40, 30, 20, 10, 3].filter((r) => r < n), 1];
-    const base = heights.get("base");
-    base[base.length - 1] = at(list, n);
-    for (let k = 0; k + 1 < bounds.length; k += 1) {
-      const low = bounds[k];
-      const band = DGW_BANDS.find(([, rank]) => rank >= low) || DGW_BANDS[DGW_BANDS.length - 1];
-      const data = heights.get(band[0]);
-      data[data.length - 1] = round1((data[data.length - 1] || 0) + at(list, bounds[k + 1]) - at(list, low));
+  const series = dgwBandSeries(sorted, slots.map((r) => (r ? r.tab : "")));
+
+  // Favourite NSA: one colour per jumper in the colour code; the others grey.
+  const favourites = new Map();   // fis_code -> { short, color, points: [{ slot, jump, round }] }
+  const greys = [];
+  slots.forEach((r, slot) => r && jumpedOf(r).forEach((j) => {
+    if (j.dgw === null || j.dgw === undefined) return;
+    if (!isFavourite(j)) {
+      greys.push({ value: [slot, j.dgw], jump: j, round: r, symbolSize: 7,
+                   itemStyle: { color: "#d4d4da", borderColor: "#b8b8c0", borderWidth: 0.5 } });
+      return;
     }
-  }
-  // Invisible base up to the last rank, so the bands stand at their height.
-  const series = [{ name: "base", type: "bar", stack: "dgw", barWidth: "55%", silent: true,
-                    itemStyle: { color: "transparent" }, data: heights.get("base") }];
-  for (const [name, , color] of [...DGW_BANDS].reverse()) {
-    series.push({ name, type: "bar", stack: "dgw", silent: true, itemStyle: { color }, data: heights.get(name) });
-  }
-  // Favourite NSA: one line per jumper.
-  const favourites = new Map();
-  slots.forEach((r, i) => r && jumpedOf(r).filter(isFavourite).forEach((j) => {
-    if (!favourites.has(j.short)) favourites.set(j.short, slots.map(() => null));
-    favourites.get(j.short)[i] = { value: j.dgw, jump: j, round: r };
+    if (!favourites.has(j.fis_code)) {
+      favourites.set(j.fis_code, { short: j.short || j.name_pdf, birth: j.birth_year, name: j.name_pdf || "", points: [] });
+    }
+    favourites.get(j.fis_code).points.push({ slot, jump: j, round: r });
   }));
-  [...favourites.entries()].forEach(([short, data], k) => series.push({
-    name: short, type: "line", z: 5, connectNulls: false, symbolSize: 11,
-    symbol: FAVOURITE_SYMBOLS[k % FAVOURITE_SYMBOLS.length],
-    itemStyle: { color: FAVOURITE_COLORS[k % FAVOURITE_COLORS.length], borderColor: "#222", borderWidth: 1 },
-    lineStyle: { color: "#222", width: 1 }, data,
-  }));
+  // Colour code by age: the oldest brown, then red, orange … (year unknown: last).
+  [...favourites.values()]
+    .sort((a, b) => (a.birth ?? 9999) - (b.birth ?? 9999) || a.name.localeCompare(b.name))
+    .forEach((fav, i) => { fav.color = GATE_COLORS[(i + 1) % GATE_COLORS.length]; });
+  // Lines from ball to ball: solid, dashed where a round lies between (left out).
+  const segments = [];
+  for (const fav of favourites.values()) {
+    fav.points.forEach((p, i) => {
+      const q = fav.points[i + 1];
+      if (!q) return;
+      const missed = slots.slice(p.slot + 1, q.slot).some(Boolean);
+      segments.push({ value: [p.slot, p.jump.dgw, q.slot, q.jump.dgw], color: fav.color, dashed: missed });
+    });
+  }
+  series.push({
+    type: "custom", z: 4, silent: true, data: segments, encode: { x: [0, 2], y: [1, 3] },
+    renderItem: (params, api) => {
+      const [a, b] = [api.coord([api.value(0), api.value(1)]), api.coord([api.value(2), api.value(3)])];
+      const seg = segments[params.dataIndex];
+      return { type: "line", shape: { x1: a[0], y1: a[1], x2: b[0], y2: b[1] },
+               style: { stroke: seg.color === "#ffffff" ? "#999" : seg.color, lineWidth: 1.8,
+                        lineDash: seg.dashed ? [6, 4] : null } };
+    },
+  });
+  series.push({ type: "scatter", z: 3, symbol: "circle", data: greys });
+  series.push({ type: "scatter", z: 6, symbol: "circle",
+    data: [...favourites.values()].flatMap((fav) => fav.points.map((p) => ({
+      value: [p.slot, p.jump.dgw], jump: p.jump, round: p.round, symbolSize: 16,
+      itemStyle: { color: sphere(fav.color), borderColor: "#333", borderWidth: 0.6 } }))) });
+
   const values = sorted.flat();
   const option = {
     animation: false,
-    grid: { left: 56, right: 120, top: 20, bottom: 36 },
+    // DGW axis on the right: the left side is for the names of the jumpers.
+    grid: { left: DGW3_LABEL_WIDTH, right: 60, top: 40, bottom: 36 },
     tooltip: { trigger: "item", borderColor: "#e06666", padding: [6, 10],
-               formatter: (p) => (p.data && p.data.jump ? tooltip(p.data.jump, p.data.round) : "") },
-    legend: { orient: "vertical", right: 4, top: 16, itemWidth: 14, itemHeight: 10, itemGap: 8,
-              textStyle: { fontSize: 12 }, data: [...DGW_BANDS.map(([n]) => n), ...favourites.keys()] },
+               formatter: (p) => (p.data && p.data.tip ? p.data.tip
+                 : p.data && p.data.jump ? tooltip(p.data.jump, p.data.round) : "") },
+    legend: { top: 6, left: DGW3_LABEL_WIDTH, right: 60, itemWidth: 14, itemHeight: 10, itemGap: 12,
+              textStyle: { fontSize: 12 }, data: DGW_BANDS.map(([n]) => n) },
     xAxis: { type: "category", data: slots.map((r) => (r ? `${r.tab} ${r.label}` : "")),
              axisTick: { show: false }, axisLabel: { fontSize: 12, interval: 0 } },
-    yAxis: { type: "value", name: "DGW [m]", nameLocation: "middle", nameGap: 40,
+    yAxis: { type: "value", name: "DGW [m]", nameLocation: "middle", nameGap: 44, position: "right",
              nameTextStyle: { fontWeight: 600, fontSize: 12 }, axisLabel: { fontSize: 11, formatter: "{value} m" },
              min: Math.floor(Math.min(...values) / 5) * 5 - 5, max: Math.ceil(Math.max(...values) / 5) * 5 },
     toolbox: { right: 4, top: 0, itemSize: 12, feature: { saveAsImage: { title: "Save as PNG" } } },
     series,
   };
-  makeChart(element, option);
+  const chart = makeChart(element, option);
+  const update = () => { if (!chart.isDisposed()) dgw3Names(chart, favourites); };
+  update();
+  new ResizeObserver(() => requestAnimationFrame(update)).observe(element);
+}
+
+// Short names left of the first column, each at the height of the first ball
+// of the jumper with a horizontal line to it; names that would overlap are
+// moved apart, their line then starts slightly slanted.
+function dgw3Names(chart, favourites) {
+  const grid = chart.getModel().getComponent("grid").coordinateSystem.getRect();
+  const gap = 15;
+  const labels = [...favourites.values()].map((fav) => {
+    const first = fav.points[0];
+    const [x, y] = chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [first.slot, first.jump.dgw]);
+    return { fav, x, y, at: y };
+  }).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labels.length; i++) {   // push down where too close …
+    labels[i].at = Math.max(labels[i].at, labels[i - 1].at + gap);
+  }
+  const bottom = grid.y + grid.height;
+  for (let i = labels.length - 1; i >= 0; i--) {   // … and back up at the bottom
+    const limit = i === labels.length - 1 ? bottom : labels[i + 1].at - gap;
+    labels[i].at = Math.min(labels[i].at, limit);
+  }
+  const textRight = grid.x - 26;
+  const elements = [];
+  for (const { fav, x, y, at } of labels) {
+    const color = fav.color === "#ffffff" ? "#777" : fav.color;
+    const bend = textRight + 18;   // slanted part from the name to the height of the ball
+    elements.push({ type: "polyline", silent: true, z: 5,
+      shape: { points: [[textRight + 4, at], [bend, y], [x, y]] },
+      style: { stroke: color, lineWidth: 1, fill: null, opacity: 0.8 } });
+    elements.push({ type: "text", silent: true, z: 7, x: textRight, y: at,
+      style: { text: fav.short, fill: color === "#ffd800" ? "#a08600" : color, font: "700 12px sans-serif",
+               align: "right", verticalAlign: "middle" } });
+  }
+  chart.setOption({ graphic: elements }, { replaceMerge: ["graphic"] });
 }
 
 function round1(value) {
@@ -1477,7 +1983,7 @@ function renderJumperChart(workspace, tab) {
   if (tab === "Results") {
     jumperLegend(workspace, false);
   } else if (tab !== "Hills") {
-    jumperLegend(workspace, true, tab === "Jury" ? "Median per event" : "Mean per event");
+    jumperLegend(workspace, true, tab === "Judges" ? "Median per event" : "Mean per event");
   }
   if (tab === "Form") {
     const ref = state.formRef;
@@ -1517,8 +2023,8 @@ function renderJumperChart(workspace, tab) {
                                      label: { position: "insideEndTop", fontSize: 10, color: "#7b2fd6" }, data: marks } });
     eventBands(option, [...new Set(items.map((x) => x.event))]);
     makeChart(element, option);
-  } else if (tab === "Jury") {
-    const element = fullChart(workspace, `Jury · ${escapeHtml(name)}`,
+  } else if (tab === "Judges") {
+    const element = fullChart(workspace, `Judges · ${escapeHtml(name)}`,
       "judges points ÷ 3 (mean mark of a judge) · line: median per event");
     const option = timeOption("Jpts ÷ 3");
     option.series = [];

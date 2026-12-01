@@ -147,6 +147,11 @@ button:disabled { cursor: default; }
 .placeholder { margin: 60px auto; text-align: center; color: var(--muted); font-size: 17px; }
 .round-row { margin-bottom: 14px; }
 .chart.full { flex: none; }
+.charts.wrap { flex-wrap: wrap; align-items: flex-start; }
+/* double-click: one chart over the whole window, the page dimmed behind it */
+.chart.maximized { position: fixed !important; inset: 16px; width: auto !important; height: auto !important; z-index: 1000;
+                   box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .4), 0 8px 40px rgba(0, 0, 0, .4); }
+body.has-maximized .pinned-tip { z-index: 1001; }
 .round-title { font-size: 15px; font-weight: 600; margin: 6px 0 2px; }
 .round-title span { font-weight: 400; color: var(--muted); margin-left: 8px; }
 .round-title small { font-weight: 400; font-size: 13px; color: var(--muted); }
@@ -168,6 +173,8 @@ button:disabled { cursor: default; }
 .legend i.band { width: 14px; height: 12px; border: 1px solid #c8c8d0; border-radius: 2px; }
 .legend .legend-gap { width: 14px; }
 .legend i.line { width: 18px; height: 0; border: 0; border-top: 2px dashed #888; border-radius: 0; vertical-align: 3px; }
+.legend i.line.p1 { border-top: 1.5px solid #2f5bd3; }
+.legend i.diamond.p1 { width: 8px; height: 8px; background: #fff; border: 1.5px solid #c9a400; }
 
 /* ---- tooltip ---- */
 .tip { border-collapse: collapse; font-size: 13px; color: var(--text); }
@@ -224,6 +231,17 @@ button:disabled { cursor: default; }
 #tabs button:hover { background: #e6e6ea; }
 #tabs button.active { background: #fff; font-weight: 600; box-shadow: inset 0 -3px 0 #1d7a3e; }
 #tabs .round-tab { background: #f7f0f3; }
+/* groups of tabs in pastel colours (TAB_GROUPS in app.js); the active tab stays white */
+#tabs button[data-group="gate"]     { background: #fff3c4; }
+#tabs button[data-group="speed"]    { background: #ffe1c7; }
+#tabs button[data-group="wind"]     { background: #d9f2dc; }
+#tabs button[data-group="distance"] { background: #d6e8fb; }
+#tabs button[data-group="dgw"]      { background: #e6dcf7; }
+#tabs button[data-group="judges"]   { background: #fadbe8; }
+#tabs button[data-group="points"]   { background: #d3f0ec; }
+#tabs button[data-group="density"]  { background: #f3e6d6; }
+#tabs button[data-group]:hover      { filter: brightness(0.95); }
+#tabs button[data-group].active     { background: #fff; filter: none; }
 
 #toast {
   position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%); z-index: 30;
@@ -368,3 +386,10 @@ button:disabled { cursor: default; }
 .dialog-buttons button.danger { color: var(--favourite); }
 .dialog-buttons button:disabled { opacity: .45; }
 #pages button.inactive { font-weight: 400; box-shadow: none; background: transparent; }
+
+/* ---- Density: four charts 2 x 2, round buttons above the first ---- */
+.density-grid { display: grid; grid-template-columns: max-content max-content; gap: 6px 10px; }
+.density-head { height: 24px; display: flex; gap: 4px; align-items: center; }
+.density-head button { border: 1px solid #d5d5da; background: #f7f7f9; border-radius: 4px; padding: 1px 8px;
+                       font-size: 12px; cursor: pointer; }
+.density-head button.on { background: #f3e6d6; border-color: #c9a77c; font-weight: 600; }
