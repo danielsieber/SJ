@@ -1,13 +1,13 @@
 "use strict";
 // SIE competition page: top bar, competition picker, tabs and the Gate tab.
 
-const FIXED_TABS = ["Info", "Density", "Gate", "Speed", "Wind", "Distance", "D1", "D2", "D3", "DGW1", "DGW2", "DGW3", "Judges", "P1", "P2"];
+const FIXED_TABS = ["Info", "F1", "F2", "Gate", "Speed", "Wind", "Distance", "D1", "D2", "D3", "DGW1", "DGW2", "DGW3", "Judges", "P1", "P2"];
 const CHART_TABS = FIXED_TABS.filter((tab) => tab !== "Info");
 // Tabs of one kind in the same pastel colour (app.css, #tabs button[data-group]).
 const TAB_GROUPS = { Gate: "gate", Speed: "speed", Wind: "wind",
                      Distance: "distance", D1: "distance", D2: "distance", D3: "distance",
                      DGW1: "dgw", DGW2: "dgw", DGW3: "dgw", Judges: "judges", P1: "points", P2: "points",
-                     Density: "density" };
+                     F1: "field", F2: "field" };
 // Resistor colour code by the last digit of the gate: 0 black, 1 brown, 2 red …
 const GATE_COLORS = ["#111111", "#8b4513", "#e00000", "#ff8c00", "#ffd800",
                      "#1e9e3a", "#1f5fd6", "#8a2be2", "#8c8c8c", "#ffffff"];
@@ -855,8 +855,14 @@ function wheelZoom(chart, element, option, axes) {
     const [a, b] = ends.map((px) => chart.convertFromPixel(finder(dim), px));
     return [Math.min(a, b), Math.max(a, b)];
   };
+  // The whole scale: min .. max of the axis where both are set (a chart may start
+  // zoomed in, F1: down to 50 % of HS), else what is shown at the start.
+  const fixed = (dim) => {
+    const axis = [].concat(dim === 0 ? option.xAxis : option.yAxis)[0] || {};
+    return typeof axis.min === "number" && typeof axis.max === "number" ? [axis.min, axis.max] : null;
+  };
   let full;
-  try { full = axes.map((axis) => windowOf(axis.dim)); } catch (error) { return; }
+  try { full = axes.map((axis) => fixed(axis.dim) || windowOf(axis.dim)); } catch (error) { return; }
   if (full.some((w) => !w.every(Number.isFinite))) return;
   const extents = axes.map((axis, i) => paddedExtent(scatterExtent(option, axis.dim), full[i]));
   // Charts zoomed only sideways (D1, D2, D3, P2, jumper page): lists that are
@@ -1482,8 +1488,8 @@ const DGW3_LABEL_WIDTH = 90;    // room for the names left of the first column
 // first): an invisible base up to the last rank, then the bands between the
 // DGW of the ranks n (last), 80, 70 … 10, 3 and 1. A band is named by the group
 // of its lower rank (37 jumpers: rank 37-30 = Top 40); hover: the round and the
-// DGW at the upper and lower rank of the band. DGW3 upright, Density lying.
-// text(value, slot): the value in the tooltip (Density: the lists are shifted).
+// DGW at the upper and lower rank of the band. DGW3 upright, F1 lying.
+// text(value, slot): the value in the tooltip (F1: the lists are shifted).
 function dgwBandSeries(lists, tabs, barWidth = "55%", text = (v) => `DGW ${fmt(v)} m`) {
   const at = (list, rank) => list[rank - 1];
   const rankName = (rank, n) => (rank === 1 ? "1st"

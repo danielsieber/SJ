@@ -9,13 +9,14 @@
 //       competition round), grey line = spread, best mean on top.
 //   P1  Like D1 with the round points, dots of a round placed by the wind.
 //   DGW1 Like P1 with the DGW.
-//   Density  How close together the jumpers were per round, four views 2 x 2.
+//   F1, F2  Field: how close together the jumpers were (DGW), see below.
 //   D3  Ranking per round: bar = distance in the colour of its zone, black tick
 //       = DGW (distance corrected for gate and wind): tick right of the bar =
 //       the conditions were against him, left = they helped.
 
 const DISTANCE_VIEWS = { D1: renderDistanceV1, D2: renderDistanceV2, D3: renderDistanceV3,
-                         P1: renderPointsCompared, DGW1: renderDgwCompared, Density: renderDensity };
+                         P1: renderPointsCompared, DGW1: renderDgwCompared,
+                         F1: renderField1, F2: renderField2 };
 const ROUND_COLORS = ["#4e79a7", "#f28e2b", "#59a14f", "#e15759", "#76b7b2",
                       "#edc948", "#b07aa1", "#ff9da7", "#9c755f", "#5f6b7a"];
 // Thin line joining the jumps of a jumper of a favourite NSA: one colour per NSA
@@ -433,132 +434,100 @@ function renderDistanceV3(workspace) {
   }
 }
 
-// ---------- Density: how close together the jumpers were, per round ----------
-// Four views of the DGW (distance corrected for gate and wind), 2 x 2:
-//   top left      Places for a few metres (one round, chosen above the chart):
-//                 per rank how many places the jumper would have won with 2, 5
-//                 or 10 m more (green, up) or lost with as much less (red,
-//                 down); the jumpers as balls on the 0 line; hover: yellow
-//                 band on the rank and whom he would have reached.
-//   top right     DGW bands per round lying, right-aligned on the best (0 m),
-//                 behind him to the left, in the colours of DGW3 (top 3, tens).
-//   bottom left   Behind the best by rank: one line per round in the colour
-//                 code (1st round brown, 2nd red …); favourite NSA: flag.
-//   bottom right  Jumpers close to the best, lying and right-aligned like top
-//                 right: within 2 m right, then 2-5 m, 5-10 m (green) and
-//                 10-15, 15-20, 20-25 m (blue) to the left.
-const DENSITY_NEAR = [[20, 25, "#c0d3ef"], [15, 20, "#85a9dd"], [10, 15, "#4a78c2"],
-                      [5, 10, "#b6e0c4"], [2, 5, "#79c095"], [0, 2, "#3f9a6b"]];
-const DENSITY_METRES = [[2, "#a8dcb9", "#f3a5a0"], [5, "#4fae7a", "#e0605a"], [10, "#1f6f45", "#a8231d"]];
+// ---------- F1, F2 (Field): how close together the jumpers were, per round ----------
+// Views of the DGW (distance corrected for gate and wind).
+// F1: three charts over all rounds:
+//   left (double height)  Behind the best by rank: one line per round in the
+//                         colour code (1st round brown, 2nd red …); favourite
+//                         NSA: flag. Shown down to 50 % of HS behind the best,
+//                         the rest by zooming out.
+//   top right             DGW bands per round lying, right-aligned on the best
+//                         (0 m), behind him to the left, in the colours of DGW3.
+//   bottom right          Jumpers close to the best, lying and right-aligned:
+//                         0-5, 5-10, 10-15 m (green) and 15-20, 20-25, 25-30 m
+//                         (blue), the closest right.
+// F2: four charts per round, see renderField2. Places for a few metres: per
+//     rank how many places the jumper would have won with 2, 5 or 10 m more
+//     (green, up) or lost with as much less (red, down); the jumpers as balls
+//     on the 0 line; hover: yellow band on the rank and whom he would have reached.
+const FIELD_NEAR = [[25, 30, "#c0d3ef"], [20, 25, "#85a9dd"], [15, 20, "#4a78c2"],
+                    [10, 15, "#b6e0c4"], [5, 10, "#79c095"], [0, 5, "#3f9a6b"]];
+const FIELD_METRES = [[2, "#a8dcb9", "#f3a5a0"], [5, "#4fae7a", "#e0605a"], [10, "#1f6f45", "#a8231d"]];
 
-function renderDensity(workspace) {
-  const rounds = state.comp.rounds.filter((r) => !state.hiddenRounds.has(r.tab)
-    && jumpedOf(r).some((j) => j.dgw !== null && j.dgw !== undefined));
-  if (!rounds.length) {
-    workspace.innerHTML = '<p class="placeholder">No DGW in the rounds shown.</p>';
-    return;
-  }
-  // The jumps of a round with a DGW, best first.
-  const ranked = (r) => jumpedOf(r).filter((j) => j.dgw !== null && j.dgw !== undefined)
-    .sort((a, b) => b.dgw - a.dgw);
-  const dgws = (r) => ranked(r).map((j) => j.dgw);
-  if (!rounds.some((r) => r.tab === state.densityRound)) state.densityRound = rounds[rounds.length - 1].tab;
-  const chosen = rounds.find((r) => r.tab === state.densityRound);
+const hasDgw = (j) => j.dgw !== null && j.dgw !== undefined;
+// The jumps of a round with a DGW, best first.
+const fieldRanked = (r) => jumpedOf(r).filter(hasDgw).sort((a, b) => b.dgw - a.dgw);
+const fieldTitle = (text) => ({ text, left: 8, top: 4, textStyle: { fontSize: 13, fontWeight: 600 } });
+const fieldLegend = { top: 26, left: 60, right: 16, itemWidth: 14, itemHeight: 8, textStyle: { fontSize: 11 } };
+const fieldHead = (r) => `<b>${r.tab} ${escapeHtml(r.label)}</b>`;
+const fieldWho = (j) => `${escapeHtml(j.name_pdf || "")} ${escapeHtml(j.country || "")}`;
 
+function fieldRounds(workspace) {
+  const rounds = state.comp.rounds.filter((r) => !state.hiddenRounds.has(r.tab) && jumpedOf(r).some(hasDgw));
+  if (!rounds.length) workspace.innerHTML = '<p class="placeholder">No DGW in the rounds shown.</p>';
+  return rounds;
+}
+
+function renderField1(workspace) {
+  const rounds = fieldRounds(workspace);
+  if (!rounds.length) return;
+  const dgws = (r) => fieldRanked(r).map((j) => j.dgw);
   const section = document.createElement("section");
   section.className = "round-row";
-  section.innerHTML = '<div class="round-title">Density of the rounds' +
+  section.innerHTML = '<div class="round-title">Field: how close together the jumpers were' +
     '<span>DGW (distance corrected for gate and wind) · the closer together, the denser</span></div>' +
-    '<div class="density-grid">' +
-    '<div><div class="density-head">' + rounds.map((r) =>
-      `<button class="${r === chosen ? "on" : ""}" data-tab="${r.tab}" title="${escapeHtml(r.label)}">${r.tab}</button>`)
-      .join("") + '</div><div class="chart"></div></div>' +
-    '<div><div class="density-head"></div><div class="chart"></div></div>'.repeat(3) + "</div>";
+    '<div class="field-grid">' + '<div class="chart"></div>'.repeat(3) + "</div>";
   workspace.append(section);
-  section.querySelectorAll(".density-head button").forEach((b) => b.addEventListener("click", () => {
-    state.densityRound = b.dataset.tab;
-    renderWorkspace();
-  }));
-  const [c4, c3, c1, c2] = section.querySelectorAll(".chart");
-  const width = `${Math.max(420, Math.floor((workspace.clientWidth - 32 - 10) / 2))}px`;
-  const height = `${Math.max(300, Math.floor((workspace.clientHeight - TITLE_HEIGHT - 2 * 30 - 30) / 2))}px`;
-  [c1, c2, c3, c4].forEach((c) => { c.style.width = width; c.style.height = height; });
+  const [c1, c3, c2] = section.querySelectorAll(".chart");
+  const gap = 10;
+  const width = Math.max(420, Math.floor((workspace.clientWidth - 32 - gap) / 2));
+  const height = Math.max(300, Math.floor((workspace.clientHeight - TITLE_HEIGHT - 30 - gap) / 2));
+  [c1, c2, c3].forEach((c) => { c.style.width = `${width}px`; c.style.height = `${height}px`; });
+  c1.style.height = `${2 * height + gap}px`;
   const roundColor = (i) => GATE_COLORS[(i + 1) % GATE_COLORS.length];
   const visible = (color) => (color === "#ffffff" ? "#b0b0b8" : color);
-  const title = (text) => ({ text, left: 8, top: 4, textStyle: { fontSize: 13, fontWeight: 600 } });
-  const legend = { top: 26, left: 60, right: 16, itemWidth: 14, itemHeight: 8, textStyle: { fontSize: 11 } };
-  const head = (r) => `<b>${r.tab} ${escapeHtml(r.label)}</b>`;
-  const who = (j) => `${escapeHtml(j.name_pdf || "")} ${escapeHtml(j.country || "")}`;
   const lyingRounds = { type: "category", inverse: true, data: rounds.map((r) => r.tab),
                         axisTick: { show: false }, axisLabel: { fontSize: 11, fontWeight: 600 } };
 
-  // ----- top left: places for a few metres, one round -----
-  const list = ranked(chosen);
-  const values = list.map((j) => j.dgw);
-  const n = list.length;
-  // With +m: new rank 1 + others above v + m; with -m: 1 + others above v - m.
-  const moves = list.map((j, k) => DENSITY_METRES.map(([m]) => {
-    const others = values.filter((_, i) => i !== k);
-    const up = 1 + others.filter((o) => o > j.dgw + m).length;
-    const down = 1 + others.filter((o) => o > j.dgw - m).length;
-    return { m, up, down, won: Math.max(0, k + 1 - up), lost: Math.max(0, down - (k + 1)) };
-  }));
-  const o4 = baseOption("Rank (DGW)", "Places");
-  o4.title = title(`Places for a few metres · ${chosen.tab} ${chosen.label}`);
-  o4.grid = { left: 60, right: 16, top: 56, bottom: 40 };
-  o4.legend = legend;
-  Object.assign(o4.xAxis, { min: 0.5, max: n + 0.5 });
-  stepAxis(o4.xAxis, 1, false);
-  o4.yAxis.minInterval = 1;
-  o4.series = [];
-  DENSITY_METRES.forEach(([m, green, red], mi) => {
-    o4.series.push({ name: `+${m} m`, type: "line", step: "middle", symbol: "none", z: 2,
-      lineStyle: { color: green, width: 1.8 }, itemStyle: { color: green },
-      data: moves.map((mv, k) => [k + 1, mv[mi].won]) });
-    o4.series.push({ name: `−${m} m`, type: "line", step: "middle", symbol: "none", z: 2,
-      lineStyle: { color: red, width: 1.8 }, itemStyle: { color: red },
-      data: moves.map((mv, k) => [k + 1, -mv[mi].lost]) });
+  // ----- left, double height: behind the best by rank -----
+  const o1 = baseOption("Rank (DGW)", "Behind the best [m]");
+  o1.title = fieldTitle("Behind the best by rank");
+  o1.grid = { left: 60, right: 16, top: 56, bottom: 40 };
+  o1.legend = fieldLegend;
+  const maxN = Math.max(...rounds.map((r) => fieldRanked(r).length));
+  Object.assign(o1.xAxis, { min: 1, max: Math.max(2, maxN) });
+  stepAxis(o1.xAxis, 1, false);
+  o1.yAxis.inverse = true;
+  o1.yAxis.min = 0;
+  // Shown down to 50 % of HS (rounded down to 5 m); the rest by zooming out.
+  const behindMax = Math.max(...rounds.map((r) => { const l = dgws(r); return l[0] - l[l.length - 1]; }));
+  o1.yAxis.max = Math.max(10, Math.ceil(behindMax / 10) * 10);
+  const hs = state.comp.hill && state.comp.hill.hs;
+  const limit = hs ? Math.floor(hs * 0.5 / 5) * 5 : null;
+  if (limit && limit < o1.yAxis.max) Object.assign(o1.dataZoom[1], { startValue: 0, endValue: limit });
+  o1.series = rounds.map((r, i) => {
+    const jumps = fieldRanked(r);
+    const color = visible(roundColor(i));
+    return { name: r.tab, type: "line", showSymbol: true, z: 3,
+      lineStyle: { width: 1.6, color }, itemStyle: { color, borderColor: "#333", borderWidth: 0.5 },
+      data: jumps.map((j, k) => {
+        const item = { value: [k + 1, round1(jumps[0].dgw - j.dgw)], symbol: "circle", symbolSize: 4,
+          tip: `${fieldHead(r)}<br>${k + 1}. ${fieldWho(j)}<br>DGW ${fmt(j.dgw)} m · ${fmt(jumps[0].dgw - j.dgw)} m behind the best` };
+        if (isFavourite(j)) {   // favourite NSA: the flag (or a red ball), a little larger
+          Object.assign(item, state.flags.has(j.country)
+            ? { symbol: `image:///flags/${j.country}.svg`, symbolSize: 12 }
+            : { symbolSize: 10, itemStyle: { color: sphere(FAVOURITE) } });
+        }
+        return item;
+      }) };
   });
-  o4.series.push({ type: "scatter", z: 4, data: list.map((j, k) => {
-    const item = point(j, chosen, [k + 1, 0]);
-    item.label = undefined;
-    item.symbolSize = hasFlag(j) ? 12 : 9;
-    return item;
-  }) });
-  // Hover anywhere on a rank: yellow band (axis pointer one rank wide), tooltip
-  // with the jumper and whom he would have reached or fallen behind.
-  const tipOf = (k) => {
-    const j = list[k];
-    const rows = moves[k].map(({ m, up, won }) => (won
-      ? `+${m} m: ${up}. (+${won}) · reaches ${who(list[up - 1])}` : `+${m} m: no place won`));
-    const down = moves[k].map(({ m, down: d, lost }) => (lost
-      ? `−${m} m: ${d}. (−${lost}) · behind ${who(list[d - 1])}` : `−${m} m: no place lost`));
-    return `${head(chosen)}<br><b>${k + 1}. ${who(j)}</b> · DGW ${fmt(j.dgw)} m<br>` +
-      `<span class="green">${rows.join("<br>")}</span><br><span class="red">${down.join("<br>")}</span>`;
-  };
-  o4.tooltip = { trigger: "axis", borderColor: "#e06666", padding: [6, 10],
-    axisPointer: { type: "line", snap: true, lineStyle: { color: "rgba(255, 205, 40, 0.45)", width: 10 } },
-    formatter: (params) => {
-      const p = params.find((q) => q.value && q.value[0] !== undefined) || params[0];
-      const k = Math.round(p.value[0]) - 1;
-      return k >= 0 && k < n ? tipOf(k) : "";
-    } };
-  const chart4 = makeChart(c4, o4);
-  const band = () => {   // the yellow band as wide as one rank (also after a zoom)
-    if (chart4.isDisposed()) return;
-    const [a] = chart4.convertToPixel({ gridIndex: 0 }, [1, 0]);
-    const [b] = chart4.convertToPixel({ gridIndex: 0 }, [2, 0]);
-    chart4.setOption({ tooltip: { axisPointer: { lineStyle: { width: Math.max(2, Math.abs(b - a)) } } } });
-  };
-  band();
-  chart4.on("datazoom", band);
-  new ResizeObserver(() => requestAnimationFrame(band)).observe(c4);
+  makeChart(c1, o1);
 
   // ----- top right: DGW bands lying, right-aligned on the best (0), behind him to the left -----
   const o3 = baseOption("Behind the best (DGW) [m]", "");
-  o3.title = title("DGW of the ranks");
+  o3.title = fieldTitle("DGW of the ranks");
   o3.grid = { left: 60, right: 24, top: 56, bottom: 40 };
-  o3.legend = { ...legend, data: DGW_BANDS.map(([name]) => name) };
+  o3.legend = { ...fieldLegend, data: DGW_BANDS.map(([name]) => name) };
   o3.yAxis = lyingRounds;
   o3.dataZoom = [{ type: "inside", xAxisIndex: 0, filterMode: "none" }];
   // Metres behind the best, shifted by «shift» so all values are >= 0 (bars
@@ -572,54 +541,284 @@ function renderDensity(workspace) {
     "60%", (v, slot) => `DGW ${fmt(v - shift + bests[slot])} m (${fmt(v - shift)} m)`);
   makeChart(c3, o3);
 
-  // ----- bottom left: behind the best by rank -----
-  const o1 = baseOption("Rank (DGW)", "Behind the best [m]");
-  o1.title = title("Behind the best by rank");
-  o1.grid = { left: 60, right: 16, top: 56, bottom: 40 };
-  o1.legend = legend;
-  const maxN = Math.max(...rounds.map((r) => ranked(r).length));
-  Object.assign(o1.xAxis, { min: 1, max: Math.max(2, maxN) });
-  stepAxis(o1.xAxis, 1, false);
-  o1.yAxis.inverse = true;
-  o1.yAxis.min = 0;
-  o1.series = rounds.map((r, i) => {
-    const jumps = ranked(r);
-    const color = visible(roundColor(i));
-    return { name: r.tab, type: "line", showSymbol: true, z: 3,
-      lineStyle: { width: 1.6, color }, itemStyle: { color, borderColor: "#333", borderWidth: 0.5 },
-      data: jumps.map((j, k) => {
-        const item = { value: [k + 1, round1(jumps[0].dgw - j.dgw)], symbol: "circle", symbolSize: 4,
-          tip: `${head(r)}<br>${k + 1}. ${who(j)}<br>DGW ${fmt(j.dgw)} m · ${fmt(jumps[0].dgw - j.dgw)} m behind the best` };
-        if (isFavourite(j)) {   // favourite NSA: the flag (or a red ball), a little larger
-          Object.assign(item, state.flags.has(j.country)
-            ? { symbol: `image:///flags/${j.country}.svg`, symbolSize: 12 }
-            : { symbolSize: 10, itemStyle: { color: sphere(FAVOURITE) } });
-        }
-        return item;
-      }) };
-  });
-  makeChart(c1, o1);
-
   // ----- bottom right: jumpers close to the best, lying, the closest right -----
   const o2 = baseOption("Jumpers", "");
-  o2.title = title("Jumpers close to the best");
+  o2.title = fieldTitle("Jumpers close to the best");
   o2.grid = { left: 60, right: 24, top: 56, bottom: 40 };
-  o2.legend = legend;
+  o2.legend = fieldLegend;
   o2.yAxis = lyingRounds;
   o2.xAxis.inverse = true;   // right-aligned: 0 right, the bars grow to the left
   o2.xAxis.minInterval = 1;
   o2.dataZoom = [];
-  o2.series = [...DENSITY_NEAR].reverse().map(([from, to, c]) => ({   // within 2 m first = right
+  o2.series = [...FIELD_NEAR].reverse().map(([from, to, c]) => ({   // within 5 m first = right
     name: from ? `${from}–${to} m` : `within ${to} m`, type: "bar", stack: "near", barWidth: "60%",
     itemStyle: { color: c, borderColor: "#fff", borderWidth: 1 },
     label: { show: true, fontSize: 10, color: "#222", formatter: (p) => (p.value ? p.value : "") },
     data: rounds.map((r) => {
-      const behind = dgws(r).map((v, i, l) => l[0] - v);
-      const count = behind.filter((b) => (from ? b > from : true) && b <= to).length;
-      const total = behind.filter((b) => b <= to).length;
-      return { value: count, tip: `${head(r)}<br>${count} jumpers ${from ? `${from}–${to} m` : `within ${to} m`} ` +
-        `behind the best<br>${total} of ${behind.length} within ${to} m (best DGW ${fmt(dgws(r)[0])} m)` };
+      const back = dgws(r).map((v, i, l) => l[0] - v);
+      const count = back.filter((b) => (from ? b > from : true) && b <= to).length;
+      const total = back.filter((b) => b <= to).length;
+      return { value: count, tip: `${fieldHead(r)}<br>${count} jumpers ${from ? `${from}–${to} m` : `within ${to} m`} ` +
+        `behind the best<br>${total} of ${back.length} within ${to} m (best DGW ${fmt(dgws(r)[0])} m)` };
     }),
   }));
   makeChart(c2, o2);
+}
+
+// F2: one row per round, four charts as large as in Gate (sideways: scroll),
+// the same scales in all rounds:
+//   Places for a few metres  see above.
+//   Gap to the one ahead     per rank a bar: metres to the jumper one rank
+//                            higher (0-10 m); gaps and packs at a glance.
+//   Metres to the limit      per rank the metres missing (+) to the podium,
+//                            the top 10, 30 and 50 (more than 50 ranked),
+//                            or the reserve (-) above it.
+//   DGW distribution         smoothed density of the DGW behind the best (0,
+//                            jumpers per metre), the jumpers as balls below;
+//                            dashed: the limits.
+// Order in the row: distribution, gap, places, limit.
+// Gap to the one ahead: fixed scale 0-10 m; bars mid blue, favourite NSA mid
+// green, more than 10 m black (cut at 10 m, the tooltip gives the metres).
+const FIELD_GAP_MAX = 10;
+const FIELD_GAPS = [["Gap", "#4a78c2"], ["Favourite NSA", "#3f9a6b"], [`over ${FIELD_GAP_MAX} m`, "#111111"]];
+const FIELD_LIMITS = [["Podium", 3, "#f2b84b"], ["Top 10", 10, "#3f9a6b"], ["Top 30", 30, "#4a78c2"],
+                      ["Top 50", 50, "#85a9dd"]];
+
+function renderField2(workspace) {
+  const rounds = fieldRounds(workspace);
+  if (!rounds.length) return;
+  // Names: the cut of the 1st competition round of a codex, qualified in the qualification.
+  const nameOf = (r, name, rank) => {
+    const all = state.comp.rounds;
+    const first = r.round_type === "W" && !all.slice(0, all.indexOf(r)).some((o) => o.round_type === "W" && o.codex === r.codex);
+    return rank === 30 && first ? "Top 30 (cut)" : rank === 50 && r.round_type === "Q" ? "Top 50 (qualified)" : name;
+  };
+  const data = rounds.map((r, i) => {
+    const list = fieldRanked(r);
+    const values = list.map((j) => j.dgw);
+    // Per rank: with +m new rank 1 + others above v + m; with -m 1 + others above v - m.
+    const moves = list.map((j, k) => FIELD_METRES.map(([m]) => {
+      const others = values.filter((_, o) => o !== k);
+      const up = 1 + others.filter((o) => o > j.dgw + m).length;
+      const down = 1 + others.filter((o) => o > j.dgw - m).length;
+      return { m, up, down, won: Math.max(0, k + 1 - up), lost: Math.max(0, down - (k + 1)) };
+    }));
+    const limits = FIELD_LIMITS.filter(([, rank]) => rank < list.length)
+      .map(([name, rank, color]) => [nameOf(r, name, rank), rank, color]);
+    return { r, list, values, moves, limits };
+  });
+
+  // The same scales in all rounds.
+  const maxN = Math.max(...data.map((d) => d.list.length));
+  const moved = data.flatMap((d) => d.moves.flat());
+  const ceil5 = (v) => Math.max(5, Math.ceil(v / 5) * 5);
+  const top = ceil5(Math.max(...moved.map((mv) => mv.won)));
+  const bottom = ceil5(Math.max(...moved.map((mv) => mv.lost)));
+  const needs = data.flatMap((d) => d.limits.flatMap(([, rank]) => d.values.map((v, k) => limitMetres(d.values, rank, k))));
+  const needRange = [Math.floor(Math.min(...needs) / 10) * 10, Math.ceil(Math.max(...needs) / 10) * 10];
+  // Distribution: metres behind the best of the round (best 0, the others
+  // negative); axis from a whole step of 10 or 20 m to 5 m right of the best.
+  data.forEach((d) => { d.behind = d.values.map((v) => round1(v - d.values[0])); });
+  const lo = Math.min(...data.flatMap((d) => d.behind)) - 3;
+  const xStep = -lo > 60 ? 20 : 10;
+  const dgwRange = [Math.floor(lo / xStep) * xStep, 5, xStep];
+  const curves = data.map((d) => densityCurve(d.behind, dgwRange));
+  const peak = Math.max(...curves.flat().map((p) => p[1]));
+
+  const head = document.createElement("section");
+  head.className = "round-row";
+  head.innerHTML = '<div class="round-title">Field per round<span>DGW (distance corrected for gate and wind) · ' +
+    "distribution, gap to the one ahead, places for a few metres, metres to the limit</span></div>";
+  workspace.append(head);
+  data.forEach((d, i) => {   // charts as large as in Gate
+    const elements = roundRow(workspace, d.r, d.list.length, 4);
+    distributionChart(elements[0], d, dgwRange, curves[i], peak);
+    gapChart(elements[1], d, maxN);
+    placesChart(elements[2], d, maxN, top, bottom);
+    limitChart(elements[3], d, maxN, needRange);
+  });
+}
+
+// Metres the jumper on rank k + 1 needs to the DGW of rank «rank» (+: missing,
+// -: reserve over the first one below the limit).
+function limitMetres(values, rank, k) {
+  return round1(k < rank ? values[rank] - values[k] : values[rank - 1] - values[k]);
+}
+
+// Smoothed density of the values (Gauss, bandwidth 1.5 m) in jumpers per metre.
+function densityCurve(values, [lo, hi]) {   // lo .. hi in steps of 0.5 m
+  const h = 1.5;
+  const points = [];
+  for (let x = lo; x <= hi + 1e-9; x += 0.5) {
+    const y = values.reduce((sum, v) => sum + Math.exp(-0.5 * ((x - v) / h) ** 2), 0) / (h * Math.sqrt(2 * Math.PI));
+    points.push([x, Math.round(y * 1000) / 1000]);
+  }
+  return points;
+}
+
+// The limits (top 3, 10, 30, 50) dashed between rank N and N + 1, the rank on top.
+const limitMarks = (limits) => ({ type: "line", silent: true, symbol: "none", data: [],
+  markLine: { silent: true, symbol: "none", label: { position: "end" },
+              data: limits.map(([name, rank, color]) => ({ xAxis: rank + 0.5, name,
+                lineStyle: { color, type: "dashed", width: 1.2 },
+                label: { formatter: String(rank), color, fontSize: 10, fontWeight: 600 } })) } });
+
+// Hover on a rank: a solid yellow band one rank wide (also after a zoom).
+function rankBand(chart) {
+  const band = () => {
+    if (chart.isDisposed()) return;
+    const [a] = chart.convertToPixel({ gridIndex: 0 }, [1, 0]);
+    const [b] = chart.convertToPixel({ gridIndex: 0 }, [2, 0]);
+    chart.setOption({ tooltip: { axisPointer: { lineStyle: { width: Math.max(2, Math.abs(b - a)) } } } });
+  };
+  band();
+  chart.on("datazoom", band);
+  new ResizeObserver(() => requestAnimationFrame(band)).observe(chart.getDom());
+}
+const rankPointer = { type: "line", snap: true,
+                      lineStyle: { color: "rgba(255, 205, 40, 0.45)", width: 10, type: "solid" } };
+const rankOf = (params) => {
+  const p = params.find((q) => Array.isArray(q.value)) || params[0];
+  return Math.round(Array.isArray(p.value) ? p.value[0] : p.axisValue);
+};
+const fieldBalls = (d, y) => ({ type: "scatter", z: 4, data: d.list.map((j, k) => {
+  const item = point(j, d.r, y(j, k));
+  item.label = undefined;
+  item.symbolSize = hasFlag(j) ? 12 : 9;
+  return item;
+}) });
+
+function placesChart(element, { r, list, moves }, maxN, top, bottom) {
+  const n = list.length;
+  const option = baseOption("Rank (DGW)", "Places");
+  option.title = fieldTitle(`Places for a few metres · ${r.tab}`);
+  option.grid = { left: 60, right: 16, top: 56, bottom: 40 };
+  option.legend = fieldLegend;
+  Object.assign(option.xAxis, { min: 0.5, max: maxN + 0.5 });
+  stepAxis(option.xAxis, 1, false);
+  Object.assign(option.yAxis, { min: -bottom, max: top, minInterval: 1 });
+  option.series = [];
+  FIELD_METRES.forEach(([m, green, red], mi) => {
+    option.series.push({ name: `+${m} m`, type: "line", step: "middle", symbol: "none", z: 2,
+      lineStyle: { color: green, width: 1.8 }, itemStyle: { color: green },
+      data: moves.map((mv, k) => [k + 1, mv[mi].won]) });
+    option.series.push({ name: `−${m} m`, type: "line", step: "middle", symbol: "none", z: 2,
+      lineStyle: { color: red, width: 1.8 }, itemStyle: { color: red },
+      data: moves.map((mv, k) => [k + 1, -mv[mi].lost]) });
+  });
+  option.series.push(fieldBalls({ r, list }, (j, k) => [k + 1, 0]));
+  // Tooltip: the jumper and whom he would have reached or fallen behind.
+  const tipOf = (k) => {
+    const j = list[k];
+    const rows = moves[k].map(({ m, up, won }) => (won
+      ? `+${m} m: ${up}. (+${won}) · reaches ${fieldWho(list[up - 1])}` : `+${m} m: no place won`));
+    const down = moves[k].map(({ m, down: d, lost }) => (lost
+      ? `−${m} m: ${d}. (−${lost}) · behind ${fieldWho(list[d - 1])}` : `−${m} m: no place lost`));
+    return `${fieldHead(r)}<br><b>${k + 1}. ${fieldWho(j)}</b> · DGW ${fmt(j.dgw)} m<br>` +
+      `<span class="green">${rows.join("<br>")}</span><br><span class="red">${down.join("<br>")}</span>`;
+  };
+  option.tooltip = { trigger: "axis", borderColor: "#e06666", padding: [6, 10], axisPointer: rankPointer,
+    formatter: (params) => { const k = rankOf(params) - 1; return k >= 0 && k < n ? tipOf(k) : ""; } };
+  rankBand(makeChart(element, option));
+}
+
+function gapChart(element, { r, list, values, limits }, maxN) {
+  const n = list.length;
+  const option = baseOption("Rank (DGW)", "Gap to the one ahead [m]");
+  option.title = fieldTitle(`Gap to the one ahead · ${r.tab}`);
+  option.grid = { left: 60, right: 16, top: 56, bottom: 40 };
+  // Legend in the title line: room above the chart for the ranks of the limits.
+  option.legend = { ...fieldLegend, top: 6, left: "auto", right: 60, data: FIELD_GAPS.map(([name]) => name) };
+  Object.assign(option.xAxis, { min: 0.5, max: maxN + 0.5 });
+  stepAxis(option.xAxis, 1, false);
+  // The balls below the 0 line (short bars stay visible), x axis at the bottom.
+  Object.assign(option.yAxis, { min: -2, max: FIELD_GAP_MAX, interval: 2 });
+  option.yAxis.axisLabel = { fontSize: 10, formatter: (v) => (v < 0 ? "" : String(v)) };
+  option.xAxis.axisLine = { onZero: false };
+  // One bar series per colour (for the legend), stacked: one bar per rank.
+  const classOf = (gap, k) => (gap > FIELD_GAP_MAX ? 2 : isFavourite(list[k]) ? 1 : 0);
+  option.series = FIELD_GAPS.map(([name, color], ci) => ({
+    name, type: "bar", stack: "gap", barWidth: "70%", itemStyle: { color },
+    data: values.map((v, k) => {
+      const gap = k ? round1(values[k - 1] - v) : null;
+      return gap === null || classOf(gap, k) !== ci ? [k + 1, null] : [k + 1, Math.min(gap, FIELD_GAP_MAX)];
+    }),
+  }));
+  option.series.push(fieldBalls({ r, list }, (j, k) => [k + 1, -1]));
+  option.series.push({ type: "line", silent: true, symbol: "none", data: [],
+    markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: "#555", width: 1, type: "solid" },
+                data: [{ yAxis: 0 }] } });
+  option.series.push(limitMarks(limits));
+  const tipOf = (k) => `${fieldHead(r)}<br><b>${k + 1}. ${fieldWho(list[k])}</b> · DGW ${fmt(values[k])} m<br>` +
+    (k ? `${fmt(values[k - 1] - values[k])} m behind ${k}. ${fieldWho(list[k - 1])}` : "the best") +
+    (k + 1 < n ? `<br>${fmt(values[k] - values[k + 1])} m ahead of ${k + 2}. ${fieldWho(list[k + 1])}` : "");
+  option.tooltip = { trigger: "axis", borderColor: "#e06666", padding: [6, 10], axisPointer: rankPointer,
+    formatter: (params) => { const k = rankOf(params) - 1; return k >= 0 && k < n ? tipOf(k) : ""; } };
+  rankBand(makeChart(element, option));
+}
+
+function limitChart(element, { r, list, values, limits }, maxN, needRange) {
+  const n = list.length;
+  const option = baseOption("Rank (DGW)", "Metres to the limit");
+  option.title = fieldTitle(`Metres to the limit · ${r.tab}`);
+  option.grid = { left: 60, right: 16, top: 56, bottom: 40 };
+  option.legend = fieldLegend;
+  Object.assign(option.xAxis, { min: 0.5, max: maxN + 0.5 });
+  stepAxis(option.xAxis, 1, false);
+  // Whole scale for zooming out; shown at the start: 20 m reserve .. 30 m missing.
+  Object.assign(option.yAxis, { min: needRange[0], max: needRange[1], axisLabel: { fontSize: 10, formatter: (v) => (v > 0 ? `+${v}` : `${v}`) } });
+  const shown = [Math.max(needRange[0], -20), Math.min(needRange[1], 30)];
+  if (shown[0] > needRange[0] || shown[1] < needRange[1]) {
+    Object.assign(option.dataZoom[1], { startValue: shown[0], endValue: shown[1] });
+  }
+  option.series = limits.map(([name, rank, color]) => ({
+    name, type: "line", step: "middle", symbol: "none", z: 2, lineStyle: { color, width: 1.8 }, itemStyle: { color },
+    markLine: { silent: true, symbol: "none", label: { show: false },
+                lineStyle: { color, type: "dashed", width: 1 }, data: [{ xAxis: rank + 0.5 }] },
+    data: values.map((v, k) => [k + 1, limitMetres(values, rank, k)]),
+  }));
+  option.series.push({ type: "line", silent: true, symbol: "none", data: [],
+    markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: "#555", width: 1 },
+                data: [{ yAxis: 0 }] } });
+  option.series.push(fieldBalls({ r, list }, (j, k) => [k + 1, 0]));
+  const tipOf = (k) => `${fieldHead(r)}<br><b>${k + 1}. ${fieldWho(list[k])}</b> · DGW ${fmt(values[k])} m<br>` +
+    limits.map(([name, rank]) => {
+      const m = limitMetres(values, rank, k);
+      return k < rank ? `${name}: in, ${fmt(-m)} m reserve on ${rank + 1}. ${fieldWho(list[rank])}`
+        : `${name}: ${fmt(m)} m missing to ${rank}. ${fieldWho(list[rank - 1])}`;
+    }).join("<br>");
+  option.tooltip = { trigger: "axis", borderColor: "#e06666", padding: [6, 10], axisPointer: rankPointer,
+    formatter: (params) => { const k = rankOf(params) - 1; return k >= 0 && k < n ? tipOf(k) : ""; } };
+  rankBand(makeChart(element, option));
+}
+
+function distributionChart(element, { r, list, behind, limits }, dgwRange, curve, peak) {
+  const option = baseOption("Behind the best (DGW) [m]", "Jumpers per metre");
+  option.title = fieldTitle(`DGW distribution · ${r.tab}`);
+  option.grid = { left: 60, right: 16, top: 56, bottom: 40 };
+  // Labels on whole steps only, none at the 5 m right of the best.
+  Object.assign(option.xAxis, { min: dgwRange[0], max: dgwRange[1], interval: dgwRange[2] });
+  option.xAxis.axisLabel = { fontSize: 10, showMaxLabel: false };
+  option.xAxis.splitLine = { showMaxLine: false };
+  const yStep = peak > 2 ? 1 : 0.5;
+  // Up to the peak (3.2), labels and grid lines only on whole steps (3.0).
+  const yMax = Math.ceil(peak * 10 - 1e-9) / 10;
+  Object.assign(option.yAxis, { min: -yStep, max: yMax, interval: yStep });   // below 0: the balls
+  option.yAxis.splitLine = { showMaxLine: false };
+  option.yAxis.axisTick = { show: false };
+  option.yAxis.axisLabel = { fontSize: 10, showMaxLabel: false,
+                            formatter: (v) => (v < 0 || Math.abs(v / yStep - Math.round(v / yStep)) > 1e-6 ? "" : fmt(v)) };
+  // The limits: dashed between the DGW of rank N and N + 1, the rank on top.
+  const limitLines = limits.map(([name, rank, color]) => ({
+    xAxis: round1((behind[rank - 1] + behind[rank]) / 2), name,
+    lineStyle: { color, type: "dashed", width: 1.2 },
+    label: { formatter: String(rank), color, fontSize: 10, fontWeight: 600 } }));
+  option.series = [
+    { type: "line", silent: true, symbol: "none", smooth: true, z: 2, data: curve,
+      lineStyle: { color: "#4a78c2", width: 1.8 }, areaStyle: { color: "rgba(74, 120, 194, 0.18)" },
+      markLine: { silent: true, symbol: "none", data: limitLines, label: { position: "end" } } },
+    // The jumpers below the curve: favourites (flag) a little above the others.
+    fieldBalls({ r, list }, (j, k) => [behind[k], (isFavourite(j) ? -0.35 : -0.7) * yStep]),
+  ];
+  makeChart(element, option);
 }

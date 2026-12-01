@@ -48,10 +48,10 @@ button:disabled { cursor: default; }
 #pages button:hover:not(:disabled) { background: #d8d8d8; }
 #pages button.active { background: #fff; font-weight: 600; box-shadow: inset 0 -3px 0 #1d7a3e; }
 #pages button:disabled { color: #9a9a9f; }
-#picker { position: relative; display: flex; flex: 0 1 430px; min-width: 200px; margin-left: 16px; }
+#picker { position: relative; display: flex; flex: 0 1 430px; min-width: 200px; }   /* right after the page tabs */
 #picker-button {
   display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 0 10px;
-  border: 1px solid var(--bar-border); border-top: 0; border-bottom: 0;
+  border: 1px solid var(--bar-border); border-width: 0 1px 0 0;
   background: #fff; font-size: 17px; text-align: left;
 }
 #picker-label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -239,7 +239,7 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 #tabs button[data-group="dgw"]      { background: #e6dcf7; }
 #tabs button[data-group="judges"]   { background: #fadbe8; }
 #tabs button[data-group="points"]   { background: #d3f0ec; }
-#tabs button[data-group="density"]  { background: #f3e6d6; }
+#tabs button[data-group="field"]    { background: #f3e6d6; }
 #tabs button[data-group]:hover      { filter: brightness(0.95); }
 #tabs button[data-group].active     { background: #fff; filter: none; }
 
@@ -387,9 +387,6 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 .dialog-buttons button:disabled { opacity: .45; }
 #pages button.inactive { font-weight: 400; box-shadow: none; background: transparent; }
 
-/* ---- Density: four charts 2 x 2, round buttons above the first ---- */
-.density-grid { display: grid; grid-template-columns: max-content max-content; gap: 6px 10px; }
-.density-head { height: 24px; display: flex; gap: 4px; align-items: center; }
-.density-head button { border: 1px solid #d5d5da; background: #f7f7f9; border-radius: 4px; padding: 1px 8px;
-                       font-size: 12px; cursor: pointer; }
-.density-head button.on { background: #f3e6d6; border-color: #c9a77c; font-weight: 600; }
+/* ---- F1 (Field): three charts, the left one double height ---- */
+.field-grid { display: grid; grid-template-columns: max-content max-content; gap: 10px; }
+.field-grid > .chart:first-child { grid-row: span 2; }

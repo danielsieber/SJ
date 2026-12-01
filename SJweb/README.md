@@ -85,7 +85,7 @@ Die Seite liest die DB nur (read-only).
   «Rounds 7/7» (Liste 01T, 02P …: Durchgänge ab-/anwählen; All, None, Comp),
   ganz rechts ☰: «Update DB» (siehe unten) und Alter der letzten
   Aktualisierung (12', 3h, 4d), Listen Hills und Jumpers, Logout.
-- Unten: Tabs Info (folgt), Density, Gate, Speed, Wind, Distance, D1, D2, D3,
+- Unten: Tabs Info (folgt), F1, F2, Gate, Speed, Wind, Distance, D1, D2, D3,
   DGW1, DGW2, DGW3, Judges, P1, P2 und je Durchgang ein Tab (01T, 02P, 03W …), Tabs
   einer Art in derselben Pastellfarbe. Trial und
   Qualification ohne Nummer (nur eine pro Codex).
@@ -125,16 +125,33 @@ Die Seite liest die DB nur (read-only).
     Durchgang zu Durchgang verbunden (auch über die Lücke, gestrichelt bei
     ausgelassenem Durchgang), Kurzname links mit Linie zur ersten Kugel; alle
     anderen als kleine hellgraue Kugeln (Tooltip). DGW-Achse rechts
-  - Density: Leistungsdichte je Durchgang (DGW), vier Diagramme 2 × 2. Oben
-    links ein Durchgang (Knöpfe darüber): Plätze gewonnen (grün) bzw.
-    verloren (rot) mit 2 / 5 / 10 m mehr bzw. weniger je Rang, die Springer
-    als Kugeln auf der 0-Linie, Hover: gelber Balken und wen er erreicht
-    hätte. Oben rechts die DGW-Bänder je Durchgang liegend (Farben wie DGW3),
-    rechtsbündig: 0 = der Beste, links davon −10 m, −20 m … Rückstand. Unten links Rückstand auf den
-    Besten nach Rang (eine Linie pro Durchgang im Farbcode, Favorit-NSA mit
-    Flagge). Unten rechts Anzahl Springer innerhalb 2 m, 2–5 m, 5–10 m (grün)
-    und 10–15, 15–20, 20–25 m (blau) vom Besten, liegend gestapelt und
-    rechtsbündig (innerhalb 2 m rechts)
+  - F1 (Field): Leistungsdichte über alle Durchgänge (DGW), drei Diagramme.
+    Links in doppelter Höhe Rückstand auf den Besten nach Rang (eine Linie
+    pro Durchgang im Farbcode, Favorit-NSA mit Flagge), gezeigt bis 50 % von
+    HS (auf 5 m abgerundet), wer weiter zurück liegt, erst beim Herauszoomen.
+    Rechts oben die DGW-Bänder je Durchgang liegend (Farben wie DGW3),
+    rechtsbündig: 0 = der Beste, links davon −10 m, −20 m … Rückstand. Rechts
+    unten Anzahl Springer innerhalb 5 m, 5–10, 10–15 m (grün) und 15–20,
+    20–25, 25–30 m (blau) vom Besten, liegend gestapelt und rechtsbündig
+  - F2 (Field): je Durchgang vier Diagramme in einer Zeile, so gross wie
+    bei Gate (seitwärts scrollen), gleiche Skalen in allen Durchgängen; Hover auf
+    einem Rang: gelber Balken und Tooltip.
+    Reihenfolge:
+    - DGW distribution: geglättete Verteilung des Rückstands auf den Besten
+      (DGW, Bester = 0, links −10, −20 …; Springer pro Meter), die Springer
+      als Kugeln darunter, gestrichelt die Grenzen Top 3, 10, 30 und 50
+      (zwischen Rang N und N + 1)
+    - Gap to the one ahead: je Rang die Meter zum Springer davor, feste
+      Skala 0–10 m, Balken mittelblau, Favorit-NSA mittelgrün, über 10 m
+      schwarz (bei 10 m abgeschnitten, Tooltip mit den Metern), gestrichelt
+      die Grenzen Top 3, 10, 30 und 50
+    - Places for a few metres: Plätze gewonnen (grün) bzw. verloren (rot)
+      mit 2 / 5 / 10 m mehr bzw. weniger je Rang, die Springer als Kugeln
+      auf der 0-Linie, Tooltip: wen er erreicht hätte
+    - Metres to the limit: je Rang die fehlenden Meter (+) zum Podium, zu den
+      Top 10, 30 und 50 (Top 50 nur bei mehr als 50 Klassierten; «cut» im
+      1. Wettkampf-Durchgang, «qualified» in der Qualifikation) bzw. die
+      Reserve (−); gezeigt −20 bis +30 m, der Rest beim Herauszoomen
   - DGW2: je Durchgang DGW × Startposition und Wind × DGW
   - Jury (nur Durchgänge mit Jurypunkten): Jurypunkte × Distanz (Trend, mit
     Steigung in Punkten pro m), Jurypunkte × Startposition
