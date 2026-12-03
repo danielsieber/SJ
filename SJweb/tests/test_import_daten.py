@@ -70,6 +70,10 @@ class RoundTimesTests(unittest.TestCase):
         self.assertEqual((dg["weather"], dg["temp_air"], dg["temp_track"], dg["humidity"]),
                          ("Clear Night", -12, -8.4, 92))
         self.assertEqual(repair_weather({"weather": "sunny", "temp_air": 18})["temp_air"], 18)
+        dg = repair_weather({"weather": "Mostly cloudy 11.9 / 8.9 66 /", "temp_air": 66, "temp_track": -0.27})
+        self.assertEqual((dg["weather"], dg["temp_air"], dg["temp_track"], dg["humidity"]), ("Mostly cloudy", 11.9, None, 66))
+        dg = repair_weather({"weather": "Few clouds 18.3 / 18.8 - / -", "temp_air": 0.79})
+        self.assertEqual((dg["weather"], dg["temp_air"], dg["temp_track"], dg["humidity"]), ("Few clouds", 18.3, None, None))
 
     def test_pdf_times_without_rows_and_two_trainings_in_one_pdf(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -258,6 +258,30 @@ Statistics
         self.assertEqual((values["Start Time 2"], values["Wheater 2"], values["Temp Air 2"], values["Humidity 2"]),
                          ("16:48", "Clear Night", -12, 92))
 
+    def test_extracts_weather_without_track_column(self):
+        # Grand Prix Klingenthal: AIR, no TRACK; the second pair is the humidity.
+        text = SAMPLE_TEXT + """Competition / Weather Information
+TIME BASE VALUES WEATHER TEMP. START / FINISH [°C] HUMIDITY [%] TAN. WIND [m/s] WIND GATE LENGTH AIR MIN. MAX. AVG.
+1st Round 17:01 - 17:45 0.00 12 85.15m Mostly cloudy 11.9 / 8.9 66 / 66 -0.27 1.22 0.62
+Statistics
+"""
+        values = extract_data_from_text(text)
+
+        self.assertEqual(values["Wheater 1"], "Mostly cloudy")
+        self.assertEqual((values["Temp Air 1"], values["Temp Track 1"], values["Humidity 1"]), (11.9, None, 66))
+
+    def test_extracts_weather_with_missing_humidity(self):
+        # Grand Prix Rasnov: the humidity as "- / -".
+        text = SAMPLE_TEXT + """Competition / Weather Information
+TIME BASE VALUES WEATHER TEMP. START / FINISH [°C] HUMIDITY [%] TAN. WIND [m/s] WIND GATE LENGTH AIR MIN. MAX. AVG.
+1st Round 10:30 - 11:02 0.00 18 78.33m Few clouds 18.3 / 18.8 - / - 0.79 2.16 1.53
+Statistics
+"""
+        values = extract_data_from_text(text)
+
+        self.assertEqual(values["Wheater 1"], "Few clouds")
+        self.assertEqual((values["Temp Air 1"], values["Temp Track 1"], values["Humidity 1"]), (18.3, None, None))
+
     def test_trial_round_does_not_overwrite_first_round(self):
         text = SAMPLE_TEXT + """\
 Competition / Weather Information

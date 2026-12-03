@@ -96,16 +96,18 @@ def daten_values(path: Path) -> dict[str, dict[str, float | None]]:
 # World Cup PDFs before the fix in SJpdf (pdf2xlsx_Daten): air, track and
 # humidity as start / finish ended in the weather text and the columns after
 # it took the wind: «Clear Night -11.0 / -11.0 -8.4 / -8.4 85 /».
+# Without a TRACK column (Grand Prix Klingenthal): «Mostly cloudy 11.9 / 8.9 66 /»;
+# a missing humidity: «Few clouds 18.3 / 18.8 - / -» (Rasnov).
 WEATHER_WITH_VALUES = re.compile(r"^(?P<weather>.*?)\s+(?P<air>-?\d+(?:[.,]\d+)?)\s*/\s*-?\d+(?:[.,]\d+)?\s+"
-                                 r"(?P<track>-?\d+(?:[.,]\d+)?)\s*/\s*-?\d+(?:[.,]\d+)?\s+"
-                                 r"(?P<humidity>\d+(?:[.,]\d+)?)\s*/?\s*$")
+                                 r"(?:(?P<track>-?\d+(?:[.,]\d+)?)\s*/\s*-?\d+(?:[.,]\d+)?\s+)?"
+                                 r"(?P<humidity>\d+(?:[.,]\d+)?|-)\s*(?:/\s*(?:\d+(?:[.,]\d+)?|-)?)?\s*$")
 
 
 def repair_weather(dg: dict) -> dict:
     found = WEATHER_WITH_VALUES.match(dg.get("weather") or "")
     if found:
-        dg.update(weather=found["weather"], temp_air=_number(found["air"]), temp_track=_number(found["track"]),
-                  humidity=_number(found["humidity"]))
+        dg.update(weather=found["weather"], temp_air=_number(found["air"]), temp_track=_number(found["track"]) if found["track"] else None,
+                  humidity=_number(found["humidity"]) if found["humidity"] != "-" else None)
     return dg
 
 

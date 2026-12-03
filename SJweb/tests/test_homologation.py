@@ -66,6 +66,32 @@ class HomologationTests(unittest.TestCase):
         self.assertEqual(len(homologation.trusted_profile(clean, row)), len(homologation.PROFILE))
         self.assertEqual(homologation.trusted_profile({"hs": 106.0, "k": 95.0}, row), {})   # too few values
         self.assertEqual(homologation.trusted_profile(clean | {"k": 10.0}, row), {})        # K read wrong
+        partial = {key: 1.0 for key in homologation.PROFILE[:12]} | {"k": 95.0}
+        self.assertEqual(len(homologation.trusted_profile(partial, row)), 13)               # partly read, K right
+        self.assertEqual(homologation.trusted_profile({k: v for k, v in partial.items() if k != "k"}, row), {})
+
+    def test_values_of_an_ocr_layer(self):
+        for text, value in ((" 22,Oo m", 22.0), (" 24,s0 m", 24.5), (" 103,C)5 m", 103.05), (" 1 0,5C ) o", 10.5),
+                            (" L ü17,95 m", 117.95), (" 80,00 m sloping up", 80.0), (" bK 24,OC 1m", 24.0),
+                            (" 32 gates ö 70cm ü1 ,95 m", 11.95), (" L 14;,00m", None), (" gs,oo m", None),
+                            (" bK 2110 m", None)):
+            self.assertEqual(homologation.ocr_number(text), value, text)
+
+    def test_older_form_by_position(self):
+        # Ruka 2022: three columns of nine values, no labels in the text layer.
+        grid = [("142,00 m", "3,50 m", "Z0 92,19m"), ("98,83 m", "30,00 m", "P 90,00 m"),
+                ("31,68 m 57 gates", "22,Oo m", "K 120,00 m"), ("6,75 m", "80,00 m sloping up", "L 14;,00m"),
+                ("35,00", "38,00 o", "bl 2,50 m"), ("10,80o", "36,90 o", "bK 24,OC 1m"),
+                ("103,00 m", "32,30 o", "bU 24,s0 m"), ("59,25 m", "/m", "d 76,80 m"),
+                ("103,C)5 m", "135,00 m", "q 46,50 m")]
+        words = [{"text": text, "x0": x, "top": 500 + 13 * row}
+                 for row, line in enumerate(grid) for x, cell in zip((110, 290, 430), line) for text in [cell]]
+        values = homologation.grid_values(words, 595, 142)
+        self.assertEqual((values["hs"], values["e1"], values["n"], values["a"], values["r2"], values["k"]),
+                         (142, 98.83, 103.05, 80, 135, 120))
+        self.assertNotIn("l", values)    # «14;,00»: not read
+        self.assertNotIn("rl", values)   # «/m»: none
+        self.assertEqual(homologation.grid_values(words, 595, 117)["e1"], 142)   # form B: e1 first
 
     def test_hill_list_with_its_homologations(self):
         with tempfile.TemporaryDirectory() as directory:

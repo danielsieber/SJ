@@ -231,11 +231,18 @@ def _information_values(text: str) -> dict[str, Any]:
     }
     # Air, track and humidity: one value, or start / finish (World Cup:
     # "-11.0 / -11.0 -8.4 / -8.4 85 / 85"); the start value is kept.
-    finish = r"(?:\s*/\s*-?\d+(?:[.,]\d+)?)?"
+    # A missing value is "-" ("- / -" for the humidity in Rasnov).
+    value = r"(-?\d+(?:[.,]\d+)?|-)"
+    finish = r"(?:\s*/\s*(?:-?\d+(?:[.,]\d+)?|-))?"
+    # Some PDFs (Grand Prix Klingenthal) have AIR but no TRACK column: then
+    # the second value is the humidity.
+    header = section[: round_matches[0].start()] if round_matches else section
+    has_track = not (re.search(r"\bAIR\b", header) and not re.search(r"\bTRACK\b", header))
+    track_value = rf"\s+{value}{finish}" if has_track else "()"
     row_pattern = re.compile(
         rf"(\d{{1,2}}:\d{{2}})\s*[-–—]\s*(\d{{1,2}}:\d{{2}})\s+"
         rf"{NUMBER}\s+{NUMBER}\s+{NUMBER}m?\s+(.+?)\s+"
-        rf"{NUMBER}{finish}\s+{NUMBER}{finish}\s+{NUMBER}{finish}(?![\d.,])",
+        rf"{value}{finish}{track_value}\s+{value}{finish}(?![\d.,])",
         re.I,
     )
     # "Final Round" (e.g. World Cup, Grand Prix) is the round after the last
@@ -276,9 +283,9 @@ def _information_values(text: str) -> dict[str, Any]:
                 f"Base Gate {round_number}": _number(gate),
                 f"Length {round_number}": _number(length),
                 f"Wheater {round_number}": " ".join(weather.split()),
-                f"Temp Air {round_number}": _number(air),
-                f"Temp Track {round_number}": _number(track),
-                f"Humidity {round_number}": _number(humidity),
+                f"Temp Air {round_number}": _number(air) if air not in ("", "-") else None,
+                f"Temp Track {round_number}": _number(track) if track not in ("", "-") else None,
+                f"Humidity {round_number}": _number(humidity) if humidity not in ("", "-") else None,
             }
         )
     return values

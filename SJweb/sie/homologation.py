@@ -128,6 +128,7 @@ def read_certificate(path: Path) -> dict:
 
     with pdfplumber.open(path) as pdf:
         page = pdf.pages[0]
+        page_width = page.width
         words = page.extract_words(extra_attrs=["size"], keep_blank_chars=False, use_text_flow=False)
         text = page.extract_text() or ""
     if not words:
@@ -160,14 +161,24 @@ def read_certificate(path: Path) -> dict:
             value = number(tokens[i + 1])
             if column and value is not None and column not in values:
                 values[column] = value
+    if len(values) < 20:   # older form with an OCR layer without the labels
+        match = re.search(r"\bHS\s*(\d{2,3})\s*m\b", text)
+        for column, value in grid_values(large, page_width, float(match.group(1)) if match else None).items():
+            values.setdefault(column, value)
+    match = re.search(r"\b(?:V0|Vo)\s*=?\s*(\d+[,.]\d+)\s*m/s", text)
+    if match and "v0" not in values:
+        values["v0"] = number(match.group(1))
+    match = re.search(r"h/n\s*=\s*(\d+[,.]\d+)", text)
+    if match and "hn" not in values:
+        values["hn"] = number(match.group(1))
     # Head: number, dates, place, name, remarks.
     head = {}
     match = re.search(r"No\.?\s*([0-9]+\s*/\s*[A-Z]{3}(?:\s*-\s*M)?)", text)
     if match:
         head["cert_no"] = re.sub(r"\s+", "", match.group(1))
     dates = re.findall(r"\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b", text)
-    issue = re.search(r"Date of issue\s+(\d{1,2}\.\d{1,2}\.\d{4})", text)
-    till = re.search(r"Valid till\s+(\d{1,2}\.\d{1,2}\.\d{4})", text)
+    issue = re.search(r"Date\s*of\s*issue\s*(\d{1,2}\.\d{1,2}\.\d{4})", text)   # also «Dateofissue»
+    till = re.search(r"Valid\s*till\s*(\d{1,2}\.\d{1,2}\.\d{4})", text)
     iso = lambda d: "-".join([d.split(".")[2], d.split(".")[1].zfill(2), d.split(".")[0].zfill(2)])   # noqa: E731
     if issue:
         head["issued"] = iso(issue.group(1))
@@ -178,7 +189,10 @@ def read_certificate(path: Path) -> dict:
     match = re.search(r"Place:\s*(.+?)\s+Name:\s*(.+)", text)
     if match:
         head["cert_place"], head["cert_name"] = match.group(1).strip(), match.group(2).strip()
-    match = re.search(r"(\d+)\s+gates?\b[^\n]*", text)
+    # «57 gates ö = 55-59cm», «30 gates è 70c; á 39/57cm»: up to the spacing
+    # (the OCR line goes on with other values); else the rest of the line
+    match = (re.search(r"(\d+)\s+gates?\b[^\n]*?\dc(?:m)?\b(?:[;,]?\s*\S+\s*\d+\s*/\s*\d+\s*cm)?", text)
+             or re.search(r"(\d+)\s+gates?\b[^\n]*", text))
     if match:
         head["gates"] = int(match.group(1))
         head["gate_text"] = re.sub(r"\s+[a-zA-Z]\s*=.*$", "", match.group(0)).strip()
@@ -191,12 +205,70 @@ def read_certificate(path: Path) -> dict:
     return {**values, **head}
 
 
+# Older forms: three columns of nine values each, the labels not in the text
+# layer (OCR of a scan): the values by their position. A: HS first (Ruka
+# 2022); B: e1 first (Einsiedeln 2021).
+GRID_A = (("hs", "e1", "es", "t", "gamma", "alpha", "r1", "h", "n"),
+          ("s", "l1", "l2", "a", "betap", "beta", "betal", "rl", "r2"),
+          ("zu", "p", "k", "l", "b1", "bk", "bu", "d", "q"))
+GRID_B = (("e1", "es", "t", "gamma", "alpha", "r1", "h", "n", "s"),
+          ("l1", "l2", "a", "betap", "beta", "betal", "rl", "r2l", "r2"),
+          ("zu", "p", "k", "l", "b1", "bk", "bu", "d", "q"))
+# OCR misreadings that are certain; any other letter: no value.
+OCR_DIGITS = str.maketrans({"O": "0", "o": "0", "C": "0", "D": "0", "s": "5", "S": "5", "I": "1", "l": "1",
+                            "ü": "1", "i": "1"})
+CELL_LABEL = re.compile(r"^(?:Z[0OU]|z[uU]|P|K|L|b[l1IKkUu]|d|q)\s+")
+GATES = re.compile(r"\d+\s*gates?\b.*?cm", re.I)
+
+
+def ocr_number(text: str) -> float | None:
+    """The value of a cell: «22,Oo m» -> 22.0, «24,s0» -> 24.5, «1 0,5C ) o»
+    -> 10.5; None for what is still no number («14;,00», «gs,oo», «2110»)."""
+    text = GATES.sub("", CELL_LABEL.sub("", text.strip()))
+    # cut at the unit: «80,00 m sloping up», «24,OC 1m», «1 0,5C ) o»
+    text = re.split(r"\s+(?:\d?m|°|\"|'|o)(?:\s|$)", text.strip() + " ")[0]
+    text = re.sub(r"(m|°|\"|'|o)$", "", text.strip())
+    text = text.replace(" ", "").replace("C)", "0").translate(OCR_DIGITS)
+    return number(text) if re.fullmatch(r"\d{1,3}[,.]\d{1,2}", text) else None
+
+
+def grid_values(words: list[dict], width: float, hs: float | None = None) -> dict:
+    """The values of an older form: the lines with a value in each of the
+    three columns (left, middle, right third of the page), nine of them."""
+    lines: list[list[dict]] = []
+    for word in sorted(words, key=lambda w: (w["top"], w["x0"])):
+        if lines and abs(lines[-1][0]["top"] - word["top"]) < 6:
+            lines[-1].append(word)
+        else:
+            lines.append([word])
+    rows = []
+    for line in lines:
+        cells = ["", "", ""]
+        for word in sorted(line, key=lambda w: w["x0"]):
+            column = 0 if word["x0"] < width * 0.38 else 1 if word["x0"] < width * 0.68 else 2
+            cells[column] += " " + word["text"]
+        # a value in each column («/m»: none; one of them may be misread,
+        # «14;,00»), not the head line (HS, h/n, V0) or the dates
+        if re.search(r"h/n|m/s|Date|Valid", " ".join(cells)) or re.search(r"\bHS\b", " ".join(cells)):
+            continue
+        commas = sum(bool(re.search(r"\d\s*[,.]\s*\S|/m", GATES.sub("", c))) for c in cells)
+        if commas >= 2 and all(re.search(r"\d|/m|\S\s*,\s*\S", GATES.sub("", c)) for c in cells):
+            rows.append([None if "/m" in c and not re.search(r"\d", c) else ocr_number(c) for c in cells])
+    if len(rows) != 9:
+        return {}
+    first = rows[0][0]
+    grid = GRID_A if hs and first and abs(first - hs) < 1 else GRID_B
+    return {name: value for c, names in enumerate(grid) for name, value in zip(names, (r[c] for r in rows))
+            if value is not None}
+
+
 def trusted_profile(values: dict, row: dict) -> dict:
-    """The profile values of a certificate, only from a PDF with a clean text
-    layer: at least 20 values and HS / K as in the FIS list (scans with a
-    poor OCR layer give wrong or missing values)."""
+    """The profile values of a certificate, only where they can be trusted:
+    at least 12 values, K read and as in the FIS list, HS too where it is
+    read (a scan with a poor OCR layer gives wrong or missing values; a
+    value that could not be read stays missing)."""
     profile = {k: values[k] for k in PROFILE if k in values}
-    if len(profile) < 20:
+    if len(profile) < 12 or profile.get("k") is None:
         return {}
     for key in ("hs", "k"):
         if profile.get(key) is not None and row.get(key) is not None and abs(profile[key] - row[key]) > 0.6:

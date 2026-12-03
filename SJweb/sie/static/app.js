@@ -2433,8 +2433,9 @@ function certNumber(value, min = 1) {
 
 // «30 gates à 70cm; à 39/57cm» -> ["30", "70cm (39/57cm)"]; other texts as they are.
 function gateInfo(cert) {
-  const text = ((cert && cert.gate_text) || "").replace(/[èá]/g, "à");
-  const found = text.match(/(\d+)\s*gates?\D*?(\d+(?:[.,]\d+)?)\s*cm?\b[^\d]*(\d+\s*\/\s*\d+)?/i);
+  const text = ((cert && cert.gate_text) || "").replace(/[èáö]/g, "à");
+  // the spacing may be a range: «57 gates à = 55-59cm»
+  const found = text.match(/(\d+)\s*gates?\D*?(\d+(?:[.,]\d+)?(?:\s*-\s*\d+)?)\s*cm?\b[^\d]*(\d+\s*\/\s*\d+)?/i);
   if (!found) return [(cert && cert.gates) ?? "", escapeHtml(text)];
   return [found[1], `${found[2]}cm${found[3] ? ` (${found[3].replace(/\s/g, "")}cm)` : ""}`];
 }
@@ -2521,6 +2522,9 @@ function renderTimeline(workspace) {
     const first = words.find((w) => w !== w.toUpperCase());
     return `Bib ${j.bib ?? "?"}  ${surname.join(" ")}${first ? ` ${first[0]}.` : ""} ${j.nsa || ""}`.trim();
   }).join("\n");
+  // The gates of the whole competition: the same columns on all days.
+  const allGates = [...new Set(rounds.flatMap((r) => r.jumps).filter((j) => !["DNS", "NPS"].includes(j.status))
+    .map((j) => j.gate).filter((g) => g !== null && g !== undefined))].sort((a, b) => a - b);
   // Track temperature 0 in every round: not measured (most PDFs below the World Cup).
   const noTrack = rounds.every((r) => !r.times || !r.times.temp_track);
   const html = [...days.entries()].map(([day, list]) => {
@@ -2548,12 +2552,14 @@ function renderTimeline(workspace) {
       const jumped = r.jumps.filter((j) => !["DNS", "NPS"].includes(j.status));
       const winds = jumped.map((j) => j.wind).filter((v) => v !== null && v !== undefined);
       const wind = (v) => (winds.length ? v.toFixed(2) : "");
-      // Gates used, runs joined: G11–15 G17
-      const used = [...new Set(jumped.map((j) => j.gate).filter((g) => g !== null && g !== undefined))]
-        .sort((a, b) => a - b);
-      const runs = [];
-      used.forEach((g) => { const last = runs[runs.length - 1]; if (last && g === last[1] + 1) last[1] = g; else runs.push([g, g]); });
-      const gates = runs.map(([a, b]) => (a === b ? `G${a}` : `G${a}–${b}`)).join(" ");
+      // Per gate: the jumpers of the round from it, a column for the share (full height: all).
+      const withGate = jumped.filter((j) => j.gate !== null && j.gate !== undefined);
+      const gateCells = allGates.map((g, i) => {
+        const n = withGate.filter((j) => j.gate === g).length;
+        const share = withGate.length ? (100 * n) / withGate.length : 0;
+        return [n ? `<i style="height:${share.toFixed(1)}%"></i><span>${n}</span>` : "",
+          `gate${i === allGates.length - 1 ? " line" : ""}`];
+      });
       const falls = jumped.filter((j) => j.fall).length || "";
       const cells = [
         [`<b>${r.tab}</b>`], [escapeHtml(r.label)],
@@ -2563,7 +2569,7 @@ function renderTimeline(workspace) {
         [escapeHtml(t.weather || ""), "line"],
         [wind(Math.min(...winds)), "num"], [wind(winds.reduce((a, b) => a + b, 0) / (winds.length || 1)), "num"],
         [wind(Math.max(...winds)), "num line"],
-        [gates],
+        ...gateCells,
         [r.jumps.length || "", "num"], [jumps || "", "num"], [falls, "num line", who(jumped.filter((j) => j.fall))],
         [count(r, "DNS"), "num", who(byStatus(r, "DNS"))], [count(r, "NPS"), "num", who(byStatus(r, "NPS"))],
         [count(r, "DSQ"), "num", who(byStatus(r, "DSQ"))],
@@ -2573,13 +2579,15 @@ function renderTimeline(workspace) {
         .join("")}</tr>`;
     }).join("");
     const head = [["", ""], ["", ""], ["Time", "center line"], ["Air", "num"], ["Track", "num"], ["%", "num"],
-      ["Weather", "line"], ["min", "num"], ["Ø", "num"], ["max", "num line"], ["Gates", ""],
+      ["Weather", "line"], ["min", "num"], ["Ø", "num"], ["max", "num line"],
+      ...allGates.map((g, i) => [String(g), `gate${i === allGates.length - 1 ? " line" : ""}`]),
       ["SL", "num", "Athletes in the start list"], ["Jumps", "num"], ["Falls", "num line"],
       ["DNS", "num"], ["NPS", "num"], ["DSQ", "num"]];
     const table = `<table class="info-table timeline-table"><thead>` +
       `<tr class="group"><th colspan="2"></th><th class="line"></th><th colspan="2" class="center">Temp °C</th>` +
       `<th class="num" title="Humidity">Hum.</th><th class="line"></th><th colspan="3" class="center line">Wind m/s</th>` +
-      `<th colspan="4" class="line"></th><th colspan="3"></th></tr>` +
+      (allGates.length ? `<th colspan="${allGates.length}" class="center line">Gates</th>` : "") +
+      `<th colspan="3" class="line"></th><th colspan="3"></th></tr>` +
       `<tr>${head.map(([text, cls, title]) => `<th class="${cls}"${title ? ` title="${title}"` : ""}>${text}</th>`).join("")}` +
       `</tr></thead><tbody>${rows}</tbody></table>`;
     return `<div class="tl-day"><div class="tl-date"><b>${weekdayDate(day)}</b></div>${bars}${table}</div>`;
@@ -2605,14 +2613,14 @@ function renderInfoTab(workspace) {
 // A block of the Info tab: the title (same width everywhere), then each
 // column as a table of its own (rows padded to the same number, a line
 // between the columns). columns: lists of rows of cells [html, class, colspan].
-function infoBlock(title, columns, { closed = false, extra = "" } = {}) {
+function infoBlock(title, columns, { closed = false, extra = "", names = [] } = {}) {
   const count = Math.max(...columns.map((c) => c.length));
   const width = (column) => (column[0] || []).reduce((n, c) => n + (c[2] || 1), 0);
   const cell = ([html, cls = "", span]) => `<td class="${cls}"${span ? ` colspan="${span}"` : ""}>${html}</td>`;
   const tables = columns.map((column, c) => {
     const rows = [...column];
     while (rows.length < count) rows.push(Array(width(column)).fill([""]));
-    return `<table class="info-col c${c}"><tbody>` +
+    return `<table class="info-col ${names[c] || `c${c}`}"><tbody>` +
       rows.map((row) => `<tr>${row.map(cell).join("")}</tr>`).join("") + "</tbody></table>";
   });
   return `<div class="info-block${closed ? " closed" : ""}"><div class="info-title">${title}</div>` +
@@ -2742,7 +2750,8 @@ function renderHillData(workspace) {
       [L(`Gates ${gates}`), V(gateSize), E, E],
       [L(`Gate factor ${sub("per m")}`), V(`${checked(pts(cert.gate_pts), cert.gate_pts, pdf.gate_factor, "Gate factor")} pts`),
         T(grey(metres(cert.gate_m)), 2)],
-      [L("Inrun"), V(p.e1 === undefined ? "?" : `${m("e1")} – ${m("e2")}`), ...angle("γ", "gamma")],
+      [L("Inrun"), V(p.e1 === undefined ? "?" : p.e2 === undefined ? m("e1") : `${m("e1")} – ${m("e2")}`),
+        ...angle("γ", "gamma")],
       [L("Clothoid r<sub>1</sub>"), V(m("r1")), E, E],
       [L("Speed"), V(p.v0 === undefined ? "?" : `${certNumber(p.v0)} m/s`),
         T(grey(p.v0 === undefined ? "" : `(${(p.v0 * 3.6).toFixed(2)} km/h)`), 2)],
@@ -2786,11 +2795,85 @@ function cardOf(card) {
   return { colour, text: `${parts[0] || ""}${what ? ` · ${what}` : ""}` };
 }
 
+// Per nation of a report: controls of the report, jumps and athletes from the
+// qualification and competition rounds of its competition (codex, without
+// DNS/NPS; the report counts no training or trial jumps); nations that jumped
+// without a control get 0 controls.
+function nationsOf(report) {
+  const jumpsOf = new Map(), athletesOf = new Map();
+  state.comp.rounds.filter((r) => r.codex === report.codex && ["Q", "W"].includes(r.round_type)).flatMap((r) => r.jumps)
+    .filter((j) => !["DNS", "NPS"].includes(j.status) && j.nsa)
+    .forEach((j) => {
+      jumpsOf.set(j.nsa, (jumpsOf.get(j.nsa) || 0) + 1);
+      if (!athletesOf.has(j.nsa)) athletesOf.set(j.nsa, new Set());
+      athletesOf.get(j.nsa).add(j.fis_code);
+    });
+  const listed = new Map(report.nations.map(([nsa, athletes, controls]) => [nsa, { athletes, controls }]));
+  return [...new Set([...listed.keys(), ...jumpsOf.keys()])].map((nsa) => ({
+    nsa,
+    controls: (listed.get(nsa) || {}).controls || 0,
+    jumps: jumpsOf.get(nsa) || 0,
+    athletes: (listed.get(nsa) || {}).athletes ?? (athletesOf.get(nsa) || new Set()).size,
+    jumpers: athletesOf.get(nsa) || new Set(),
+  }));
+}
+
+// The whole event: controls and jumps added up, the athletes once.
+function aggregateNations(lists) {
+  const all = new Map();
+  lists.flat().forEach((n) => {
+    const a = all.get(n.nsa) || { nsa: n.nsa, controls: 0, jumps: 0, jumpers: new Set(), listed: 0 };
+    a.controls += n.controls;
+    a.jumps += n.jumps;
+    n.jumpers.forEach((code) => a.jumpers.add(code));
+    a.listed = Math.max(a.listed, n.athletes || 0);
+    all.set(n.nsa, a);
+  });
+  return [...all.values()].map((a) => ({ ...a, athletes: a.jumpers.size || a.listed }));
+}
+
+// Rows of a nations table: % = controls / jumps, the most first, then more
+// athletes, then the NSA; in groups of `per` rows beside each other.
+function nationTable(list, per, title) {
+  const sub = (text) => `<small>${text}</small>`;
+  const nations = list.map((n) => ({ ...n, share: n.jumps ? Math.round((100 * n.controls) / n.jumps) : 0 }))
+    .sort((a, b) => b.share - a.share || b.athletes - a.athletes || a.nsa.localeCompare(b.nsa));
+  const groups = [];
+  for (let i = 0; i < nations.length; i += per) groups.push(nations.slice(i, i + per));
+  const head = groups.flatMap((g, i) => [[i === 0 ? title : "", `lab${i ? " group" : ""}`],
+    [i === 0 ? sub("contr.") : "", "lab num"], [i === 0 ? sub("jumps") : "", "lab num"],
+    [i === 0 ? sub("%") : "", "lab num"], [i === 0 ? sub("athl.") : "", "lab num"]]);
+  // Below the last nation: the total.
+  const sum = (key) => nations.reduce((n, x) => n + (x[key] || 0), 0);
+  const total = { total: true, controls: sum("controls"), jumps: sum("jumps"), athletes: sum("athletes") };
+  total.share = total.jumps ? Math.round((100 * total.controls) / total.jumps) : 0;
+  if (!groups.length) groups.push([]);
+  groups[groups.length - 1].push(total);
+  const count = Math.max(per, ...groups.map((g) => g.length));
+  const rows = [head];
+  for (let r = 0; r < count; r++) {
+    rows.push(groups.flatMap((g, i) => {
+      const n = g[r];
+      if (!n) return [[""], [""], [""], [""], [""]];
+      // the total; nations without a control (0 %) in grey
+      const t = n.total ? " total" : n.controls ? "" : " zero";
+      return [[n.total ? "Total" : `${flagIcon(n.nsa)}${escapeHtml(n.nsa)}`, `${i ? "group" : ""}${t}`],
+        [n.controls, `num${t}`], [n.jumps || "", `num${t}`], [n.jumps ? `${n.share}%` : "", `num share${t}`],
+        [n.athletes, `num muted${t}`]];
+    }));
+  }
+  while (rows.length > 1 && rows[rows.length - 1].every((c) => !c[0])) rows.pop();
+  return rows;
+}
+
 // Equipment control: the report of each competition (codex) of the event,
-// in the columns of Hill data (summary · controllers · controls by nation)
+// in the columns of Hill data (summary · controls by nation)
 // and the sanctions below.
 function renderEquipmentControl(workspace) {
-  const reports = state.comp.equipment || [];
+  // In the order of the event: by the first round of each competition (codex).
+  const firstRound = (codex) => Math.min(...state.comp.rounds.filter((r) => r.codex === codex).map((r) => r.round_no), 999);
+  const reports = [...(state.comp.equipment || [])].sort((a, b) => firstRound(a.codex) - firstRound(b.codex)
+    || (a.date || "").localeCompare(b.date || ""));
   const section = document.createElement("section");
   section.className = "info-tab";
   if (!reports.length) {
@@ -2814,28 +2897,8 @@ function renderEquipmentControl(workspace) {
       [L("Total controls"), V(report.controls ?? "?")],
       [L("Disqualifications"), [report.disqualifications ?? "?", `num${report.disqualifications ? " red" : ""}`]],
     ];
-    const controllers = [[L("Equipment controllers")], ...report.controllers.map((name) => [T(escapeHtml(name))])];
-    // Controls by nation in % of the athletes: the most first, then more
-    // athletes, then the NSA; in groups of rows beside each other.
-    const nations = report.nations.map(([nsa, athletes, controls]) =>
-      ({ nsa, athletes, controls, share: athletes ? Math.round((100 * controls) / athletes) : 0 }))
-      .sort((a, b) => b.share - a.share || b.athletes - a.athletes || a.nsa.localeCompare(b.nsa));
     const per = Math.max(summary.length - 1, 5);
-    const groups = [];
-    for (let i = 0; i < nations.length; i += per) groups.push(nations.slice(i, i + per));
-    const head = groups.flatMap((g, i) => [[i === 0 ? "Nation" : "", `lab${i ? " group" : ""}`],
-      [i === 0 ? sub("contr.") : "", "lab num"], [i === 0 ? sub("athl.") : "", "lab num"],
-      [i === 0 ? sub("%") : "", "lab num"]]);
-    const nationRows = [head];
-    for (let r = 0; r < per; r++) {
-      nationRows.push(groups.flatMap((g, i) => {
-        const n = g[r];
-        if (!n) return [[""], [""], [""], [""]];
-        return [[`${flagIcon(n.nsa)}${escapeHtml(n.nsa)}`, i ? "group" : ""], V(n.controls), V(n.athletes),
-          [`${n.share}%`, "num share"]];
-      }));
-    }
-    while (nationRows.length > 1 && nationRows[nationRows.length - 1].every((c) => !c[0])) nationRows.pop();
+    const nationRows = nationTable(nationsOf(report), per, "Nation");
     const sanctions = report.sanctions.length ? '<table class="info-table sanctions"><tbody>' +
       report.sanctions.map((x) => {
         const card = cardOf(x.card);
@@ -2847,8 +2910,12 @@ function renderEquipmentControl(workspace) {
     const notes = [["General remarks", report.remarks], ["Sanction remarks", report.sanction_remarks]]
       .filter(([, lines]) => lines && lines.length)
       .map(([what, lines]) => `<p class="dialog-note"><b>${what}:</b> ${escapeHtml(lines.join(" "))}</p>`).join("");
+    // The last competition of the event: the aggregate of all on the right.
+    const last = index === reports.length - 1 && reports.length > 1;
+    const columns = last ? [summary, nationRows, nationTable(aggregateNations(reports.map(nationsOf)), per, "Aggregate")]
+      : [summary, nationRows];
     return `<div class="equipment-report">${infoBlock(index === 0 ? "Equipment<br>control" : "",
-      [summary, controllers, nationRows])}<div class="equipment-details">${sanctions}${notes}</div></div>`;
+      columns, { names: ["c0", "nations", "nations aggregate"] })}<div class="equipment-details">${sanctions}${notes}</div></div>`;
   });
   section.innerHTML = blocks.join("");
   workspace.append(section);

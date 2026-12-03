@@ -468,7 +468,7 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 .tl-bar.comp { background: #2e8b3d; }
 .tl-jumps { position: absolute; bottom: 22px; font-size: 11px; line-height: 13px; color: #333; white-space: nowrap;
   text-align: center; }
-.info-table.timeline-table { margin: 18px 0 2px; }
+.info-table.timeline-table { margin: 24px 0 2px; }
 .info-table.timeline-table th { font-size: 11px; font-weight: 400; color: var(--muted); padding: 0 10px 0 0; text-align: left; }
 .info-table.timeline-table th.num { text-align: right; }
 .info-table.timeline-table td { padding: 1px 10px 1px 0; }
@@ -488,3 +488,15 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 /* bars: competition green, qualification the same green 30 % transparent, trial grey, training lighter */
 .tl-bar.qual { background: rgba(46, 139, 61, 0.7); }
 .tl-bar.training { background: #a9a9ad; }
+/* gates: jumpers of the round per gate, a column for the share (full height: all from this gate) */
+.info-table.timeline-table th.gate, .info-table.timeline-table td.gate { min-width: 30px; padding: 0 2px; }
+.info-table.timeline-table td.gate { position: relative; }
+.info-table.timeline-table td.gate i { position: absolute; left: 3px; right: 3px; bottom: 1px; max-height: calc(100% - 2px);
+  background: #cfe3d3; border-radius: 1px 1px 0 0; }
+.info-table.timeline-table td.gate.line i { right: 13px; }
+.info-table.timeline-table td.gate span { position: relative; }
+/* total below the last nation */
+.info-col td.total { font-weight: 600; border-top: 1px solid #000; }
+/* nations without a control (0 %) in grey */
+.info-col td.zero, .info-col td.zero.share { color: #9a9aa0; }
+.info-col td.zero i.flag { opacity: 0.45; }
