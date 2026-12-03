@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 import sqlite3
 import statistics
@@ -85,7 +86,31 @@ def competition(connection: sqlite3.Connection, comp_id: int) -> dict | None:
         load_round(connection, round_, comp["hill"])
     comp["rounds"] = rounds
     comp["pdf_hill"] = pdf_hill(connection, comp_id)
+    comp["equipment"] = equipment_control(connection, [r["codex"] for r in rounds])
     return comp
+
+
+def equipment_control(connection: sqlite3.Connection, codexes: list) -> list[dict]:
+    """The Equipment Control Reports of the competitions (codex) of the rounds."""
+    codexes = sorted({c for c in codexes if c})
+    if not codexes:
+        return []
+    try:
+        rows = connection.execute(
+            f"SELECT * FROM equipment_control WHERE codex IN ({', '.join('?' * len(codexes))}) "
+            "ORDER BY codex, folder", codexes).fetchall()
+    except sqlite3.OperationalError:   # database without the table yet
+        return []
+    result, seen = [], set()
+    for row in rows:
+        if row["codex"] in seen:   # the same report in two event folders
+            continue
+        seen.add(row["codex"])
+        for column in ("controllers", "remarks", "nations", "sanctions", "sanction_remarks"):
+            row[column] = json.loads(row[column]) if row[column] else []
+        row.pop("size", None)
+        result.append(row)
+    return result
 
 
 PDF_HILL = ("hs", "hs95", "k", "meter_value", "gate_factor", "headwind", "tailwind")

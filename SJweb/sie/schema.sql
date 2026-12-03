@@ -128,6 +128,31 @@ CREATE TABLE IF NOT EXISTS pdf_hill (
     tailwind    REAL
 );
 
+-- Equipment Control Reports (<codex>EQCR.pdf of the archive, sie/equipment.py).
+CREATE TABLE IF NOT EXISTS equipment_control (
+    codex       TEXT NOT NULL,              -- '2027JP0300' (round.codex)
+    folder      TEXT NOT NULL,              -- event folder of the archive
+    file        TEXT,
+    url         TEXT,                       -- FIS link (pdf_links.csv)
+    size        INTEGER,                    -- file size: read again when it changes
+    place       TEXT,
+    cup         TEXT,
+    event       TEXT,
+    date        TEXT,
+    rounds      INTEGER,
+    competitors INTEGER,
+    nation_count INTEGER,
+    jumps       INTEGER,
+    controls    INTEGER,
+    disqualifications INTEGER,
+    controllers TEXT,                       -- JSON: names
+    remarks     TEXT,                       -- JSON: lines of General Remarks
+    nations     TEXT,                       -- JSON: [NSA, athletes, controls]
+    sanctions   TEXT,                       -- JSON: {card, bib, name, nsa, fis_code, violation}
+    sanction_remarks TEXT,                  -- JSON: lines
+    PRIMARY KEY (codex, folder)
+);
+
 -- One round of a competition copy (JumpID), e.g. '... HS117 01W'.
 CREATE TABLE IF NOT EXISTS round (
     round_id   INTEGER PRIMARY KEY,

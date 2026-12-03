@@ -15,6 +15,7 @@ from pathlib import Path
 from . import paths
 from .db import connect, get_meta, now, set_meta
 from .import_listen import import_listen
+from .equipment import import_reports
 from .import_daten import import_pdf_hill
 from .import_ranglisten import import_ranglisten, import_rows
 
@@ -65,6 +66,7 @@ def main(argv: list[str] | None = None) -> int:
                     # hill values of the result PDFs (Info tab: compared with the certificate)
                     print(f"Daten: {import_pdf_hill(connection, archive_workbooks(archive))} PDFs "
                           "(meter value, gate and wind factors)")
+                    print(f"Equipment control: {import_reports(connection, archive)} reports read")
                 else:
                     result = import_ranglisten(connection, path)
                 print(f"{path.name}: {result.rows} Sprünge, {result.rounds} Runden, "

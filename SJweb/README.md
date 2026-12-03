@@ -326,3 +326,11 @@ Aufsprung, daneben eine massstäbliche Skizze des Profils (T, P, K, L, U).
 - Meter value und HS 95% aus dem PDF (sonst Hill-Liste), DGW aus der
   Hill-Liste (Pts / Gate und in m), Speed des Zertifikats (V0) neben Median
   und Maximum der Sprünge.
+
+Equipment control: die Equipment Control Reports der FIS (`<Codex>EQCR.pdf`,
+vom PDF-Archiv schon geladen) liest der Import (`sie/equipment.py`, auch
+`py -m sie.equipment`) in die Tabelle `equipment_control`; nur neue oder
+geänderte Dateien (Grösse). Pro Wettkampf (Codex): Runden, Teilnehmer /
+Nationen, Sprünge, Kontrollen, Disqualifikationen, Equipment Controllers,
+Kontrollen pro Nation, Sanktionen (Karte, Bib, Athlet, Verstoss) und die
+Bemerkungen; PDF-Knopf auf den Link der FIS.

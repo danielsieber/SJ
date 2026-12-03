@@ -2488,10 +2488,16 @@ function profileSvg(p) {
     mark(T, "T") + mark(P, "P") + mark(K, "K", "k") + mark(L, "L") + mark(U, "U") + "</svg>";
 }
 
-// Info tab, hill data in 4 columns (title · hill and certificate · inrun and
-// factors · landing hill) and the profile. Red: the result PDF of the
-// competition differs from the certificate (FIS value as tooltip).
+// Info tab: hill data, equipment control.
 function renderInfoTab(workspace) {
+  renderHillData(workspace);
+  renderEquipmentControl(workspace);
+}
+
+// Hill data in 4 columns (title · hill and certificate · inrun and factors ·
+// landing hill) and the profile. Red: the result PDF of the competition
+// differs from the certificate (FIS value as tooltip).
+function renderHillData(workspace) {
   const comp = state.comp;
   const hill = comp.hill || {};
   const pdf = comp.pdf_hill || {};
@@ -2501,7 +2507,7 @@ function renderInfoTab(workspace) {
   if (!used && !winter) {
     const list = (comp.homologations || []).map((h) => `${escapeHtml(h.hom_no)} ` +
       `${swissDate(h.issued) || "?"} – ${swissDate(h.valid_till)}`).join(" · ");
-    section.innerHTML = '<div class="round-title">Hill data</div><p class="placeholder">No FIS certificate ' +
+    section.innerHTML = '<div class="round-title">Hill data</div><p class="dialog-note">No FIS certificate ' +
       `valid on ${swissDate(comp.date)}${list ? ` (${list})` : " (Lists › Hills, ☰ › Update homologations)"}.</p>`;
     workspace.append(section);
     return;
@@ -2522,8 +2528,9 @@ function renderInfoTab(workspace) {
         Math.abs(certValue - pdfValue) < 0.006) return html;
     return `<span class="red" title="${what}: competition PDF ${pdfValue}, certificate ${certValue}">${html}</span>`;
   };
-  const link = (h) => (h ? `<a href="${FIS_CERTIFICATE(h.certificate)}" target="_blank" rel="noopener"` +
-    `${h === used ? ' class="used" title="Factors of this certificate"' : ""}>${escapeHtml(h.hom_no)}</a>` : "–");
+  // Number of the certificate (bold: its factors are shown) and the PDF button.
+  const link = (h) => (h ? `<span${h === used ? ' class="used" title="Factors of this certificate"' : ""}>` +
+    `${escapeHtml(h.hom_no)}</span>${pdfButton(FIS_CERTIFICATE(h.certificate), `Certificate ${h.hom_no}`)}` : "–");
   const [gates, gateSize] = gateInfo(winter || cert);
   const meter = pdf.meter_value ?? hill.pts_per_m;
   const hs95 = pdf.hs95 ?? hill.hs95;
@@ -2592,6 +2599,86 @@ function renderInfoTab(workspace) {
   if (!comp.pdf_hill) notes.push("No hill values of the result PDFs (sheet Daten): nothing compared.");
   section.innerHTML = `<div class="info-row"><table class="info-table"><tbody>${rows.join("")}</tbody></table>` +
     `${profileSvg(p)}</div>` + notes.map((n) => `<p class="dialog-note">${n}</p>`).join("");
+  workspace.append(section);
+}
+
+// A small «PDF» button (as at the rounds) opening `url` in a new tab.
+const pdfButton = (url, title) => (url ? `<a class="pdf-button" href="${escapeHtml(url)}" target="_blank" ` +
+  `rel="noopener" title="${escapeHtml(title || "")}">PDF</a>` : "");
+
+const flagIcon = (nsa) => (state.flags.has(nsa) ? `<i class="flag" style="background-image:url('/flags/${nsa}.svg')"></i>` : "");
+
+// «Yellow Card - Disqualification - (…)» -> class and short text.
+function cardOf(card) {
+  const parts = (card || "").split(" - ").map((x) => x.trim());
+  const colour = /^red/i.test(parts[0]) ? "red-card" : /^yellow/i.test(parts[0]) ? "yellow-card" : "";
+  const what = (parts[1] || "").replace(/\s*,.*$/, "");
+  return { colour, text: `${parts[0] || ""}${what ? ` · ${what}` : ""}` };
+}
+
+// Equipment control: the report of each competition (codex) of the event,
+// in the columns of Hill data (summary · controllers · controls by nation)
+// and the sanctions below.
+function renderEquipmentControl(workspace) {
+  const reports = state.comp.equipment || [];
+  const section = document.createElement("section");
+  section.className = "info-tab";
+  if (!reports.length) {
+    section.innerHTML = '<div class="round-title">Equipment control</div>' +
+      '<p class="dialog-note">No Equipment Control Report (EQCR) in the PDF archive.</p>';
+    workspace.append(section);
+    return;
+  }
+  const sub = (text) => `<small>${text}</small>`;
+  const L = (html) => [html, "lab"];
+  const V = (html) => [html, "num"];
+  const T = (html, span) => [html, "", span];
+  const E = [""];
+  const blocks = reports.map((report, index) => {
+    const summary = [
+      [[`<b>${escapeHtml(report.event || "")}</b> ${sub(swissDate(report.date))}` +
+        pdfButton(report.url, `Equipment Control Report ${report.codex}`), "", 2]],
+      [T(`${escapeHtml(report.cup || "")} ${sub(escapeHtml(report.codex.slice(-4)))}`, 2)],
+      [L("Rounds"), V(report.rounds ?? "?")],
+      [L("Competitors / Nations"), V(`${report.competitors ?? "?"} / ${report.nation_count ?? "?"}`)],
+      [L("Jumps"), V(report.jumps ?? "?")],
+      [L("Total controls"), V(report.controls ?? "?")],
+      [L("Disqualifications"), [report.disqualifications ?? "?", `num${report.disqualifications ? " red" : ""}`]],
+    ];
+    const controllers = [[L("Equipment controllers")], ...report.controllers.map((name) => [T(escapeHtml(name))])];
+    // Controls by nation: in groups of rows beside each other.
+    const per = Math.max(summary.length - 1, 5);
+    const groups = [];
+    for (let i = 0; i < report.nations.length; i += per) groups.push(report.nations.slice(i, i + per));
+    const nationColumns = groups.map((group, g) => [
+      [L(g === 0 ? "Nation" : ""), L(g === 0 ? sub("athl.") : ""), L(g === 0 ? sub("contr.") : "")],
+      ...group.map(([nsa, athletes, controls]) => [T(`${flagIcon(nsa)}${escapeHtml(nsa)}`), V(athletes), V(controls)])]);
+    const columns = [summary, controllers, ...nationColumns];
+    const count = Math.max(...columns.map((c) => c.length));
+    const width = (column) => column[0].reduce((n, c) => n + (c[2] || 1), 0);
+    columns.forEach((column) => { const w = width(column); while (column.length < count) column.push(Array(w).fill(E)); });
+    const cell = ([html, cls = "", span], sep, group) =>
+      `<td class="${cls}${sep ? " sep" : ""}${group ? " group" : ""}"${span ? ` colspan="${span}"` : ""}>${html}</td>`;
+    const rows = [];
+    for (let r = 0; r < count; r++) {
+      rows.push("<tr>" + (r === 0 ? `<th class="info-title" rowspan="${count}">${index === 0 ? "Equipment<br>control" : ""}</th>` : "") +
+        columns.map((column, c) => column[r].map((x, i) => cell(x, (c === 1 || c === 2) && i === 0,
+          c > 2 && i === 0)).join("")).join("") + "</tr>");
+    }
+    const sanctions = report.sanctions.length ? '<table class="info-table sanctions"><tbody>' +
+      report.sanctions.map((x) => {
+        const card = cardOf(x.card);
+        return `<tr><td title="${escapeHtml(x.card || "")}"><i class="card ${card.colour}"></i>${escapeHtml(card.text)}</td>` +
+          `<td class="num">${x.bib}</td><td><b>${escapeHtml(x.name)}</b></td><td>${flagIcon(x.nsa)}${escapeHtml(x.nsa)}</td>` +
+          `<td class="num">${x.fis_code}</td><td class="violation">${escapeHtml(x.violation)}</td></tr>`;
+      }).join("") + "</tbody></table>" : '<p class="dialog-note">No sanctions recorded.</p>';
+    const notes = [["General remarks", report.remarks], ["Sanction remarks", report.sanction_remarks]]
+      .filter(([, lines]) => lines && lines.length)
+      .map(([what, lines]) => `<p class="dialog-note"><b>${what}:</b> ${escapeHtml(lines.join(" "))}</p>`).join("");
+    return `<div class="equipment-report"><table class="info-table"><tbody>${rows.join("")}</tbody></table>` +
+      `<div class="equipment-details">${sanctions}${notes}</div></div>`;
+  });
+  section.innerHTML = blocks.join("");
   workspace.append(section);
 }
 
