@@ -85,6 +85,9 @@ class HomologationTests(unittest.TestCase):
             self.assertEqual(hill["homologations"][0]["profile"], {"e1": 94.72})
             self.assertEqual(hill["fis_diff"], {"tailwind": 12})   # the list still has 1.21 x headwind
             self.assertEqual([h["hom_no"] for h in lists.unmatched_homologations(connection)], ["999/SUI"])
+            one = lists.hill_homologations(connection, "Kandersteg HS106")   # the Info tab of a competition
+            self.assertEqual(list(one), ["Kandersteg HS106"])
+            self.assertEqual(lists.hill_homologations(connection, "Other HS100"), {})
             connection.close()
 
     def test_update_job_for_the_homologations(self):

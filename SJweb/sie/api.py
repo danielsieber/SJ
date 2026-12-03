@@ -9,6 +9,8 @@ from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path
 
+from . import lists
+
 ROUND_NAMES = {"T": "Training", "P": "Trial", "Q": "Qualification", "W": "Comp"}
 SINGLE_ROUNDS = ("P", "Q")
 TAB_LETTERS = {"W": "C"}   # shown: C = competition (the lists and the DB keep W, German Wettkampf)
@@ -71,6 +73,9 @@ def competition(connection: sqlite3.Connection, comp_id: int) -> dict | None:
     ).fetchone()
     if comp["hill"]:
         comp["hill"]["hs95"] = hs95(comp["hill"]["hs"])
+    # FIS homologations of the hill (Info tab: the data of the certificate)
+    hill_id = comp["hill_id"]
+    comp["homologations"] = lists.hill_homologations(connection, hill_id).get(hill_id, []) if hill_id else []
     rounds = connection.execute(
         "SELECT round_id, jump_id, round_no, round_type, date, codex, source_rl, source_sl "
         "FROM round WHERE comp_id = ? ORDER BY round_no", (comp_id,)
@@ -79,7 +84,24 @@ def competition(connection: sqlite3.Connection, comp_id: int) -> dict | None:
     for round_ in rounds:
         load_round(connection, round_, comp["hill"])
     comp["rounds"] = rounds
+    comp["pdf_hill"] = pdf_hill(connection, comp_id)
     return comp
+
+
+PDF_HILL = ("hs", "hs95", "k", "meter_value", "gate_factor", "headwind", "tailwind")
+
+
+def pdf_hill(connection: sqlite3.Connection, comp_id: int) -> dict | None:
+    """The hill values printed in the result PDFs of the competition (the
+    most frequent set; sheet Daten, table pdf_hill), None without any."""
+    try:
+        rows = connection.execute(
+            f"SELECT {', '.join('p.' + c for c in PDF_HILL)} FROM round r "
+            "JOIN pdf_hill p ON p.source = r.source_rl WHERE r.comp_id = ?", (comp_id,)).fetchall()
+    except sqlite3.OperationalError:   # database without the table yet
+        return None
+    sets = Counter(tuple((c, row[c]) for c in PDF_HILL) for row in rows)
+    return dict(sets.most_common(1)[0][0]) if sets else None
 
 
 def load_round(connection: sqlite3.Connection, round_: dict, hill: dict | None) -> None:

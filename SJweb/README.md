@@ -310,3 +310,19 @@ Falun, Bad Mitterndorf/Kulm ~ Kulm).
 ```powershell
 py -m unittest discover -s tests -t .
 ```
+
+#### Info-Tab eines Wettkampfs
+
+Hill data in 4 Spalten: Schanze und Zertifikate · Faktoren und Anlauf ·
+Aufsprung, daneben eine massstäbliche Skizze des Profils (T, P, K, L, U).
+
+- Zertifikat: das am Datum des Wettkampfs gültige; Mai bis Oktober (Sommer)
+  liefert die Matten-Homologation die Faktoren, sonst die Winter-Homologation.
+  Das Profil kommt aus dem Winter-Zertifikat (Matten-PDFs sind meist Scans).
+- Rot nur, wo das Ranglisten-PDF des Wettkampfs vom Zertifikat abweicht
+  (HS, K, Gate factor, Headwind, Tailwind; Tooltip mit beiden Werten). Die
+  PDF-Werte liest der Import aus dem Blatt Daten der Arbeitsmappen in die
+  Tabelle `pdf_hill` (eine Zeile pro PDF = `round.source_rl`).
+- Meter value und HS 95% aus dem PDF (sonst Hill-Liste), DGW aus der
+  Hill-Liste (Pts / Gate und in m), Speed des Zertifikats (V0) neben Median
+  und Maximum der Sprünge.

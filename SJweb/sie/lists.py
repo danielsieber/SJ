@@ -30,7 +30,7 @@ class ListError(ValueError):
 def _rows(connection: sqlite3.Connection, sql: str, *args) -> list[dict]:
     cursor = connection.execute(sql, args)
     names = [c[0] for c in cursor.description]
-    return [dict(zip(names, row)) for row in cursor.fetchall()]
+    return [dict(row) if isinstance(row, dict) else dict(zip(names, row)) for row in cursor.fetchall()]
 
 
 # ---------- read ----------
@@ -63,18 +63,21 @@ def hill_list(connection: sqlite3.Connection) -> list[dict]:
 
 
 # ---------- FIS homologations (sie/homologation.py) ----------
-HOMOLOGATION_FIELDS = ("certificate", "hom_no", "place", "nation", "name", "mat", "hs", "k", "gate_pts", "gate_m",
+HOMOLOGATION_FIELDS = ("certificate", "hom_no", "slope", "place", "nation", "name", "mat", "hs", "k", "gate_pts", "gate_m",
                        "head_pts", "head_m", "tail_pts", "tail_m", "hn", "alpha", "beta", "issued", "valid_till",
                        "gates", "gate_text", "inspector", "inspection", "remarks", "profile")
 # Hill list -> FIS list: the values compared.
 FIS_COMPARED = {"hs": "hs", "k": "k", "gate_factor": "gate_pts", "headwind": "head_pts", "tailwind": "tail_pts"}
 
 
-def hill_homologations(connection: sqlite3.Connection) -> dict[str, list[dict]]:
-    """Per SchanzenID its homologations: winter first, the newest first."""
+def hill_homologations(connection: sqlite3.Connection, hill_id: str | None = None) -> dict[str, list[dict]]:
+    """Per SchanzenID its homologations (all hills, or only hill_id):
+    winter first, the newest first."""
+    where = "hill_id = ?" if hill_id else "hill_id IS NOT NULL"
     try:
         rows = _rows(connection, f"SELECT hill_id, {', '.join(HOMOLOGATION_FIELDS)} FROM homologation "
-                                 "WHERE hill_id IS NOT NULL ORDER BY mat, valid_till DESC, certificate DESC")
+                                 f"WHERE {where} ORDER BY mat, valid_till DESC, certificate DESC",
+                     *([hill_id] if hill_id else []))
     except sqlite3.OperationalError:   # database without the table yet
         return {}
     result: dict[str, list[dict]] = {}

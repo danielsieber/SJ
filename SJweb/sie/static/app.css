@@ -402,3 +402,31 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 .fis-profile { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px 12px; font-size: 12px;
                font-variant-numeric: tabular-nums; }
 .fis-profile b { display: inline-block; min-width: 30px; color: #444; }
+
+/* ---- Info tab: hill data of the FIS certificate (compact, 4 columns) ---- */
+.info-tab { padding: 6px 4px; }
+.info-table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.info-table td, .info-table th { padding: 1px 8px 1px 0; text-align: left; white-space: nowrap; vertical-align: baseline; }
+.info-table th.info-title { font-size: 15px; font-weight: 600; vertical-align: top; padding-right: 24px; }
+.info-table td.sep { padding-left: 18px; border-left: 1px solid #c8c8cc; }
+.info-table td { padding-right: 6px; }
+.info-table td.num + td:not(.num):not(.sep) { padding-left: 6px; }
+.info-table td.ang { color: #666; padding: 1px 3px 1px 12px; text-align: right; }
+.info-table td.ang + td.num { padding-left: 0; }
+.info-table td.lab + td.num, .info-table td.num:last-child { padding-right: 18px; }
+.info-table .muted { color: var(--muted); }
+.info-table td.lab { font-weight: 600; color: #444; }
+.info-table td.num { text-align: right; }
+.info-table small { font-weight: 400; color: var(--muted); }
+.info-table a { color: var(--accent); }
+.info-table .red { color: var(--favourite); }
+
+.info-row { display: flex; align-items: flex-start; gap: 24px; flex-wrap: wrap; }
+.info-table a.used { font-weight: 600; }
+.hill-profile { flex: none; }
+.hill-profile .ground { fill: #e9edf2; stroke: none; }
+.hill-profile .line { fill: none; stroke: #444; stroke-width: 1.4; }
+.hill-profile .gates { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; }
+.hill-profile circle { fill: #444; }
+.hill-profile text { font-size: 10px; fill: #444; text-anchor: middle; }
+.hill-profile .k circle, .hill-profile .k text { fill: var(--favourite); }

@@ -15,6 +15,7 @@ from pathlib import Path
 from . import paths
 from .db import connect, get_meta, now, set_meta
 from .import_listen import import_listen
+from .import_daten import import_pdf_hill
 from .import_ranglisten import import_ranglisten, import_rows
 
 
@@ -61,6 +62,9 @@ def main(argv: list[str] | None = None) -> int:
                     archive = args.archive or paths.pdf_archive_directory()
                     result = import_rows(connection, archive_rows(archive), str(archive), archive.name)
                     path = archive
+                    # hill values of the result PDFs (Info tab: compared with the certificate)
+                    print(f"Daten: {import_pdf_hill(connection, archive_workbooks(archive))} PDFs "
+                          "(meter value, gate and wind factors)")
                 else:
                     result = import_ranglisten(connection, path)
                 print(f"{path.name}: {result.rows} Sprünge, {result.rounds} Runden, "
@@ -80,6 +84,14 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         connection.close()
     return status
+
+
+def archive_workbooks(archive: Path) -> list[Path]:
+    """The workbook of each event folder (SJpdf merge_ranglisten.workbooks)."""
+    archive_rows(archive)   # puts the SJpdf module on the path
+    from merge_ranglisten import workbooks   # noqa: E402
+
+    return workbooks(archive)
 
 
 def archive_rows(archive: Path):

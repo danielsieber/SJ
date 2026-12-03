@@ -442,7 +442,9 @@ function renderWorkspace() {
     return;
   }
   const round = state.comp.rounds.find((r) => r.tab === state.tab);
-  if (state.tab === "Gate") {
+  if (state.tab === "Info") {
+    renderInfoTab(workspace);
+  } else if (state.tab === "Gate") {
     renderGateTab(workspace);
   } else if (state.tab === "DGW3") {
     renderDgw3(workspace);
@@ -2396,6 +2398,201 @@ function unmatchedHomologations() {
       `${escapeHtml(h.hom_no)}</a></td><td>${escapeHtml(h.place || "")}</td><td>${escapeHtml(h.nation || "")}</td>` +
       `<td>${escapeHtml(h.name || "")}</td><td class="num">${h.hs ?? ""}</td><td class="num">${h.k ?? ""}</td>` +
       `<td>${escapeHtml(h.valid_till || "")}</td></tr>`).join("") + "</tbody></table>";
+}
+
+// ---------- Info tab: the hill from its FIS certificate ----------
+// Summer (mats): May to October.
+const isSummer = (iso) => { const month = Number((iso || "").slice(5, 7)); return month >= 5 && month <= 10; };
+const validOn = (h, day) => (!h.issued || h.issued <= day) && (!h.valid_till || day <= h.valid_till);
+
+// The certificates valid on the date of the competition: winter and mat;
+// `used` gives the factors (mats in summer), the profile comes from the
+// winter certificate (or one of the same day with a profile).
+function competitionCertificates(comp) {
+  const list = comp.homologations || [];
+  const day = comp.date || "";
+  const winter = list.find((h) => !h.mat && validOn(h, day)) || null;
+  const mat = list.find((h) => h.mat && validOn(h, day)) || null;
+  const used = isSummer(day) ? mat : winter;
+  const withProfile = [winter, used].find((h) => h && h.profile) ||
+    list.find((h) => h.profile && used && h.issued === used.issued);
+  return { winter, mat, used, summer: isSummer(day), profile: withProfile ? withProfile.profile : null };
+}
+
+const swissDate = (iso) => (iso ? iso.split("-").reverse().join(".") : "");
+
+// A number with at least `min` decimals (more where the certificate has them).
+function certNumber(value, min = 1) {
+  if (value === null || value === undefined) return "?";
+  const decimals = (String(value).split(".")[1] || "").length;
+  return Number(value).toFixed(Math.max(min, decimals));
+}
+
+// «30 gates à 70cm; à 39/57cm» -> ["30", "70cm (39/57cm)"]; other texts as they are.
+function gateInfo(cert) {
+  const text = ((cert && cert.gate_text) || "").replace(/[èá]/g, "à");
+  const found = text.match(/(\d+)\s*gates?\D*?(\d+(?:[.,]\d+)?)\s*cm?\b[^\d]*(\d+\s*\/\s*\d+)?/i);
+  if (!found) return [(cert && cert.gates) ?? "", escapeHtml(text)];
+  return [found[1], `${found[2]}cm${found[3] ? ` (${found[3].replace(/\s/g, "")}cm)` : ""}`];
+}
+
+// Sketch of the profile from the certificate, true to scale: inrun (gate
+// section, curve r1, table), landing hill (P, K, L) and outrun.
+function profileSvg(p) {
+  const need = ["h", "n", "s", "t", "alpha", "gamma", "e1", "r1", "betap", "beta", "betal", "l1", "l2"];
+  if (need.some((key) => p[key] === undefined)) return "";
+  const beta0 = p.beta0 ?? p.alpha;   // not on every certificate: about the slope of the table
+  const rad = (d) => (d * Math.PI) / 180;
+  const add = (a, d, len) => [a[0] + d[0] * len, a[1] + d[1] * len];
+  const up = (deg) => [-Math.cos(rad(deg)), Math.sin(rad(deg))];      // back up the inrun
+  const down = (deg) => [Math.cos(rad(deg)), -Math.sin(rad(deg))];    // down the landing hill
+  // Inrun from the edge T back up: table, curve r1 (as a Bézier), straight part.
+  const T = [0, 0];
+  const E = add(T, up(p.alpha), p.t);
+  const curve = p.r1 * rad(p.gamma - p.alpha);
+  const C1 = add(E, up(p.alpha), curve / 2);
+  const F = add(C1, up(p.gamma), curve / 2);
+  const S = add(F, up(p.gamma), Math.max(0, p.e1 - p.t - curve));
+  const G = p.e2 !== undefined ? add(S, down(p.gamma), Math.max(0, p.e1 - p.e2)) : null;
+  // Landing hill: O below the edge, P, K, L; outrun with r2 to the flat.
+  const O = [0, -p.s];
+  const K = [p.n, -p.h];
+  const P = add(K, up(p.beta), p.l1);
+  const L = add(K, down(p.betal), p.l2);
+  const cross = (a, da, b, db) => {   // intersection of two tangents (control point)
+    const det = da[0] * db[1] - da[1] * db[0];
+    if (Math.abs(det) < 1e-9) return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const t = ((b[0] - a[0]) * db[1] - (b[1] - a[1]) * db[0]) / det;
+    return add(a, da, t);
+  };
+  const C2 = cross(O, down(beta0), P, down(p.betap));
+  const transition = (p.r2 || p.r2l || 100) * rad(p.betal);
+  const C3 = add(L, down(p.betal), transition / 2);
+  const U = [C3[0] + transition / 2, C3[1]];
+  const end = [U[0] + Math.min(p.a || 40, 60), U[1]];
+  const points = [T, E, F, S, O, P, K, L, C3, U, end];
+  const minX = Math.min(...points.map((q) => q[0])) - 4, maxX = Math.max(...points.map((q) => q[0])) + 4;
+  const minY = Math.min(...points.map((q) => q[1])) - 6, maxY = Math.max(...points.map((q) => q[1])) + 8;
+  const width = 340, scale = width / (maxX - minX), height = Math.round((maxY - minY) * scale);
+  const X = (q) => ((q[0] - minX) * scale).toFixed(1), Y = (q) => ((maxY - q[1]) * scale).toFixed(1);
+  const pt = (q) => `${X(q)},${Y(q)}`;
+  const inrun = `M${pt(S)} L${pt(F)} Q${pt(C1)} ${pt(E)} L${pt(T)}`;
+  const landing = `M${pt(T)} L${pt(O)} Q${pt(C2)} ${pt(P)} L${pt(K)} L${pt(L)} Q${pt(C3)} ${pt(U)} L${pt(end)}`;
+  const ground = `${landing} L${X(end)},${height} L${X(O)},${height} Z`;
+  const mark = (q, label, cls = "") => `<g class="${cls}"><circle cx="${X(q)}" cy="${Y(q)}" r="2.2"/>` +
+    `<text x="${X(q)}" y="${(Number(Y(q)) - 5).toFixed(1)}">${label}</text></g>`;
+  return `<svg class="hill-profile" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" ` +
+    `role="img" aria-label="Profile of the hill (to scale)"><title>Profile of the certificate, to scale</title>` +
+    `<path class="ground" d="${ground}"/><path class="line" d="${landing}"/><path class="line" d="${inrun}"/>` +
+    (G ? `<path class="gates" d="M${pt(S)} L${pt(G)}"/>` : "") +
+    mark(T, "T") + mark(P, "P") + mark(K, "K", "k") + mark(L, "L") + mark(U, "U") + "</svg>";
+}
+
+// Info tab, hill data in 4 columns (title · hill and certificate · inrun and
+// factors · landing hill) and the profile. Red: the result PDF of the
+// competition differs from the certificate (FIS value as tooltip).
+function renderInfoTab(workspace) {
+  const comp = state.comp;
+  const hill = comp.hill || {};
+  const pdf = comp.pdf_hill || {};
+  const { winter, mat, used, summer, profile } = competitionCertificates(comp);
+  const section = document.createElement("section");
+  section.className = "info-tab";
+  if (!used && !winter) {
+    const list = (comp.homologations || []).map((h) => `${escapeHtml(h.hom_no)} ` +
+      `${swissDate(h.issued) || "?"} – ${swissDate(h.valid_till)}`).join(" · ");
+    section.innerHTML = '<div class="round-title">Hill data</div><p class="placeholder">No FIS certificate ' +
+      `valid on ${swissDate(comp.date)}${list ? ` (${list})` : " (Lists › Hills, ☰ › Update homologations)"}.</p>`;
+    workspace.append(section);
+    return;
+  }
+  const cert = used || {};
+  // Values of the FIS list where the certificate gives none (a scan).
+  const fromList = Object.fromEntries([["k", cert.k ?? winter?.k], ["beta", cert.beta ?? winter?.beta],
+    ["alpha", cert.alpha ?? winter?.alpha]].filter(([, v]) => v !== null && v !== undefined));
+  const p = { ...fromList, ...(profile || {}) };
+  const sub = (text) => `<small>${text}</small>`;
+  const grey = (text) => (text ? `<span class="muted">${text}</span>` : "");
+  const m = (key, min = 1) => (p[key] === undefined ? "?" : `${certNumber(p[key], min)} m`);
+  const deg = (key, min = 1) => (p[key] === undefined ? "" : `${certNumber(p[key], min)}°`);
+  const pts = (v) => (v === null || v === undefined ? "?" : certNumber(v, 2));
+  // The value of the certificate, red where the result PDF has another one.
+  const checked = (html, certValue, pdfValue, what) => {
+    if (certValue === null || certValue === undefined || pdfValue === null || pdfValue === undefined ||
+        Math.abs(certValue - pdfValue) < 0.006) return html;
+    return `<span class="red" title="${what}: competition PDF ${pdfValue}, certificate ${certValue}">${html}</span>`;
+  };
+  const link = (h) => (h ? `<a href="${FIS_CERTIFICATE(h.certificate)}" target="_blank" rel="noopener"` +
+    `${h === used ? ' class="used" title="Factors of this certificate"' : ""}>${escapeHtml(h.hom_no)}</a>` : "–");
+  const [gates, gateSize] = gateInfo(winter || cert);
+  const meter = pdf.meter_value ?? hill.pts_per_m;
+  const hs95 = pdf.hs95 ?? hill.hs95;
+  // DGW: points per gate of the list, in metres (÷ meter value)
+  const dgw = !hill.pts_gate_dgw ? "?" : `${hill.pts_gate_dgw.toFixed(3)} pts` +
+    (meter ? ` ${sub(`(${(hill.pts_gate_dgw / meter).toFixed(2)} m)`)}` : "");
+  const metres = (a, b) => (a === null || a === undefined ? ""
+    : `(${certNumber(a, 2)}${b !== undefined ? ` / ${certNumber(b, 2)}` : ""} m)`);
+  // Speed in the competition: median and fastest of all jumps.
+  const speeds = comp.rounds.flatMap((r) => r.jumps.map((j) => j.speed)).filter((v) => v > 0).sort((a, b) => a - b);
+  const median = speeds.length ? speeds[Math.floor(speeds.length / 2)] : null;
+  const L = (html) => [html, "lab"];
+  const V = (html) => [html, "num"];
+  const T = (html, span) => [html, "", span];
+  const E = [""];
+  const angle = (name, key, min = 1) => (p[key] === undefined ? [E, E] : [[name, "ang"], V(deg(key, min))]);
+  const columns = [
+    [[[`<b>${escapeHtml(comp.hill_id || "")}</b>`, "", 2]], [T(escapeHtml(cert.name || winter?.name || ""), 2)],
+      [L("Certificate"), V(`${link(winter)} ${winter ? sub(escapeHtml(winter.slope || "")) : ""}`)],
+      [L("Certificate mat"), V(link(mat))],
+      [L("Date of issue"), V(swissDate(cert.issued) || "?")],
+      [L("Valid till"), [swissDate(cert.valid_till), `num${expired(cert.valid_till) ? " red" : ""}`]],
+      [L("Meter value"), V(meter ? `${certNumber(meter)} pts / m` : "?")],
+      [L(`DGW value ${sub("per gate")}`), V(dgw)],
+      [L("Season"), V(summer ? "summer (mat)" : "winter")]],
+    [[L(`Wind ${sub("per m/s")}`), V(`${checked(pts(cert.head_pts), cert.head_pts, pdf.headwind, "Headwind")} / ` +
+        `${checked(pts(cert.tail_pts), cert.tail_pts, pdf.tailwind, "Tailwind")} pts`),
+        T(grey(metres(cert.head_m, cert.tail_m)), 2)],
+      [L(`Gates ${gates}`), V(gateSize), E, E],
+      [L(`Gate factor ${sub("per m")}`), V(`${checked(pts(cert.gate_pts), cert.gate_pts, pdf.gate_factor, "Gate factor")} pts`),
+        T(grey(metres(cert.gate_m)), 2)],
+      [L("Inrun"), V(p.e1 === undefined ? "?" : `${m("e1")} – ${m("e2")}`), ...angle("γ", "gamma")],
+      [L("Clothoid r<sub>1</sub>"), V(m("r1")), E, E],
+      [L("Speed"), V(p.v0 === undefined ? "?" : `${certNumber(p.v0)} m/s`),
+        T(grey(p.v0 === undefined ? "" : `(${(p.v0 * 3.6).toFixed(2)} km/h)`), 2)],
+      [L(`Speed ${sub("competition")}`), V(median ? `${median.toFixed(1)} km/h` : "?"),
+        T(grey(speeds.length ? `(max ${speeds[speeds.length - 1].toFixed(1)})` : ""), 2)],
+      [L("Table length"), V(m("t")), ...angle("α", "alpha")],
+      [L("Table height"), V(m("s", 2)), ...angle("β<sub>0</sub>", "beta0", 2)]],
+    [[L(`h ${sub("(T to K)")}`), V(m("h", 2)), E, E, E, E],
+      [L(`n ${sub("(T to K)")}`), V(m("n", 2)), E, E, E, E],
+      [L(`h/n ${sub("(T to K)")}`), V(certNumber(cert.hn ?? p.hn, 2)), E, E, E, E],
+      [L("P"), V(m("p", 2)), ...angle("β<sub>P</sub>", "betap"), E, E],
+      [L("K"), V(checked(m("k", 2), cert.k, pdf.k, "K")), ...angle("β<sub>K</sub>", "beta"),
+        L(`r<sub>L</sub> ${sub("(P–K)")}`), V(m("rl"))],
+      [L("HS 95%"), V(hs95 ? `${certNumber(hs95)} m` : "?"), E, E, E, E],
+      [L(`L ${sub(`(HS ${checked(certNumber(cert.hs, 0), cert.hs, pdf.hs, "HS")})`)}`), V(m("l", 2)),
+        ...angle("β<sub>L</sub>", "betal"), L(`r<sub>2L</sub> ${sub("(L)")}`), V(m("r2l"))],
+      [L("Outrun"), V(m("a")), E, E, L(`r<sub>2</sub> ${sub("(U)")}`), V(m("r2"))],
+      [E, E, E, E, E, E]],
+  ];
+  // Column 3 has a row more: the others get it empty. Rows: the longest column.
+  const count = Math.max(...columns.map((c) => c.length));
+  columns.forEach((column) => { while (column.length < count) column.push(column[0].map(() => E)); });
+  // A fine line before columns 3 and 4 (not between title and column 2).
+  const cell = ([html, cls = "", span], sep) =>
+    `<td class="${cls}${sep ? " sep" : ""}"${span ? ` colspan="${span}"` : ""}>${html}</td>`;
+  const rows = [];
+  for (let r = 0; r < count; r++) {
+    rows.push("<tr>" + (r === 0 ? `<th class="info-title" rowspan="${count}">Hill data</th>` : "") +
+      columns.map((column, c) => column[r].map((x, i) => cell(x, c > 0 && i === 0)).join("")).join("") + "</tr>");
+  }
+  const notes = [];
+  if (!used) notes.push(`No ${summer ? "mat" : "winter"} certificate valid on ${swissDate(comp.date)}: factors and dates of the winter certificate.`);
+  if (!profile) notes.push("The certificate is a scan: only K, α and β (FIS list).");
+  if (!comp.pdf_hill) notes.push("No hill values of the result PDFs (sheet Daten): nothing compared.");
+  section.innerHTML = `<div class="info-row"><table class="info-table"><tbody>${rows.join("")}</tbody></table>` +
+    `${profileSvg(p)}</div>` + notes.map((n) => `<p class="dialog-note">${n}</p>`).join("");
+  workspace.append(section);
 }
 
 // The edit dialog of a jumper or hill (item null: a new one).

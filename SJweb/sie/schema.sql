@@ -115,6 +115,19 @@ CREATE TABLE IF NOT EXISTS competition (
     hill_id  TEXT                           -- SchanzenID; set again on every import of the lists
 );
 
+-- Hill values printed in each result PDF (sheet Daten of the workbooks,
+-- sie/import_daten.py); source = round.source_rl.
+CREATE TABLE IF NOT EXISTS pdf_hill (
+    source      TEXT PRIMARY KEY,
+    hs          REAL,
+    hs95        REAL,
+    k           REAL,
+    meter_value REAL,
+    gate_factor REAL,                       -- Pts./m
+    headwind    REAL,                       -- Pts./m/s
+    tailwind    REAL
+);
+
 -- One round of a competition copy (JumpID), e.g. '... HS117 01W'.
 CREATE TABLE IF NOT EXISTS round (
     round_id   INTEGER PRIMARY KEY,
