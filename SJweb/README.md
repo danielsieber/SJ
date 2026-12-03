@@ -311,6 +311,12 @@ Falun, Bad Mitterndorf/Kulm ~ Kulm).
 py -m unittest discover -s tests -t .
 ```
 
+`py -m sie.homologation --reread` liest die schon geladenen Zertifikate neu
+(ohne Anfrage an die FIS), z. B. nach einer Verbesserung des Lesers. Ältere
+Formulare mit OCR-Textebene ohne Bezeichnungen liest er über die Position der
+Werte (drei Spalten à neun Werte), «e =» ohne Index als e1 / e2 / es; ein
+Profil gilt ab 12 Werten, wenn K gelesen ist und zur FIS-Liste passt.
+
 #### Info-Tab eines Wettkampfs
 
 Reihenfolge: Timeline, Equipment control, Hill data. Timeline: pro Tag ein
@@ -326,6 +332,14 @@ alte Arbeitsmappen repariert der Import.
 
 Hill data in 4 Spalten: Schanze und Zertifikate · Faktoren und Anlauf ·
 Aufsprung, daneben eine massstäbliche Skizze des Profils (T, P, K, L, U).
+Die Skizze ist zoombar (Mausrad, Ziehen, 1:1 zurück; Doppelklick: Vollbild wie die
+Grafiken, Escape zurück); gezoomt zeigt sie
+h/n und γ, dann V0, e1/e2, r1, P/K/L mit Winkeln (Bezugslinie und Bogen wie
+auf den Zertifikaten), r2 und a; ab 5-fach den Tisch (t, α, s, β0).
+Sie erscheint, wenn das Zertifikat e1, γ, r1, t, α, h, n, s, βP, β, βL, l1, l2 hat.
+Tisch und Gate-Zone (es oder e1 − e2) als dicke Striche, die Gate-Angabe dazu,
+h/n an der Ecke der Hilfslinien, r1 und r2 als gestrichelte Radiuslinie zum
+Mittelpunkt, a in der Mitte des Auslaufs (in voller Länge gezeichnet).
 
 - Zertifikat: das am Datum des Wettkampfs gültige; Mai bis Oktober (Sommer)
   liefert die Matten-Homologation die Faktoren, sonst die Winter-Homologation.

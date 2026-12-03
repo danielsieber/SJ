@@ -500,3 +500,30 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 /* nations without a control (0 %) in grey */
 .info-col td.zero, .info-col td.zero.share { color: #9a9aa0; }
 .info-col td.zero i.flag { opacity: 0.45; }
+/* zoomable profile: a frame, the values when zoomed in */
+.hill-profile { position: relative; overflow: hidden; cursor: grab; border: 1px solid #d8d8dc; border-radius: 3px;
+  background: #fafafb; touch-action: none; user-select: none; }
+.hill-profile:active { cursor: grabbing; }
+.hill-profile svg { display: block; }
+.hill-profile .help { fill: none; stroke: #888; stroke-width: 0.8; stroke-dasharray: 3 3; }
+.hill-profile text.value { font-size: 10px; fill: #1f4e79; }
+.hill-profile text.start { text-anchor: start; }
+.hill-profile text.end { text-anchor: end; }
+.hill-profile .zoom-hint { position: absolute; right: 6px; top: 4px; font-size: 10px; color: var(--muted); }
+/* angles as on the certificates: horizontal reference, arc, value */
+.hill-profile .angle-ref { fill: none; stroke: #1f4e79; stroke-width: 0.7; }
+.hill-profile .angle-arc { fill: none; stroke: #1f4e79; stroke-width: 0.9; }
+/* the profile in full screen (double click), as the charts */
+.hill-profile.maximized { position: fixed !important; inset: 16px; margin: 0; z-index: 1000; background: #fafafb;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .4), 0 8px 40px rgba(0, 0, 0, .4); }
+.hill-profile.maximized text { font-size: 13px; }
+.hill-profile tspan.index { font-size: 75%; }
+.hill-profile .zoom-reset { position: absolute; right: 6px; top: 4px; font-size: 10px; padding: 0 5px; line-height: 15px;
+  border: 1px solid var(--bar-border); border-radius: 3px; background: var(--bar); color: #555; cursor: pointer; }
+/* the table and the gate section as thick lines, radius lines */
+.hill-profile .table { fill: none; stroke: #1f4e79; stroke-width: 4; }
+.hill-profile .gates { stroke-width: 5; }
+.hill-profile .radius { fill: none; stroke: #1f4e79; stroke-width: 0.7; stroke-dasharray: 5 3; }
+.hill-profile circle.centre { fill: #1f4e79; }
+.hill-profile .dimension { fill: none; stroke: #1f4e79; stroke-width: 0.9; }
+.hill-profile .leader { fill: none; stroke: #1f4e79; stroke-width: 0.8; }

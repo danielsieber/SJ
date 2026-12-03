@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import html
 import re
+import sqlite3
 import sys
 import time
 import unicodedata
@@ -159,6 +160,10 @@ def read_certificate(path: Path) -> dict:
                 label = "e" + label   # «e s» in some PDFs
             column = PDF_VALUES.get(label)
             value = number(tokens[i + 1])
+            if label == "e" and value is not None:
+                # «e =» without its index (lost in the OCR): the first is e1,
+                # then es (the gate section, below 40 m) or e2
+                column = "e1" if "e1" not in values else "es" if value < 40 else "e2"
             if column and value is not None and column not in values:
                 values[column] = value
     if len(values) < 20:   # older form with an OCR layer without the labels
@@ -311,19 +316,28 @@ COLUMNS = ("certificate", "hom_no", "place", "nation", "slope", "name", "mat", "
            "pdf_values", "fetched")
 
 
-def update(db_path: Path, pdf_folder: Path | None = None, log=print) -> dict:
+def update(db_path: Path, pdf_folder: Path | None = None, log=print, reread: bool = False) -> dict:
     """Fetch the list and the certificates, save them into the table
-    homologation (replaced as a whole). Returns counts for the summary."""
+    homologation (replaced as a whole). reread: no request to the FIS, the
+    rows of the table and the PDFs already loaded are read again (after an
+    improvement of read_certificate). Returns counts for the summary."""
     import json
 
     pdf_folder = Path(pdf_folder or Path(db_path).parent / "homologation")
     pdf_folder.mkdir(parents=True, exist_ok=True)
-    log("FIS list of the homologations …")
-    found = places(fetch(LIST_URL).decode("utf-8", "replace"))
     rows: list[dict] = []
-    for place in found:
-        rows += detail_rows(fetch(DETAIL_URL + place["params"]).decode("utf-8", "replace"), place)
-    log(f"{len(found)} places, {len(rows)} homologations")
+    if reread:
+        connection = connect(db_path)
+        connection.row_factory = sqlite3.Row
+        rows = [dict(r) for r in connection.execute("SELECT * FROM homologation")]
+        connection.close()
+        log(f"{len(rows)} homologations of the table, their certificates read again")
+    else:
+        log("FIS list of the homologations …")
+        found = places(fetch(LIST_URL).decode("utf-8", "replace"))
+        for place in found:
+            rows += detail_rows(fetch(DETAIL_URL + place["params"]).decode("utf-8", "replace"), place)
+        log(f"{len(found)} places, {len(rows)} homologations")
     connection = connect(db_path)
     try:
         hills = [h for (h,) in connection.execute("SELECT hill_id FROM hill")]
@@ -333,7 +347,7 @@ def update(db_path: Path, pdf_folder: Path | None = None, log=print) -> dict:
             values: dict = {}
             if row.get("certificate"):
                 path = pdf_folder / f"{row['certificate']}.pdf"
-                if not path.exists():
+                if not path.exists() and not reread:
                     try:
                         path.write_bytes(fetch(PDF_URL.format(row["certificate"])))
                         new_pdfs += 1
@@ -377,11 +391,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--db", type=Path, help="the database (default: as the web server)")
     parser.add_argument("--pdf", type=Path, help="only read this certificate and print its values")
+    parser.add_argument("--reread", action="store_true",
+                        help="no request to the FIS: read the certificates already loaded again")
     args = parser.parse_args(argv)
     if args.pdf:
         print(json.dumps(read_certificate(args.pdf), ensure_ascii=False, indent=1))
         return 0
-    update(args.db or find_db_path(), log=lambda line: print(line, flush=True))
+    update(args.db or find_db_path(), log=lambda line: print(line, flush=True), reread=args.reread)
     return 0
 
 

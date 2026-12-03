@@ -780,8 +780,11 @@ function toggleMaximized(element) {
 }
 
 document.addEventListener("keydown", (event) => {
-  const open = document.querySelector(".chart.maximized");
-  if (event.key === "Escape" && open) toggleMaximized(open);
+  const open = document.querySelector(".chart.maximized, .hill-profile.maximized");
+  if (event.key === "Escape" && open) {
+    toggleMaximized(open);
+    if (open.redraw) open.redraw();
+  }
 });
 
 // ---------- zoom with the wheel / touchpad ----------
@@ -2441,10 +2444,12 @@ function gateInfo(cert) {
 }
 
 // Sketch of the profile from the certificate, true to scale: inrun (gate
-// section, curve r1, table), landing hill (P, K, L) and outrun.
-function profileSvg(p) {
-  const need = ["h", "n", "s", "t", "alpha", "gamma", "e1", "r1", "betap", "beta", "betal", "l1", "l2"];
-  if (need.some((key) => p[key] === undefined)) return "";
+// section, curve r1, table), landing hill (P, K, L) and outrun. Zoomable
+// (mouse wheel, drag, double click: back); zoomed in it shows the values.
+const PROFILE_NEED = ["h", "n", "s", "t", "alpha", "gamma", "e1", "r1", "betap", "beta", "betal", "l1", "l2"];
+
+function profileGeometry(p) {
+  if (PROFILE_NEED.some((key) => p[key] === undefined)) return null;
   const beta0 = p.beta0 ?? p.alpha;   // not on every certificate: about the slope of the table
   const rad = (d) => (d * Math.PI) / 180;
   const add = (a, d, len) => [a[0] + d[0] * len, a[1] + d[1] * len];
@@ -2457,7 +2462,9 @@ function profileSvg(p) {
   const C1 = add(E, up(p.alpha), curve / 2);
   const F = add(C1, up(p.gamma), curve / 2);
   const S = add(F, up(p.gamma), Math.max(0, p.e1 - p.t - curve));
-  const G = p.e2 !== undefined ? add(S, down(p.gamma), Math.max(0, p.e1 - p.e2)) : null;
+  // the gate section: es from the highest gate (or e1 - e2)
+  const zone = p.es ?? (p.e2 !== undefined ? p.e1 - p.e2 : null);
+  const G = zone ? add(S, down(p.gamma), Math.max(0, zone)) : null;
   // Landing hill: O below the edge, P, K, L; outrun with r2 to the flat.
   const O = [0, -p.s];
   const K = [p.n, -p.h];
@@ -2473,23 +2480,163 @@ function profileSvg(p) {
   const transition = (p.r2 || p.r2l || 100) * rad(p.betal);
   const C3 = add(L, down(p.betal), transition / 2);
   const U = [C3[0] + transition / 2, C3[1]];
-  const end = [U[0] + Math.min(p.a || 40, 60), U[1]];
-  const points = [T, E, F, S, O, P, K, L, C3, U, end];
-  const minX = Math.min(...points.map((q) => q[0])) - 4, maxX = Math.max(...points.map((q) => q[0])) + 4;
-  const minY = Math.min(...points.map((q) => q[1])) - 6, maxY = Math.max(...points.map((q) => q[1])) + 8;
-  const width = 340, scale = width / (maxX - minX), height = Math.round((maxY - minY) * scale);
-  const X = (q) => ((q[0] - minX) * scale).toFixed(1), Y = (q) => ((maxY - q[1]) * scale).toFixed(1);
-  const pt = (q) => `${X(q)},${Y(q)}`;
-  const inrun = `M${pt(S)} L${pt(F)} Q${pt(C1)} ${pt(E)} L${pt(T)}`;
-  const landing = `M${pt(T)} L${pt(O)} Q${pt(C2)} ${pt(P)} L${pt(K)} L${pt(L)} Q${pt(C3)} ${pt(U)} L${pt(end)}`;
-  const ground = `${landing} L${X(end)},${height} L${X(O)},${height} Z`;
-  const mark = (q, label, cls = "") => `<g class="${cls}"><circle cx="${X(q)}" cy="${Y(q)}" r="2.2"/>` +
-    `<text x="${X(q)}" y="${(Number(Y(q)) - 5).toFixed(1)}">${label}</text></g>`;
-  return `<svg class="hill-profile" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" ` +
-    `role="img" aria-label="Profile of the hill (to scale)"><title>Profile of the certificate, to scale</title>` +
-    `<path class="ground" d="${ground}"/><path class="line" d="${landing}"/><path class="line" d="${inrun}"/>` +
-    (G ? `<path class="gates" d="M${pt(S)} L${pt(G)}"/>` : "") +
-    mark(T, "T") + mark(P, "P") + mark(K, "K", "k") + mark(L, "L") + mark(U, "U") + "</svg>";
+  const end = [U[0] + Math.min(p.a || 40, 120), U[1]];
+  // Middle of a curve (quadratic Bézier a-c-b) and the centre of its radius:
+  // on the side away from the control point (the curves are concave).
+  const centre = (a, c, b, r) => {
+    const m = [(a[0] + 2 * c[0] + b[0]) / 4, (a[1] + 2 * c[1] + b[1]) / 4];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    let n = [-(b[1] - a[1]) / len, (b[0] - a[0]) / len];
+    if (n[0] * (c[0] - m[0]) + n[1] * (c[1] - m[1]) > 0) n = [-n[0], -n[1]];
+    return [m, add(m, n, r)];
+  };
+  return { T, E, C1, F, S, G, O, K, P, L, C2, C3, U, end, mid: add(F, up(p.gamma), Math.max(0, p.e1 - p.t - curve) / 2),
+    r1: centre(E, C1, F, p.r1), r2: p.r2 || p.r2l ? centre(L, C3, U, p.r2 || p.r2l) : null };
+}
+
+// The placeholder in the page; initProfiles draws it (the values as JSON).
+function profileSvg(p) {
+  if (!profileGeometry(p)) return "";
+  return `<div class="hill-profile" data-profile="${escapeHtml(JSON.stringify(p))}" ` +
+    'title="Mouse wheel: zoom · drag: move · double click: back"></div>';
+}
+
+function initProfiles(root) {
+  root.querySelectorAll(".hill-profile[data-profile]").forEach((box) => {
+    const p = JSON.parse(box.dataset.profile);
+    const g = profileGeometry(p);
+    const points = [g.T, g.E, g.F, g.S, g.O, g.P, g.K, g.L, g.C3, g.U, g.end];
+    const minX = Math.min(...points.map((q) => q[0])) - 14, maxX = Math.max(...points.map((q) => q[0])) + 4;
+    const minY = Math.min(...points.map((q) => q[1])) - 6, maxY = Math.max(...points.map((q) => q[1])) + 14;
+    const view = { z: 1, x: 0, y: 0 };
+    const num = (v, d = 1) => (v === undefined || v === null ? "?" : Number(v).toFixed(d));
+    const draw = () => {
+      // 420 px wide; full screen (double click): the whole frame, centred
+      const full = box.classList.contains("maximized");
+      const width = full ? box.clientWidth : 420;
+      const base = full ? Math.min(width / (maxX - minX), (box.clientHeight - 14) / (maxY - minY)) : width / (maxX - minX);
+      const height = full ? box.clientHeight : Math.round((maxY - minY) * base) + 14;
+      const left = full ? (width - (maxX - minX) * base) / 2 : 0;
+      // the level of the details: the scale against the normal 420 px (full screen: more at once)
+      const level = (base * view.z) / (420 / (maxX - minX));
+      const X = (q) => ((q[0] - minX) * base * view.z + view.x + left * view.z).toFixed(1);
+      const Y = (q) => ((maxY - q[1]) * base * view.z + view.y).toFixed(1);
+      const pt = (q) => `${X(q)},${Y(q)}`;
+      const inrun = `M${pt(g.S)} L${pt(g.F)} Q${pt(g.C1)} ${pt(g.E)} L${pt(g.T)}`;
+      const landing = `M${pt(g.T)} L${pt(g.O)} Q${pt(g.C2)} ${pt(g.P)} L${pt(g.K)} L${pt(g.L)} Q${pt(g.C3)} ` +
+        `${pt(g.U)} L${pt(g.end)}`;
+      const ground = `${landing} L${X(g.end)},${height * 4} L${X(g.O)},${height * 4} Z`;
+      const label = (q, dx, dy, text, cls = "") =>
+        `<text class="${cls}" x="${(Number(X(q)) + dx).toFixed(1)}" y="${(Number(Y(q)) + dy).toFixed(1)}">${text}</text>`;
+      const mark = (q, name, cls = "") => `<g class="${cls}"><circle cx="${X(q)}" cy="${Y(q)}" r="2.4"/>` +
+        label(q, 0, -6, name) + "</g>";
+      // An angle as on the certificates: a horizontal reference line, an arc
+      // from it to the slope, the value at the arc. side: "down" (landing
+      // hill, to the right and down) or "up" (inrun and table, up to the left).
+      const angle = (q, deg, side, name) => {
+        if (deg === undefined || deg === null) return "";
+        const x = Number(X(q)), y = Number(Y(q)), r = 26, a = (deg * Math.PI) / 180, s = side === "down" ? 1 : -1;
+        const end = [x + s * r * Math.cos(a), y + s * r * Math.sin(a)];
+        const at = [x + s * (r + 5) * Math.cos(a / 2), y + s * (r + 5) * Math.sin(a / 2)];
+        return `<path class="angle-ref" d="M${x},${y} h${s * (r + 14)}"/>` +
+          `<path class="angle-arc" d="M${x + s * r},${y} A${r},${r} 0 0 1 ${end[0].toFixed(1)},${end[1].toFixed(1)}"/>` +
+          `<text class="value ${side === "down" ? "start" : "end"}" x="${at[0].toFixed(1)}" ` +
+          `y="${(at[1] + (side === "down" ? 6 : -4)).toFixed(1)}">${name} ${num(deg)}°</text>`;
+      };
+      // A radius: dashed line from the middle of its curve to the centre, the
+      // value in the middle of the line.
+      const radius = ([m, c], text) => {
+        const half = [m[0] + (c[0] - m[0]) / 3, m[1] + (c[1] - m[1]) / 3];   // a third: near the curve
+        return `<path class="radius" d="M${pt(m)} L${pt(c)}"/><circle class="centre" cx="${X(c)}" cy="${Y(c)}" r="2"/>` +
+          label(half, 6, 4, text, "value start");
+      };
+      let details = "";
+      if (level >= 1.6) {   // h and n from the edge to K, the angle of the inrun
+        const corner = [g.K[0], g.T[1]];
+        details += `<path class="help" d="M${pt(g.T)} L${pt(corner)} L${pt(g.K)}"/>` +
+          label([(g.T[0] + g.K[0]) / 2, g.T[1]], 0, -4, `n ${num(p.n, 2)} m`, "value") +
+          label([g.K[0], (g.T[1] + g.K[1]) / 2], 6, 3, `h ${num(p.h, 2)} m`, "value start") +
+          angle(g.mid, p.gamma, "up", "γ") +
+          label([g.K[0], g.T[1]], 6, -4, `h/n ${num(p.hn ?? p.h / p.n, 3)}`, "value start");
+      }
+      if (level >= 2) {   // table, speed, inrun lengths, the angles of the landing hill, outrun
+        details +=
+          angle(g.P, p.betap, "down", "βP") + angle(g.K, p.beta, "down", "β") + angle(g.L, p.betal, "down", "βL") +
+          // the speed at the edge: well above the table, V with the index 0
+          `<text class="value" x="${((Number(X(g.T)) + Number(X(g.E))) / 2).toFixed(1)}" ` +
+          `y="${(Math.min(Number(Y(g.T)), Number(Y(g.E))) - 46).toFixed(1)}">V<tspan class="index" dy="3">0</tspan>` +
+          `<tspan dy="-3"> ${num(p.v0)} m/s (${p.v0 ? (p.v0 * 3.6).toFixed(1) : "?"} km/h)</tspan></text>` +
+          label(g.S, 6, -22, `e1 ${num(p.e1, 2)} m`, "value start") +
+          (g.G && p.e2 !== undefined ? label(g.G, 6, -6, `e2 ${num(p.e2, 2)} m`, "value start") : "") +
+          // the gate section: number, spacing, length (above the inrun)
+          (g.G ? label(g.S, 6, -8,   // above the highest gate, below e1
+            [p.gate_info, p.es !== undefined ? `es ${num(p.es, 2)} m` : ""].filter(Boolean).join(" · "), "value start") : "") +
+          radius(g.r1, `r1 ${num(p.r1)} m`) + (g.r2 ? radius(g.r2, `r2 ${num(p.r2 ?? p.r2l)} m`) : "") +
+          label(g.P, -6, 12, `P ${num(p.p, 2)} m`, "value end") +
+          label(g.K, -6, 12, `K ${num(p.k, 2)} m`, "value end") +
+          label(g.L, -6, 12, `L ${num(p.l, 2)} m (HS ${num(p.hs, 0)})`, "value end") +
+          // the outrun a: in the middle of the outrun
+          label([(g.U[0] + g.end[0]) / 2, g.U[1]], 0, 16, `a ${num(p.a)} m`, "value");
+      }
+      if (level >= 2) {
+        // The table: its length below it, α as an arc below the table (as γ);
+        // s right of the edge: a second horizontal line at the start of the
+        // landing hill and a dimension line between it and the n line.
+        const tx = Number(X(g.T)), ty = Number(Y(g.T)), oy = Number(Y(g.O)), dx = tx + 34;
+        // t above the table, a line to the middle of the table
+        const mx = (tx + Number(X(g.E))) / 2, my = (ty + Number(Y(g.E))) / 2;
+        details += `<path class="leader" d="M${mx.toFixed(1)},${(my - 3).toFixed(1)} L${(mx - 14).toFixed(1)},${(my - 20).toFixed(1)}"/>` +
+          `<text class="value end" x="${(mx - 16).toFixed(1)}" y="${(my - 23).toFixed(1)}">t ${num(p.t, 2)} m</text>` +
+          angle(g.T, p.alpha, "up", "α") +
+          `<path class="help" d="M${tx},${oy} H${dx + 16}"/>` +
+          `<path class="dimension" d="M${dx},${ty} V${oy} M${dx - 4},${ty} H${dx + 4} M${dx - 4},${oy} H${dx + 4}"/>` +
+          `<text class="value start" x="${dx + 6}" y="${((ty + oy) / 2 + 4).toFixed(1)}">s ${num(p.s, 2)} m</text>`;
+      }
+      if (p.t * base * view.z >= 120 && p.beta0 !== undefined) {   // zoomed in: β0 at the start of the landing
+        details += angle(g.O, p.beta0, "down", "β0");
+      }
+      box.innerHTML = `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" ` +
+        `aria-label="Profile of the hill (to scale)"><path class="ground" d="${ground}"/>` +
+        `<path class="line" d="${landing}"/><path class="line" d="${inrun}"/>` +
+        `<path class="table" d="M${pt(g.E)} L${pt(g.T)}"/>` +
+        (g.G ? `<path class="gates" d="M${pt(g.S)} L${pt(g.G)}"/>` : "") + details +
+        mark(g.T, "T") + mark(g.P, "P") + mark(g.K, "K", "k") + mark(g.L, "L") + mark(g.U, "U") + "</svg>" +
+        (view.z > 1 ? '<button class="zoom-reset" title="Back to the whole hill">1:1</button>'
+          : `<span class="zoom-hint">zoom: mouse wheel · double click: ${full ? "back" : "full screen"}</span>`);
+    };
+    // Zoom around the mouse, move by dragging, double click: back.
+    box.addEventListener("wheel", (event) => {
+      event.preventDefault();
+      const rect = box.getBoundingClientRect();
+      const mx = event.clientX - rect.left, my = event.clientY - rect.top;
+      const z = Math.min(12, Math.max(1, view.z * (event.deltaY < 0 ? 1.25 : 0.8)));
+      view.x = mx - ((mx - view.x) * z) / view.z;
+      view.y = my - ((my - view.y) * z) / view.z;
+      view.z = z;
+      if (z === 1) { view.x = 0; view.y = 0; }
+      draw();
+    }, { passive: false });
+    let drag = null;
+    box.addEventListener("pointerdown", (event) => {
+      if (event.target.closest(".zoom-reset")) return;
+      drag = { x: event.clientX - view.x, y: event.clientY - view.y };
+      box.setPointerCapture(event.pointerId);
+    });
+    box.addEventListener("pointermove", (event) => {
+      if (!drag || view.z === 1) return;
+      view.x = event.clientX - drag.x;
+      view.y = event.clientY - drag.y;
+      draw();
+    });
+    box.addEventListener("pointerup", () => { drag = null; });
+    // Double click: full screen like the charts (again or Escape: back); 1:1 resets the zoom.
+    box.addEventListener("dblclick", () => { Object.assign(view, { z: 1, x: 0, y: 0 }); toggleMaximized(box); draw(); });
+    box.addEventListener("click", (event) => {
+      if (event.target.closest(".zoom-reset")) { Object.assign(view, { z: 1, x: 0, y: 0 }); draw(); }
+    });
+    box.redraw = draw;   // after Escape
+    draw();
+  });
 }
 
 // ---------- Info tab: timeline of the rounds ----------
@@ -2607,6 +2754,7 @@ function renderInfoTab(workspace) {
   renderEquipmentControl(page);
   renderHillData(page);
   syncInfoColumns(page);
+  initProfiles(page);
   if (!state.regulations && !state.regulationsLoading) { state.regulationsLoading = true; loadRegulations(); }
 }
 
@@ -2776,6 +2924,7 @@ function renderHillData(workspace) {
   if (!profile) notes.push("The certificate is a scan: only K, α and β (FIS list).");
   if (!comp.pdf_hill) notes.push("No hill values of the result PDFs (sheet Daten): nothing compared.");
   columns[2].pop();   // the empty last row: the blocks pad themselves
+  if (gates) p.gate_info = `${gates} gates${gateSize ? ` · ${gateSize}` : ""}`.replace(/<[^>]*>/g, "");
   section.innerHTML = infoBlock("Hill data", columns, { closed: true, extra: profileSvg(p) }) +
     notes.map((n) => `<p class="dialog-note info-note">${n}</p>`).join("");
   workspace.append(section);
