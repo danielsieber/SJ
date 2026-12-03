@@ -198,8 +198,9 @@ function showLastUpdate() {
 // job is shown again when the popup is opened later.
 const STEP_ICONS = { waiting: "○", running: "◐", done: "✓", error: "✗" };
 
-async function updateDatabase() {
+async function updateDatabase(kind = "db") {
   closePanels();
+  $("#update-title").textContent = kind === "homologation" ? "Update homologations" : "Update database";
   $("#update-status").className = "";
   $("#update-status").textContent = "Starting …";
   $("#update-steps").replaceChildren();
@@ -207,7 +208,7 @@ async function updateDatabase() {
   $("#update-missing").replaceChildren();
   $("#update-dialog").showModal();
   try {
-    showUpdate(await getJson("/api/refresh", { method: "POST" }));
+    showUpdate(await getJson(`/api/refresh?kind=${kind}`, { method: "POST" }));
   } catch (error) {
     $("#update-status").className = "error";
     $("#update-status").textContent = error.message;
@@ -219,8 +220,10 @@ function showUpdate(job) {
   const status = $("#update-status");
   const others = job.user && job.user !== state.user ? ` (started by ${job.user})` : "";
   status.className = job.running ? "" : (job.ok ? "ok" : "error");
+  if (job.title) $("#update-title").textContent = job.title;
+  const what = job.kind === "homologation" ? "Homologations" : `Season ${job.season}`;
   status.textContent = job.running
-    ? `Season ${job.season}: running since ${(job.started || "").slice(11, 16)}${others} …`
+    ? `${what}: running since ${(job.started || "").slice(11, 16)}${others} …`
     : (job.summary || "Done.");
   $("#update-steps").replaceChildren(...(job.steps || []).map((step) => {
     const li = document.createElement("li");
@@ -239,6 +242,9 @@ function showUpdate(job) {
       if (!$("#update-dialog").open) return;
       try { showUpdate(await getJson("/api/refresh")); } catch (error) { status.textContent = error.message; }
     }, 1500);
+  } else if (job.ok && job.kind === "homologation") {
+    delete state.lists.hills;   // the hill list shows the homologations
+    if (state.page === "lists" && state.listKind === "hills") loadList("hills", true);
   } else if (job.ok) {
     reloadCompetitions();
   }
@@ -2236,7 +2242,9 @@ const LIST_COLUMNS = {
           ["Gate factor", "gate_factor", "num"], ["Pts / Gate DGW", "pts_gate_dgw", "num"],
           ["UTC summer", "utc_summer", "num"], ["UTC winter", "utc_winter", "num"],
           ["Spellings of the PDFs", (x) => x.aliases.map((a) => a.name_pdf).join(" · "), "aliases"],
-          ["Competitions", "competitions", "num"]],
+          ["Competitions", "competitions", "num"],
+          ["FIS homologation", (x) => fisHomologations(x), "fis", (x) => fisLinks(x)],
+          ["Valid till", (x) => (winterHomologation(x) || {}).valid_till || "", "fis"]],
 };
 const LIST_FIELDS = {
   jumpers: [["fis_code", "FIS code", "number", "key"], ["nsa", "NSA", "text"], ["surname", "Surname", "text"],
@@ -2276,6 +2284,7 @@ async function loadList(kind, force = false) {
   try {
     const data = await getJson(`/api/lists/${kind}`);
     state.lists[kind] = data.items;
+    if (kind === "hills") state.unmatchedHomologations = data.unmatched || [];
     state.user = data.user;
     showUser();
   } catch (error) {
@@ -2308,9 +2317,15 @@ function renderListsPage(workspace) {
     `${state.user ? "" : " · login to edit (☰ › Login)"}</span></div>` +
     `<table class="ranking-table lists-table"><thead><tr>${columns.map(([name, , cls]) =>
       `<th class="${cls === "num" ? "num" : ""}">${name}</th>`).join("")}</tr></thead><tbody>` +
-    shown.slice(0, limit).map((item, i) => `<tr data-index="${items.indexOf(item)}">` + columns.map((column) =>
-      `<td class="${column[2] || ""}">${escapeHtml(listValue(item, column))}</td>`).join("") + "</tr>").join("") +
-    "</tbody></table>";
+    shown.slice(0, limit).map((item, i) => `<tr data-index="${items.indexOf(item)}">` + columns.map((column) => {
+      // Hills: values that differ from the FIS homologation in red, the FIS value as tooltip.
+      const fis = item.fis_diff && typeof column[1] === "string" ? item.fis_diff[column[1]] : undefined;
+      const mark = fis === undefined ? "" : ` fis-diff" title="FIS: ${fis}`;
+      // column[3]: the cell as HTML (links to the certificates)
+      const html = column[3] ? column[3](item) : escapeHtml(listValue(item, column));
+      return `<td class="${column[2] || ""}${mark}">${html}</td>`;
+    }).join("") + "</tr>").join("") +
+    "</tbody></table>" + (kind === "hills" ? unmatchedHomologations() : "");
   workspace.append(section);
   const search = section.querySelector("#list-search");
   search.addEventListener("input", () => {
@@ -2322,8 +2337,65 @@ function renderListsPage(workspace) {
   });
   const add = section.querySelector("#list-new");
   if (add) add.addEventListener("click", () => openListItem(null));
-  section.querySelectorAll("tbody tr").forEach((tr) => tr.addEventListener("click", () =>
-    openListItem(items[Number(tr.dataset.index)])));
+  // A click on a row opens it; a link (certificate) only opens the link.
+  section.querySelectorAll("tbody tr[data-index]").forEach((tr) => tr.addEventListener("click", (event) => {
+    if (!event.target.closest("a")) openListItem(items[Number(tr.dataset.index)]);
+  }));
+}
+
+// ---------- FIS homologations of a hill (sie/homologation.py) ----------
+const FIS_CERTIFICATE = (id) => `https://www.fis-ski.com/DB/v2/download/homologation/${id}/certificate`;
+const PROFILE_NAMES = [["hs", "HS"], ["k", "K"], ["p", "P"], ["l", "L"], ["hn", "h/n", ""], ["v0", "V0", "m/s"],
+  ["e1", "e1"], ["e2", "e2"], ["es", "es"], ["t", "t"], ["gamma", "γ", "°"], ["alpha", "α", "°"], ["r1", "r1"],
+  ["h", "h"], ["n", "n"], ["s", "s"], ["l1", "l1"], ["l2", "l2"], ["a", "a"], ["beta0", "β0", "°"],
+  ["betap", "βP", "°"], ["beta", "β", "°"], ["betal", "βL", "°"], ["rl", "rL"], ["r2l", "r2L"], ["r2", "r2"],
+  ["zu", "zU"], ["b1", "b1"], ["bk", "bK"], ["bu", "bU"], ["d", "d"], ["q", "q"]];
+
+const winterHomologation = (hill) => (hill.homologations || []).find((h) => !h.mat);
+const fisHomologations = (hill) => (hill.homologations || []).map((h) => h.hom_no).join(" · ");
+const fisLinks = (hill) => (hill.homologations || []).map((h) => `<a href="${FIS_CERTIFICATE(h.certificate)}" ` +
+  `target="_blank" rel="noopener" title="Certificate (PDF, FIS)">${escapeHtml(h.hom_no)}</a>`).join(" · ");
+const expired = (date) => date && date < new Date().toISOString().slice(0, 10);
+
+// The homologations of a hill in its dialog: winter and mat with the link to
+// the certificate, where the hill differs from the FIS, the profile.
+function homologationDetails(hill) {
+  const list = hill.homologations || [];
+  if (!list.length) return '<p class="dialog-note">No FIS homologation found for this hill (☰ › Update homologations).</p>';
+  const cell = (v) => (v === null || v === undefined ? "" : escapeHtml(String(v)));
+  const rows = list.map((h) => `<tr><td><a href="${FIS_CERTIFICATE(h.certificate)}" target="_blank" rel="noopener">` +
+    `${cell(h.hom_no)}</a></td><td>${h.mat ? "mat" : "winter"}</td><td>${cell(h.issued)}</td>` +
+    `<td class="${expired(h.valid_till) ? "red" : ""}">${cell(h.valid_till)}</td><td class="num">${cell(h.hs)}</td>` +
+    `<td class="num">${cell(h.k)}</td><td class="num">${cell(h.gate_pts)}</td><td class="num">${cell(h.head_pts)}</td>` +
+    `<td class="num">${cell(h.tail_pts)}</td><td class="num">${cell(h.hn)}</td></tr>`).join("");
+  const diff = Object.entries(hill.fis_diff || {});
+  const withProfile = list.find((h) => h.profile);
+  const profile = withProfile ? `<p class="fis-profile-head">Profile of the certificate ${cell(withProfile.hom_no)}` +
+    `${withProfile.gate_text ? ` · ${cell(withProfile.gate_text)}` : ""}</p><div class="fis-profile">` +
+    PROFILE_NAMES.filter(([key]) => withProfile.profile[key] !== undefined).map(([key, name, u]) =>
+      `<span><b>${name}</b> ${cell(withProfile.profile[key])}${u === undefined ? " m" : u ? ` ${u}` : ""}</span>`).join("") +
+    "</div>" : '<p class="dialog-note">Profile: the certificate is a scan, its values are not read.</p>';
+  const inspection = list.find((h) => h.inspector);
+  return `<p class="fis-profile-head">FIS homologations</p>` +
+    `<table class="ranking-table fis-table"><thead><tr><th>No.</th><th></th><th>Issued</th><th>Valid till</th>` +
+    `<th class="num">HS</th><th class="num">K</th><th class="num">Gate</th><th class="num">Head</th>` +
+    `<th class="num">Tail</th><th class="num">h/n</th></tr></thead><tbody>${rows}</tbody></table>` +
+    (diff.length ? `<p class="dialog-note red">Different from the FIS: ${diff.map(([k, v]) => `${k} ${v}`).join(", ")}</p>` : "") +
+    (inspection ? `<p class="dialog-note">Inspection: ${cell(inspection.inspector)} (${cell(inspection.inspection)})</p>` : "") +
+    profile;
+}
+
+// Below the hill list: winter homologations of the FIS without a hill in the list.
+function unmatchedHomologations() {
+  const list = state.unmatchedHomologations || [];
+  if (!list.length) return "";
+  return `<div class="round-title">FIS homologations without a hill in the list<span>${list.length} · winter</span></div>` +
+    `<table class="ranking-table lists-table"><thead><tr><th>No.</th><th>Place</th><th>NSA</th><th>Hill</th>` +
+    `<th class="num">HS</th><th class="num">K</th><th>Valid till</th></tr></thead><tbody>` +
+    list.map((h) => `<tr><td><a href="${FIS_CERTIFICATE(h.certificate)}" target="_blank" rel="noopener">` +
+      `${escapeHtml(h.hom_no)}</a></td><td>${escapeHtml(h.place || "")}</td><td>${escapeHtml(h.nation || "")}</td>` +
+      `<td>${escapeHtml(h.name || "")}</td><td class="num">${h.hs ?? ""}</td><td class="num">${h.k ?? ""}</td>` +
+      `<td>${escapeHtml(h.valid_till || "")}</td></tr>`).join("") + "</tbody></table>";
 }
 
 // The edit dialog of a jumper or hill (item null: a new one).
@@ -2372,6 +2444,7 @@ function openListItem(item, prefill) {
   $("#edit-note").textContent = editable
     ? (isNew ? "" : `${uses} · deleting is only possible without ${kind === "jumpers" ? "jumps" : "competitions"}`)
     : "Read only: login to edit (☰ › Login).";
+  $("#edit-homologations").innerHTML = kind === "hills" && item ? homologationDetails(item) : "";
   $("#edit-error").textContent = "";
   $("#edit-save").disabled = !editable;
   $("#edit-delete").hidden = !editable || isNew;
@@ -2530,7 +2603,8 @@ function bindEvents() {
   document.querySelectorAll("dialog .dialog-close, dialog .dialog-cancel").forEach((button) =>
     button.addEventListener("click", () => button.closest("dialog").close()));
 
-  $("#refresh").addEventListener("click", updateDatabase);
+  $("#refresh").addEventListener("click", () => updateDatabase("db"));
+  $("#refresh-homologations").addEventListener("click", () => updateDatabase("homologation"));
   $("#update-close").addEventListener("click", () => $("#update-dialog").close());
 
   // New window size: charts drawn again in the new size (3 x 3 per screen).

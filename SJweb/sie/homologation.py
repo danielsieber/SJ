@@ -1,0 +1,317 @@
+"""FIS homologations of the jumping hills: the list of the FIS (HS, K, gate and
+wind factors, h/n, alpha, beta) and the certificate PDF of each homologation
+(profile e1 … zU, date of issue, valid till, inspection), saved in the table
+homologation. The values of the hill list stay as they are; the page marks
+where they differ from the FIS.
+
+Sources (no login):
+  list     https://www.fis-ski.com/DB/ski-jumping/homologations.html
+  details  …/DB/fis_homologation/ajax/homologationfunctions/load_homologation.html?<params of a place>
+  PDF      …/DB/v2/download/homologation/<certificate>/certificate
+
+The PDFs are kept next to the database (folder homologation) and fetched once.
+
+    py -m sie.homologation            # fetch, read, save into the DB
+    py -m sie.homologation --pdf X    # print what is read from one PDF
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import re
+import sys
+import time
+import unicodedata
+import urllib.parse
+import urllib.request
+from difflib import SequenceMatcher
+from pathlib import Path
+
+from .db import connect, now
+from .paths import find_db_path
+
+BASE = "https://www.fis-ski.com/DB"
+LIST_URL = f"{BASE}/ski-jumping/homologations.html"
+DETAIL_URL = f"{BASE}/fis_homologation/ajax/homologationfunctions/load_homologation.html?"
+PDF_URL = f"{BASE}/v2/download/homologation/{{}}/certificate"
+HEADERS = {"User-Agent": "Mozilla/5.0 (SIE ski jumping statistics)"}
+
+# Columns of the FIS list (label on the page -> column).
+LIST_COLUMNS = {
+    "Hill size": "hs", "K-point": "k", "Mat": "mat_type",
+    "Gate factor points": "gate_pts", "Gate factor meter": "gate_m",
+    "Wind factor head points": "head_pts", "Wind factor head meter": "head_m",
+    "Wind factor tail points": "tail_pts", "Wind factor tail meter": "tail_m",
+    "HNK": "hn", "α": "alpha", "β": "beta", "Valid until": "valid_until",
+}
+# Values of the certificate: label (with its index) -> column.
+PDF_VALUES = {
+    "HS": "hs", "h/n": "hn", "V0": "v0", "Vo": "v0",
+    "e1": "e1", "e2": "e2", "es": "es", "t": "t", "γ": "gamma", "α": "alpha", "r1": "r1",
+    "h": "h", "n": "n", "s": "s", "l1": "l1", "l2": "l2", "a": "a",
+    "β0": "beta0", "βp": "betap", "βP": "betap", "β": "beta", "βL": "betal",
+    "rL": "rl", "r2L": "r2l", "r2": "r2", "P": "p", "K": "k", "L": "l",
+    "b1": "b1", "bK": "bk", "bU": "bu", "d": "d", "q": "q", "zU": "zu",
+}
+PROFILE = ("e1", "e2", "es", "t", "gamma", "alpha", "r1", "h", "n", "s", "l1", "l2", "a",
+           "beta0", "betap", "beta", "betal", "rl", "r2l", "r2", "p", "k", "l", "hs",
+           "b1", "bk", "bu", "d", "q", "zu", "v0", "hn")
+
+
+def fetch(url: str, retries: int = 3) -> bytes:
+    for attempt in range(retries):
+        try:
+            request = urllib.request.Request(url, headers=HEADERS)
+            with urllib.request.urlopen(request, timeout=60) as response:
+                return response.read()
+        except OSError:
+            if attempt == retries - 1:
+                raise
+            time.sleep(2 * (attempt + 1))
+    raise RuntimeError("unreachable")
+
+
+# ---------- the FIS list ----------
+def places(page: str) -> list[dict]:
+    """The places of the list page: label 'Kandersteg SUI 4', nation, the
+    query of its details."""
+    result = []
+    parts = re.split(r"fct_load_homologations\('DET',\s*'", page)[1:]
+    for part in parts:
+        params = html.unescape(part.split("'", 1)[0])
+        nation = re.search(r'flag-([A-Z]{3})\b', part)
+        place = re.search(r"(?:^|&)place=([^&]*)", params)
+        if not place:
+            continue
+        result.append({"place": urllib.parse.unquote_plus(place.group(1)),
+                       "nation": nation.group(1) if nation else None, "params": params})
+    return result
+
+
+def number(text: str | None) -> float | None:
+    text = (text or "").strip().replace(",", ".")
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
+def detail_rows(page: str, place: dict) -> list[dict]:
+    """The homologations of one place (one row each)."""
+    rows = []
+    for chunk in re.split(r'<div class="table-row', page)[1:]:
+        cells = re.findall(r'hidden-sm-down[^"]*">\s*(?:<div class="clip">)?([^<]*)', chunk)
+        if len(cells) < 3 or not cells[0].strip():
+            continue
+        row = {"hom_no": html.unescape(cells[0].strip()), "slope": cells[1].strip() or None,
+               "name": html.unescape(cells[2].strip()) or None, "place": place["place"],
+               "nation": place["nation"]}
+        for label, value in re.findall(
+                r'hidden-md-up">\s*([^<]+?)\s*</div>\s*<div[^>]*>\s*([^<]*?)\s*</div>', chunk):
+            column = LIST_COLUMNS.get(html.unescape(label).strip())
+            if column:
+                value = html.unescape(value).strip() or None
+                row[column] = value if column in ("mat_type", "valid_until") else number(value)
+        certificate = re.search(r"CertificatePdf\((\d+)\)", chunk)
+        row["certificate"] = int(certificate.group(1)) if certificate else None
+        row["mat"] = 1 if row["hom_no"].upper().endswith("-M") else 0
+        rows.append(row)
+    return rows
+
+
+# ---------- the certificate ----------
+def read_certificate(path: Path) -> dict:
+    """The values of a certificate PDF. Indices (e₁, β₀, r₂L) are smaller
+    letters slightly below their label: joined to it by their position."""
+    import pdfplumber
+
+    with pdfplumber.open(path) as pdf:
+        page = pdf.pages[0]
+        words = page.extract_words(extra_attrs=["size"], keep_blank_chars=False, use_text_flow=False)
+        text = page.extract_text() or ""
+    if not words:
+        return {}
+    body = sorted(w["size"] for w in words)[len(words) // 2]   # the usual size
+    small = [w for w in words if w["size"] < body * 0.8]
+    large = [w for w in words if w["size"] >= body * 0.8]
+    for index in small:   # to the word that ends where it starts, a little higher
+        owner = min((w for w in large if abs(w["x1"] - index["x0"]) < 2.5 and 0 <= index["top"] - w["top"] < body),
+                    key=lambda w: abs(w["x1"] - index["x0"]), default=None)
+        if owner:
+            owner["text"] += index["text"]
+    # Lines of the large words; on each line «label = value».
+    lines: list[list[dict]] = []
+    for word in sorted(large, key=lambda w: (round(w["top"]), w["x0"])):
+        if lines and abs(lines[-1][0]["top"] - word["top"]) < body * 0.5:
+            lines[-1].append(word)
+        else:
+            lines.append([word])
+    values: dict = {}
+    for line in lines:
+        tokens = [w["text"] for w in sorted(line, key=lambda w: w["x0"])]
+        for i in range(1, len(tokens) - 1):
+            if tokens[i] != "=":
+                continue
+            label = tokens[i - 1]
+            if label in ("s", "e") and i >= 2 and tokens[i - 2] == "e":
+                label = "e" + label   # «e s» in some PDFs
+            column = PDF_VALUES.get(label)
+            value = number(tokens[i + 1])
+            if column and value is not None and column not in values:
+                values[column] = value
+    # Head: number, dates, place, name, remarks.
+    head = {}
+    match = re.search(r"No\.?\s*([0-9]+\s*/\s*[A-Z]{3}(?:\s*-\s*M)?)", text)
+    if match:
+        head["cert_no"] = re.sub(r"\s+", "", match.group(1))
+    dates = re.findall(r"\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b", text)
+    issue = re.search(r"Date of issue\s+(\d{1,2}\.\d{1,2}\.\d{4})", text)
+    till = re.search(r"Valid till\s+(\d{1,2}\.\d{1,2}\.\d{4})", text)
+    iso = lambda d: "-".join([d.split(".")[2], d.split(".")[1].zfill(2), d.split(".")[0].zfill(2)])   # noqa: E731
+    if issue:
+        head["issued"] = iso(issue.group(1))
+    if till:
+        head["valid_till"] = iso(till.group(1))
+    if not issue and not till and len(dates) >= 2:
+        head["issued"], head["valid_till"] = (f"{y}-{m.zfill(2)}-{d.zfill(2)}" for d, m, y in dates[:2])
+    match = re.search(r"Place:\s*(.+?)\s+Name:\s*(.+)", text)
+    if match:
+        head["cert_place"], head["cert_name"] = match.group(1).strip(), match.group(2).strip()
+    match = re.search(r"(\d+)\s+gates?\b[^\n]*", text)
+    if match:
+        head["gates"] = int(match.group(1))
+        head["gate_text"] = re.sub(r"\s+[a-zA-Z]\s*=.*$", "", match.group(0)).strip()
+    match = re.search(r"inspection (?:was )?made by ([^\n(]+?)\s*\(([^)]*)\)", text, re.I)
+    if match:
+        head["inspector"], head["inspection"] = match.group(1).strip(), match.group(2).strip()
+    remarks = re.search(r"Remarks\s*/\s*Bemerkungen\s*(.+?)(?:JUMPING HILL APPROVED|$)", text, re.S)
+    if remarks:
+        head["remarks"] = remarks.group(1).strip()
+    return {**values, **head}
+
+
+def trusted_profile(values: dict, row: dict) -> dict:
+    """The profile values of a certificate, only from a PDF with a clean text
+    layer: at least 20 values and HS / K as in the FIS list (scans with a
+    poor OCR layer give wrong or missing values)."""
+    profile = {k: values[k] for k in PROFILE if k in values}
+    if len(profile) < 20:
+        return {}
+    for key in ("hs", "k"):
+        if profile.get(key) is not None and row.get(key) is not None and abs(profile[key] - row[key]) > 0.6:
+            return {}
+    return profile
+
+
+# ---------- the hills of SIE ----------
+def _fold(text: str) -> str:
+    text = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z]", "", text.lower())
+
+
+def match_hill(row: dict, hills: list[str]) -> str | None:
+    """The SchanzenID ('Kandersteg HS106') of a homologation: same HS, the place
+    (or a part of it, or the hill's name) about the same ('Harachov' ~
+    'Harrachov', 'Lugnet, Falun' ~ 'Falun', 'Bad Mitterndorf' ~ 'Kulm')."""
+    if row.get("hs") is None:
+        return None
+    names = [row.get("place") or "", row.get("name") or ""]
+    parts = {_fold(p) for n in names for p in [n, *re.split(r"[,/()-]| ", n)]}
+    parts = {p for p in parts if len(p) >= 3}   # not «K» of «K 95»
+    best, score = None, 0.0
+    for hill_id in hills:
+        match = re.match(r"(.+?)\s+HS(\d+)$", hill_id)
+        if not match or int(match.group(2)) != round(row["hs"]):
+            continue
+        place = _fold(match.group(1))
+        for part in parts:
+            ratio = 1.0 if part.startswith(place) or place.startswith(part) else SequenceMatcher(None, place, part).ratio()
+            if ratio > score:
+                best, score = hill_id, ratio
+    return best if score >= 0.75 else None
+
+
+# ---------- run ----------
+COLUMNS = ("certificate", "hom_no", "place", "nation", "slope", "name", "mat", "mat_type", "hill_id",
+           "hs", "k", "gate_pts", "gate_m", "head_pts", "head_m", "tail_pts", "tail_m", "hn", "alpha", "beta",
+           "issued", "valid_till", "gates", "gate_text", "inspector", "inspection", "remarks", "profile",
+           "pdf_values", "fetched")
+
+
+def update(db_path: Path, pdf_folder: Path | None = None, log=print) -> dict:
+    """Fetch the list and the certificates, save them into the table
+    homologation (replaced as a whole). Returns counts for the summary."""
+    import json
+
+    pdf_folder = Path(pdf_folder or Path(db_path).parent / "homologation")
+    pdf_folder.mkdir(parents=True, exist_ok=True)
+    log("FIS list of the homologations …")
+    found = places(fetch(LIST_URL).decode("utf-8", "replace"))
+    rows: list[dict] = []
+    for place in found:
+        rows += detail_rows(fetch(DETAIL_URL + place["params"]).decode("utf-8", "replace"), place)
+    log(f"{len(found)} places, {len(rows)} homologations")
+    connection = connect(db_path)
+    try:
+        hills = [h for (h,) in connection.execute("SELECT hill_id FROM hill")]
+        new_pdfs = read = 0
+        for i, row in enumerate(rows, 1):
+            row["hill_id"] = match_hill(row, hills)
+            values: dict = {}
+            if row.get("certificate"):
+                path = pdf_folder / f"{row['certificate']}.pdf"
+                if not path.exists():
+                    try:
+                        path.write_bytes(fetch(PDF_URL.format(row["certificate"])))
+                        new_pdfs += 1
+                        time.sleep(0.3)
+                    except OSError as error:
+                        log(f"  {row['hom_no']}: certificate {row['certificate']} not loaded ({error})")
+                if path.exists():
+                    try:
+                        values = read_certificate(path)
+                    except Exception as error:   # a broken PDF must not stop the rest
+                        log(f"  {row['hom_no']}: certificate not readable ({error})")
+            profile = trusted_profile(values, row)
+            read += bool(profile)
+            row.update({key: values.get(key) for key in ("issued", "valid_till", "inspector", "inspection", "remarks")})
+            row["gates"], row["gate_text"] = (values.get("gates"), values.get("gate_text")) if profile else (None, None)
+            row["profile"] = json.dumps(profile) if profile else None
+            row["pdf_values"] = len(profile)
+            row["fetched"] = now()
+            if i % 25 == 0:
+                log(f"  {i} of {len(rows)} …")
+        with connection:
+            connection.execute("DELETE FROM homologation")
+            connection.executemany(
+                f"INSERT OR REPLACE INTO homologation({', '.join(COLUMNS)}) VALUES ({', '.join('?' * len(COLUMNS))})",
+                [tuple(row.get(c) for c in COLUMNS) for row in rows])
+    finally:
+        connection.close()
+    unmatched = [r for r in rows if not r["hill_id"] and not r["mat"]]
+    for row in unmatched:
+        log(f"  not in the hill list: {row['place']} {row['name'] or ''} HS{row['hs']:g} ({row['hom_no']})")
+    result = {"homologations": len(rows), "matched": sum(1 for r in rows if r["hill_id"]),
+              "profiles": read, "new_pdfs": new_pdfs, "unmatched": len(unmatched)}
+    log(f"{result['homologations']} homologations, {result['matched']} matched to the hill list, "
+        f"{result['profiles']} certificates with the profile, {result['new_pdfs']} new PDFs")
+    return result
+
+
+def main(argv: list[str] | None = None) -> int:
+    import json
+
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--db", type=Path, help="the database (default: as the web server)")
+    parser.add_argument("--pdf", type=Path, help="only read this certificate and print its values")
+    args = parser.parse_args(argv)
+    if args.pdf:
+        print(json.dumps(read_certificate(args.pdf), ensure_ascii=False, indent=1))
+        return 0
+    update(args.db or find_db_path(), log=lambda line: print(line, flush=True))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

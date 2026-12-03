@@ -27,6 +27,43 @@ CREATE TABLE IF NOT EXISTS hill_alias (
     pts_gate_dgw REAL                        -- value of this row (spellings of other years may differ)
 );
 
+-- FIS homologations (sie/homologation.py, ☰ › Update homologations): the FIS
+-- list and the certificate PDF, one row per certificate; replaced as a whole.
+-- hill_id: the hill of the list it belongs to (same HS, about the same place).
+CREATE TABLE IF NOT EXISTS homologation (
+    certificate  INTEGER PRIMARY KEY,       -- FIS id of the certificate PDF
+    hom_no       TEXT,                      -- '210/SUI', mat: '210/SUI-M'
+    place        TEXT,
+    nation       TEXT,
+    slope        TEXT,                      -- number of the slope at the place
+    name         TEXT,                      -- name of the hill ('Loetschberg')
+    mat          INTEGER,                   -- 1: homologation for mats (summer)
+    mat_type     TEXT,
+    hill_id      TEXT,
+    hs           REAL,
+    k            REAL,
+    gate_pts     REAL,                      -- gate factor Pts. (per m of the gate)
+    gate_m       REAL,
+    head_pts     REAL,                      -- wind factor headwind Pts./m/s
+    head_m       REAL,
+    tail_pts     REAL,                      -- wind factor tailwind Pts./m/s
+    tail_m       REAL,
+    hn           REAL,                      -- h/n
+    alpha        REAL,
+    beta         REAL,
+    issued       TEXT,                      -- date of issue (certificate)
+    valid_till   TEXT,
+    gates        INTEGER,
+    gate_text    TEXT,                      -- '27 gates é 62cm …'
+    inspector    TEXT,
+    inspection   TEXT,
+    remarks      TEXT,
+    profile      TEXT,                      -- JSON e1 … zU, only from a clean PDF
+    pdf_values   INTEGER,                   -- number of values in profile
+    fetched      TEXT
+);
+CREATE INDEX IF NOT EXISTS homologation_hill ON homologation(hill_id);
+
 -- Sheet FIS_Code: one row per jumper; FIS code 900000+ is a substitute code.
 CREATE TABLE IF NOT EXISTS jumper (
     fis_code   INTEGER PRIMARY KEY,

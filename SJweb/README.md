@@ -270,6 +270,27 @@ UTC, Schreibweisen der PDFs mit eigenem DGW, Anzahl Wettkämpfe) mit Suche.
 Ein Klick öffnet den Eintrag; Neu, Ändern und Löschen (nur ohne Sprünge
 bzw. Wettkämpfe) nach dem Login (☰ › Login).
 
+### FIS-Homologationen
+
+☰ › Update homologations (oder `py -m sie.homologation`) holt die
+Homologationen der FIS (fis-ski.com › Ski Jumping › Homologations: HS, K,
+Gate- und Windfaktoren, h/n, α, β) und die Zertifikate (PDF, im Ordner
+`homologation` neben der DB, einmal geladen) in die Tabelle `homologation`
+(jedes Mal ganz ersetzt). Zuordnung zur Schanze der Liste: gleicher HS, Ort
+oder Name der FIS ungefähr gleich (Harachov ~ Harrachov, Lugnet, Falun ~
+Falun, Bad Mitterndorf/Kulm ~ Kulm).
+
+- Die Werte der Hill-Liste bleiben; wo sie von der neuesten
+  Winter-Homologation abweichen (HS, K, Gate factor, Headwind, Tailwind)
+  oder leer sind, steht der Wert rot, die FIS-Zahl im Tooltip.
+- Spalten FIS homologation und Valid till; im Dialog die Homologationen
+  (Winter und Matte, Link aufs Zertifikat, Ausgestellt, Gültig bis,
+  abgelaufen rot), Inspektion und das Profil (e1 … zU, V0, Gates).
+- Das Profil nur aus Zertifikaten mit sauberem Text (mindestens 20 Werte,
+  HS und K wie bei der FIS); gescannte PDFs (Bild oder schlechte OCR) geben
+  nur Datum und Bemerkungen.
+- Unter der Liste: Winter-Homologationen der FIS ohne Schanze in der Liste.
+
 - Benutzer: `py -m sie.users add <name>` (Passwort zweimal; gespeichert
   als PBKDF2-Hash), `list`, `remove <name>`. Sitzung als signiertes Cookie
   (30 Tage), Geheimnis `SIE_SECRET` oder einmal erzeugt in `meta`.

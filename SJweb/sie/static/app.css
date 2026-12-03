@@ -390,3 +390,15 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 /* ---- F1 (Field): three charts, the left one double height ---- */
 .field-grid { display: grid; grid-template-columns: max-content max-content; gap: 10px; }
 .field-grid > .chart:first-child { grid-row: span 2; }
+
+/* ---- FIS homologations in the hill list and its dialog ---- */
+.lists-table td.fis-diff { color: var(--favourite); font-weight: 600; }
+#edit-dialog:has(#edit-homologations:not(:empty)) { width: 760px; }
+#edit-homologations { margin-top: 12px; }
+.fis-profile-head { margin: 10px 0 4px; font-weight: 600; font-size: 13px; }
+.fis-table { font-size: 12px; }
+.fis-table a, .lists-table td.fis a { color: var(--accent); }
+.dialog-note.red, .fis-table td.red { color: var(--favourite); }
+.fis-profile { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px 12px; font-size: 12px;
+               font-variant-numeric: tabular-nums; }
+.fis-profile b { display: inline-block; min-width: 30px; color: #444; }

@@ -129,6 +129,7 @@
       <div id="menu-panel" hidden>
         <div class="menu-section">Database</div>
         <button id="refresh">&#x27F3; Update DB</button>
+        <button id="refresh-homologations">&#x27F3; Update homologations</button>
         <small id="last-update"></small>
         <div class="menu-section">Lists</div>
         <button data-list="hills">Hills</button>
@@ -146,7 +147,7 @@
   <div id="toast" hidden></div>
 
   <dialog id="update-dialog">
-    <header>Update database <button id="update-close" title="Close (the update keeps running)">&#x2715;</button></header>
+    <header><span id="update-title">Update database</span> <button id="update-close" title="Close (the update keeps running)">&#x2715;</button></header>
     <p id="update-status"></p>
     <ol id="update-steps"></ol>
     <pre id="update-output"></pre>
@@ -166,6 +167,7 @@
     <header><span id="edit-title"></span> <button class="dialog-close" title="Close">&#x2715;</button></header>
     <form id="edit-form" method="dialog">
       <div id="edit-fields"></div>
+      <div id="edit-homologations"></div>
       <p class="dialog-note" id="edit-note"></p>
       <p class="dialog-error" id="edit-error"></p>
       <div class="dialog-buttons">

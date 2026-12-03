@@ -53,10 +53,58 @@ def hill_list(connection: sqlite3.Connection) -> list[dict]:
             "SELECT name_pdf, hill_id, pts_gate_dgw FROM hill_alias ORDER BY rowid"):
         aliases.setdefault(hill_id, []).append({"name_pdf": name_pdf, "pts_gate_dgw": dgw})
     used = dict(connection.execute("SELECT hill_id, COUNT(*) FROM competition GROUP BY hill_id"))
+    homologations = hill_homologations(connection)
     for hill in hills:
         hill["aliases"] = aliases.get(hill["hill_id"], [])
         hill["competitions"] = used.get(hill["hill_id"], 0)
+        hill["homologations"] = homologations.get(hill["hill_id"], [])
+        hill["fis_diff"] = fis_diff(hill)
     return hills
+
+
+# ---------- FIS homologations (sie/homologation.py) ----------
+HOMOLOGATION_FIELDS = ("certificate", "hom_no", "place", "nation", "name", "mat", "hs", "k", "gate_pts", "gate_m",
+                       "head_pts", "head_m", "tail_pts", "tail_m", "hn", "alpha", "beta", "issued", "valid_till",
+                       "gates", "gate_text", "inspector", "inspection", "remarks", "profile")
+# Hill list -> FIS list: the values compared.
+FIS_COMPARED = {"hs": "hs", "k": "k", "gate_factor": "gate_pts", "headwind": "head_pts", "tailwind": "tail_pts"}
+
+
+def hill_homologations(connection: sqlite3.Connection) -> dict[str, list[dict]]:
+    """Per SchanzenID its homologations: winter first, the newest first."""
+    try:
+        rows = _rows(connection, f"SELECT hill_id, {', '.join(HOMOLOGATION_FIELDS)} FROM homologation "
+                                 "WHERE hill_id IS NOT NULL ORDER BY mat, valid_till DESC, certificate DESC")
+    except sqlite3.OperationalError:   # database without the table yet
+        return {}
+    result: dict[str, list[dict]] = {}
+    for row in rows:
+        row["profile"] = json.loads(row["profile"]) if row["profile"] else None
+        result.setdefault(row.pop("hill_id"), []).append(row)
+    return result
+
+
+def fis_diff(hill: dict) -> dict:
+    """Values of the hill that differ from its newest winter homologation
+    (or are empty where the FIS has one): field -> the FIS value."""
+    winter = next((h for h in hill.get("homologations", []) if not h["mat"]), None)
+    if not winter:
+        return {}
+    diff = {}
+    for field, fis in FIS_COMPARED.items():
+        mine, theirs = hill.get(field), winter.get(fis)
+        if theirs is not None and (mine is None or abs(mine - theirs) > 0.005):
+            diff[field] = theirs
+    return diff
+
+
+def unmatched_homologations(connection: sqlite3.Connection) -> list[dict]:
+    """Winter homologations of the FIS without a hill in the list."""
+    try:
+        return _rows(connection, "SELECT certificate, hom_no, place, nation, name, hs, k, valid_till FROM homologation "
+                                 "WHERE hill_id IS NULL AND mat = 0 ORDER BY place, hs")
+    except sqlite3.OperationalError:
+        return []
 
 
 # ---------- check ----------

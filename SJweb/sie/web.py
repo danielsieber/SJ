@@ -7,7 +7,8 @@ Serves the page (sie/static) and the JSON API:
     /api/competition/{id}      a competition with hill, rounds and jumps
     /api/jumpers               jumpers with jumps (jumper picker)
     /api/jumper/{fis_code}     a jumper with all his jumps per event
-    /api/refresh               POST starts «Update DB» (sie/update.py), GET its progress
+    /api/refresh               POST starts «Update DB» (sie/update.py; ?kind=homologation:
+                               «Update homologations»), GET its progress
     /login                     login page; every other page and API needs a login
                                (create_app(require_login=False) or SIE_OPEN=1 opens it)
     /api/me, /api/login, /api/logout   session
@@ -169,7 +170,10 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         kind = request.path_params["kind"]
         if kind not in LISTS:
             return JSONResponse({"error": "Liste nicht gefunden"}, status_code=404)
-        return JSONResponse({"items": write(LISTS[kind][0]), "user": request.session.get("user")})
+        data = {"items": write(LISTS[kind][0]), "user": request.session.get("user")}
+        if kind == "hills":   # FIS homologations without a hill in the list
+            data["unmatched"] = write(lists.unmatched_homologations)
+        return JSONResponse(data)
 
     async def list_change(request):
         kind = request.path_params["kind"]
@@ -196,7 +200,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
     def refresh(request):
         """POST starts «Update DB» (one job at a time), GET its progress."""
         if request.method == "POST":
-            started, job = updater.start(request.session.get("user"))
+            started, job = updater.start(request.session.get("user"), request.query_params.get("kind", "db"))
             return JSONResponse(dict(job.status(), started_now=started))
         return JSONResponse(updater.status() or {"running": False, "steps": []})
 

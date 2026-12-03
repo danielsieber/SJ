@@ -2,3 +2,4 @@
 starlette
 uvicorn
 itsdangerous
+pdfplumber
