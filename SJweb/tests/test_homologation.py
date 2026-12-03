@@ -89,7 +89,9 @@ class HomologationTests(unittest.TestCase):
         values = homologation.grid_values(words, 595, 142)
         self.assertEqual((values["hs"], values["e1"], values["n"], values["a"], values["r2"], values["k"]),
                          (142, 98.83, 103.05, 80, 135, 120))
-        self.assertNotIn("l", values)    # «14;,00»: not read
+        self.assertEqual(values["l"], 142)   # «14;,00»: the only digit with HS <= L < HS + 1
+        self.assertEqual(homologation.ocr_candidates(" gs,oo m"), [5.0, 15.0, 25.0, 35.0, 45.0, 55.0, 65.0, 75.0, 85.0, 95.0])
+        self.assertEqual(homologation.ocr_candidates(" 22,Oo m"), [])   # readable: no candidates
         self.assertNotIn("rl", values)   # «/m»: none
         self.assertEqual(homologation.grid_values(words, 595, 117)["e1"], 142)   # form B: e1 first
 

@@ -527,3 +527,5 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 .hill-profile circle.centre { fill: #1f4e79; }
 .hill-profile .dimension { fill: none; stroke: #1f4e79; stroke-width: 0.9; }
 .hill-profile .leader { fill: none; stroke: #1f4e79; stroke-width: 0.8; }
+.hill-profile text.hill-name { font-size: 13px; font-weight: 600; fill: #444; text-anchor: start; }
+.hill-profile.maximized text.hill-name { font-size: 22px; }

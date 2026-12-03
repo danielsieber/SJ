@@ -226,15 +226,35 @@ CELL_LABEL = re.compile(r"^(?:Z[0OU]|z[uU]|P|K|L|b[l1IKkUu]|d|q)\s+")
 GATES = re.compile(r"\d+\s*gates?\b.*?cm", re.I)
 
 
-def ocr_number(text: str) -> float | None:
-    """The value of a cell: «22,Oo m» -> 22.0, «24,s0» -> 24.5, «1 0,5C ) o»
-    -> 10.5; None for what is still no number («14;,00», «gs,oo», «2110»)."""
+def ocr_text(text: str) -> str:
+    """The cell cleaned as far as the corrections are certain."""
     text = GATES.sub("", CELL_LABEL.sub("", text.strip()))
     # cut at the unit: «80,00 m sloping up», «24,OC 1m», «1 0,5C ) o»
     text = re.split(r"\s+(?:\d?m|°|\"|'|o)(?:\s|$)", text.strip() + " ")[0]
     text = re.sub(r"(m|°|\"|'|o)$", "", text.strip())
-    text = text.replace(" ", "").replace("C)", "0").translate(OCR_DIGITS)
+    return text.replace(" ", "").replace("C)", "0").translate(OCR_DIGITS)
+
+
+def ocr_number(text: str) -> float | None:
+    """The value of a cell: «22,Oo m» -> 22.0, «24,s0» -> 24.5, «1 0,5C ) o»
+    -> 10.5; None for what is still no number («14;,00», «gs,oo», «2110»)."""
+    text = ocr_text(text)
     return number(text) if re.fullmatch(r"\d{1,3}[,.]\d{1,2}", text) else None
+
+
+def ocr_candidates(text: str) -> list[float]:
+    """A cell with exactly one unreadable character («14;,00»): the values
+    with a digit in its place (checked by the caller against a rule)."""
+    text = ocr_text(text)
+    odd = [i for i, ch in enumerate(text) if not (ch.isdigit() or ch in ",.")]
+    if len(odd) != 1:
+        return []
+    found = []
+    for digit in "0123456789":
+        candidate = text[:odd[0]] + digit + text[odd[0] + 1:]
+        if re.fullmatch(r"\d{1,3}[,.]\d{1,2}", candidate):
+            found.append(number(candidate))
+    return found
 
 
 def grid_values(words: list[dict], width: float, hs: float | None = None) -> dict:
@@ -246,7 +266,7 @@ def grid_values(words: list[dict], width: float, hs: float | None = None) -> dic
             lines[-1].append(word)
         else:
             lines.append([word])
-    rows = []
+    rows, raw = [], []
     for line in lines:
         cells = ["", "", ""]
         for word in sorted(line, key=lambda w: w["x0"]):
@@ -259,12 +279,22 @@ def grid_values(words: list[dict], width: float, hs: float | None = None) -> dic
         commas = sum(bool(re.search(r"\d\s*[,.]\s*\S|/m", GATES.sub("", c))) for c in cells)
         if commas >= 2 and all(re.search(r"\d|/m|\S\s*,\s*\S", GATES.sub("", c)) for c in cells):
             rows.append([None if "/m" in c and not re.search(r"\d", c) else ocr_number(c) for c in cells])
+            raw.append(cells)
     if len(rows) != 9:
         return {}
     first = rows[0][0]
     grid = GRID_A if hs and first and abs(first - hs) < 1 else GRID_B
-    return {name: value for c, names in enumerate(grid) for name, value in zip(names, (r[c] for r in rows))
-            if value is not None}
+    values = {name: value for c, names in enumerate(grid) for name, value in zip(names, (r[c] for r in rows))
+              if value is not None}
+    # L with one misread character («14;,00»): HS is L rounded down, so
+    # HS <= L < HS + 1 decides the digit (only when exactly one fits).
+    hs = values.get("hs", hs)
+    if "l" not in values and hs:
+        c, r = next((c, r) for c, names in enumerate(grid) for r, name in enumerate(names) if name == "l")
+        fitting = [v for v in ocr_candidates(raw[r][c]) if hs <= v < hs + 1]
+        if len(fitting) == 1:
+            values["l"] = fitting[0]
+    return values
 
 
 def trusted_profile(values: dict, row: dict) -> dict:

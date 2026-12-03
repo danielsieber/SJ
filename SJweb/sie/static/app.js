@@ -2550,6 +2550,16 @@ function initProfiles(root) {
         return `<path class="radius" d="M${pt(m)} L${pt(c)}"/><circle class="centre" cx="${X(c)}" cy="${Y(c)}" r="2"/>` +
           label(half, 6, 4, text, "value start");
       };
+      // zU: the height from the edge T down to U, as on the certificate: the
+      // line at the height of T on, a dashed line down to the outrun (as h).
+      const zU = () => {
+        if (p.zu === undefined || p.zu === null) return "";
+        // 20 % of the outrun a after U
+        const x = Number(X([g.U[0] + 0.2 * (p.a || 40), 0])), top = Number(Y(g.T)), bottom = Number(Y(g.U));
+        return `<path class="help" d="M${X([g.K[0], 0])},${top} H${x + 10} M${x},${top} V${bottom}"/>` +
+          `<text class="value start" x="${x + 6}" y="${((top + bottom) / 2 + 4).toFixed(1)}">z<tspan class="index" dy="3">U</tspan>` +
+          `<tspan dy="-3"> ${num(p.zu, 2)} m</tspan></text>`;
+      };
       let details = "";
       if (level >= 1.6) {   // h and n from the edge to K, the angle of the inrun
         const corner = [g.K[0], g.T[1]];
@@ -2557,7 +2567,7 @@ function initProfiles(root) {
           label([(g.T[0] + g.K[0]) / 2, g.T[1]], 0, -4, `n ${num(p.n, 2)} m`, "value") +
           label([g.K[0], (g.T[1] + g.K[1]) / 2], 6, 3, `h ${num(p.h, 2)} m`, "value start") +
           angle(g.mid, p.gamma, "up", "γ") +
-          label([g.K[0], g.T[1]], 6, -4, `h/n ${num(p.hn ?? p.h / p.n, 3)}`, "value start");
+          label([g.K[0], g.T[1]], -6, 14, `h/n ${num(p.hn ?? p.h / p.n, 3)}`, "value end");   // inside, at the corner
       }
       if (level >= 2) {   // table, speed, inrun lengths, the angles of the landing hill, outrun
         details +=
@@ -2576,7 +2586,8 @@ function initProfiles(root) {
           label(g.K, -6, 12, `K ${num(p.k, 2)} m`, "value end") +
           label(g.L, -6, 12, `L ${num(p.l, 2)} m (HS ${num(p.hs, 0)})`, "value end") +
           // the outrun a: in the middle of the outrun
-          label([(g.U[0] + g.end[0]) / 2, g.U[1]], 0, 16, `a ${num(p.a)} m`, "value");
+          label([(g.U[0] + g.end[0]) / 2, g.U[1]], 0, 16, `a ${num(p.a)} m`, "value") +
+          zU();
       }
       if (level >= 2) {
         // The table: its length below it, α as an arc below the table (as γ);
@@ -2600,7 +2611,9 @@ function initProfiles(root) {
         `<path class="line" d="${landing}"/><path class="line" d="${inrun}"/>` +
         `<path class="table" d="M${pt(g.E)} L${pt(g.T)}"/>` +
         (g.G ? `<path class="gates" d="M${pt(g.S)} L${pt(g.G)}"/>` : "") + details +
-        mark(g.T, "T") + mark(g.P, "P") + mark(g.K, "K", "k") + mark(g.L, "L") + mark(g.U, "U") + "</svg>" +
+        mark(g.T, "T") + mark(g.P, "P") + mark(g.K, "K", "k") + mark(g.L, "L") + mark(g.U, "U") +
+        // the name of the hill in the free space below the inrun (fixed while zooming)
+        `<text class="hill-name" x="12" y="${height - 12}">${escapeHtml(p.hill_name || "")}</text></svg>` +
         (view.z > 1 ? '<button class="zoom-reset" title="Back to the whole hill">1:1</button>'
           : `<span class="zoom-hint">zoom: mouse wheel · double click: ${full ? "back" : "full screen"}</span>`);
     };
@@ -2925,6 +2938,7 @@ function renderHillData(workspace) {
   if (!comp.pdf_hill) notes.push("No hill values of the result PDFs (sheet Daten): nothing compared.");
   columns[2].pop();   // the empty last row: the blocks pad themselves
   if (gates) p.gate_info = `${gates} gates${gateSize ? ` · ${gateSize}` : ""}`.replace(/<[^>]*>/g, "");
+  p.hill_name = comp.hill_id || "";
   section.innerHTML = infoBlock("Hill data", columns, { closed: true, extra: profileSvg(p) }) +
     notes.map((n) => `<p class="dialog-note info-note">${n}</p>`).join("");
   workspace.append(section);
