@@ -128,6 +128,15 @@ CREATE TABLE IF NOT EXISTS pdf_hill (
     tailwind    REAL
 );
 
+-- Times and weather of the rounds in each result PDF (sheet Daten, DG 1-3):
+-- dgs = JSON [{no, label, start, end, wind, base_gate, length, weather,
+-- temp_air, temp_track, humidity}]; a round is the last DG of its PDF.
+CREATE TABLE IF NOT EXISTS pdf_round (
+    source TEXT PRIMARY KEY,
+    date   TEXT,
+    dgs    TEXT
+);
+
 -- Equipment Control Reports (<codex>EQCR.pdf of the archive, sie/equipment.py).
 CREATE TABLE IF NOT EXISTS equipment_control (
     codex       TEXT NOT NULL,              -- '2027JP0300' (round.codex)

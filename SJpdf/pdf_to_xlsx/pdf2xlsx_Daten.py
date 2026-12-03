@@ -229,10 +229,13 @@ def _information_values(text: str) -> dict[str, Any]:
         "third": 3,
         "trial": 1,
     }
+    # Air, track and humidity: one value, or start / finish (World Cup:
+    # "-11.0 / -11.0 -8.4 / -8.4 85 / 85"); the start value is kept.
+    finish = r"(?:\s*/\s*-?\d+(?:[.,]\d+)?)?"
     row_pattern = re.compile(
         rf"(\d{{1,2}}:\d{{2}})\s*[-–—]\s*(\d{{1,2}}:\d{{2}})\s+"
         rf"{NUMBER}\s+{NUMBER}\s+{NUMBER}m?\s+(.+?)\s+"
-        rf"{NUMBER}\s+{NUMBER}\s+{NUMBER}\b",
+        rf"{NUMBER}{finish}\s+{NUMBER}{finish}\s+{NUMBER}{finish}(?![\d.,])",
         re.I,
     )
     # "Final Round" (e.g. World Cup, Grand Prix) is the round after the last

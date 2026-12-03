@@ -403,48 +403,88 @@ body.has-maximized .pinned-tip { z-index: 1001; }
                font-variant-numeric: tabular-nums; }
 .fis-profile b { display: inline-block; min-width: 30px; color: #444; }
 
-/* ---- Info tab: hill data of the FIS certificate (compact, 4 columns) ---- */
-.info-tab { padding: 6px 4px; }
-.info-table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-.info-table td, .info-table th { padding: 1px 8px 1px 0; text-align: left; white-space: nowrap; vertical-align: baseline; }
-.info-table th.info-title { font-size: 15px; font-weight: 600; vertical-align: top; padding-right: 24px; width: 80px; min-width: 80px; text-align: left; }
-.info-table td.sep { padding-left: 18px; border-left: 1px solid #c8c8cc; }
-.info-table td { padding-right: 6px; }
-.info-table td.num + td:not(.num):not(.sep) { padding-left: 6px; }
-.info-table td.ang { color: #666; padding: 1px 3px 1px 12px; text-align: right; }
-.info-table td.ang + td.num { padding-left: 0; }
-.info-table td.lab + td.num, .info-table td.num:last-child { padding-right: 18px; }
-.info-table .muted { color: var(--muted); }
-.info-table td.lab { font-weight: 600; color: #444; }
-.info-table td.num { text-align: right; }
-.info-table small { font-weight: 400; color: var(--muted); }
-.info-table a { color: var(--accent); }
-.info-table .red { color: var(--favourite); }
-
-.info-row { display: flex; align-items: flex-start; gap: 24px; flex-wrap: wrap; }
-.info-table .used { font-weight: 600; }
-.info-table .pdf-button { margin-left: 6px; vertical-align: 1px; }
-.hill-profile { flex: none; }
+/* ---- Info tab: blocks of columns (Hill data, Equipment control), compact ---- */
+.info-tab { padding: 6px 4px 10px; margin-bottom: 8px; border-bottom: 1px solid #000; }
+.info-block { display: flex; align-items: flex-start; flex-wrap: nowrap; }
+.info-title { flex: none; width: 110px; font-size: 15px; font-weight: 600; line-height: 20px; }
+.info-col, .info-table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.info-col { flex: none; }
+.info-col td { height: 20px; line-height: 16px; }
+.info-col td, .info-table td { padding: 0 6px 0 0; text-align: left; white-space: nowrap; vertical-align: middle; }
+/* the line between the columns (not after the title), black */
+.info-col + .info-col { border-left: 1px solid #000; }
+.info-col + .info-col td:first-child { padding-left: 16px; }
+.info-col td:last-child { padding-right: 16px; }
+.info-block.closed .info-col:last-of-type { border-right: 1px solid #000; }
+.info-col td.num + td:not(.num) { padding-left: 6px; }
+.info-col td.ang { color: #666; padding: 0 3px 0 12px; text-align: right; }
+.info-col td.ang + td.num { padding-left: 0; }
+.info-col td.lab, .info-table td.lab { font-weight: 600; color: #444; }
+.info-col td.num, .info-table td.num { text-align: right; }
+.info-col td.group { padding-left: 16px; }
+.info-col .muted { color: var(--muted); }
+.info-col small, .info-table small { font-weight: 400; color: var(--muted); }
+.info-col a { color: var(--accent); }
+.info-col .red, .info-table .red { color: var(--favourite); }
+.info-col .used { font-weight: 600; }
+.info-col .pdf-button { margin-left: 6px; vertical-align: 1px; }
+.info-col i.flag, .info-table i.flag { display: inline-block; width: 13px; height: 13px; margin-right: 4px;
+  vertical-align: -2px; background-size: cover; border-radius: 50%; }
+.info-note { margin: 4px 0 0 110px; }
+.hill-profile { flex: none; margin-left: 16px; }
 .hill-profile .ground { fill: #e9edf2; stroke: none; }
 .hill-profile .line { fill: none; stroke: #444; stroke-width: 1.4; }
 .hill-profile .gates { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; }
 .hill-profile circle { fill: #444; }
 .hill-profile text { font-size: 10px; fill: #444; text-anchor: middle; }
 .hill-profile .k circle, .hill-profile .k text { fill: var(--favourite); }
-
-/* Info tab: sections divided by a line; a line before the profile sketch */
-.info-tab { border-bottom: 1px solid #c8c8cc; padding-bottom: 10px; margin-bottom: 8px; }
-.info-row > .info-table td:last-child { padding-right: 18px; border-right: 1px solid #c8c8cc; }
-.info-table i.flag { display: inline-block; width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px;
-                     background-size: cover; border-radius: 50%; }
-/* Equipment control */
-.equipment-report + .equipment-report { margin-top: 10px; padding-top: 8px; border-top: 1px dashed #d8d8dc; }
-.equipment-details { margin-left: 104px; }
+/* Equipment control: the competitions (codex) divided by a dotted line */
+.equipment-report + .equipment-report { margin-top: 10px; }
+.equipment-report + .equipment-report::before { content: ""; display: block; margin: 0 0 8px 110px;
+  border-top: 1px dotted #000; }   /* from column 2 on */
+.equipment-details { margin-left: 110px; }
 .info-table.sanctions { margin-top: 6px; }
+.info-table.sanctions td { padding: 1px 8px 1px 0; }
+.info-table.sanctions tr.sanction { cursor: help; }
+.info-table.sanctions tr.sanction:hover td { background: #e8ebf0; }
 .info-table.sanctions td.violation { white-space: normal; max-width: 640px; }
 .info-table i.card { display: inline-block; width: 9px; height: 12px; margin-right: 5px; vertical-align: -1px;
-                     border-radius: 1px; background: #bbb; }
+  border-radius: 1px; background: #bbb; }
 .info-table i.card.yellow-card { background: #f2c200; }
 .info-table i.card.red-card { background: #d22; }
 .equipment-details .dialog-note { max-width: 900px; margin: 4px 0; }
-.info-table td.group { padding-left: 16px; }
+
+/* Timeline: a bar per round on one time axis for all days, a table below */
+.timeline { flex: none; }
+.tl-day + .tl-day { margin-top: 10px; padding-top: 8px; border-top: 1px dotted #000; }
+.tl-date { font-size: 13px; line-height: 20px; }
+.tl-track { position: relative; height: 26px; margin: 4px 0 4px; border-bottom: 1px solid #000; }
+.tl-track .tick { position: absolute; top: 100%; height: 5px; border-left: 1px solid #bbb; font-size: 10px;
+  color: var(--muted); line-height: 10px; }
+.tl-track .tick.hour { height: 7px; padding-top: 7px; text-indent: -14px; border-left-color: #666; }
+.tl-track { height: 40px; }
+.tl-bar { position: absolute; bottom: 4px; height: 17px; border-radius: 2px; background: #8a8a8e; color: #fff;
+  font-size: 11px; line-height: 17px; padding: 0 4px; box-sizing: border-box; overflow: hidden; white-space: nowrap; }
+.tl-bar.comp { background: #2e8b3d; }
+.tl-jumps { position: absolute; bottom: 22px; font-size: 11px; line-height: 13px; color: #333; white-space: nowrap;
+  text-align: center; }
+.info-table.timeline-table { margin: 18px 0 2px; }
+.info-table.timeline-table th { font-size: 11px; font-weight: 400; color: var(--muted); padding: 0 10px 0 0; text-align: left; }
+.info-table.timeline-table th.num { text-align: right; }
+.info-table.timeline-table td { padding: 1px 10px 1px 0; }
+.info-col td.share { color: #444; }
+.info-page { overflow-x: auto; }
+.info-page > section { width: max-content; min-width: 100%; box-sizing: border-box; }
+.info-table.timeline-table td.center, .info-table.timeline-table th.center { text-align: center; }
+.info-table.timeline-table .line { border-right: 1px solid #000; padding-right: 10px; }
+.info-table.timeline-table .line + td, .info-table.timeline-table .line + th { padding-left: 10px; }
+.info-table.timeline-table tr.group th { font-size: 10px; line-height: 12px; padding-bottom: 0; }
+.info-table.timeline-table th, .info-table.timeline-table td { box-sizing: border-box; }
+/* Timeline tables: headers and values centered (round and label left) */
+.info-table.timeline-table th, .info-table.timeline-table td,
+.info-table.timeline-table th.num, .info-table.timeline-table td.num { text-align: center; }
+.info-table.timeline-table tbody td:nth-child(-n+2), .info-table.timeline-table thead tr:last-child th:nth-child(-n+2) { text-align: left; }
+.info-table.timeline-table td.who { cursor: help; text-decoration: underline dotted #888; }
+/* bars: competition green, qualification the same green 30 % transparent, trial grey, training lighter */
+.tl-bar.qual { background: rgba(46, 139, 61, 0.7); }
+.tl-bar.training { background: #a9a9ad; }

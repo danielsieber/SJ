@@ -1,0 +1,811 @@
+{
+ "edition": "Edition 2026/2027",
+ "sources": [
+  "https://assets.fis-ski.com/f/252177/x/378627bb31/merged-specifications-for-cc_jp_nc_competiton-equipment_2025_26-marked-up.pdf",
+  "https://assets.fis-ski.com/f/252177/x/3778b0fe98/annex-2-sj.pdf",
+  "https://assets.fis-ski.com/f/252177/x/4ab39d5e95/sanction-system-for-equipment-violation-in-ski-jumping-and-nordic-combined75_final_post-jp-com.pdf"
+ ],
+ "articles": {
+  "1": {
+   "title": "Jumping Skis",
+   "text": ""
+  },
+  "1.1": {
+   "title": "Definition",
+   "text": "Jumping skis are manufactured especially for use on Ski Jumping hills. Their construction is adapted to the requirements of Ski Jumping."
+  },
+  "1.2": {
+   "title": "Restrictions",
+   "text": ""
+  },
+  "1.2.1": {
+   "title": "Geometric features",
+   "text": ""
+  },
+  "1.2.1.1": {
+   "title": "Ski length",
+   "text": "According to the body weight/length relationship (BMI = body weight / body length 2 in kg/m-2,). (see enclosure) However, the maximum ski length is 145 % of the total body length of the competitor based on a minimum BMI of 21 for Women and Men. For athletes with less than minimum BMI a grading table of 0,125 BMI will be applied. Rounding is applied when measuring ski length. 249.4 cm = 249 cm 249.5 cm = 250 cm The ski length must be marked on the ski. Measuring device for ski length: - Sola Cito, Class I Exception: For Youth competitions, the maximum ski length is limited to 140 % from the body length only (no BMI formula will be applied)."
+  },
+  "1.2.1.1.1": {
+   "title": "Body weight control",
+   "text": "The body weight control takes place in ski jumping underwear without helmet and googles, gloves, ski jumping boots, wedges, jumping suit, bib."
+  },
+  "1.2.1.2": {
+   "title": "Profile width (see enclosure)",
+   "text": "The curvature from A through B to C indicates the shape of the ski side cut. This curvature must be equal on both sides and symmetrical to the ski centre line. As a maximum, the line connection from A to B, as well as B to C should appear as a straight line. Minimum width of the running surface at the point of balances 95 mm, maximum width 105 mm. The edges must form a 90° angle to the running surface and the top surface along the entire length of the ski. Rounded top-to-bottom edges must never be more than 2 mm. The difference between the above-mentioned measurement of the width of the ski tip and the ski tail may not exceed 5 mm."
+  },
+  "1.2.1.3": {
+   "title": "Contour, length and height of shovel",
+   "text": "The ski tip may be individually modified as long as it remains symmetric and centred to the middle part and that the minimum distance to the surface of 40 mm is observed, when the ski is pushed to the surface at 57% of the ski length (whole surface of the ski must be placed on the flat surface). Ski tip must be curved. The depth of the curve must be minimum 3.5 mm within 120 mm from the ski tip."
+  },
+  "1.2.1.4": {
+   "title": "Contour of tail",
+   "text": "According to the sketch (see page 53). Maximum height 10 mm."
+  },
+  "1.2.1.5": {
+   "title": "Running surface",
+   "text": "Running surface must be flat and may have a fine base structure in a longitudinal direction. With the exception of the grooves, the entire ski base cannot have any additional shapes. There can be one or more grooves; however, the total of the measured surface area of all the grooves may not exceed 50% of the minimal width of the ski. The width of a single groove may not exceed 10 mm. The base must be of a polyethylene material."
+  },
+  "1.2.1.6": {
+   "title": "Top surface",
+   "text": "The top surface of the ski must be smooth, flat and straight over the entire width of the ski. The ski must have an even and regular surface, free from perceptible projections, lumps or indentations."
+  },
+  "1.2.2": {
+   "title": "Shape and Flexibility",
+   "text": "Aerodynamic coverings on the tips, as well as fins in the form of stabilizers on any sides are not allowed. A design, which makes a desired aerodynamic flex possible during flight, is not allowed. Otherwise, there are no limitations with regard to rigidity in all grades of flex. The top surface of the ski must be smooth and flat."
+  },
+  "1.2.3": {
+   "title": "Mass",
+   "text": "A single mounted ski (ski, binding system and balance weight) must have a minimum weight conforming to its length plus 0,2 kg for the binding system. (the weight in kg results from the ski length in cm: e.g. 250 cm = 2,50 kg + 0,2 kg, 262 cm = 2,62 kg + 0,2 kg)."
+  },
+  "1.2.4": {
+   "title": "Construction",
+   "text": ""
+  },
+  "1.2.4.1": {
+   "title": "Ski components",
+   "text": "Torsion box: No limitations with regard to material and dimensions. Edges: see 1.2.1.2."
+  },
+  "1.2.5": {
+   "title": "Durability",
+   "text": "The jumping ski must have screw retention strength of 1600 N in the area of the binding mounting."
+  },
+  "1.2.6": {
+   "title": "Additional equipment",
+   "text": ""
+  },
+  "1.2.6.1": {
+   "title": "No additional equipment is permitted which",
+   "text": "a) makes use of foreign energy (e.g. heaters, chemical energy accumulators, electric batteries, mechanical aids, etc.). b) causes or intends to cause changes in the outer conditions of the competition to the disadvantage of fellow competitors (e.g. changes to piste or snow). c) increases the risk of injury to users or other persons, when used for the purpose it was intended for."
+  },
+  "1.2.6.2": {
+   "title": "Additional weights",
+   "text": "Additional weights for balancing the centre of gravity are permitted. If these are attached to the surface of the ski with scotch tape or similar the total surface of the tape cannot exceed 45 cm2."
+  },
+  "1.2.7": {
+   "title": "Label attesting conformity with FIS specification for ski jumping skis",
+   "text": "(from season 2027/28) Fulfilment of the requirements must be confirmed by a standardized conformity label that is affixed in a non-removable way on the upper surface of the ski, behind the binding area, in a position that is and shall remain clearly visible during competition. The conformity label is shown below. The label shall include the following wording “Conforms to FIS Specifications SJ 2027” “Ski length ……..” Additionally, the serial number may be added (“Serial number”) Labels applied by manufacturers must comply with the current specifications. The conformity label certifies that the manufacturer guarantees that the skis meet all FIS requirements."
+  },
+  "2": {
+   "title": "Jumping Ski Bindings",
+   "text": ""
+  },
+  "2.1": {
+   "title": "Definition",
+   "text": "Safety bindings in Ski Jumping function as strain limiters. That is, these devices transfer specific demands occurring during skiing to an acceptable limit, and when this limit is overstepped, they release their firm hold on the ski."
+  },
+  "2.2": {
+   "title": "Binding System",
+   "text": "A binding system consists of the following parts: - Front binding unit - Binding wedge - Rear binding unit - Safety strap unit"
+  },
+  "2.3": {
+   "title": "Restriction",
+   "text": "Additional devices creating foreign energy of any kind as an aid to take-off are forbidden. The whole binding system must be flat mounted on the ski. No part of the binding system may extend beyond the edge of the ski."
+  },
+  "2.3.1": {
+   "title": "Front binding unit",
+   "text": "The front binding unit must be designed symmetrically along the centreline. In the area of the lock part of the front binding, the opening shall not exceed a maximum height of 11 mm."
+  },
+  "2.3.1.1": {
+   "title": "Mounting of the front binding unit",
+   "text": "The binding must be mounted in such a way that maximum 57% of the entire ski length is used as the front part; measured from the ski tip to the shoe cap (leather part). The 57% will be rounded up or down to full centimetres. The measuring tape shall be pressed onto the ski at the 10 cm mark. Measuring device - Sola Cito Class I All mounting screws of the front binding unit must be located in the front of the lock part."
+  },
+  "2.3.2": {
+   "title": "Binding wedge",
+   "text": "Binding wedges are permitted to improve the in-run position. The binding wedge may not exceed a maximum height of 20 mm and must end in front of the rear binding unit. The binding wedge cannot be mounted in a way that the heel of the boot no longer stays in full contact with the wedge."
+  },
+  "2.3.3": {
+   "title": "Rear binding unit",
+   "text": "The rear binding unit limits the movement of the boot in relation to the ski. It may be constructed in a way that allows the ski to be positioned flatter, for example by using curved rods or angled clips."
+  },
+  "2.3.4": {
+   "title": "Safety strap unit",
+   "text": "The use of a safety strap unit connecting the boot with the binding/ski is mandatory., unless a binding with a locker system is used."
+  },
+  "2.3.5": {
+   "title": "Ski stopper",
+   "text": "Ski stopper is a mechanism that prevents the ski from sliding down/away and lowers its speed when the boot is released from the binding."
+  },
+  "2.4": {
+   "title": "Transponders and Motion Sensors",
+   "text": "Transponders and Motion Sensors deliver live and recorded data that are provided by the official data and scoring provider and approved by FIS. They must be fastened to the front part of the bindings by the competitors in official trainings and competitions for some events. Transponders and Motion Sensors deliver external data from competitors such as speed and positioning. The service will be provided by the official timing and data provider, and the generated data must be provided to NSA´s and FIS free of charge."
+  },
+  "3": {
+   "title": "Ski Jumping Boots",
+   "text": ""
+  },
+  "3.1": {
+   "title": "Definition",
+   "text": "A ski jumping boot is footwear specifically developed for the sport of ski jumping and manufactured, fitted, and used in accordance with the technical provisions of these regulations. It ensures secure power transmission between the athlete and the ski and stabilizes the foot during take-off, flight, and landing."
+  },
+  "3.2": {
+   "title": "Construction",
+   "text": "A one or two-component construction is permitted. In the two-component construction the shaft is/can be movable; however, the maximum forward lean of the shaft must not be less than 65°."
+  },
+  "3.3": {
+   "title": "Restrictions",
+   "text": "Only homologated ski jumping boots are permitted for use in WC, WSC and SFWSC. All Quick‑release mechanisms are prohibited on the entire boot. Reshaping the boots in order to attain more aerodynamic features is not allowed. Heel adjustments for correcting the boot length must be carried out in a way that ensures smooth and continuous transitions and must be permanently fixed to the boot."
+  },
+  "3.3.1": {
+   "title": "Size and form",
+   "text": "The boot size and form must equal the foot length and form. Maximum tolerance for boot size measurement (inside to outside) is + 2 cm."
+  },
+  "3.3.2": {
+   "title": "Reshaping",
+   "text": "Reshaping the boots in order to attain more aerodynamic features is not allowed. The following modifications to the ski jumping boot are permitted: - Use of custom insoles - Replacement of the rear binding mount to an aluminium component - Grinding of the sole on the sides and on the walking surface is allowed; however, the first 4,5 cm of the plastic toe section must not be modified - Replacement of the boot strap mount (ankle) to an aluminium component - Heel adjustments for correcting the boot length. It must be carried out in a way that ensures smooth and continuous transitions and must be permanently fixed to the boot. - Installation of a mounting point for the safety strap (e.g., screw, bracket, etc.…) - Installation of a composite shield - Any repairs require approval from the responsible Equipment Controller. - The closure system may consist of a buckle, strap or comparable mechanical system. The inner side of the closure system must be permanently fixed to the jumping boot and must not allow any adjustment. All adjustments of the closure system must be made from the outside of the jumping boot. A BOA® Fit System or similar closure system may be used on the upper side of the foot or in the front ankle area. Any change to the adjustment must require a direct and clearly visible manual action by the athlete."
+  },
+  "3.3.3": {
+   "title": "Boot Tongue",
+   "text": "The boot tongue may be designed and used to provide support and stability to the athlete in the inrun position and during flight. Its function shall be limited to supporting and stabilizing the athlete’s foot and lower leg within the jumping boot. The boot tongue must: - be symmetrically shaped; - consist only of an outer layer, foam layer and inner layer; - contain no additional reinforcements, inserts, stiffening elements or other supporting structures; - foam maximum hardness of 60 Shore A. - maximum thickness of 15mm - not higher than the boot height 3.3.4 3 Thickness of the sole The boot sole may not exceed 40 mm measured from inside to outside at the lowest point of the heel, or in front of it. 3.3.5 4 Angle of the rear part Lean angle of the rear part of the boot must not be under 65 degrees measured inside. For a two-piece construction in which the shaft is movable, the maximum forward support angle must not be adjustable to less than 65 degrees. 3.3.6 5 Rear Back part/Shaft Thickness of the back part of the boot edge must not exceed 30 mm. Thickness of the sides must not exceed 15 mm. The foam of the rear part (shaft) may be horizontally cut once. The foam hardness must not exceed 60 Shore A. (from Season 2027/2028). 3.3.5.1 Back part templates The template must fit into the designated position inside the boot. 3.3.6 Shore Hardness Measurement The Shore hardness shall be measured using the SAUTER HBA 100-0 Shore hardness tester. The measurement shall be carried out - at room temperature - directly on the ski jumping boot - through the inner layer of the boot."
+  },
+  "3.4": {
+   "title": "Composite shields/spoilers",
+   "text": ""
+  },
+  "3.4.1": {
+   "title": "Definition",
+   "text": "Composite shields are shells for ski jumping boot that can be attached to the rear and side areas of the boot’s shaft. They increase the stability of the ski jumping boot and improve the overall durability of the boot."
+  },
+  "3.4.2": {
+   "title": "Restrictions",
+   "text": "Shields may be glued directly to the outside of the boot or attached with screws. Shields may only be mounted on the outer surface of the boot. Shields may reinforce the ski jumping boot, but they must not alter the essential shape of the boot. Shields shall be mounted to the surface of the boot in such a way that no fixation of the suit to the boot/shield is possible. The composite shield must be attached to the boot surface over its entire area and must not extend beyond the surface of the boot. If the composite shield does not cover the entire area, it must be mounted symmetrically."
+  },
+  "3.5": {
+   "title": "Wedges/Jets",
+   "text": ""
+  },
+  "3.5.1": {
+   "title": "Definition",
+   "text": "Wedges/Jets are wedge-shaped equipment that are placed between the boot shaft and the calf to create a more stable connection to the jumping skis."
+  },
+  "3.5.2": {
+   "title": "Restrictions",
+   "text": "Maximum permitted dimensions Highest point (24 cm) of the back part - 3 cm Lowest height (0 cm) of the back part - 0.5 cm Side areas - up to 1.5 cm on each side Front area - up to 0.5 cm Maximum height - 24 cm The thickness of the wedges/jets must be symmetric to the centre line (± 1 mm). Wedge/jets opening might only be positioned in its central front part. The upper edge of wedges/jets must be placed on the same level (± 3 cm) as that of the upper edge of jumping boots. The wedges/jets must be positioned inside the boot with the wedge opening in front. Wedges/jets must fit into the inside of the boot closely."
+  },
+  "3.5.3": {
+   "title": "Wedges/Jets templates",
+   "text": "The wedges/jets must fit into the wedges/jets templates"
+  },
+  "4": {
+   "title": "Ski Jumping Suit",
+   "text": ""
+  },
+  "4.1": {
+   "title": "Definition and General Rules",
+   "text": "A ski jumping suit is a specialized competition garment designed for ski jumping. - The enclosed suit illustrations are the authoritative basis for these written rules. - The suit must be tailored in a way that allows measurements to be taken at all required points. - The suit cannot be fixed at any point. - Marking of the suits is permitted for measuring purposes and checks. - No additional chemical (gaseous, liquid or solid) or mechanical treatment of the material or suits is allowed. - Outer tucks and darts, folds and padding are not allowed. - It is not allowed to place one’s hair inside the suit or underneath the starting bib. Hair must be left loose outside the suit or placed within the helmet. - Exception for youth competitions (Youth Cup, FIS Schüler GP, ….) - no limit on the number of parts and the cut of the suits."
+  },
+  "4.2": {
+   "title": "Suit Construction",
+   "text": ""
+  },
+  "4.2.1": {
+   "title": "Suit parts men & women",
+   "text": "The jumping suit consists of nine parts: - Two front part (1) - Two front trousers (2) - One back part (3) - Two back trousers (4) - Two sleeves (5) The two front parts (1) and the back parts (3) are sewn together at the side seam to form the upper torso. The sleeve (5) is sewn together along the sleeve seam, and the sleeve cap is sewn together with the armhole of the upper part. The two front trousers (2) are sewn together in the middle with the crotch seam. The two back trousers (4) are sewn together in the middle with the seat seam. The front trousers (2) and the back trousers (4) are sewn together at the side seam and the inner leg seam of each leg. The upper part (1, 3, 5) and the trousers (2, 4) are sewn together at the waist seam. The main zipper must be sewn in between the front piece (1) and the front trousers (2). The front parts of the suit (with zipper) must be equal with the back parts of the suit from the chest to the legs with the following exceptions: The back parts of the suit may be maximum 4 cm wider than the front parts at the crotch height. The tolerance decreases from the crotch to the waist seam and knee, reaching zero. The legs of the jumping suit must be cut along the leg axis. The side seam must run along the side of the body. All parts of the suit must be made of fabric that conforms to the rules. (S.C.E 4.3). Zippers, hem tapes and straps for attachments are not considered separate parts of the jumping suit."
+  },
+  "4.2.1.1": {
+   "title": "Set-in sleeve",
+   "text": "The sleeve seam begins at the sleeve hem and must not be positioned below the end of the ulna on the body. The end of the sleeve seam crosses the armhole and must be the highest point of the sleeve seam (see illustration 1). At the same time, the end of the sleeve seam is the lowest point of the armhole and the sleeve cap (see illustration 2). The sleeve seam meets the side seam of the front piece at the armpit. The armhole seam/shoulder cap must run over the shoulder (see illustration 3). It is not permitted to fix the sleeve to the body or the gloves. A tapered shape (see illustration 4) is mandatory from the top of the arm to the wrist. The armhole circumference must be in a straight level (+/- 5 mm). Illustration 1 Illustration 2 Illustration 3 Illustration 4"
+  },
+  "4.2.3": {
+   "title": "Crotch",
+   "text": "The crotch intersection is the point where the inner leg seams, crotch seam, and seat seam meet. This point must always be the lowest part of the crotch. The crotch seam and seat seam must run above the template (FS-BS) from the crotch intersection while the suit is laid inside out. Both seams may only contain a single curve each. The crotch seam from the zipper and the seat seam up to the waist seam at the back of the trousers must serve as the main seam or guiding seam and be sewn in a single line. The inner leg seams must be connected to this main seam. The angle between the seat seam and the zipper/crotch seam is allowed with a tolerance of maximum 8 cm at the waist level. A minimum crotch cutout of 4 cm is required at the seat seam. At waist seam height, the length of the seat seam may not exceed a maximum tolerance of +5 cm. A straight alignment of the zipper and crotch seam is required, with a maximum tolerance of 1 cm."
+  },
+  "4.2.4": {
+   "title": "Waist Seam",
+   "text": "The waist seam runs horizontally around the body and must be positioned at hip bone level, with a tolerance of ±5 cm up or down. The difference between the front and back centre must not exceed 1,5 cm. The centre of the back waist seam must not be more than 1,5 cm lower than the centre of the front waist seam. ."
+  },
+  "4.2.5": {
+   "title": "Seams/Stitches",
+   "text": "Seams are only allowed to join the suit parts, zippers, hem tapes, and straps. Only single straight stitches and single chain stitches are allowed. Crotch seam, seat seam and the last 15 cm of the legs (boots) can be double sewn but only on top of each other and not next to each other. The seams must be located inside the suit. It is not permitted to sew the ends of the fabric. The seam allowance (material behind the seam up to the edge) must not exceed 1 cm and must not be connected. Additional seams or modifications to the seams, as well as cords, rods, pleats, bands, etc., inside or outside the suit, are not permitted."
+  },
+  "4.2.6": {
+   "title": "Hems/Cut outs",
+   "text": "The leg hem, arm hem, and collar must be edged with a continuous elastic band and have the same physical material properties. The width of each hem must not exceed 1,5 cm. The hem tape must not create any creases/folds on the fabric. For the hem, double stitches are permitted."
+  },
+  "4.2.6.1": {
+   "title": "Collar/Neckline",
+   "text": "The collar must have a rounded shape and must be close-fitting to the torso. In the front, the collar must be positioned not higher than the clavicle (collarbone). In the back, the collar must be positioned not higher than C7 spinous process. The height difference between the front and back of the collar must not exceed 5 cm, with the front part always being lower. (X1 – X2) The zipper must extend between 1,5 - 5 cm beyond the hem tape. (Z1 – Z2) Men/Women"
+  },
+  "4.2.6.2": {
+   "title": "Sleeve hem",
+   "text": "The arm hem must be at a 90° angle to the arm axis and must not extend beyond the ulna."
+  },
+  "4.2.6.3": {
+   "title": "Leg hem",
+   "text": "The leg hem must have a shoe cutout at the front and back. The rear shoe cutout must be minimum 10 cm high. The front shoe cutout must be positioned behind boot strap or buckle. One single non-elastic strap must be sewn from the hem of the inner leg seam to the outer side seam to fix the suit to the boots (inside the suit). The leg hem, where the strap is attached, must be positioned at a 90° angle to the leg axis, with the outer side always longer than the inner side. The leg hem must be 90° and straight at the width of the strap width. The strap must be between 2 - 4 cm wide and maximum thickness of 2 mm. The strap must be made of a single continuous piece and must not contain clips, buckles, or other fasteners to join multiple material pieces. The leg of the suit must only be fixed 90° to the boot axis with the strap. The length of the leg hem must not extend beyond the sole of the ski jumping boot. The largest circumference of the calves must be at the height of the front leg cut-out."
+  },
+  "4.2.7": {
+   "title": "Zipper",
+   "text": "Zippers must extend between 1,5 cm - 5 cm beyond the hem tape. The maximum width outside of a zipper is 1,5 cm. All zippers must remain closed throughout the entire jump."
+  },
+  "4.2.7.1": {
+   "title": "Sleeve zipper",
+   "text": "One zipper may be sewn into each sleeve. The zipper must end before the elbow. The zipper must be positioned on the back of the hand (wrist)"
+  },
+  "4.2.7.2": {
+   "title": "Main zipper",
+   "text": "The front main zipper is to be sewn in between the front pieces (1) and the front trousers (2) and must be sewn in at least 5 cm below the waist seam and a maximum of 10 cm in front of the crotch cross."
+  },
+  "4.2.8": {
+   "title": "Label",
+   "text": "The suit must have a label with the following data - Name of the athlete - Nation The label must be in the back part near to the collar. The label can also be sewn into the back part hem of the collar. The label can also be printed or handwritten with a waterproof Eddings. The label must not be larger than 16 cm²."
+  },
+  "4.2.9": {
+   "title": "Sponsor identifications (commercial markings) and NSA / athlete",
+   "text": "identifications (FIS Council) Sponsor identifications (commercial markings) and NSA / athlete identifications are exempt from air permeability. Stickers may not have any 3D structure. Regulations regarding Commercial Markings are set out in the document \"Specifications for commercial markings on equipment\". NSA / athlete identifications: 1 x NSA emblem max. 30 cm2 - left or right sleeve 1 x nation letters max. 100 cm2, outside of the left or right leg (letters only, no full-surface designs) 1 x athlete name with flag, letter size 48 pt (max. 5cm under collar at the back part or on one sleeve) The box measurement system shall be used for all measurements. If sublimation printing is used instead of stickers, there is no size limitation for the NSA emblem and the nation letter, if the 40-litre air permeability is still guaranteed. The total surface area of all stickers - sponsor identifications (commercial markings) and NSA / athlete identifications - on the ski jumping suit of one person shall be increased from 500 cm2 to 700 cm2 to respect the very specific requirements in SJ in terms of performance enhancement."
+  },
+  "4.2.10": {
+   "title": "Design Logos",
+   "text": "For the 2025/2026 season, a design logo may be placed on jumping suits (Ski Jumping and Nordic Combined). A design logo is a distinctive visual mark that typically combines typography, colours, and shapes to represent a brand, company, or product. The logo must be that of a clothing company officially recognized as a partner of the National Team. - Maximum size per leg: 110 cm2 (max. 220 cm2 for both legs) - Position - on the front side beneath the knee The design markings must be measured in an unstretched shape, with the boxing measurement system, where the box must frame the whole design marking. Similar to sponsor logos, design logos are exempt from air permeability controls. Before the suit with the logo can be used, it must be approved by the FIS Media & Marketing department and inspected by the FIS Head Equipment Controller. Regulations regarding sponsor logos are set out in the SPECIFICATIONS FOR COMMERCIAL MARKINGS ON EQUIPMENT."
+  },
+  "4.3": {
+   "title": "Ski Jumping Fabric",
+   "text": ""
+  },
+  "4.3.1": {
+   "title": "Definition and General Rules",
+   "text": "Ski jumping fabric is a specially developed material that is manufactured to produce ski jumping suits. The ski jumping fabric must be bi-elastic, exhibiting stretch properties lengthwise and crosswise directions. It must feature a textile surface on both the inner and outer sides. The thickness of the fabric may not exceed 6.0 mm, nor be less than 4.0 mm. Lining fabric must be white. Perforated hot-melt film is prohibited as a functional layer between the inner layer and foam, as well as between the outer layer and foam. Construction of the ski jumping suit is a five-layer laminated fabric and consists of: - outer fabric/ first layer (textile) - foam - elastic membrane or functional layer - foam - lining fabric (textile) The membrane or functional layer must be located in the centre of the fabric (with maximum tolerance of +/- 0.5 mm)."
+  },
+  "4.3.2": {
+   "title": "Air permeability of the Ski Jumping fabric",
+   "text": "The fabric of a jumping suit must show a minimum air permeability, from the outside in and from the inside out. The controlled air permeability of minimum 40 l/m2/sec. (FIS Rules) is reached by perforation. Minimum air permeability is established as follows: The unstretched fabric must show a minimum air permeability of 40 litres per m2/sec with 10 mm water pressure."
+  },
+  "4.3.2.1": {
+   "title": "Examination of materials",
+   "text": "The guidelines for minimum air permeability established by the FIS Control Procedures / Equipment Working Group in collaboration with the Federal Institute for Materials Control are valid. Multi-layered materials are accordingly permitted for ski jumping suits, as long as they conform to the technical specifications and air permeability requirements."
+  },
+  "4.3.4": {
+   "title": "Additional treatments (fabric)",
+   "text": "There are no other additional treatments like chemical or mechanic surface changes allowed (for example by aluminium steam, foil application, shaping or others). Sublimation printing is permitted for colouring the outer fabric/first layer and for applying designs, patterns, sponsor markings and logos directly onto the fabric."
+  },
+  "4.3.5": {
+   "title": "Fabric homologation",
+   "text": "Every manufacturer of ski jumping suit fabrics must be officially registered at the FIS and homologate their fabrics. Homologation includes the submission of fabric samples, technical specifications (Data Sheet) for each layer of material / fabric used. The manufacturer is responsible for ensuring that the produced fabric consistently complies with the requirements of the regulations. Any changes to the fabric (composition, weave, coating, etc.) must be reported to the FIS in advance and undergo renewed testing. Only homologated and approved fabrics may be used to produce ski jumping suits for FIS competitions. In cases of suspected non-compliant fabrics, athletes’ suits may be collected and sent to testing institutes for verification. The following parameters must be recorded in the ski jumping fabric datasheet Material Composition …%, …%, …% Thickness mm Weight g/m² Air Permeability l/m/s Finishing / Treatment Tolerances %, mm, … Intended Use"
+  },
+  "4.4": {
+   "title": "Tolerance, Measurements",
+   "text": ""
+  },
+  "4.4.1": {
+   "title": "Body - Suit circumference",
+   "text": "Ski Jumping men and Nordic Combined men The suit must be between 2,0 – 4,0 cm larger than the athlete's body circumference at any point. Exception The leg of the suit must be between 2,0 – 5,0 cm larger than the athlete´s body circumference at any point. Ski Jumping women and Nordic Combined women The suit must be between 2,0 – 5,0 cm larger than the athlete's body circumference from the armpit to the knee at any point. No circumference measurement is taken at the under bust. The sleeve of the suit must be between 2,0 – 4,0 cm larger than the athlete's body circumference at any point. If an athlete wears a back protector, the body circumference must be measured while wearing the back protector. Measuring device - tailor measuring tape Circumference of the body, legs and arms will be measured in 90 degrees to the axis. Suit is measured on the outer surface while the suit is stretched flat, without any folds. The suit will be marked and measured at the selected point; the athlete is then marked and measured at the corresponding body point. Any point on the athlete’s body can be measured and compared to the corresponding one on the suit. The reference point to decide for the measured place for both suit and body is the position of the waist seam for torso and hip bone for legs. All body measurements are taken while wearing ski jumping underwear Exception Men's upper body - on the body Women's upper body – with sport bra When the athlete is wearing the suit – the athlete must stretch the arms so, that the elbows are 30 cm from the body, when the measurements are taken. Legs must be straight, feet 30 cm apart. Athlete must stand up in an upright position."
+  },
+  "4.4.1.1": {
+   "title": "Sleeve",
+   "text": "Circumference measurements are restricted to the Top of the Arm (TOA) and the wrist. The circumference tolerance for the sleeve is +2 till +4 cm. The minimum tolerance of +2 cm for the circumference must be maintained along the entire arm length."
+  },
+  "4.4.1.1.1": {
+   "title": "Top of the Arm (TOA)",
+   "text": "The suit is measured at the highest circumference of the sleeve – at a 90° angle to the axis between the middle of the elbow and middle of the top of the arm."
+  },
+  "4.4.1.1.2": {
+   "title": "Wrist",
+   "text": "The wrist measurement is taken at end of the sleeve."
+  },
+  "4.4.1.2": {
+   "title": "Measurement Armpit-Shoulder Part",
+   "text": "The measurement of the circumference armpit-shoulder area is measured when the athlete is wearing the suit. The arms are extended at a 45° angle from the body. The athletes are also measured when they are not wearing the suit, with the circumference of the armpit-shoulder area measured with the arms stretched at an angle of 45° from the body."
+  },
+  "4.4.1.3": {
+   "title": "Leg under Knee",
+   "text": "The suit must be between 2 – 10 cm larger than the athlete´s body size from the knee to the ankle, when wearing boots and jets. The transition starts from the knee (tolerance direct at the knee 2 – 5 cm) to the lower hem of the leg section. For direct circumference measurement at the knee, the kneecap may be manually located and its position marked on the suit. The body circumference shall be measured at the midpoint of the kneecap."
+  },
+  "4.4.1.4": {
+   "title": "Top of the leg measurement (TOL)",
+   "text": "The suit is measured at the highest circumference of the thigh – at a 90° angle to the thigh axis. The athlete's body is measured at height of the FIS body crotch of the athlete at a 90° angle to the thigh axis. The height measurement is performed on the outside of the leg, measured from the ground. The athlete must stand with fully extended legs and without shoes."
+  },
+  "4.4.2": {
+   "title": "Waist Seam",
+   "text": "Straight waist seam at the front part – tolerance of ±1,0 cm up or down. (suit on the table). Difference of waist seam centre front to back – tolerance of max 1,5 cm (suit on the table) Measuring device - metal measuring tape"
+  },
+  "4.4.3": {
+   "title": "Armhole seam over shoulder",
+   "text": "The armhole seam may not touch the digital level. Measuring device - digital level with 45° measurement The athlete must stand upright with arms extended at a 45 degree angle. The spirit level must be positioned externally along the forearm and upper arm."
+  },
+  "4.4.4": {
+   "title": "Leg axis and twisted legs",
+   "text": "Tolerance of the leg axis is ± 1,0 cm at knee height. Tolerance of the twisted legs is 2,0 cm Measuring device - metal measuring tape The axis midpoint is marked on the thigh, knee, and upper edge of the shoe cutout on the suit. A straight line is drawn from the thigh marker to the shoe edge, and the deviation at the knee must not exceed 1 cm. Twisted leg measurement is performed with the suit lying flat on the table, with one leg folded upward. The measurement is taken from the knee downward."
+  },
+  "4.4.5": {
+   "title": "Sleeve length (SL)",
+   "text": "No shorter than body arm length -5 -,0 cm Measuring device - metal measuring tape The measurement is taken from the end of the sleeve hem in a straight line to the intersection of the seams in the armpit. For this measurement, the suit is hung from the end of the sleeve. Measurement of the suit on the athlete without gloves. Arms are extended 20-30 cm from the body at the sides. The sleeve must not extend beyond the ulna without wrinkles/folds."
+  },
+  "4.4.6": {
+   "title": "Leg length (LL)",
+   "text": "Men: The minimum measured leg length must be at least 2,0 cm greater than the athlete’s body crotch height. Women: The minimum measured leg length must not be shorter than 2 cm than the athlete’s body crotch height. Measuring device - metal measuring tape Inner leg length (LL) is measured from the intersection of the seams at the crotch of the suit (SX) in a straight line to the lowest seam where the strap is sewn on the hem. The suit is hung from the leg for this measurement."
+  },
+  "4.4.7": {
+   "title": "Crotch control",
+   "text": "Men Not shorter than body crotch height +2,0 cm Women Not shorter than body crotch height -2,0 cm. Measuring device - crotch measuring device Vertically from the ground to the crotch. The athlete must wear the jumping suit, jumping boots and wedges. During the measuring feet must be 30 cm apart and the legs must be fully extended. The collar must remain in full contact with the athlete’s torso (front: not higher than Clavicle (collarbone); back: not higher than C7 spinous process). The rear part of the boots must connect to the metal part of the crotch device. It is only permitted to stand with the flat middle sole on the wheel of the crotch device. Crotch control can take place before and / or after jump."
+  },
+  "4.4.8": {
+   "title": "Crotch template (FS – BS)",
+   "text": "The crotch template must be positioned at a 90° angle to the inner leg seam, and the deepest point of the template angle must be at the crotch intersection. The seams must run above the template"
+  },
+  "4.4.9": {
+   "title": "Air permeability of the ski jumping suit",
+   "text": "The minimum air permeability of the ski jumping suit is 40 L/m2/sec. The difference in air permeability between all parts of the suit must not exceed 20 L/m²/sec. The air permeability is measured at the fabric in the direction of the air flow during the jump. Men Front parts – from the outside in Back parts – from the inside out Sleeve – from the outside in Women Front parts – from the outside in Back parts – from the inside out Measuring device - Steinel Porosimeter V01, V02, V03"
+  },
+  "4.4.9.1": {
+   "title": "Procedure in case of negative primary result",
+   "text": "If one measurement is less than 40 litres per m2/sec the following procedure will be carried out: - The competition suit will be re-tested at two different randomly selected spots at this part of the suit - If at least two out of three measurements fall below 40 litres per m²/ second, a disqualification (DSQ/NPS) will be issued."
+  },
+  "4.5": {
+   "title": "Suit Marking",
+   "text": "All suits used in Olympic Winter Games (OWG), FIS World Ski Championships (WSC), FIS Ski Flying World Championships (SFWSC), FIS World Cup (WC) and Grand Prix (GP) series must be marked with the FIS designated system prior to events to show that they have been checked and approved by the FIS Equipment Controller. - Only suits that pass the technical approval are marked by the FIS Equipment Controller - Suits will be marked with 5 unique encoded NFC chips applied to the inside suit surface with a thermo press in pre-defined positions - Data for each marked suits – athlete name and suit number will be registered and recorded into designated FIS data base - Only athletes participating in the competitions are allowed to submit suits for marking. - Each athlete is allowed to register and use a limited number of suits per season. - An SJ athlete only receives an additional suit in winter if the athlete does not have a suit in the FIS suit system. - All registered suits from the suit allocation list are permitted for use."
+  },
+  "4.5.1": {
+   "title": "Suit allocation periods 2026/2027 Ski Jumping Men",
+   "text": "Wisla, Courchevel 1 Suit Rasnov, Klingenthal 1 Suit Lillehammer, Ruka, Wisla, Titisee-Neustadt, 1 Suit Engelberg, Oberstdorf, Ga-Pa, Innsbruck, Bischofshofen, 1 Suit Zakopane, Sapporo Willingen, Lake Placid, Lahti, Vikersund 1 Suit WM Falun, Oslo, Planica 1 Suit"
+  },
+  "4.5.2": {
+   "title": "Suit allocation periods 2026/2027 Ski Jumping Women",
+   "text": "Wisla, Courchevel, 1 Suit Rasnov, Klingenthal 1 Suit Lillehammer, Hinzenbach, Wisla, Titisee-Neustadt 1 Suit Engelberg, Oberstdorf, Ga-Pa, Innsbruck, Bischofshofen, Ljubno, 1 Suit Zhangjiakou, Zao, Sapporo Willingen, Lake Placid, Lahti, Vikersund, Villach 1 Suit WM Falun, Oslo, Planica 1 Suit"
+  },
+  "4.5.3": {
+   "title": "Suit allocation periods 2026/2027 Nordic Combined Men",
+   "text": "SGP 1 Suit Ruka, Trondheim, Austria, Val di Fiemme, Ramsau Germany 1 Suit Klingenthal, Otepää, Schonach Germany, Seefeld, Lake Placid, 1 Suit Lahti WM Falun, Oslo, TBD 1 Suit"
+  },
+  "4.5.4": {
+   "title": "Suit allocation periods 2026/2027 Nordic Combined Women",
+   "text": "SGP 1 Suit Ruka, Trondheim, Austria, Val di Fiemme, Ramsau Germany, 1 Suit Klingenthal, Otepaa Otepää, Schonach Germany, Seefeld, Lake Placid, Lahti 1 Suit WM Falun, Oslo, TBD 1 Suit"
+  },
+  "4.5.5": {
+   "title": "Use of the suits for Ski Jumping",
+   "text": "- One suit per competition including Qualification, 1. Round, 2. Round, 3. Round, Final Round - Two suits per WC Event, SGP Event, OWG, WSC and SFWSC, 4 Hills Tournament are allowed to be used - In specific cases, FIS Equipment Controller has a right to allow the use of a second suit during competition day (rainfall, snowfall, etc.). - Suit marking control can be executed either before and / or after jump. - The athlete is responsible for ensuring that the suit is scanned before or after the jump. - In case where a marked suit has been manipulated (arm and inside leg lengths, cut of the suit, etc.) after being marked, the FIS Equipment Controller deactivates the chips, and the suit cannot be used anymore or replaced. Manipulation leads to disqualification of the athlete, and any case of deliberate manipulation can be submitted to the appropriate FIS authority for assessment and may result in further consequences and penalties. - A proposal of a provisional suspension will be/might be made and the case will be subject to “FIS Prevention against Competition Manipulation rules” and further investigation and thus possible sanction. - Chipped suits are mandatory for all official rounds at FIS Ski Flying Events."
+  },
+  "4.5.6": {
+   "title": "Use of the suits for Nordic Combined",
+   "text": "- One suit per OWG and one for WSC are allowed to be used. - One suit is allowed per NC Events World Cup, Summer Grand Prix and COC. - Chipped suits are mandatory for all official rounds at FIS Ski Flying Events. - The summer suits are permitted to be used in winter."
+  },
+  "4.5.7": {
+   "title": "Other Ski Jumping Series (COC, I-COC, JWSC)",
+   "text": "- All suits used in COC, I-COC and JWSC will be manually marked; each athlete is allowed to use one suit per competition. - In specific cases, FIS Equipment Controller has a right to allow the use of a second suit during competition day (rainfall, snowfall, etc.)"
+  },
+  "4.5.8": {
+   "title": "Damage of a suit",
+   "text": "In case a suit is damaged during official jump (official training, trial round, competition) athlete must show the damage to the FIS Equipment Controller without delay. The FIS Equipment Controller decides about the procedure to follow. The athlete is permitted to change the suit for the subsequent round; however, an equipment control after the jump is required. - Small holes can be glued or may be patched with a foil (max. 2 cm in diameter), max. 1 patch per suit part - Replace the damaged part/s - Replace the whole suit The procedure must be recorded into the FIS suit data base, and all teams will be informed about the procedure."
+  },
+  "4.6": {
+   "title": "Technical Approval (TA)",
+   "text": "All suits used in Olympic Winter Games (OWG), FIS World Ski Championships (WSC), FIS Ski Flying World Championships (SFWSC), FIS World Cup (WC) and Grand Prix (GP) series must have a positive Technical Approval. The suit remains with the FIS Equipment Controller after the positive technical approval for marking the suits. The athlete must always follow the instructions of the FIS Equipment Controller. The FIS Equipment Controller is authorized to check all S.C.E. rules. - TA may only be carried out in connection with the World Cup or SGP event - A shortened TA is permitted in the Nordic Combined COC - The FIS is required to offer a TA only to those athletes who have not registered a suit in the FIS suit system. - Only one suit per athlete may be registered for the TA. Exception: Suits with replaced parts or replacement suits after a damage - One suit per athlete and per event/weekend will be subject to Technical Approval. - An additional Technical Approval (re-check of a negative technical approval) may only be presented by athletes who do not have a suit registered in the FIS Suit System, with a maximum of one athlete per team. The national group is considered a separate team for this purpose. - Athletes cannot bring a backup suit to the TA for events held in their own country. - A TA may only be carried out in connection with the respective competition for which the suit is included in the allocation list. - A Re-Check is defined as an additional Technical Approval check following a negative Technical Approval (TA). - If a suit does not successfully pass the Re-Check, the suit shall be removed from the athlete’s Suit Allocation List and may no longer be used by the athlete. - If the replacement of damaged suit parts or the entire suit is approved by the FIS Equipment Control, the suit must pass a new Technical Approval (TA). - The Technical Approval (TA) of a suit following the approved replacement of the entire suit or one or more suit parts due to damage must be successfully passed at the first presentation. No Re-Check or second TA is permitted. The following measurements must be carried out. Suit without athlete Sleeve length (SL) Inner leg length (LL) Crotch template (FS-BS) Shoulder Leg hem Suit with the athlete Crotch Control Shoulder (Men) Top of the Leg (TOL) In case of irregularities (suit size, suit cut, …), the equipment controller is required to take measurements."
+  },
+  "4.7": {
+   "title": "Equipment Control/Suit",
+   "text": "The equipment control is a random check of the competition equipment. Equipment controls can be carried out before or after the jump. Athletes must in all cases follow the instructions of the FIS Equipment Controller In case an athlete fails to comply with the instructions of the controller during control, this will be classified as “refusal of equipment control” (ICR 441). Athlete is not allowed to manipulate any equipment before the control, nor after the jump before the control. Video monitoring may be used to sanction violations."
+  },
+  "4.7.1": {
+   "title": "Body posture at the Equipment Control",
+   "text": "- upright body position - legs 30 cm apart - arms 20 cm away from the body - body movements during the control are not permitted - same body posture at body measurements"
+  },
+  "4.7.2": {
+   "title": "Start Control",
+   "text": "- Control of the marking of the suits - Crotch control - Arm hem - Leg Hem - Collar - In case of irregularities (reporting and additional measurements in the equipment control room) Start control begins at the virtual line. The athlete must prepare for the start control before the designated virtual line. Stretching and manipulating of the suit after the virtual line is not allowed. Athletes must walk to the control box in a natural, relaxed body position, the suit cannot be fixed in any way in any part of the suit / body. When the control is taken, the suit must be within the rules. During the crotch measurement, the collar must remain in full contact with the athlete’s torso (front: not higher than Clavicle (collarbone); back: not higher than C7 spinous process). Athletes must follow the instructions of the FIS Equipment Controller, otherwise control can be refused. Athlete is not allowed to manipulate any equipment before the jump after the control, nor after the jump before the control."
+  },
+  "5": {
+   "title": "Ski Jumping Underwear",
+   "text": ""
+  },
+  "5.1": {
+   "title": "Definition and General Rules",
+   "text": "- A ski jumping underwear is a specialized competition garment designed for Ski Jumping. Overlapping of the stockings/socks and the pants is not allowed. - Outer tucks and darts, folds and padding are not allowed. - The size, fit and form of underwear must conform the size and shape of the body. - The design of the underwear must not provide any functional advantage in jumping performance or during body measurement. - No fixations are allowed. - No silicon lining/taping of any kind is allowed. - Zipper, buttons, Velcro or similar items are not allowed. - Any strings, rods, folds, tapes, etc., inside or outside the underwear is not allowed."
+  },
+  "5.2": {
+   "title": "Underwear Construction",
+   "text": "The underwear shall consist of two parts (T-shirt and pants). The arm sleeve must end before the elbow. The leg of the shorts must end before the knee. The maximum height of the hems is 2 cm. The maximum height of the collar is 7 cm (double fabric is allowed). An elastic band or a hem around the waist of the shorts , with a maximum width of 5 cm, is allowed. No form of a hood is allowed. Private underwear is permitted underneath the ski jumping underwear. - Men – trousers without legs slips - Women – trousers without legs slips and regular sports bra without pads"
+  },
+  "5.2.1": {
+   "title": "Sleeve length",
+   "text": "The sleeve length of the shirt must not exceed 10 cm, measured from the intersection of the armpit seams to the end of the sleeve hem. If the seam intersection is not located directly in the armpit, a clearly visible marking may be applied to define the exact measurement point."
+  },
+  "5.2.2": {
+   "title": "Shorts length",
+   "text": "The shorts may not exceed a total length of 30 cm, measured on the side from the top edge of the waistband to the bottom of the leg hem."
+  },
+  "5.2.3": {
+   "title": "Seams and Stitches",
+   "text": "Seams may only exist to join the parts of the underwear. All seams must be straight or formed differently only to fit the form of the body. Any additional seams or transformation of the seams is not allowed."
+  },
+  "5.3": {
+   "title": "Underwear fabric",
+   "text": "Ski jumping underwear shall be made of bi-elastic textile fabric. Only one layer fabric is allowed over the whole area of both underwear pieces. The thickness of all parts of the underwear must not exceed 1,5 mm. Cumulative thickness at seams, all layers and parts of the underwear together must not exceed 3 mm. Air permeability of the underwear must exceed 60 l/m2."
+  },
+  "5.4": {
+   "title": "Back protector",
+   "text": "One back protector can be placed in the underwear at the back of the T-shirt. The modification of protectors is strictly prohibited. 5.2.1 Sizes of back protectors S for body size 120 - 140 cm M for body size 135 - 155 cm ML for body size 150 - 170 cm L for body size 165 - 185 cm XL for body size 180 - 205 cm Upper Lower"
+  },
+  "6": {
+   "title": "Standardized body measuring points",
+   "text": ""
+  },
+  "6.1": {
+   "title": "Definition and General Rules",
+   "text": "An athlete needs the following body measurements to be able to take part in a competition. - Body height - Crotch height - Arm length - Feet length - Wrist circumference After an athlete has received a 3D Body Scan, manual measurements are prohibited. Athletes up to junior age, 20 years of age, will be remeasured on an annual basis. However, only a larger value (height, length) will be considered. Measurements taken are valid from the upcoming event, except for the JWSC, which are valid immediately. When measuring, all the measurements must always be measured. The athlete must always follow the instructions of the FIS Equipment Controller. Failure to comply with the FIS Equipment Controller will be sanctioned. Double measurements within a calendar year are not permitted. However, in case of irregularities, the FIS Equipment Controller has the right to request a re-measurement. 3D body scans might cannot be performed during competitions. Deadline: 3D body scans for the winter season 2026/27 must be completed by end of December October 2026. Exceptions for FIS-registered injured athletes. 3D Body Scans measurements from 2025/26 are valid till end of xxx December October 2026. 6.2 3D Body Scan The 3D body scan is conducted using the Scaneca scanner, capturing the following measurements: - Body height - Crotch height 6.2.1.1 3D Body Scan Procedure - The scan must be conducted in the presence of measurement controllers, a doctor / medical personnel (verified staff), and a responsible coach or a parent (optional). - Before the scan, the athletes must verify their identity and sign the Consent Note. - The athlete must wear standardized slips (provided by FIS). - Long hair must be tied up so that the athlete’s ears are visible. - The doctor / medical personnel (verified staff) will check the athlete for any irregularities in the genital area and head. - Any form of manipulation of the athlete's body to gain advantage in measurement is strictly prohibited, including any attempt. - The athlete must always follow the instructions of the FIS Equipment Controller and the doctor/medical personnel (verified staff). Body Posture Requirements - Legs must be 30 cm apart. - Upright posture – the lateral body axis (head, shoulders, hips, knees, and ankles) must be aligned in a straight line. - Legs must remain extended. - Arms must be fully extended and hold the designated support. 6.2.2 Crotch height Crotch height is the measurement taken from the ground to the athlete’s genital area. The knees angle must not exceed 172 degrees (8° in the software). 6.2.3 Body height Body height is the measurement taken from the ground to the highest point of the head. It is determined using a calculated line through various body reference points."
+  },
+  "6.3": {
+   "title": "Body arm length (AL)",
+   "text": "In a standing position, measured in an extended horizontal position of both arms from the torso. Length will be measured on the anterior side from the point between the chest muscle and rib cage (see picture #1) to the ulna (marked position at the end of the forearm – (processus styloideus unlae) (see picture #2). Measurement of both arm lengths will be taken; the shorter measurement will be recorded. Picture #1 Picture #2"
+  },
+  "6.4": {
+   "title": "Wrist",
+   "text": "The wrist circumference is measured at the level of the distal end of the ulna (ulnar styloid process)."
+  },
+  "6.5": {
+   "title": "Foot length",
+   "text": "The foot length is measured with the FIS foot length measuring tool. The athlete stands barefoot in the foot length measuring device and is allowed to lengthen the foot. Both feet are measured. The higher value counts. The measurement is accurate to 0.5 cm."
+  },
+  "6.6": {
+   "title": "Manual Measurement for Body Height and Crotch Height",
+   "text": "Manual measurements are only permitted for Ski Jumping FIS Cup, ICOC, and Nordic Combined COC. The athlete’s body length as well as crotch height are measured with a laser tool."
+  },
+  "6.6.1": {
+   "title": "Body Height",
+   "text": "- Standing straight against the wall - Head, shoulder blades, buttocks, calves, and heels touching the wall - Feet 30 cm apart"
+  },
+  "6.6.2": {
+   "title": "Sitting Body Height",
+   "text": "- Sitting on the table, knees at 90 degrees hanging down at the edge of the table - Measurement rounding - mathematical rule applies e.g. – up to 170.4 cm to 170 cm; from 170.5 cm included – to 171 cm - For calculating crotch height, we use net values – 171.4 cm minus 89,7 cm = 81,7 cm rounded to 82 cm"
+  },
+  "7": {
+   "title": "Sensors and Jewellery on Athletes or Equipment",
+   "text": ""
+  },
+  "7.1": {
+   "title": "General Rule",
+   "text": "No sensors or jewellery are permitted on the athlete’s body or equipment."
+  },
+  "7.2": {
+   "title": "Exceptions",
+   "text": "The following exceptions are allowed: - FIS-approved sensors (Swiss Timing sensors) - Medical sensors (e.g., blood glucose sensors, cochlear implants, etc.) - Piercings, earrings, wedding rings or similar items of jewellery that cannot be removed from the body without tools or force."
+  },
+  "7.3": {
+   "title": "Reporting Obligation",
+   "text": "All medical sensors must be reported to the FIS Homologation Group prior to use."
+  },
+  "8": {
+   "title": "Medical Aids",
+   "text": ""
+  },
+  "8.1": {
+   "title": "Definition",
+   "text": "Medical aids are items worn on the athlete’s body solely for therapeutic or medical purposes. They must not provide any aerodynamic, mechanical, or performance-enhancing advantage and must not alter the function or fit of the jumping suit or equipment. Medical aids include, but are not limited to: - Bandages, braces, and soft orthoses (e.g., knee, elbow) Medical aids do not include: - Items that influence aerodynamics - Items that provide mechanical support beyond medical necessity - Additions that modify the jumping suit - Any item used with the intention of gaining competitive advantage"
+  },
+  "8.2": {
+   "title": "General Procedure",
+   "text": "The use of medical aids (knee socks, belts, …) requires an official approval process consisting of the following steps:"
+  },
+  "8.2.1": {
+   "title": "Submission of Documentation",
+   "text": "The athlete (NSA) must submit all relevant documents to the FIS, including: - medical diagnoses - medical reports - X-ray images or other imaging - any additional supporting documents"
+  },
+  "8.2.2": {
+   "title": "Review by the Medical Committee",
+   "text": "The FIS Medical Committee evaluates the submitted medical information."
+  },
+  "8.2.3": {
+   "title": "Evaluation by the Equipment Homologation Group",
+   "text": "The Homologation Group assesses whether the medical aid is compatible with equipment regulations and does not provide an unfair advantage."
+  },
+  "8.2.4": {
+   "title": "Official Registration",
+   "text": "Approved medical aids are officially registered in the athlete’s FIS database profile."
+  },
+  "8.3": {
+   "title": "Fast-Track Procedure",
+   "text": "A fast-track approval procedure may be applied in cases of acute injuries. Information and decisions will be communicated through official FIS channels (e.g., TCM announcements, official WhatsApp group)."
+  },
+  "9": {
+   "title": "Homologation of Equipment Parts by Manufacturers",
+   "text": ""
+  },
+  "9.1": {
+   "title": "Definition",
+   "text": "Homologation of equipment parts by the manufacturer refers to the formal approval process in which the producer submits specific components, materials, or products to the FIS for technical verification. The manufacturer must provide complete documentation, samples, and production specifications demonstrating that the equipment complies with all applicable FIS rules, dimensional limits, material standards, and safety requirements."
+  },
+  "9.2": {
+   "title": "Equipment Parts Requiring Homologation",
+   "text": "Manufacturers are required to submit the following equipment components for FIS homologation: - Ski Jumping Boots (Transition period summer 2026 – valid from Winter Season 2026/27, only World Cup) - Ski Jumping Fabric (Transition period summer 2026 – valid from Winter Season 2026/27)"
+  },
+  "9.3": {
+   "title": "Homologation Group",
+   "text": "The Homologation Group is a technical expert body responsible for the inspection, evaluation, and approval (homologation) of equipment, materials, and technical developments. It ensures that all products and modifications comply with the applicable technical standards, safety requirements, and regulations. Its responsibilities include: - technical assessment of new or modified equipment - evaluation of types of technical developments - verification of rule compliance - documentation and approval of homologated products The Homologation Group consists of coordinators, equipment controllers, and equipment specialists, and may consult or involve external advisors or specialists when necessary."
+  },
+  "9.4": {
+   "title": "Restriction",
+   "text": "Only homologated equipment parts marked with an official FIS sticker may be used in FIS competitions (excluding fabrics). Manufacturers must guarantee that only the homologated models are produced. In general, no modifications may be made to homologated parts. Exceptions are clearly defined in the SCE."
+  },
+  "9.5": {
+   "title": "Types of Technical Development",
+   "text": ""
+  },
+  "9.5.1": {
+   "title": "New development and major further developments",
+   "text": "This refers to development activities that create a completely new technical solution, product, or idea, or that change an existing system in a way that clearly affects how it works or is used. These changes can strongly influence the equipment or the sport, so they must be checked and approved by the responsible Sub-Committee and the Homologation Group."
+  },
+  "9.5.2": {
+   "title": "Further developments / adjustments",
+   "text": "Further developments and adjustments include all changes, small improvements, or updates made to existing equipment, materials, or technical specifications that do not fundamentally change how they work or what they are used for. These measures focus on necessary updates, optimizations, or corrections within the existing rules. The Equipment Homologation Group is responsible for checking, approving, and monitoring these developments to ensure they meet all technical standards and homologation requirements."
+  },
+  "9.6": {
+   "title": "Procedure",
+   "text": ""
+  },
+  "9.6.1": {
+   "title": "Submission of Application",
+   "text": "The manufacturer submits a formal application including: - complete technical specifications - drawings, CAD files, and material data - functional description - safety documentation - prototype or sample parts"
+  },
+  "9.6.2": {
+   "title": "Administrative Pre-Check",
+   "text": "The Homologation Group verifies: - completeness of the documentation - compliance with submission deadlines - correct classification (new development vs. further development)"
+  },
+  "9.6.3": {
+   "title": "Technical Documentation Review",
+   "text": "The submitted documents are analysed with regard to: - material properties - dimensions, tolerances, and construction - compliance with existing rules and standards - safety requirements - comparison with previously homologated models"
+  },
+  "9.6.4": {
+   "title": "Practical and Technical Testing",
+   "text": "Depending on the equipment type, the following may be conducted: - load and stress tests - functional tests - precise measurements (e.g., stiffness, weight, geometry) - safety assessments - comparison with reference equipment - On-Site Performance Test"
+  },
+  "9.6.5": {
+   "title": "Evaluation and Decision",
+   "text": "The Homologation Group assesses: - test results - safety considerations - rule compliance - impact on fairness and sport performance - need for modifications or corrective actions Possible decisions: - Conditionally Approved (first year) - Approved for Official Test Phase with conditions - Homologation Valid - Homologation denied (with justification)"
+  },
+  "9.6.6": {
+   "title": "Documentation and Publication",
+   "text": "If approved: - a homologation number is issued - the product is added to the official homologation list - notification to the Sub-Committee"
+  },
+  "9.6.7": {
+   "title": "Monitoring and Post-Approval Control",
+   "text": "After homologation: - random controls during competitions - verification of serial production consistency - monitoring of any product modifications"
+  },
+  "9.7": {
+   "title": "Homologation Duration and Costs",
+   "text": "Approximately 2 months or longer if additional tests or lab results are required. FIS registration fee of 500 Euro per model. All costs (tests, wind tunnel, laboratory analyses, etc.) are covers by the manufacturer."
+  },
+  "9.8": {
+   "title": "Submission Deadlines",
+   "text": "- New developments or major further developments Sub-Committee meeting Planica (Final Event of the Season) - Adjustments and further developments of homologated equipment parts Possible throughout the year"
+  },
+  "9.9": {
+   "title": "Sanctions for the manufacture or athletes",
+   "text": "- Financial sanctions - Withdrawal of homologation"
+  },
+  "10": {
+   "title": "Crash Helmets",
+   "text": "The use of crash helmets is compulsory for all events. The shape of the helmet must conform to the shape of the head. The distance measured at any point between the outside surface of the helmet and the head shall not exceed 7 cm. It is not allowed to attach anything to the helmet surface incl. cameras and holding/fixing systems, unless approved by FIS Race Director / Coordinator. The crash helmets used for international FIS competitions shall comply with the standards applicable for crash helmets for Alpine ski competitions (crash helmets to be used in Ski Jumping). Compliance with the standards is to be attested by the corresponding specific standardised conformity label affixed in a non-removable way at the back of the helmet in a location which is and shall remain visible. The label shall in particular not be covered by the goggle strap. The conformity label (Label \"RH2013\") confirming compliance with the standard applicable to helmets to be used for international FIS competitions is shown in attachment. The labels affixed by manufacturers shall comply with the specifications set forth in the enclosure (page 37)."
+  },
+  "11": {
+   "title": "Ski Goggles",
+   "text": "Ski goggles are devices protecting the eyes against weather and rays with optically correct lenses. Their aim is to guarantee good, contrast-free visibility in all weather conditions. The use of goggles is mandatory."
+  },
+  "12": {
+   "title": "Ski Gloves",
+   "text": ""
+  },
+  "12.1": {
+   "title": "Definition",
+   "text": "Gloves offer protective covering against weather and external forces. The use of gloves is compulsory for all events."
+  },
+  "12.2": {
+   "title": "Restriction",
+   "text": "It is not allowed to fix the sleeve/suit around the gloves in anyway."
+  },
+  "12.2.1": {
+   "title": "Construction",
+   "text": "The glove ends 7 cm after the end of the ulna bone towards the shoulder. The gloves may not be fin shaped. Mittens are not allowed. Only gloves with fingers (for all fingers) are allowed. Thickness of the material including all layers cumulative cannot exceed 7 mm. No wrist straps or elastic bands allowed."
+  },
+  "12.2.2": {
+   "title": "Size",
+   "text": "The glove size must correspond to the hand size."
+  },
+  "12.2.3": {
+   "title": "Seams",
+   "text": "Seams may be on the outside, but they must not create any additional surface area."
+  }
+ },
+ "decisions": {
+  "ICR 222": [
+   "Refusal of equipment controls (yellow card)"
+  ],
+  "ICR 223.1.1": [
+   "Unsportsmanlike behaviour (yellow card)"
+  ],
+  "ICR 441.5.4": [
+   "Fluorinated wax (yellow card)"
+  ],
+  "ICR 441.6.5": [
+   "Exceeding the start control time Late start"
+  ],
+  "ICR 441.6.6": [
+   "Starting before the hill-clear signal Early start"
+  ],
+  "SCE C 1.2.1.1": [
+   "Ski length / Ski too long +XX mm (yellow card)",
+   "Ski length / No ski length marking (yellow card)"
+  ],
+  "SCE C 1.2.1.2": [
+   "Ski width / Ski too wide +XX mm (yellow card)",
+   "Ski tip contour / Wrong contour (yellow card)"
+  ],
+  "SCE C 1.2.1.3": [
+   "Ski tip curve / Ski tip too flat (yellow card)",
+   "Ski tip curve / Ski tip too low (yellow card)",
+   "Ski tail contour / Wrong contour (yellow card)"
+  ],
+  "SCE C 1.2.1.5": [
+   "Ski running surface (yellow card)"
+  ],
+  "SCE C 1.2.1.6": [
+   "Ski top surface / Top surface not flat (yellow card)"
+  ],
+  "SCE C 1.2.2": [
+   "Ski shape and flexibility (yellow card)"
+  ],
+  "SCE C 1.2.3": [
+   "Ski mass / Ski too light (yellow card)"
+  ],
+  "SCE C 1.2.6": [
+   "Ski - additional equipment (yellow card)"
+  ],
+  "SCE C 2.3": [
+   "Binding - Restrictions - Additional devices; placement on ski (yellow card)"
+  ],
+  "SCE C 2.3.1": [
+   "Binding - Front binding unit - Design (yellow card)"
+  ],
+  "SCE C 2.3.1.1": [
+   "Binding - Incorrect mounting of front binding unit (yellow card)"
+  ],
+  "SCE C 2.3.2": [
+   "Binding wedge - Height, position (yellow card)"
+  ],
+  "SCE C 2.3.4": [
+   "Safety strap unit (yellow card)"
+  ],
+  "SCE C 3.3": [
+   "Boots - Restrictions (yellow card)"
+  ],
+  "SCE C 3.3.1": [
+   "Boots size - Boots too big +XX mm (yellow card)"
+  ],
+  "SCE C 3.3.2": [
+   "Closure system (yellow card)"
+  ],
+  "SCE C 3.3.3": [
+   "Boot tongue (yellow card)"
+  ],
+  "SCE C 3.3.4": [
+   "Thickness of the sole +XX mm (yellow card)"
+  ],
+  "SCE C 3.3.5": [
+   "Boots - Angle of the rear part (yellow card)"
+  ],
+  "SCE C 3.3.5.1": [
+   "Boots - Rear part design and thickness (yellow card)"
+  ],
+  "SCE C 3.3.6": [
+   "Shore hardness (yellow card)"
+  ],
+  "SCE C 3.4": [
+   "Shields / Spoilers (yellow card)"
+  ],
+  "SCE C 3.5": [
+   "Wedges / Jets (yellow card)"
+  ],
+  "SCE C 4.1": [
+   "Suit - General (yellow card)"
+  ],
+  "SCE C 4.2": [
+   "Suit construction - Suit parts (yellow card)"
+  ],
+  "SCE C 4.2.5": [
+   "Seams, stitches (yellow card)"
+  ],
+  "SCE C 4.2.6": [
+   "Hems, cut out (yellow card)"
+  ],
+  "SCE C 4.2.7": [
+   "Zipper of suit open (yellow card)"
+  ],
+  "SCE C 4.2.9": [
+   "Commercial and NSA stickers (yellow card)"
+  ],
+  "SCE C 4.3": [
+   "Ski Jumping fabric (yellow card)"
+  ],
+  "SCE C 4.3.2": [
+   "Ski jumping fabric - Permeability (yellow card)"
+  ],
+  "SCE C 4.3.4": [
+   "Ski jumping fabric - Additional treatments (yellow card)"
+  ],
+  "SCE C 4.4.1": [
+   "Suit size +XX mm (yellow card)"
+  ],
+  "SCE C 4.4.5": [
+   "Suit - Sleeve length -XX mm (yellow card)"
+  ],
+  "SCE C 4.4.6": [
+   "Suit - Leg length -XX mm (yellow card)"
+  ],
+  "SCE C 4.4.7": [
+   "Suit - Crotch control (yellow card)"
+  ],
+  "SCE C 4.5": [
+   "Suit Marking – Chip control (yellow card)"
+  ],
+  "SCE C 4.5.5": [
+   "Use of extra suit during competition (yellow card)"
+  ],
+  "SCE C 4.7": [
+   "Suit manipulation before/after control (yellow card)"
+  ],
+  "SCE C 4.7.2": [
+   "Violation of start control procedure (yellow card)"
+  ],
+  "SCE C 5.2": [
+   "Underwear - Construction (yellow card)"
+  ],
+  "SCE C 5.2.3": [
+   "Underwear - Seams and stitches (yellow card)"
+  ],
+  "SCE C 5.3": [
+   "Underwear - Fabric (yellow card)"
+  ],
+  "SCE C 7": [
+   "Sensors and jewellery (yellow card)"
+  ],
+  "SCE C 8": [
+   "Medical aids (yellow card)"
+  ],
+  "SCE C 10": [
+   "Helmet shape and size (yellow card)",
+   "Missing helmet (yellow card)"
+  ],
+  "SCE C 11": [
+   "Missing ski goggles (yellow card)"
+  ],
+  "SCE C 12.1": [
+   "Ski gloves - Missing gloves (yellow card)"
+  ],
+  "SCE C 12.2": [
+   "Gloves - Fixed suit (yellow card)"
+  ],
+  "SCE C 12.2.1": [
+   "Gloves - Construction (yellow card)"
+  ],
+  "SCE C 12.2.2": [
+   "Gloves - Size (yellow card)"
+  ],
+  "SCE C 12.2.3": [
+   "Gloves - Seams (yellow card)"
+  ],
+  "SCE D 2": [
+   "Manipulation of bib (yellow card)"
+  ],
+  "ICR 422.2": [
+   "Use of wrong starting bib Wrong bib",
+   "Missing starting bib Missing bib"
+  ]
+ }
+}

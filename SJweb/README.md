@@ -313,6 +313,17 @@ py -m unittest discover -s tests -t .
 
 #### Info-Tab eines Wettkampfs
 
+Reihenfolge: Timeline, Equipment control, Hill data. Timeline: pro Tag ein
+Balken je Durchgang auf der Zeitachse (Wettkampf grün, sonst dunkelgrau,
+Beschriftung «01T 75 Jumps», gleicher Massstab an allen Tagen) und darunter
+Zeit, Temperatur, Wetter, SL (Startliste), Jumps, DNS, NPS, DSQ (leer statt 0).
+Zeiten und Wetter liest der Import aus dem Blatt Daten (DG 1-3) in die Tabelle
+`pdf_round`; eine Runde ist der letzte DG ihres PDFs (RL = 2. Durchgang),
+mehrere Runden im selben PDF (zwei Trainings in RLT) der Reihe nach. Ohne
+Zeilen pro DG (Qualifikation im World Cup): Start und Ende des PDFs. World-Cup-
+PDFs mit Luft / Spur / Feuchte als Start / Ende: SJpdf liest sie jetzt richtig,
+alte Arbeitsmappen repariert der Import.
+
 Hill data in 4 Spalten: Schanze und Zertifikate · Faktoren und Anlauf ·
 Aufsprung, daneben eine massstäbliche Skizze des Profils (T, P, K, L, U).
 
@@ -334,3 +345,8 @@ geänderte Dateien (Grösse). Pro Wettkampf (Codex): Runden, Teilnehmer /
 Nationen, Sprünge, Kontrollen, Disqualifikationen, Equipment Controllers,
 Kontrollen pro Nation, Sanktionen (Karte, Bib, Athlet, Verstoss) und die
 Bemerkungen; PDF-Knopf auf den Link der FIS.
+Tooltip einer Sanktion: der Artikel aus Teil C der FIS Specifications for
+Competition Equipment und die Standard-Juryentscheidung (Annex 2), aus
+`sie/static/regulations.json`; bei einer neuen Ausgabe `py -m sie.regulations`
+(lädt die PDFs der FIS, Links im Skript). Kontrollen pro Nation in % der
+Athleten, absteigend (dann Athleten, NSA).

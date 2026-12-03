@@ -2420,6 +2420,9 @@ function competitionCertificates(comp) {
 }
 
 const swissDate = (iso) => (iso ? iso.split("-").reverse().join(".") : "");
+// «Sa 12.09.2026»
+const WEEKDAYS = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+const weekdayDate = (iso) => (iso ? `${WEEKDAYS[new Date(`${iso}T12:00:00`).getDay()]} ${swissDate(iso)}` : "");
 
 // A number with at least `min` decimals (more where the certificate has them).
 function certNumber(value, min = 1) {
@@ -2488,10 +2491,186 @@ function profileSvg(p) {
     mark(T, "T") + mark(P, "P") + mark(K, "K", "k") + mark(L, "L") + mark(U, "U") + "</svg>";
 }
 
-// Info tab: hill data, equipment control.
+// ---------- Info tab: timeline of the rounds ----------
+const minutesOf = (hhmm) => { const [h, m] = (hhmm || "").split(":").map(Number); return h * 60 + m; };
+const clock = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+// Per day a bar for each round (competition green, others dark grey) on a
+// time axis (the same scale on all days) and below it a short table.
+function renderTimeline(workspace) {
+  const rounds = state.comp.rounds;
+  const section = document.createElement("section");
+  section.className = "info-tab";
+  const days = new Map();
+  rounds.forEach((r) => { if (!days.has(r.date)) days.set(r.date, []); days.get(r.date).push(r); });
+  const timed = (r) => r.times && r.times.start && r.times.end;
+  // One axis for all days: from the full hour before the first start to the
+  // one after the last end; positions in % (the width: columns 2-4, set by
+  // syncInfoColumns).
+  const all = rounds.filter(timed);
+  const from = all.length ? Math.floor(Math.min(...all.map((r) => minutesOf(r.times.start))) / 60) * 60 : 0;
+  const to = all.length ? Math.ceil(Math.max(...all.map((r) => minutesOf(r.times.end))) / 60) * 60 : 60;
+  const pct = (minutes) => `${(((minutes - from) / Math.max(60, to - from)) * 100).toFixed(3)}%`;
+  const count = (r, status) => r.jumps.filter((j) => j.status === status).length || "";
+  // Tooltip of Falls, DNS, NPS, DSQ: who («Kramer J. SLO»), one per line.
+  const byStatus = (r, status) => r.jumps.filter((j) => j.status === status);
+  const who = (jumps) => jumps.map((j) => {
+    // «HEROLA Ilkka» -> «HEROLA I.»: the surname (capitals) and the initial of the first name
+    const words = (j.name_pdf || String(j.fis_code)).split(/\s+/);
+    const surname = words.filter((w) => w === w.toUpperCase());
+    const first = words.find((w) => w !== w.toUpperCase());
+    return `Bib ${j.bib ?? "?"}  ${surname.join(" ")}${first ? ` ${first[0]}.` : ""} ${j.nsa || ""}`.trim();
+  }).join("\n");
+  // Track temperature 0 in every round: not measured (most PDFs below the World Cup).
+  const noTrack = rounds.every((r) => !r.times || !r.times.temp_track);
+  const html = [...days.entries()].map(([day, list]) => {
+    let bars = "";
+    if (list.some(timed)) {
+      const ticks = [];
+      for (let t = from; t <= to; t += 30) {
+        ticks.push(`<span class="tick${t % 60 ? "" : " hour"}" style="left:${pct(t)}">${t % 60 ? "" : clock(t)}</span>`);
+      }
+      const items = list.filter(timed).map((r) => {
+        const start = minutesOf(r.times.start), end = minutesOf(r.times.end);
+        const jumps = r.jumps.length - (count(r, "DNS") || 0) - (count(r, "NPS") || 0);
+        const place = `left:${pct(start)};width:calc(${pct(end)} - ${pct(start)})`;
+        return `<div class="tl-jumps" style="${place}">${jumps} Jumps</div>` +
+          `<div class="tl-bar ${{ W: "comp", Q: "qual", T: "training" }[r.round_type] || "trial"}" style="${place}" title="${r.tab} ` +
+          `${escapeHtml(r.label)} ${r.times.start} – ${r.times.end}"><b>${r.tab}</b><span> ${escapeHtml(r.label)}</span></div>`;
+      }).join("");
+      bars = `<div class="tl-track">${ticks.join("")}${items}</div>`;
+    }
+    const rows = list.map((r) => {
+      const t = r.times || {};
+      const degrees = (v) => (v === null || v === undefined ? "" : `${Number(v).toFixed(Number.isInteger(v) ? 0 : 1)}°`);
+      const jumps = r.jumps.length - (count(r, "DNS") || 0) - (count(r, "NPS") || 0);
+      // Wind (m/s), gates and falls from the jumps of the round.
+      const jumped = r.jumps.filter((j) => !["DNS", "NPS"].includes(j.status));
+      const winds = jumped.map((j) => j.wind).filter((v) => v !== null && v !== undefined);
+      const wind = (v) => (winds.length ? v.toFixed(2) : "");
+      // Gates used, runs joined: G11–15 G17
+      const used = [...new Set(jumped.map((j) => j.gate).filter((g) => g !== null && g !== undefined))]
+        .sort((a, b) => a - b);
+      const runs = [];
+      used.forEach((g) => { const last = runs[runs.length - 1]; if (last && g === last[1] + 1) last[1] = g; else runs.push([g, g]); });
+      const gates = runs.map(([a, b]) => (a === b ? `G${a}` : `G${a}–${b}`)).join(" ");
+      const falls = jumped.filter((j) => j.fall).length || "";
+      const cells = [
+        [`<b>${r.tab}</b>`], [escapeHtml(r.label)],
+        [t.start ? `${t.start} – ${t.end || ""}` : "", "center line"],
+        [degrees(t.temp_air), "num"], [noTrack ? "" : degrees(t.temp_track), "num"],
+        [t.humidity === null || t.humidity === undefined ? "" : Math.round(t.humidity), "num"],
+        [escapeHtml(t.weather || ""), "line"],
+        [wind(Math.min(...winds)), "num"], [wind(winds.reduce((a, b) => a + b, 0) / (winds.length || 1)), "num"],
+        [wind(Math.max(...winds)), "num line"],
+        [gates],
+        [r.jumps.length || "", "num"], [jumps || "", "num"], [falls, "num line", who(jumped.filter((j) => j.fall))],
+        [count(r, "DNS"), "num", who(byStatus(r, "DNS"))], [count(r, "NPS"), "num", who(byStatus(r, "NPS"))],
+        [count(r, "DSQ"), "num", who(byStatus(r, "DSQ"))],
+      ];
+      return `<tr>${cells.map(([html, cls = "", title]) =>
+        `<td class="${cls}${title && html ? " who" : ""}"${title && html ? ` title="${escapeHtml(title).replace(/\n/g, "&#10;")}"` : ""}>${html}</td>`)
+        .join("")}</tr>`;
+    }).join("");
+    const head = [["", ""], ["", ""], ["Time", "center line"], ["Air", "num"], ["Track", "num"], ["%", "num"],
+      ["Weather", "line"], ["min", "num"], ["Ø", "num"], ["max", "num line"], ["Gates", ""],
+      ["SL", "num", "Athletes in the start list"], ["Jumps", "num"], ["Falls", "num line"],
+      ["DNS", "num"], ["NPS", "num"], ["DSQ", "num"]];
+    const table = `<table class="info-table timeline-table"><thead>` +
+      `<tr class="group"><th colspan="2"></th><th class="line"></th><th colspan="2" class="center">Temp °C</th>` +
+      `<th class="num" title="Humidity">Hum.</th><th class="line"></th><th colspan="3" class="center line">Wind m/s</th>` +
+      `<th colspan="4" class="line"></th><th colspan="3"></th></tr>` +
+      `<tr>${head.map(([text, cls, title]) => `<th class="${cls}"${title ? ` title="${title}"` : ""}>${text}</th>`).join("")}` +
+      `</tr></thead><tbody>${rows}</tbody></table>`;
+    return `<div class="tl-day"><div class="tl-date"><b>${weekdayDate(day)}</b></div>${bars}${table}</div>`;
+  }).join("");
+  section.innerHTML = `<div class="info-block"><div class="info-title">Timeline</div><div class="timeline">${html}` +
+    (rounds.some(timed) ? "" : '<p class="dialog-note">No times of the rounds (sheet Daten of the result PDFs).</p>') +
+    "</div></div>";
+  workspace.append(section);
+}
+
+// Info tab: timeline, equipment control, hill data.
 function renderInfoTab(workspace) {
-  renderHillData(workspace);
-  renderEquipmentControl(workspace);
+  const page = document.createElement("div");   // scrolls sideways in a narrow window
+  page.className = "info-page";
+  workspace.append(page);
+  renderTimeline(page);
+  renderEquipmentControl(page);
+  renderHillData(page);
+  syncInfoColumns(page);
+  if (!state.regulations && !state.regulationsLoading) { state.regulationsLoading = true; loadRegulations(); }
+}
+
+// A block of the Info tab: the title (same width everywhere), then each
+// column as a table of its own (rows padded to the same number, a line
+// between the columns). columns: lists of rows of cells [html, class, colspan].
+function infoBlock(title, columns, { closed = false, extra = "" } = {}) {
+  const count = Math.max(...columns.map((c) => c.length));
+  const width = (column) => (column[0] || []).reduce((n, c) => n + (c[2] || 1), 0);
+  const cell = ([html, cls = "", span]) => `<td class="${cls}"${span ? ` colspan="${span}"` : ""}>${html}</td>`;
+  const tables = columns.map((column, c) => {
+    const rows = [...column];
+    while (rows.length < count) rows.push(Array(width(column)).fill([""]));
+    return `<table class="info-col c${c}"><tbody>` +
+      rows.map((row) => `<tr>${row.map(cell).join("")}</tr>`).join("") + "</tbody></table>";
+  });
+  return `<div class="info-block${closed ? " closed" : ""}"><div class="info-title">${title}</div>` +
+    `${tables.join("")}${extra}</div>`;
+}
+
+// Columns 2 and 3 as wide in all blocks (the third column starts below the
+// one of Hill data).
+function syncInfoColumns(workspace) {
+  for (const c of [0, 1]) {
+    const tables = [...workspace.querySelectorAll(`.info-col.c${c}`)];
+    const widest = Math.max(0, ...tables.map((t) => t.offsetWidth));
+    tables.forEach((t) => { t.style.width = `${widest}px`; });
+  }
+  // The time axis of the timeline: as wide as columns 2-4 of Hill data.
+  const hill = workspace.querySelector(".info-block.closed");
+  const width = hill ? [...hill.querySelectorAll(".info-col")].reduce((n, t) => n + t.offsetWidth, 0) : 760;
+  workspace.querySelectorAll(".tl-track").forEach((track) => { track.style.width = `${width}px`; });
+  // The tables of the days: each column as wide as the widest (the lines below each other).
+  const dayTables = [...workspace.querySelectorAll(".timeline-table")];
+  const heads = dayTables.map((t) => [...t.querySelectorAll("thead tr:last-child th")]);
+  const widths = (heads[0] || []).map((_, i) => Math.max(...dayTables.map((t) =>
+    Math.max(0, ...[...t.querySelectorAll("tr:not(.group)")].map((tr) => (tr.children[i] || {}).offsetWidth || 0)))));
+  heads.forEach((row) => row.forEach((th, i) => { th.style.width = `${widths[i]}px`; }));
+  // Short bars: only the round («01T»), without «Training 1».
+  workspace.querySelectorAll(".tl-bar").forEach((bar) => {
+    if (bar.scrollWidth > bar.clientWidth) bar.querySelector("span").remove();
+  });
+}
+
+// The FIS rules for the tooltips of the sanctions (sie/regulations.py).
+async function loadRegulations() {
+  try {
+    state.regulations = await getJson("/static/regulations.json");
+  } catch (error) {
+    state.regulations = { articles: {}, decisions: {} };
+    return;
+  }
+  if (state.page === "competition" && state.tab === "Info") renderWorkspace();
+}
+
+// Tooltip of a sanction: the article of part C of the specifications
+// (or the article above it) and the standard jury decision.
+function articleText(violation) {
+  const regulations = state.regulations;
+  const found = /SCE\s*C\.?\s*(\d+(?:\.\d+)*)/.exec(violation || "");
+  if (!regulations || !found) return violation || "";
+  const parts = found[1].split(".");
+  let number = null;
+  while (parts.length && !regulations.articles[parts.join(".")]) parts.pop();
+  if (parts.length) number = parts.join(".");
+  const article = number ? regulations.articles[number] : null;
+  const text = article ? (article.text.length > 900 ? `${article.text.slice(0, 900)} …` : article.text) : "";
+  const decision = regulations.decisions[`SCE C ${found[1]}`] || (number ? regulations.decisions[`SCE C ${number}`] : null);
+  return [`SCE C ${number || found[1]}${article ? ` ${article.title}` : ""}`, text,
+    decision ? `Standard jury decision: ${decision.join("; ")}` : "",
+    regulations.edition ? `FIS Specifications for Competition Equipment, ${regulations.edition}` : ""]
+    .filter(Boolean).join("\n\n");
 }
 
 // Hill data in 4 columns (title · hill and certificate · inrun and factors ·
@@ -2507,8 +2686,9 @@ function renderHillData(workspace) {
   if (!used && !winter) {
     const list = (comp.homologations || []).map((h) => `${escapeHtml(h.hom_no)} ` +
       `${swissDate(h.issued) || "?"} – ${swissDate(h.valid_till)}`).join(" · ");
-    section.innerHTML = '<div class="round-title">Hill data</div><p class="dialog-note">No FIS certificate ' +
-      `valid on ${swissDate(comp.date)}${list ? ` (${list})` : " (Lists › Hills, ☰ › Update homologations)"}.</p>`;
+    section.innerHTML = '<div class="info-block"><div class="info-title">Hill data</div><p class="dialog-note">' +
+      `No FIS certificate valid on ${swissDate(comp.date)}` +
+      `${list ? ` (${list})` : " (Lists › Hills, ☰ › Update homologations)"}.</p></div>`;
     workspace.append(section);
     return;
   }
@@ -2582,23 +2762,13 @@ function renderHillData(workspace) {
       [L("Outrun"), V(m("a")), E, E, L(`r<sub>2</sub> ${sub("(U)")}`), V(m("r2"))],
       [E, E, E, E, E, E]],
   ];
-  // Column 3 has a row more: the others get it empty. Rows: the longest column.
-  const count = Math.max(...columns.map((c) => c.length));
-  columns.forEach((column) => { while (column.length < count) column.push(column[0].map(() => E)); });
-  // A fine line before columns 3 and 4 (not between title and column 2).
-  const cell = ([html, cls = "", span], sep) =>
-    `<td class="${cls}${sep ? " sep" : ""}"${span ? ` colspan="${span}"` : ""}>${html}</td>`;
-  const rows = [];
-  for (let r = 0; r < count; r++) {
-    rows.push("<tr>" + (r === 0 ? `<th class="info-title" rowspan="${count}">Hill data</th>` : "") +
-      columns.map((column, c) => column[r].map((x, i) => cell(x, c > 0 && i === 0)).join("")).join("") + "</tr>");
-  }
   const notes = [];
   if (!used) notes.push(`No ${summer ? "mat" : "winter"} certificate valid on ${swissDate(comp.date)}: factors and dates of the winter certificate.`);
   if (!profile) notes.push("The certificate is a scan: only K, α and β (FIS list).");
   if (!comp.pdf_hill) notes.push("No hill values of the result PDFs (sheet Daten): nothing compared.");
-  section.innerHTML = `<div class="info-row"><table class="info-table"><tbody>${rows.join("")}</tbody></table>` +
-    `${profileSvg(p)}</div>` + notes.map((n) => `<p class="dialog-note">${n}</p>`).join("");
+  columns[2].pop();   // the empty last row: the blocks pad themselves
+  section.innerHTML = infoBlock("Hill data", columns, { closed: true, extra: profileSvg(p) }) +
+    notes.map((n) => `<p class="dialog-note info-note">${n}</p>`).join("");
   workspace.append(section);
 }
 
@@ -2624,8 +2794,8 @@ function renderEquipmentControl(workspace) {
   const section = document.createElement("section");
   section.className = "info-tab";
   if (!reports.length) {
-    section.innerHTML = '<div class="round-title">Equipment control</div>' +
-      '<p class="dialog-note">No Equipment Control Report (EQCR) in the PDF archive.</p>';
+    section.innerHTML = '<div class="info-block"><div class="info-title">Equipment control</div>' +
+      '<p class="dialog-note">No Equipment Control Report (EQCR) in the PDF archive.</p></div>';
     workspace.append(section);
     return;
   }
@@ -2636,8 +2806,7 @@ function renderEquipmentControl(workspace) {
   const E = [""];
   const blocks = reports.map((report, index) => {
     const summary = [
-      [[`<b>${escapeHtml(report.event || "")}</b> ${sub(swissDate(report.date))}` +
-        pdfButton(report.url, `Equipment Control Report ${report.codex}`), "", 2]],
+      [[`<b>${weekdayDate(report.date)}</b>` + pdfButton(report.url, `Equipment Control Report ${report.codex}`), "", 2]],
       [T(`${escapeHtml(report.cup || "")} ${sub(escapeHtml(report.codex.slice(-4)))}`, 2)],
       [L("Rounds"), V(report.rounds ?? "?")],
       [L("Competitors / Nations"), V(`${report.competitors ?? "?"} / ${report.nation_count ?? "?"}`)],
@@ -2646,37 +2815,40 @@ function renderEquipmentControl(workspace) {
       [L("Disqualifications"), [report.disqualifications ?? "?", `num${report.disqualifications ? " red" : ""}`]],
     ];
     const controllers = [[L("Equipment controllers")], ...report.controllers.map((name) => [T(escapeHtml(name))])];
-    // Controls by nation: in groups of rows beside each other.
+    // Controls by nation in % of the athletes: the most first, then more
+    // athletes, then the NSA; in groups of rows beside each other.
+    const nations = report.nations.map(([nsa, athletes, controls]) =>
+      ({ nsa, athletes, controls, share: athletes ? Math.round((100 * controls) / athletes) : 0 }))
+      .sort((a, b) => b.share - a.share || b.athletes - a.athletes || a.nsa.localeCompare(b.nsa));
     const per = Math.max(summary.length - 1, 5);
     const groups = [];
-    for (let i = 0; i < report.nations.length; i += per) groups.push(report.nations.slice(i, i + per));
-    const nationColumns = groups.map((group, g) => [
-      [L(g === 0 ? "Nation" : ""), L(g === 0 ? sub("athl.") : ""), L(g === 0 ? sub("contr.") : "")],
-      ...group.map(([nsa, athletes, controls]) => [T(`${flagIcon(nsa)}${escapeHtml(nsa)}`), V(athletes), V(controls)])]);
-    const columns = [summary, controllers, ...nationColumns];
-    const count = Math.max(...columns.map((c) => c.length));
-    const width = (column) => column[0].reduce((n, c) => n + (c[2] || 1), 0);
-    columns.forEach((column) => { const w = width(column); while (column.length < count) column.push(Array(w).fill(E)); });
-    const cell = ([html, cls = "", span], sep, group) =>
-      `<td class="${cls}${sep ? " sep" : ""}${group ? " group" : ""}"${span ? ` colspan="${span}"` : ""}>${html}</td>`;
-    const rows = [];
-    for (let r = 0; r < count; r++) {
-      rows.push("<tr>" + (r === 0 ? `<th class="info-title" rowspan="${count}">${index === 0 ? "Equipment<br>control" : ""}</th>` : "") +
-        columns.map((column, c) => column[r].map((x, i) => cell(x, (c === 1 || c === 2) && i === 0,
-          c > 2 && i === 0)).join("")).join("") + "</tr>");
+    for (let i = 0; i < nations.length; i += per) groups.push(nations.slice(i, i + per));
+    const head = groups.flatMap((g, i) => [[i === 0 ? "Nation" : "", `lab${i ? " group" : ""}`],
+      [i === 0 ? sub("contr.") : "", "lab num"], [i === 0 ? sub("athl.") : "", "lab num"],
+      [i === 0 ? sub("%") : "", "lab num"]]);
+    const nationRows = [head];
+    for (let r = 0; r < per; r++) {
+      nationRows.push(groups.flatMap((g, i) => {
+        const n = g[r];
+        if (!n) return [[""], [""], [""], [""]];
+        return [[`${flagIcon(n.nsa)}${escapeHtml(n.nsa)}`, i ? "group" : ""], V(n.controls), V(n.athletes),
+          [`${n.share}%`, "num share"]];
+      }));
     }
+    while (nationRows.length > 1 && nationRows[nationRows.length - 1].every((c) => !c[0])) nationRows.pop();
     const sanctions = report.sanctions.length ? '<table class="info-table sanctions"><tbody>' +
       report.sanctions.map((x) => {
         const card = cardOf(x.card);
-        return `<tr><td title="${escapeHtml(x.card || "")}"><i class="card ${card.colour}"></i>${escapeHtml(card.text)}</td>` +
+        return `<tr class="sanction" title="${escapeHtml(articleText(x.violation))}">` +
+          `<td title="${escapeHtml(x.card || "")}"><i class="card ${card.colour}"></i>${escapeHtml(card.text)}</td>` +
           `<td class="num">${x.bib}</td><td><b>${escapeHtml(x.name)}</b></td><td>${flagIcon(x.nsa)}${escapeHtml(x.nsa)}</td>` +
           `<td class="num">${x.fis_code}</td><td class="violation">${escapeHtml(x.violation)}</td></tr>`;
       }).join("") + "</tbody></table>" : '<p class="dialog-note">No sanctions recorded.</p>';
     const notes = [["General remarks", report.remarks], ["Sanction remarks", report.sanction_remarks]]
       .filter(([, lines]) => lines && lines.length)
       .map(([what, lines]) => `<p class="dialog-note"><b>${what}:</b> ${escapeHtml(lines.join(" "))}</p>`).join("");
-    return `<div class="equipment-report"><table class="info-table"><tbody>${rows.join("")}</tbody></table>` +
-      `<div class="equipment-details">${sanctions}${notes}</div></div>`;
+    return `<div class="equipment-report">${infoBlock(index === 0 ? "Equipment<br>control" : "",
+      [summary, controllers, nationRows])}<div class="equipment-details">${sanctions}${notes}</div></div>`;
   });
   section.innerHTML = blocks.join("");
   workspace.append(section);

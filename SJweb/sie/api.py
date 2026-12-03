@@ -86,8 +86,32 @@ def competition(connection: sqlite3.Connection, comp_id: int) -> dict | None:
         load_round(connection, round_, comp["hill"])
     comp["rounds"] = rounds
     comp["pdf_hill"] = pdf_hill(connection, comp_id)
+    add_round_times(connection, rounds)
     comp["equipment"] = equipment_control(connection, [r["codex"] for r in rounds])
     return comp
+
+
+def add_round_times(connection: sqlite3.Connection, rounds: list[dict]) -> None:
+    """round['times']: start, end, weather … of the round from its result PDF
+    (table pdf_round)."""
+    sources = [r["source_rl"] for r in rounds if r.get("source_rl")]
+    found: dict[str, list] = {}
+    if sources:
+        try:
+            found = {row["source"]: json.loads(row["dgs"] or "[]") for row in connection.execute(
+                f"SELECT source, dgs FROM pdf_round WHERE source IN ({', '.join('?' * len(sources))})", sources)}
+        except sqlite3.OperationalError:   # database without the table yet
+            found = {}
+    # Rounds of the same PDF (two trainings in one RLT): the i-th of n gets
+    # DG len - n + i; a single round the last DG (RL = the final round).
+    of_source: dict[str, list] = {}
+    for round_ in rounds:
+        of_source.setdefault(round_.get("source_rl"), []).append(round_)
+    for source, same in of_source.items():
+        dgs = found.get(source) or []
+        for index, round_ in enumerate(same):
+            position = len(dgs) - len(same) + index
+            round_["times"] = dgs[position] if 0 <= position < len(dgs) else None
 
 
 def equipment_control(connection: sqlite3.Connection, codexes: list) -> list[dict]:

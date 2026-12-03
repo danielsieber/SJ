@@ -42,3 +42,28 @@ class EquipmentTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RegulationsTests(unittest.TestCase):
+    def test_articles_of_part_c(self):
+        from sie import regulations
+        lines = ["C. Ski Jumping Competition Equipment……… 11", "C. Ski Jumping Competition Equipment",
+                 "1. Jumping Skis", "1.1 Definition", "1.2 Restrictions", "1.2.1 Geometric features",
+                 "1.2.1.1 Ski length", "249.4 cm = 249 cm",
+                 "Specifications for Competition Equipment Edition 2026/2027 10", "1.2.1.2 Profile width",
+                 "2.", "Specifications for Competition Equipment Edition 2026/2027 13", "Jumping Ski Bindings",
+                 "2.1 Definition", "2.2. Tolerance, Measurements", "2.2.1 Leg length (LL)", "Men: 2 cm more.",
+                 "D. Bibs", "1. Other"]
+        found = regulations.articles(lines)
+        self.assertEqual(list(found), ["1", "1.1", "1.2", "1.2.1", "1.2.1.1", "1.2.1.2", "2", "2.1", "2.2", "2.2.1"])
+        self.assertEqual(found["1.2.1.1"]["text"], "249.4 cm = 249 cm")   # a number in the text: no heading
+        self.assertEqual(found["2"]["title"], "Jumping Ski Bindings")
+        self.assertEqual(found["2.2"]["title"], "Tolerance, Measurements")
+        self.assertEqual(found["2.2.1"], {"title": "Leg length (LL)", "text": "Men: 2 cm more."})
+
+    def test_jury_decisions(self):
+        from sie import regulations
+        found = regulations.decisions(["44 SCE C 4.4.6 Suit - Leg length -XX mm 🟨 Suit - Leg length ✓",
+                                       "5 ICR 441.6.6 Starting before the hill-clear signal Early start ✓"])
+        self.assertEqual(found["SCE C 4.4.6"], ["Suit - Leg length -XX mm (yellow card)"])
+        self.assertIn("ICR 441.6.6", found)

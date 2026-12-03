@@ -244,6 +244,20 @@ class ExtractDataTests(unittest.TestCase):
         self.assertEqual(values["Temp Track 1"], 0)
         self.assertEqual(values["Humidity 1"], 59)
 
+    def test_extracts_start_and_finish_weather_values(self):
+        # World Cup (Swiss Timing): air, track and humidity as start / finish.
+        text = SAMPLE_TEXT + """Competition / Weather Information
+1st Round 15:47 - 16:32 0.00 17 84.04m Clear Night -11.0 / -11.0 -8.4 / -8.4 85 / 85 -0.97 0.02 -0.33
+2nd Round 16:48 - 17:36 0.00 14 82.34m Clear Night -12.0 / -13.0 -8.4 / -8.4 92 / 85 -0.79 0.02 -0.27
+Statistics
+"""
+        values = extract_data_from_text(text)
+
+        self.assertEqual(values["Wheater 1"], "Clear Night")
+        self.assertEqual((values["Temp Air 1"], values["Temp Track 1"], values["Humidity 1"]), (-11, -8.4, 85))
+        self.assertEqual((values["Start Time 2"], values["Wheater 2"], values["Temp Air 2"], values["Humidity 2"]),
+                         ("16:48", "Clear Night", -12, 92))
+
     def test_trial_round_does_not_overwrite_first_round(self):
         text = SAMPLE_TEXT + """\
 Competition / Weather Information
