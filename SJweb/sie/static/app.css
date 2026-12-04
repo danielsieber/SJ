@@ -541,3 +541,33 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 .jumper-ranking > .round-title { display: flex; align-items: center; }
 .jumper-ranking > .round-title .dgw-toggles { margin-left: auto; padding-left: 16px; }
 .ranking-table.jumper-table tbody tr.day-end td { border-bottom: 1px solid #000; }
+
+/* hill compare */
+.compare-pickers { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 6px 0 10px; }
+.compare-pick { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.compare-pick select { height: 26px; max-width: 420px; font-size: 12px; }
+.compare-ref { color: var(--muted); }
+.compare-body { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.compare-graphic { background: #fff; border: 1px solid #dcdce0; padding: 8px; }
+.compare-svg { width: 100%; height: auto; display: block; }
+.compare-svg text { font-size: 11px; fill: #666; }
+.compare-svg .cmp-title { font-size: 12px; font-weight: 600; fill: #333; }
+.compare-svg .cmp-label { font-weight: 600; fill: #444; }
+.cmp-axis { stroke: #c8c8d0; stroke-dasharray: 3 3; }
+.cmp-grid { stroke: #eeeef2; }
+.cmp-zero { stroke: #888; }
+.compare-note { font-size: 12px; color: var(--muted); margin: 4px 0 0; }
+.compare-values { border-collapse: collapse; background: #fff; border: 1px solid #dcdce0; font-size: 12px; width: 100%; }
+.compare-values th, .compare-values td { padding: 2px 8px; border-bottom: 1px solid #eeeef2; text-align: right; white-space: nowrap; }
+.compare-values th { font-weight: 600; vertical-align: bottom; background: #f4f4f6; }
+.compare-values th small { font-weight: 400; color: var(--muted); }
+.compare-values td:first-child, .compare-values th:first-child { text-align: left; }
+.compare-values td small { display: inline-block; min-width: 38px; margin-left: 5px; font-size: 11px; }
+.compare-values .cmp-up { color: #2e8b57; }
+.compare-values .cmp-down { color: #c0392b; }
+.compare-values .cmp-unit { color: var(--muted); font-size: 11px; }
+.compare-values tr.cmp-group td { background: #f4f4f6; font-weight: 600; color: #555; text-align: left; padding-top: 4px; }
+.compare-values .cmp-range-cell { text-align: center; }
+.cmp-range { fill: #e6e6ea; stroke: #c8c8d0; }
+.cmp-median { stroke: #888; }
+@media (max-width: 1100px) { .compare-body { grid-template-columns: 1fr; } }

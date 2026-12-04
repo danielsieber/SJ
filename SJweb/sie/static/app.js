@@ -314,7 +314,13 @@ async function selectCompetition(id) {
 async function setPage(page) {
   state.page = page;
   document.querySelectorAll("#pages button").forEach((b) => b.classList.toggle("active", b.dataset.page === page));
-  $("#picker").hidden = page === "lists";
+  $("#picker").hidden = page === "lists" || page === "compare";
+  if (page === "compare") {
+    renderTabs();
+    history.replaceState(null, "", "#page=compare");
+    renderWorkspace();
+    return;
+  }
   if (page === "lists") {
     renderTabs();
     history.replaceState(null, "", `#list=${state.listKind}`);
@@ -390,6 +396,7 @@ function renderJumperTabs() {
 function renderTabs() {
   if (state.page === "jumper") { renderJumperTabs(); return; }
   if (state.page === "lists") { renderListTabs(); return; }
+  if (state.page === "compare") { $("#tabs").replaceChildren(); return; }
   const nav = $("#tabs");
   nav.replaceChildren();
   const rounds = state.comp ? state.comp.rounds : [];
@@ -437,6 +444,10 @@ function renderWorkspace() {
   }
   if (state.page === "lists") {
     renderListsPage(workspace);
+    return;
+  }
+  if (state.page === "compare") {
+    renderHillCompare(workspace);
     return;
   }
   if (!state.comp) {
@@ -3303,6 +3314,10 @@ function bindEvents() {
     state.listSearch = "";
     setPage("lists");
   }));
+  $("#hill-compare-button").addEventListener("click", () => {
+    closePanels();
+    setPage("compare");
+  });
   $("#login-button").addEventListener("click", () => {
     closePanels();
     if (state.user) logout(); else openLogin();
@@ -3360,6 +3375,7 @@ async function start() {
     state.page = "competition";
     await setPage("jumper");
   }
+  if (hash.get("page") === "compare") await setPage("compare");
   if (LIST_KINDS[hash.get("list")]) {
     state.listKind = hash.get("list");
     await setPage("lists");
@@ -3616,3 +3632,206 @@ document.body.insertAdjacentHTML("beforeend",
   '<svg width="0" height="0" style="position:absolute"><defs><pattern id="dgw-hatch" width="5" height="5" ' +
   'patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="rgba(0,0,0,0.6)" ' +
   'stroke-width="1.6"/></pattern></defs></svg>');
+
+// ---------- hill compare (☰ › Hill compare) ----------
+// Two or three certificates: left the profiles laid over each other at T
+// (to scale) and below how much higher (+) or lower (−) each landing hill
+// lies than the one of the reference; right the values with the deviation
+// from the reference and the range of all certificates of the size class.
+const COMPARE_COLORS = [["#2a78d6", ""], ["#eb6834", "7 4"], ["#1baf7a", "2 3"]];
+const COMPARE_ROWS = [
+  ["Size"], ["HS", "hs", 0, "m"], ["K", "k", 0, "m"], ["h/n", "hn", 3, ""], ["V₀", "v0", 1, "m/s"],
+  ["Inrun"], ["γ", "gamma", 1, "°"], ["α", "alpha", 1, "°"], ["r₁", "r1", 1, "m"], ["e₁", "e1", 2, "m"],
+  ["e₂", "e2", 2, "m"], ["eₛ (gates)", "es", 2, "m"], ["t (table)", "t", 2, "m"],
+  ["Landing hill"], ["s", "s", 2, "m"], ["h", "h", 2, "m"], ["n", "n", 2, "m"], ["β₀", "beta0", 1, "°"],
+  ["βP", "betap", 1, "°"], ["β (K)", "beta", 1, "°"], ["βL", "betal", 1, "°"], ["l₁ (P–K)", "l1", 2, "m"],
+  ["l₂ (K–L)", "l2", 2, "m"], ["rL", "rl", 1, "m"], ["r₂L", "r2l", 1, "m"],
+  ["Outrun"], ["r₂", "r2", 1, "m"], ["zU", "zu", 2, "m"], ["a", "a", 1, "m"],
+  ["Widths, judges"], ["b₁", "b1", 2, "m"], ["bK", "bk", 2, "m"], ["bU", "bu", 2, "m"], ["d", "d", 2, "m"], ["q", "q", 2, "m"],
+];
+const NEED_NAMES = { h: "h", n: "n", s: "s", t: "t", alpha: "α", gamma: "γ", e1: "e₁", r1: "r₁", betap: "βP",
+                        beta: "β", betal: "βL", l1: "l₁", l2: "l₂" };
+const COMPARE_ABSOLUTE = new Set(["hn", "v0", "gamma", "alpha", "beta0", "betap", "beta", "betal", "b1"]);
+const sizeClass = (k) => (k >= 100 ? 2 : k >= 75 ? 1 : 0);   // large, normal, medium / small
+
+const compareLabel = (h) => `${h.place} ${h.name || ""} HS${fmt(h.hs, 0)} (${h.hom_no}) · ${h.issued || "?"}` +
+  (h.last ? ` · last ${h.last.slice(0, 7)}` : "");
+
+async function renderHillCompare(workspace) {
+  if (!state.hillProfiles) {
+    workspace.innerHTML = '<p class="placeholder">Loading the certificates …</p>';
+    try {
+      state.hillProfiles = (await getJson("/api/hill-profiles")).hills;
+    } catch (error) {
+      workspace.innerHTML = `<p class="placeholder">Certificates could not be loaded: ${escapeHtml(error.message)}</p>`;
+      return;
+    }
+    if (state.page !== "compare") return;
+    workspace.replaceChildren();
+  }
+  const hills = state.hillProfiles;
+  const byCert = new Map(hills.map((h) => [String(h.certificate), h]));
+  if (!state.compare) {
+    // the hill of the competition shown first (its newest certificate)
+    const own = state.comp && state.comp.hill_id && hills.find((h) => h.hill_id === state.comp.hill_id);
+    state.compare = [own ? String(own.certificate) : null, null, null];
+    state.compareRef = 0;
+  }
+  const chosen = state.compare.map((c) => (c ? byCert.get(c) : null));
+  const options = (selected) => '<option value="">–</option>' + hills.map((h) =>
+    `<option value="${h.certificate}"${String(h.certificate) === selected ? " selected" : ""}>${escapeHtml(compareLabel(h))}</option>`).join("");
+  const pickers = chosen.map((h, i) => `<label class="compare-pick">` +
+    `<svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="${COMPARE_COLORS[i][0]}" stroke-width="2.5" stroke-dasharray="${COMPARE_COLORS[i][1]}"/></svg>` +
+    `<select data-slot="${i}">${options(state.compare[i])}</select>` +
+    `<span class="compare-ref"><input type="radio" name="compare-ref" value="${i}"${state.compareRef === i ? " checked" : ""}> ref</span></label>`).join("");
+  const section = document.createElement("section");
+  section.className = "compare-page";
+  section.innerHTML = `<div class="round-title">Hill compare<span>certificates of the FIS (profile read from the PDF) · ` +
+    `${hills.length} with a profile</span></div><div class="compare-pickers">${pickers}</div>` +
+    '<div class="compare-body"><div class="compare-graphic"></div><div class="compare-table"></div></div>';
+  workspace.append(section);
+  section.querySelectorAll("select[data-slot]").forEach((select) => select.addEventListener("change", () => {
+    state.compare[Number(select.dataset.slot)] = select.value || null;
+    renderWorkspace();
+  }));
+  section.querySelectorAll('input[name="compare-ref"]').forEach((radio) => radio.addEventListener("change", () => {
+    state.compareRef = Number(radio.value);
+    renderWorkspace();
+  }));
+  const shown = chosen.map((h, i) => (h ? { h, i, g: profileGeometry(h.profile) } : null)).filter(Boolean);
+  if (!shown.length) {
+    section.querySelector(".compare-graphic").innerHTML = '<p class="placeholder">Choose two or three hills.</p>';
+    return;
+  }
+  const ref = shown.find((x) => x.i === state.compareRef) || shown[0];
+  section.querySelector(".compare-graphic").innerHTML = compareGraphic(shown, ref);
+  section.querySelector(".compare-table").innerHTML = compareTable(shown, ref, hills);
+}
+
+// Landing hill as points (T, O, curve to P, K, L, curve to U, outrun).
+function landingPoints(g) {
+  const bezier = (a, c, b, n = 40) => Array.from({ length: n + 1 }, (_, i) => {
+    const t = i / n;
+    return [(1 - t) ** 2 * a[0] + 2 * (1 - t) * t * c[0] + t * t * b[0], (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1]];
+  });
+  return [g.T, g.O, ...bezier(g.O, g.C2, g.P), g.K, ...bezier(g.L, g.C3, g.U), g.end];
+}
+function heightAt(points, x) {
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]];
+    if (a[0] <= x && x <= b[0] && b[0] > a[0]) return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]);
+  }
+  return null;
+}
+
+function compareGraphic(shown, ref) {
+  const drawn = shown.filter((x) => x.g);
+  const missing = shown.filter((x) => !x.g).map((x) => escapeHtml(`${x.h.place} HS${fmt(x.h.hs, 0)}`) +
+    ` (${PROFILE_NEED.filter((key) => x.h.profile[key] === undefined).map((key) => NEED_NAMES[key] || key).join(", ")} missing)`);
+  if (!drawn.length) return `<p class="placeholder">No complete profile: ${missing.join(", ")}.</p>`;
+  const all = drawn.flatMap(({ g }) => [g.S, g.F, g.T, g.O, g.P, g.K, g.L, g.U, g.end]);
+  const minX = Math.min(...all.map((q) => q[0])) - 6, maxX = Math.max(...all.map((q) => q[0])) + 6;
+  const minY = Math.min(...all.map((q) => q[1])) - 6, maxY = Math.max(...all.map((q) => q[1])) + 8;
+  const W = 760, scale = (W - 50) / (maxX - minX), top = Math.round((maxY - minY) * scale) + 10;
+  const X = (x) => (40 + (x - minX) * scale).toFixed(1), Y = (y) => (6 + (maxY - y) * scale).toFixed(1);
+  const pt = (q) => `${X(q[0])},${Y(q[1])}`;
+  let out = `<line x1="${X(minX)}" y1="${Y(0)}" x2="${X(maxX)}" y2="${Y(0)}" class="cmp-axis"/>` +
+    `<line x1="${X(0)}" y1="${Y(minY)}" x2="${X(0)}" y2="${Y(maxY)}" class="cmp-axis"/>`;
+  for (const { g, i } of drawn) {
+    const [color, dash] = COMPARE_COLORS[i];
+    const style = `fill="none" stroke="${color}" stroke-width="2" stroke-dasharray="${dash}" stroke-linejoin="round"`;
+    out += `<path d="M${pt(g.S)} L${pt(g.F)} Q${pt(g.C1)} ${pt(g.E)} L${pt(g.T)}" ${style}/>` +
+      `<path d="M${pt(g.T)} L${pt(g.O)} Q${pt(g.C2)} ${pt(g.P)} L${pt(g.K)} L${pt(g.L)} Q${pt(g.C3)} ${pt(g.U)} L${pt(g.end)}" ${style}/>` +
+      ["P", "K", "L", "U"].map((m) => `<circle cx="${X(g[m][0])}" cy="${Y(g[m][1])}" r="3" fill="${color}"/>`).join("");
+  }
+  // an incomplete profile: K at least (from h and n), where it is known
+  for (const { h, i, g } of shown) {
+    if (g || h.profile.n === undefined || h.profile.h === undefined) continue;
+    const [color] = COMPARE_COLORS[i];
+    const k = [h.profile.n, -h.profile.h];
+    out += `<path d="M${pt([0, 0])} L${pt([0, -(h.profile.s || 0)])}" stroke="${color}" stroke-width="2"/>` +
+      `<circle cx="${X(k[0])}" cy="${Y(k[1])}" r="4.5" fill="none" stroke="${color}" stroke-width="2"/>` +
+      `<text x="${Number(X(k[0])) - 8}" y="${Number(Y(k[1])) + 16}" class="cmp-label" style="fill:${color}">K</text>`;
+  }
+  const g0 = ref.g || drawn[0].g;
+  out += `<text x="${Number(X(0)) + 5}" y="${Number(Y(0)) - 6}" class="cmp-label">T</text>` +
+    ["P", "K", "L", "U"].map((m) => `<text x="${Number(X(g0[m][0])) + 6}" y="${Number(Y(g0[m][1])) - 6}" class="cmp-label">${m}</text>`).join("");
+  // the height difference of the landing hills to the reference [m]
+  const refPoints = ref.g ? landingPoints(ref.g) : null;
+  const end = ref.g ? ref.g.end[0] : 0;
+  const curves = drawn.filter((x) => x !== ref && refPoints).map(({ g, i }) => {
+    const points = landingPoints(g);
+    const values = [];
+    for (let x = 0; x <= end; x += 1) {
+      const a = heightAt(points, x), b = heightAt(refPoints, x);
+      if (a !== null && b !== null) values.push([x, a - b]);
+    }
+    return { i, values };
+  });
+  const most = Math.max(2, ...curves.flatMap((c) => c.values.map(([, v]) => Math.abs(v))));
+  const step = most > 20 ? 10 : most > 8 ? 5 : 2;
+  const limit = Math.ceil(most / step) * step;
+  const height = 170, mid = top + 30 + height / 2, dy = (height / 2) / limit;
+  let diff = `<text x="40" y="${top + 18}" class="cmp-title">Landing hill: height difference to the reference [m]</text>`;
+  for (let v = -limit; v <= limit; v += step) {
+    diff += `<line x1="${X(0)}" y1="${(mid - v * dy).toFixed(1)}" x2="${X(Math.min(maxX, end))}" y2="${(mid - v * dy).toFixed(1)}" class="${v === 0 ? "cmp-zero" : "cmp-grid"}"/>` +
+      `<text x="${Number(X(0)) - 6}" y="${(mid - v * dy + 4).toFixed(1)}" class="cmp-tick" text-anchor="end">${v > 0 ? "+" : ""}${v}</text>`;
+  }
+  for (const m of ["K", "L", "U"]) {
+    const x = X(ref.g ? ref.g[m][0] : 0);
+    diff += `<line x1="${x}" y1="${mid - height / 2}" x2="${x}" y2="${mid + height / 2}" class="cmp-grid"/><text x="${x}" y="${mid + height / 2 + 14}" class="cmp-tick" text-anchor="middle">${m}</text>`;
+  }
+  for (const { i, values } of curves) {
+    const [color, dash] = COMPARE_COLORS[i];
+    diff += `<path d="${values.map(([x, v], n) => `${n ? "L" : "M"}${X(x)},${(mid - v * dy).toFixed(1)}`).join(" ")}" fill="none" stroke="${color}" stroke-width="2" stroke-dasharray="${dash}"/>`;
+  }
+  if (!curves.length) diff += `<text x="${X(0)}" y="${mid - 8}" class="cmp-tick">choose a second hill</text>`;
+  const total = mid + height / 2 + 24;
+  return `<svg viewBox="0 0 ${W} ${total.toFixed(0)}" class="compare-svg">${out}${diff}</svg>` +
+    (missing.length ? `<p class="compare-note">Profile not complete, only K drawn (circle): ${missing.join("; ")}</p>` : "");
+}
+
+function compareTable(shown, ref, hills) {
+  const k = ref.h.profile.k || ref.h.k;
+  const peers = hills.filter((h) => sizeClass(h.profile.k || h.k) === sizeClass(k));
+  const className = ["medium and small", "normal", "large"][sizeClass(k)];
+  const head = shown.map(({ h, i }) => `<th style="color:${COMPARE_COLORS[i][0]}">${escapeHtml(h.place)}<br><small>HS${fmt(h.hs, 0)}${h === ref.h ? " · ref" : ""}</small></th>`).join("");
+  const body = COMPARE_ROWS.map(([name, key, digits, unit]) => {
+    if (!key) return `<tr class="cmp-group"><td colspan="${shown.length + 2}">${name}</td></tr>`;
+    const relative = !COMPARE_ABSOLUTE.has(key);
+    const own = (h) => h.profile[key] ?? null;
+    const scaled = (h) => (own(h) === null ? null : relative ? own(h) / (h.profile.k || h.k) : own(h));
+    const refValue = own(ref.h);
+    const cells = shown.map(({ h }) => {
+      const v = own(h);
+      if (v === null) return "<td>–</td>";
+      const delta = h !== ref.h && refValue !== null ? v - refValue : null;
+      const tag = delta === null || Math.abs(delta) < 0.005 ? ""
+        : `<small class="${delta > 0 ? "cmp-up" : "cmp-down"}">${delta > 0 ? "+" : ""}${fmt(delta, digits)}</small>`;
+      return `<td>${fmt(v, digits)}${tag}</td>`;
+    }).join("");
+    // range of the size class (lengths relative to K), the hills as marks
+    const values = peers.map(scaled).filter((v) => v !== null).sort((a, b) => a - b);
+    let range = "";
+    if (values.length >= 3) {
+      const [lo, hi, med] = [values[0], values[values.length - 1], values[Math.floor(values.length / 2)]];
+      const pad = (hi - lo) * 0.08 || 1, a = lo - pad, b = hi + pad, w = 120;
+      const X = (v) => (((Math.max(a, Math.min(b, v)) - a) / (b - a)) * w).toFixed(1);
+      const marks = shown.map(({ h, i }) => {
+        const v = scaled(h);
+        if (v === null) return "";
+        const [color] = COMPARE_COLORS[i], x = Number(X(v));
+        return i === 0 ? `<circle cx="${x}" cy="7" r="4" fill="${color}"/>`
+          : i === 1 ? `<rect x="${x - 3.5}" y="3.5" width="7" height="7" fill="${color}"/>`
+            : `<path d="M${x},2.5 L${x + 4.5},11 L${x - 4.5},11 Z" fill="${color}"/>`;
+      }).join("");
+      const tip = `${className} hills: ${values.length} certificates · ${relative ? `${name} ÷ K` : name} ` +
+        `${fmt(lo, 3)} – ${fmt(hi, 3)}, median ${fmt(med, 3)}`;
+      range = `<svg width="${w}" height="14"><title>${escapeHtml(tip)}</title><rect x="${X(lo)}" y="4" width="${(X(hi) - X(lo)).toFixed(1)}" height="6" rx="3" class="cmp-range"/>` +
+        `<line x1="${X(med)}" y1="1" x2="${X(med)}" y2="13" class="cmp-median"/>${marks}</svg>`;
+    }
+    return `<tr><td>${name}${unit ? ` <span class="cmp-unit">${unit}</span>` : ""}</td>${cells}<td class="cmp-range-cell">${range}</td></tr>`;
+  }).join("");
+  return `<table class="compare-values"><thead><tr><th></th>${head}<th>range of the ${className} hills<br><small>lengths ÷ K · line: median</small></th></tr></thead>` +
+    `<tbody>${body}</tbody></table>`;
+}

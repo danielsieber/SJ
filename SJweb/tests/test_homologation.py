@@ -106,7 +106,29 @@ class HomologationTests(unittest.TestCase):
         self.assertEqual(homologation.ocr_candidates(" gs,oo m"), [5.0, 15.0, 25.0, 35.0, 45.0, 55.0, 65.0, 75.0, 85.0, 95.0])
         self.assertEqual(homologation.ocr_candidates(" 22,Oo m"), [])   # readable: no candidates
         self.assertNotIn("rl", values)   # «/m»: none
-        self.assertEqual(homologation.grid_values(words, 595, 117)["e1"], 142)   # form B: e1 first
+        # the values decide the layout (HS first here), not only the HS of the head
+        self.assertEqual(homologation.grid_values(words, 595, 117)["e1"], 98.83)
+        # form B (e1 first, Einsiedeln 2021): the first row shifted up
+        shifted = [{**w, "top": w["top"] - 13} for w in words if w["top"] > 500 and w["x0"] < 200] + \
+                  [w for w in words if w["x0"] >= 200] + [{"text": "3,10 m", "x0": 110, "top": 500 + 13 * 8}]
+        self.assertEqual(homologation.grid_values(shifted, 595, 142)["e1"], 98.83)
+        self.assertNotIn("hs", homologation.grid_values(shifted, 595, 142))
+
+    def test_ten_rows_with_l_and_b2(self):
+        # Lake Placid 2022: l (= l1 + l2) at the top of the middle column, b2 in the right one
+        grid = [("98,07 m", "I= 27,70 m", "Zu 81,41 m"), ("70,28 m 43 gates ä = 60cm", "Il % 14,70m", "P 100,OO m"),
+                ("27,80 m", "12 = 13,00 m", "K 115,00 m"), ("6,89 m", "a= 95,00 m", "L 128,00 m"),
+                ("35,10 o", 't"p a 36,60 o', "b, 2,50 m"), ("i1,OO o", "f3= 34,10 o", "b2 6,92 m"),
+                ("go,oO m", "(IL a 31 ,60 o", "bK 23,28 m"), ("h se,e6 m", "rL : 269,50 m", "bu 25,32 m"),
+                ("n 99,70 m", "rzc o 158,00 m", "d 79,30 m"), ("s 3,08 m", "r2 : 98,00 m", "q 46,75 m")]
+        words = [{"text": cell, "x0": x, "top": 500 + 13 * row}
+                 for row, line in enumerate(grid) for x, cell in zip((110, 290, 430), line)]
+        values = homologation.grid_values(words, 595, 128)
+        self.assertEqual((values["e1"], values["e2"], values["s"], values["l1"], values["betal"], values["rl"],
+                          values["r2l"], values["zu"], values["b1"], values["bk"], values["q"]),
+                         (98.07, 70.28, 3.08, 14.7, 31.6, 269.5, 158.0, 81.41, 2.5, 23.28, 46.75))
+        self.assertNotIn("r1", values)   # «go,oO»: no value
+        self.assertNotIn("h", values)
 
     def test_hill_list_with_its_homologations(self):
         with tempfile.TemporaryDirectory() as directory:

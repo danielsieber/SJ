@@ -189,8 +189,12 @@ def read_certificate(path: Path) -> dict:
                 values[column] = value
     if len(values) < 20:   # older form with an OCR layer without the labels
         match = re.search(r"\bHS\s*(\d{2,3})\s*m\b", text)
-        for column, value in grid_values(large, page_width, float(match.group(1)) if match else None).items():
-            values.setdefault(column, value)
+        grid = grid_values(large, page_width, float(match.group(1)) if match else None)
+        # the positions must agree with the values read at their labels (a
+        # form with a row less in a column: the grid shifted, not used)
+        if not any(abs(value - values[column]) > 0.01 for column, value in grid.items() if column in values):
+            for column, value in grid.items():
+                values.setdefault(column, value)
     if 50 <= values.get("s", 0) < 55:
         values["s"] = round(values["s"] - 50, 2)   # «s 2,38» read as «52,38» (OCR)
     match = re.search(r"\b(?:V0|Vo)\s*=?\s*(\d+[,.]\d+)\s*m/s", text)
@@ -233,15 +237,26 @@ def read_certificate(path: Path) -> dict:
     return {**values, **head}
 
 
-# Older forms: three columns of nine values each, the labels not in the text
-# layer (OCR of a scan): the values by their position. A: HS first (Ruka
-# 2022); B: e1 first (Einsiedeln 2021).
-GRID_A = (("hs", "e1", "es", "t", "gamma", "alpha", "r1", "h", "n"),
-          ("s", "l1", "l2", "a", "betap", "beta", "betal", "rl", "r2"),
-          ("zu", "p", "k", "l", "b1", "bk", "bu", "d", "q"))
-GRID_B = (("e1", "es", "t", "gamma", "alpha", "r1", "h", "n", "s"),
-          ("l1", "l2", "a", "betap", "beta", "betal", "rl", "r2l", "r2"),
-          ("zu", "p", "k", "l", "b1", "bk", "bu", "d", "q"))
+# Older forms: three columns of nine or ten values, the labels not (or not
+# readably) in the text layer (OCR of a scan): the values by their position.
+# The forms differ; per column the layout whose values are plausible wins
+# (None: a value not kept, l = l1 + l2 or b2). Nine rows: HS first (Ruka
+# 2022) or e1 first (Einsiedeln 2021); ten rows: with e2, the middle column
+# with l (Lake Placid 2022), V0 (Mühlleithen 2023) or β0 (Whistler 2023).
+LAYOUTS = {
+    9: ((("hs", "e1", "es", "t", "gamma", "alpha", "r1", "h", "n"),
+         ("e1", "es", "t", "gamma", "alpha", "r1", "h", "n", "s")),
+        (("s", "l1", "l2", "a", "betap", "beta", "betal", "rl", "r2"),
+         ("l1", "l2", "a", "betap", "beta", "betal", "rl", "r2l", "r2")),
+        (("zu", "p", "k", "l", "b1", "bk", "bu", "d", "q"),)),
+    10: ((("e1", "e2", "es", "t", "gamma", "alpha", "r1", "h", "n", "s"),),
+         ((None, "l1", "l2", "a", "betap", "beta", "betal", "rl", "r2l", "r2"),
+          ("v0", "l1", "l2", "a", "betap", "beta", "betal", "rl", "r2l", "r2"),
+          ("l1", "l2", "a", "beta0", "betap", "beta", "betal", "rl", "r2l", "r2")),
+         (("zu", "p", "k", "l", "b1", None, "bk", "bu", "d", "q"),
+          ("p", "k", "l", "b1", None, "bk", "bu", "d", "q", "zu"),
+          ("v0", "p", "k", "l", "b1", "bk", "bu", "d", "q", "zu"))),
+}
 # OCR misreadings that are certain; any other letter: no value.
 OCR_DIGITS = str.maketrans({"O": "0", "o": "0", "C": "0", "D": "0", "s": "5", "S": "5", "I": "1", "l": "1",
                             "ü": "1", "i": "1"})
@@ -252,6 +267,12 @@ GATES = re.compile(r"\d+\s*gates?\b.*?cm", re.I)
 def ocr_text(text: str) -> str:
     """The cell cleaned as far as the corrections are certain."""
     text = GATES.sub("", CELL_LABEL.sub("", text.strip()))
+    # a label read as other letters before the value («rL : 269,50», «Il % 14,70m»,
+    # «(IL a 31 ,60», «s 3,08»): up to a «=», «:», «%» before the first digit,
+    # else the words with a letter that stand before a number
+    text = re.sub(r"^[^\d]*[=:%]", "", text).strip()
+    text = re.sub(r"^(?:[^\d\s]\S*\s+)+(?=\d)", "", text)
+    text = re.sub(r"^\d{2}\s+(?=\d{1,3}\s*[,.])", "", text)   # «12 5,70»: l2 read as 12 (not «1 0,5C»)
     # cut at the unit: «80,00 m sloping up», «24,OC 1m», «1 0,5C ) o»
     text = re.split(r"\s+(?:\d?m|°|\"|'|o)(?:\s|$)", text.strip() + " ")[0]
     text = re.sub(r"(m|°|\"|'|o)$", "", text.strip())
@@ -297,18 +318,35 @@ def grid_values(words: list[dict], width: float, hs: float | None = None) -> dic
             cells[column] += " " + word["text"]
         # a value in each column («/m»: none; one of them may be misread,
         # «14;,00»), not the head line (HS, h/n, V0) or the dates
-        if re.search(r"h/n|m/s|Date|Valid", " ".join(cells)) or re.search(r"\bHS\b", " ".join(cells)):
+        if re.search(r"h/n|Date|Valid", " ".join(cells)) or re.search(r"\bHS\b", " ".join(cells)):
             continue
         commas = sum(bool(re.search(r"\d\s*[,.]\s*\S|/m", GATES.sub("", c))) for c in cells)
-        if commas >= 2 and all(re.search(r"\d|/m|\S\s*,\s*\S", GATES.sub("", c)) for c in cells):
+        if commas >= 1 and all(re.search(r"\d|/m|\S\s*,\s*\S", GATES.sub("", c)) for c in cells):
             rows.append([None if "/m" in c and not re.search(r"\d", c) else ocr_number(c) for c in cells])
             raw.append(cells)
-    if len(rows) != 9:
+    if len(rows) not in LAYOUTS:
         return {}
-    first = rows[0][0]
-    grid = GRID_A if hs and first and abs(first - hs) < 1 else GRID_B
+    # K about HS / 1.1 for the ranges (no HS: K of the right column)
+    k = hs / 1.1 if hs else next((r[2] for r, name in zip(rows, LAYOUTS[len(rows)][2][0]) if name == "k"), None)
+
+    def score(c, names):
+        points = 0.0
+        for r, name in enumerate(names):
+            value = rows[r][c]
+            if not name or value is None:
+                continue
+            if name == "v0" and "m/s" not in raw[r][c]:
+                points -= 2   # V0 only where its unit is
+            elif k and name in RANGES:
+                points += 1 if plausible(name, value, k) else -1
+            if name == "hs" and hs and abs(value - hs) < 1:
+                points += 0.5   # HS first, as in the head
+        return points
+
+    grid = tuple(max(options, key=lambda names: score(c, names))   # first of equal ones
+                 for c, options in enumerate(LAYOUTS[len(rows)]))
     values = {name: value for c, names in enumerate(grid) for name, value in zip(names, (r[c] for r in rows))
-              if value is not None}
+              if name and value is not None}
     # L with one misread character («14;,00»): HS is L rounded down, so
     # HS <= L < HS + 1 decides the digit (only when exactly one fits).
     hs = values.get("hs", hs)
@@ -347,7 +385,7 @@ RANGES = {
     "e1": (0.55, 1.6), "e2": (0.4, 1.3), "es": (0.08, 0.45), "t": (0.035, 0.15), "s": (0.012, 0.06),
     "h": (0.3, 0.7), "n": (0.7, 1.08), "l1": (0.02, 0.3), "l2": (0.03, 0.3), "a": (0.4, 2.3),
     "p": (0.7, 1.0), "k": (0.98, 1.02), "l": (1.02, 1.25), "hs": (1.02, 1.25), "r1": (0.5, 1.5),
-    "r2": (0.5, 1.6), "rl": (1.3, 6.5), "r2l": (0.9, 3.5), "b1": (1.0, 3.6), "bk": (0.14, 0.35),
+    "r2": (0.5, 1.6), "rl": (1.3, 5.0), "r2l": (0.9, 3.5), "b1": (1.0, 3.6), "bk": (0.14, 0.35),
     "bu": (0.14, 0.35), "d": (0.25, 1.1), "q": (0.1, 0.75), "zu": (0.6, 1.05),
 }
 ABSOLUTE = {"gamma", "alpha", "beta0", "betap", "beta", "betal", "hn", "v0", "b1"}

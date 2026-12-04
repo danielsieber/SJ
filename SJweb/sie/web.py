@@ -114,6 +114,9 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
     def jumpers(request):
         return JSONResponse({"jumpers": read(api.jumpers)})
 
+    def hill_profiles(request):
+        return JSONResponse({"hills": read(api.hill_profiles)})
+
     def jumper(request):
         data = read(api.jumper, request.path_params["fis_code"])
         if data is None:
@@ -211,6 +214,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         Route("/api/competition/{comp_id:int}", competition),
         Route("/api/jumpers", jumpers),
         Route("/api/jumper/{fis_code:int}", jumper),
+        Route("/api/hill-profiles", hill_profiles),
         Route("/api/refresh", refresh, methods=["GET", "POST"]),
         Route("/api/me", me),
         Route("/api/login", login, methods=["POST"]),

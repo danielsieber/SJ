@@ -509,3 +509,19 @@ def round_pdf(connection: sqlite3.Connection, round_id: int, kind: str) -> tuple
 def last_update(connection: sqlite3.Connection) -> str | None:
     row = connection.execute("SELECT value FROM meta WHERE key = 'last_update'").fetchone()
     return row["value"] if row else None
+
+
+def hill_profiles(connection: sqlite3.Connection) -> list[dict]:
+    """The certificates with a profile (no mats), for the hill comparison:
+    the newest first per hill, with the last competition on the hill."""
+    try:
+        rows = [dict(r) for r in connection.execute(
+            "SELECT h.certificate, h.hom_no, h.place, h.nation, h.name, h.hill_id, h.hs, h.k, h.issued, "
+            "h.valid_till, h.profile, (SELECT MAX(c.date) FROM competition c WHERE c.hill_id = h.hill_id) AS last "
+            "FROM homologation h WHERE h.profile IS NOT NULL AND NOT h.mat "
+            "ORDER BY h.place, h.hs, h.valid_till DESC")]
+    except sqlite3.OperationalError:   # database without the table yet
+        return []
+    for row in rows:
+        row["profile"] = json.loads(row["profile"])
+    return rows
