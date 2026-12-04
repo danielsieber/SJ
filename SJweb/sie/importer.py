@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import time
+from datetime import datetime
 from pathlib import Path
 
 from . import paths
@@ -30,6 +31,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--archive", type=Path, help=f"PDF-Archiv (Standard: {paths.pdf_archive_directory()})")
     parser.add_argument("--merged", action="store_true",
                         help="die grosse FIS-Ranglisten 2016-27.xlsx einlesen (wie früher)")
+    parser.add_argument("--changed-since", metavar="ZEIT",
+                        help="nur die Event-Ordner, deren xlsx seit dieser Zeit (JJJJ-MM-TTThh:mm:ss) "
+                             "geschrieben wurde (Update short)")
     parser.add_argument("--skip-listen", action="store_true")
     parser.add_argument("--skip-ranglisten", action="store_true")
     parser.add_argument("--lists-from-xlsm", action="store_true",
@@ -61,10 +65,17 @@ def main(argv: list[str] | None = None) -> int:
                 started = time.perf_counter()
                 if path is None:   # straight from the event folders of the PDF archive
                     archive = args.archive or paths.pdf_archive_directory()
-                    result = import_rows(connection, archive_rows(archive), str(archive), archive.name)
+                    books = archive_workbooks(archive)
+                    if args.changed_since:   # Update short: only the workbooks just written
+                        since = datetime.fromisoformat(args.changed_since).timestamp()
+                        books = [book for book in books if book.stat().st_mtime >= since]
+                        print(f"Geänderte Event-Ordner seit {args.changed_since}: "
+                              + (", ".join(book.parent.name for book in books) or "keine"))
+                    result = import_rows(connection, archive_rows(archive, books if args.changed_since else None),
+                                         str(archive), archive.name)
                     path = archive
                     # hill values of the result PDFs (Info tab: compared with the certificate)
-                    print(f"Daten: {import_pdf_hill(connection, archive_workbooks(archive))} PDFs "
+                    print(f"Daten: {import_pdf_hill(connection, books)} PDFs "
                           "(meter value, gate and wind factors)")
                     print(f"Equipment control: {import_reports(connection, archive)} reports read")
                 else:
@@ -96,7 +107,7 @@ def archive_workbooks(archive: Path) -> list[Path]:
     return workbooks(archive)
 
 
-def archive_rows(archive: Path):
+def archive_rows(archive: Path, books: list[Path] | None = None):
     """The Ranglisten rows of all event folders (SJpdf pdf_archive/merge_ranglisten.py:
     the same rows as the big xlsx, a round in two folders only once)."""
     import sys
@@ -105,7 +116,7 @@ def archive_rows(archive: Path):
         sys.path.insert(0, folder)
     from merge_ranglisten import archive_rows as rows   # noqa: E402  (SJpdf module)
 
-    return rows(archive, log=lambda text: print(" ", text))
+    return rows(archive, log=lambda text: print(" ", text), paths=books)
 
 
 if __name__ == "__main__":

@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import csv
 import re
+import sqlite3
 import sys
 import time
 from collections import Counter, defaultdict
@@ -103,11 +104,15 @@ def folder_name(event: Event) -> str:
     return re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip(" .")
 
 
-def season_events(season: int, fetcher: Fetcher, log: Callable[[str], None] = print) -> list[Event]:
-    """All events (EventNr) of a season with the PDF links of their competitions."""
+def season_events(season: int, fetcher: Fetcher, log: Callable[[str], None] = print,
+                  eventids: set[str] | None = None, calendar_html: str | None = None) -> list[Event]:
+    """All events (EventNr) of a season with the PDF links of their
+    competitions; with eventids only those FIS events (Update short)."""
     records = []
     attachments_by_codex: dict[str, list] = defaultdict(list)
-    events = calendar_events(fetcher.text(calendar_url(season)))
+    events = calendar_events(calendar_html or fetcher.text(calendar_url(season)))
+    if eventids is not None:
+        events = [(eventid, place) for eventid, place in events if eventid in eventids]
     for index, (eventid, place) in enumerate(events, start=1):
         log(f"Saison {season} [{index}/{len(events)}] Event {eventid}: {place}")
         html = fetcher.text(detail_url(eventid, season))
@@ -268,8 +273,23 @@ def _log_row(output_directory: Path, values) -> None:
         writer.writerow(values)
 
 
+def window_eventids(database: Path, season: int, start: date, end: date, calendar_ids: list[str]) -> set[str]:
+    """The FIS events with a competition between start and end (table
+    calendar of the SIE database), and those of the FIS calendar that the
+    table does not know yet (new since the last season update)."""
+    connection = sqlite3.connect(f"file:{Path(database).as_posix()}?mode=ro", uri=True)
+    try:
+        rows = connection.execute("SELECT eventid, date FROM calendar WHERE season = ?", (season,)).fetchall()
+    finally:
+        connection.close()
+    known = {eventid for eventid, _ in rows}
+    inside = {eventid for eventid, day in rows if start.isoformat() <= day <= end.isoformat()}
+    return inside | {eventid for eventid in calendar_ids if eventid not in known}
+
+
 def archive_seasons(
-    first: int, last: int, output_directory: Path, fetcher: Fetcher | None = None, log=print
+    first: int, last: int, output_directory: Path, fetcher: Fetcher | None = None, log=print,
+    window: tuple[date, date, Path] | None = None,
 ) -> None:
     """Newest season first, so the most recent events are there first."""
     output_directory.mkdir(parents=True, exist_ok=True)
@@ -280,7 +300,13 @@ def archive_seasons(
         # FIS pages of a finished season do not change: cached. Pages of the
         # current season get new PDFs: always read fresh.
         season_fetcher = fetcher or Fetcher(log=log, use_cache=season < current_season())
-        events = season_events(season, season_fetcher, log)
+        eventids = html = None
+        if window:   # Update short: only the events of the time window
+            start, end, database = window
+            html = season_fetcher.text(calendar_url(season))
+            eventids = window_eventids(database, season, start, end, [eventid for eventid, _ in calendar_events(html)])
+            log(f"Zeitraum {start} bis {end}: {len(eventids)} FIS-Events")
+        events = season_events(season, season_fetcher, log, eventids, html)
         total_new = 0
         for event in events:
             if not event.attachments:
@@ -309,10 +335,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--from", dest="first", type=int, default=FIRST_SEASON, help=f"erste Saison (Standard {FIRST_SEASON})")
     parser.add_argument("--to", dest="last", type=int, default=current_season(), help="letzte Saison (Standard: aktuelle)")
     parser.add_argument("--output", type=Path, default=OUTPUT_DIRECTORY)
+    parser.add_argument("--start", type=date.fromisoformat,
+                        help="nur Events mit einem Wettkampf ab diesem Tag (JJJJ-MM-TT, mit --end und --db)")
+    parser.add_argument("--end", type=date.fromisoformat, help="… bis zu diesem Tag")
+    parser.add_argument("--db", type=Path, help="SIE-Datenbank mit der Tabelle calendar (für --start/--end)")
     args = parser.parse_args(argv)
     if args.first > args.last:
         parser.error("--from muss kleiner oder gleich --to sein")
-    archive_seasons(args.first, args.last, args.output)
+    window = None
+    if args.start or args.end:
+        if not (args.start and args.end and args.db):
+            parser.error("--start, --end und --db gehören zusammen")
+        window = (args.start, args.end, args.db)
+    archive_seasons(args.first, args.last, args.output, window=window)
     print(f"Fertig: {args.output}")
     return 0
 

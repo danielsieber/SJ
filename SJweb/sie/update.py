@@ -1,6 +1,7 @@
-"""«Update DB»: the whole chain from FIS to the page, as a background job.
+"""«Update short» and «Update season»: the chain from FIS to the page, as a
+background job (one at a time, started on the page).
 
-Steps for the current FIS season (one job at a time, started on the page):
+«Update season» (kind 'season') checks the whole current FIS season:
 
 1. Calendar    raceid_crawler/fis_raceid_crawler.py  -> table calendar
                (only when the DB keeps the lists, see sj_paths.lists_in_database)
@@ -8,11 +9,18 @@ Steps for the current FIS season (one job at a time, started on the page):
 3. Workbooks   pdf_archive/archive_xlsx.py           -> pdf2xlsx xlsx per event folder
 4. Import      python -m sie.importer --archive      -> jumps into the DB
 
+«Update short» (kind 'short') only the events with a competition from the
+last update less 7 days up to today plus 3 days (and events new in the FIS
+calendar): no calendar step, the PDFs of these events, the workbooks that
+changed, and only these are imported. Corrections older than the window
+and changes of the calendar come with «Update season».
+
 Each step runs as its own Python process; its output is kept for the
 progress popup. Afterwards the jumpers without an entry in the list are
 listed (to add them under ☰ › Lists › Jumpers).
 
-    py -m sie.update          # the same chain in the terminal
+    py -m sie.update          # Update season in the terminal
+    py -m sie.update --short  # Update short
 
 «Update homologations» (kind 'homologation') runs sie.homologation the same
 way: the FIS homologations and their certificates into the table homologation.
@@ -27,7 +35,7 @@ import sys
 import threading
 import time
 from collections import deque
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from .paths import SJPDF_DIRECTORY, find_db_path, pdf_archive_directory
@@ -54,15 +62,54 @@ def lists_in_database(db_path: Path) -> bool:
     return bool(row) and row[0] == "db"
 
 
-KINDS = {"db": "Update database", "homologation": "Update homologations"}
+KINDS = {"short": "Update short", "season": "Update season", "homologation": "Update homologations"}
+SHORT_BEFORE = timedelta(days=7)   # Update short: from the last update less 7 days …
+SHORT_AFTER = timedelta(days=3)    # … to today plus 3 days
 
 
-def steps(db_path: Path, archive: Path, season: int, kind: str = "db") -> list[dict]:
+def short_window(db_path: Path, today: date | None = None) -> tuple[date, date] | None:
+    """The time window of Update short; None without a last update (then
+    the whole season) or when it would reach into the season before."""
+    today = today or date.today()
+    try:
+        connection = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True)
+        try:
+            row = connection.execute("SELECT value FROM meta WHERE key = 'last_update'").fetchone()
+            calendar = connection.execute("SELECT COUNT(*) FROM calendar WHERE season = ?",
+                                          (current_season(today),)).fetchone()[0]
+        finally:
+            connection.close()
+    except sqlite3.Error:
+        return None
+    if not row or not row[0] or not calendar:
+        return None
+    start = datetime.fromisoformat(row[0]).date() - SHORT_BEFORE
+    if current_season(start) != current_season(today):
+        return None
+    return start, today + SHORT_AFTER
+
+
+def steps(db_path: Path, archive: Path, season: int, kind: str = "season", window=None,
+          since: str | None = None) -> list[dict]:
     py = sys.executable
     if kind == "homologation":
         return [{"label": "Homologations", "cwd": SJWEB_DIRECTORY, "argv": [
             py, "-u", "-m", "sie.homologation", "--db", str(db_path)]}]
     sjpdf = SJPDF_DIRECTORY
+    if kind == "short" and window:
+        start, end = window
+        return [
+            {"label": f"FIS PDFs {start:%d.%m.} – {end:%d.%m.}", "cwd": sjpdf, "argv": [
+                py, "-u", str(sjpdf / "pdf_archive" / "fis_pdf_archive.py"),
+                "--from", str(season), "--to", str(season), "--output", str(archive),
+                "--start", start.isoformat(), "--end", end.isoformat(), "--db", str(db_path)]},
+            {"label": "Workbooks", "cwd": sjpdf, "argv": [
+                py, "-u", str(sjpdf / "pdf_archive" / "archive_xlsx.py"),
+                "--season", str(season), "--archive", str(archive)]},
+            {"label": "Import", "cwd": SJWEB_DIRECTORY, "argv": [
+                py, "-u", "-m", "sie.importer", "--db", str(db_path), "--archive", str(archive),
+                "--skip-listen", "--changed-since", since]},
+        ]
     result = []
     if lists_in_database(db_path):
         result.append({"label": "Calendar", "cwd": sjpdf, "argv": [
@@ -116,16 +163,21 @@ class UpdateJob:
     """One run of the chain; the page polls status()."""
 
     def __init__(self, db_path: Path, archive: Path, user: str | None = None, season: int | None = None,
-                 kind: str = "db"):
+                 kind: str = "season"):
         self.db_path = Path(db_path)
         self.archive = Path(archive)
         self.user = user
-        self.kind = kind if kind in KINDS else "db"
+        kind = "season" if kind == "db" else kind   # «Update DB» of older pages
+        self.kind = kind if kind in KINDS else "season"
         self.season = season or current_season()
-        self.steps = [dict(step, state="waiting", seconds=None)
-                      for step in steps(self.db_path, self.archive, self.season, self.kind)]
-        self.log: deque[str] = deque(maxlen=LOG_LINES)
         self.started = datetime.now().replace(microsecond=0).isoformat()
+        self.window = short_window(self.db_path) if self.kind == "short" else None
+        if self.kind == "short" and not self.window:
+            self.kind = "season"   # no last update (or a new season): the whole season
+        self.steps = [dict(step, state="waiting", seconds=None)
+                      for step in steps(self.db_path, self.archive, self.season, self.kind, self.window,
+                                        self.started)]
+        self.log: deque[str] = deque(maxlen=LOG_LINES)
         self.finished: str | None = None
         self.ok: bool | None = None
         self.summary = ""
@@ -168,7 +220,9 @@ class UpdateJob:
                                 f"{after['profiles'] or 0} with the profile of the certificate.")
                 return
             self.missing = missing_jumpers(self.db_path)
-            self.summary = (f"Season {self.season}: {after['competitions'] - before['competitions']:+d} competitions, "
+            what = (f"{self.window[0]:%d.%m.} – {self.window[1]:%d.%m.%Y}" if self.window
+                    else f"Season {self.season}")
+            self.summary = (f"{what}: {after['competitions'] - before['competitions']:+d} competitions, "
                             f"{after['jumps'] - before['jumps']:+d} jumps.")
         except Exception as error:   # shown in the popup instead of a silent thread death
             self.ok = False
@@ -183,6 +237,7 @@ class UpdateJob:
         return {
             "running": self.running, "ok": self.ok, "user": self.user, "season": self.season,
             "kind": self.kind, "title": KINDS[self.kind],
+            "window": [d.isoformat() for d in self.window] if self.window else None,
             "started": self.started, "finished": self.finished, "summary": self.summary,
             "steps": [{"label": s["label"], "state": s["state"], "seconds": s["seconds"]} for s in self.steps],
             "log": lines[-60:], "missing": self.missing,
@@ -198,7 +253,7 @@ class Updater:
         self.job: UpdateJob | None = None
         self.lock = threading.Lock()
 
-    def start(self, user: str | None, kind: str = "db") -> tuple[bool, UpdateJob]:
+    def start(self, user: str | None, kind: str = "short") -> tuple[bool, UpdateJob]:
         with self.lock:
             if self.job and self.job.running:
                 return False, self.job
@@ -210,8 +265,14 @@ class Updater:
         return self.job.status() if self.job else None
 
 
-def main() -> int:
-    job = UpdateJob(find_db_path(), pdf_archive_directory())
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    parser = argparse.ArgumentParser(description="SIE: FIS -> archive -> workbooks -> database")
+    parser.add_argument("--short", action="store_true", help="Update short (time window) instead of the season")
+    args = parser.parse_args(argv)
+    job = UpdateJob(find_db_path(), pdf_archive_directory(), kind="short" if args.short else "season")
+    if job.window:
+        print(f"Update short: {job.window[0]} – {job.window[1]}")
     job.log = _Printer()
     job.run()
     print(job.summary)

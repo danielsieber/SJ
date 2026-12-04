@@ -195,14 +195,14 @@ function showLastUpdate() {
   $("#last-update").textContent =
     `Last update: ${state.lastUpdate.replace("T", " ")} (${age(state.lastUpdate)})`;
 }
-// «Update DB»: FIS calendar → new PDFs → workbooks → import, as a job on the
+// «Update short» and «Update season»: FIS calendar → new PDFs → workbooks → import, as a job on the
 // server (sie/update.py). The popup follows its steps and output; a running
 // job is shown again when the popup is opened later.
 const STEP_ICONS = { waiting: "○", running: "◐", done: "✓", error: "✗" };
 
-async function updateDatabase(kind = "db") {
+async function updateDatabase(kind = "short") {
   closePanels();
-  $("#update-title").textContent = kind === "homologation" ? "Update homologations" : "Update database";
+  $("#update-title").textContent = { homologation: "Update homologations", season: "Update season" }[kind] || "Update short";
   $("#update-status").className = "";
   $("#update-status").textContent = "Starting …";
   $("#update-steps").replaceChildren();
@@ -223,7 +223,9 @@ function showUpdate(job) {
   const others = job.user && job.user !== state.user ? ` (started by ${job.user})` : "";
   status.className = job.running ? "" : (job.ok ? "ok" : "error");
   if (job.title) $("#update-title").textContent = job.title;
-  const what = job.kind === "homologation" ? "Homologations" : `Season ${job.season}`;
+  const day = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
+  const what = job.kind === "homologation" ? "Homologations"
+    : job.window ? `Events ${day(job.window[0])} – ${day(job.window[1])}` : `Season ${job.season}`;
   status.textContent = job.running
     ? `${what}: running since ${(job.started || "").slice(11, 16)}${others} …`
     : (job.summary || "Done.");
@@ -764,6 +766,23 @@ function stepRange(values, step) {
 }
 
 // Click on a ball: its tooltip stays (several possible); click on it closes it.
+// Tooltips of all charts: in the page (not cut off by the chart or the
+// workspace), beside the mouse and always inside the window.
+function tooltipInWindow(option, element) {
+  if (!option.tooltip) return;
+  option.tooltip.appendTo = "body";
+  delete option.tooltip.confine;
+  option.tooltip.position = (point, params, dom, rect, size) => {
+    const area = element.getBoundingClientRect();
+    const [width, height] = size.contentSize;
+    let left = area.left + point[0] + 16;
+    if (left + width > window.innerWidth - 6) left = area.left + point[0] - width - 16;
+    let top = area.top + point[1] - height / 2;
+    top = Math.max(6, Math.min(top, window.innerHeight - height - 6));
+    return [Math.max(6, left) - area.left, top - area.top];
+  };
+}
+
 function pinOnClick(chart, element) {
   chart.on("click", (params) => {
     if (!params.data || !(params.data.jump || params.data.tip)) return;
@@ -955,6 +974,7 @@ function makeChart(element, option) {
                      textStyle: { fontSize: 12, fontWeight: 600, color: "#333" } };
   }
   const zoomAxes = ownWheelZoom(option);
+  tooltipInWindow(option, element);
   const chart = echarts.init(element);
   chart.setOption(option);
   if (zoomAxes.length) wheelZoom(chart, element, option, zoomAxes);
@@ -3329,7 +3349,8 @@ function bindEvents() {
   document.querySelectorAll("dialog .dialog-close, dialog .dialog-cancel").forEach((button) =>
     button.addEventListener("click", () => button.closest("dialog").close()));
 
-  $("#refresh").addEventListener("click", () => updateDatabase("db"));
+  $("#refresh").addEventListener("click", () => updateDatabase("season"));
+  $("#refresh-short").addEventListener("click", () => updateDatabase("short"));
   $("#refresh-homologations").addEventListener("click", () => updateDatabase("homologation"));
   $("#update-close").addEventListener("click", () => $("#update-dialog").close());
 
@@ -3542,6 +3563,7 @@ function renderJumperDgw(workspace) {
              axisLabel: { fontSize: 12, fontWeight: 600, color: "#333" }, axisTick: { show: false } },
     series,
   };
+  tooltipInWindow(option, element);
   const chart = echarts.init(element);
   chart.setOption(option);
   state.charts.push(chart);

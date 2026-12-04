@@ -34,6 +34,35 @@ class NameTests(unittest.TestCase):
         self.assertEqual(archive_xlsx.workbook_name(folder, []), "2024-01-06 M WC FIS Four Hills Tournament")
 
 
+class ListsChangedTests(unittest.TestCase):
+    def test_database_counts_by_the_time_of_the_last_list_change(self):
+        # lists kept in the SIE database: its file time changes with every
+        # import, the workbooks are only written again after a list change
+        import os
+        import sqlite3
+        from datetime import datetime
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "sie.db"
+            connection = sqlite3.connect(database)
+            connection.execute("CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT)")
+            connection.commit()
+            self.assertEqual(archive_xlsx.lists_changed(database), 0.0)
+            connection.execute("INSERT INTO meta VALUES ('lists_changed', '2026-12-01T10:00:00')")
+            connection.commit()
+            connection.close()
+            self.assertEqual(archive_xlsx.lists_changed(database), datetime(2026, 12, 1, 10).timestamp())
+            workbook, pdf = Path(directory) / "a.xlsx", Path(directory) / "2027JP0016RL.pdf"
+            for path in (pdf, workbook):
+                path.write_bytes(b"x")
+            os.utime(pdf, (datetime(2026, 12, 2).timestamp(),) * 2)
+            os.utime(workbook, (datetime(2026, 12, 3).timestamp(),) * 2)
+            os.utime(database, (datetime(2026, 12, 4).timestamp(),) * 2)   # an import today
+            self.assertTrue(archive_xlsx._up_to_date(workbook, [pdf], database))
+            xlsm = Path(directory) / "SJ-Listen.xlsm"
+            xlsm.write_bytes(b"x")   # the workbook file: its time counts
+            self.assertFalse(archive_xlsx._up_to_date(workbook, [pdf], xlsm))
+
+
 class FolderTests(unittest.TestCase):
     def test_seasons_from_the_download_log_and_folder_without_results(self):
         with tempfile.TemporaryDirectory() as directory:

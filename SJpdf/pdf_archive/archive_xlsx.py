@@ -1,4 +1,4 @@
-"""Write the Excel file of pdf2xlsx into every event folder of the PDF archive.
+r"""Write the Excel file of pdf2xlsx into every event folder of the PDF archive.
 
 Each folder of C:\\downloaded_FIS_pdf (see fis_pdf_archive.py) is one event,
 the same PDFs as in data\\pdf for latest event.xlsx. The workbook is saved in
@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import csv
 import re
+import sqlite3
 import sys
 import warnings as python_warnings
 from collections import Counter
@@ -180,12 +181,31 @@ def workbook_name(folder: Path, values: Iterable[dict], listen: SjListen | None 
     return re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip(" .")
 
 
-def _up_to_date(workbook: Path, pdfs: Iterable[Path], listen_file: Path | None) -> bool:
+def lists_changed(listen_file: Path | None) -> float:
+    """When the lists last changed: SJ-Listen.xlsm by its file time; the SIE
+    database (lists kept on the page) by its meta value lists_changed, not
+    the file time, which every import and update changes (else every
+    workbook would be written again each time)."""
+    if listen_file is None or not listen_file.is_file():
+        return 0.0
+    if listen_file.suffix.lower() != ".db":
+        return listen_file.stat().st_mtime
+    try:
+        connection = sqlite3.connect(f"file:{listen_file.as_posix()}?mode=ro", uri=True)
+        try:
+            row = connection.execute("SELECT value FROM meta WHERE key = 'lists_changed'").fetchone()
+        finally:
+            connection.close()
+        return datetime.fromisoformat(row[0]).timestamp() if row and row[0] else 0.0
+    except (sqlite3.Error, ValueError):
+        return listen_file.stat().st_mtime
+
+
+def _up_to_date(workbook: Path, pdfs: Iterable[Path], listen_file: Path | None, listen_time: float | None = None) -> bool:
     if not workbook.is_file():
         return False
     newest = max((pdf.stat().st_mtime for pdf in pdfs), default=0.0)
-    if listen_file is not None and listen_file.is_file():
-        newest = max(newest, listen_file.stat().st_mtime)
+    newest = max(newest, lists_changed(listen_file) if listen_time is None else listen_time)
     athletes = workbook.parent / FIS_ATHLETES_FILE  # FIS codes of the bibs
     if athletes.is_file():
         newest = max(newest, athletes.stat().st_mtime)
@@ -193,7 +213,8 @@ def _up_to_date(workbook: Path, pdfs: Iterable[Path], listen_file: Path | None) 
 
 
 def build_folder(
-    folder: Path, listen: SjListen | None, listen_file: Path | None = None, force: bool = False
+    folder: Path, listen: SjListen | None, listen_file: Path | None = None, force: bool = False,
+    listen_time: float | None = None,
 ) -> FolderResult:
     """Write (or keep) the workbook of one event folder."""
     pdfs = find_result_pdfs(folder)
@@ -221,7 +242,7 @@ def build_folder(
             old = [path for path in folder.glob("*.xlsx") if WORKBOOK_PATTERN.match(path.name)]
     workbook = (folder_workbook(folder) if folder.name.startswith(f"{name} ") or folder.name == name
                 else folder / f"{competition_label(name)}.xlsx")  # gender before type
-    if not force and _up_to_date(workbook, folder.glob("*.pdf"), listen_file) and old == [workbook]:
+    if not force and _up_to_date(workbook, folder.glob("*.pdf"), listen_file, listen_time) and old == [workbook]:
         return FolderResult(folder, "aktuell", workbook)
     try:
         with python_warnings.catch_warnings():
@@ -272,9 +293,10 @@ def build_archive(
         if path.is_dir() and (wanted is None or season_of.get(path.name) in wanted)
     )
     listen = read_sj_listen(listen_file) if listen_file is not None else None
+    listen_time = lists_changed(listen_file)
     results = []
     for index, folder in enumerate(folders, start=1):
-        result = build_folder(folder, listen, listen_file, force)
+        result = build_folder(folder, listen, listen_file, force, listen_time)
         results.append(result)
         season_of.setdefault(result.folder.name, season_of.get(folder.name))
         details = ""

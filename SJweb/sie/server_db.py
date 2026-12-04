@@ -2,7 +2,7 @@
 
     py -m sie.server_db            # or double-click get-server-db.bat
 
-The server keeps the real data (Update DB, ☰ › Lists); the PC is for
+The server keeps the real data (Update short or season, ☰ › Lists); the PC is for
 developing and testing. This takes a consistent copy on the server (SQLite
 backup, also while the page runs), downloads it, keeps the local DB as
 ``backups\\sie vor Server-Kopie <time>.db`` next to it and puts the copy in

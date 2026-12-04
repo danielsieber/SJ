@@ -63,6 +63,45 @@ class UpdateTests(unittest.TestCase):
         connection.close()
         self.assertEqual(labels(), ["Calendar", "FIS PDFs", "Workbooks", "Import"])
 
+    def set_last_update(self, value, calendar=True):
+        connection = db.connect(self.path)
+        db.set_meta(connection, "last_update", value)
+        if calendar:
+            connection.execute("INSERT INTO calendar(codex, season, date, eventid) "
+                               "VALUES ('2027JP0318', 2027, '2026-12-04', '63026')")
+        connection.commit()
+        connection.close()
+
+    def test_short_window(self):
+        # no last update yet: the whole season
+        self.assertIsNone(update.short_window(self.path, date(2026, 12, 4)))
+        self.set_last_update("2026-12-01T20:35:10")
+        self.assertEqual(update.short_window(self.path, date(2026, 12, 4)), (date(2026, 11, 24), date(2026, 12, 7)))
+        # the window would reach into the season before (new season in July): the whole season
+        connection = db.connect(self.path)
+        db.set_meta(connection, "last_update", "2026-06-29T10:00:00")
+        connection.execute("UPDATE calendar SET season = 2027")
+        connection.commit()
+        connection.close()
+        self.assertIsNone(update.short_window(self.path, date(2026, 7, 3)))
+
+    def test_short_steps_and_fallback(self):
+        self.set_last_update("2026-12-01T20:35:10")
+        with mock.patch.object(update, "date", wraps=date) as today:
+            today.today.return_value = date(2026, 12, 4)
+            job = update.UpdateJob(self.path, Path("/a"), "daniel", 2027, kind="short")
+        self.assertEqual(job.window, (date(2026, 11, 24), date(2026, 12, 7)))
+        self.assertEqual([s["label"] for s in job.steps], ["FIS PDFs 24.11. – 07.12.", "Workbooks", "Import"])
+        self.assertIn("--start", job.steps[0]["argv"])
+        self.assertEqual(job.steps[2]["argv"][-2:], ["--changed-since", job.started])
+        self.assertEqual(job.status()["window"], ["2026-11-24", "2026-12-07"])
+        # «Update DB» of an older page: the season
+        self.assertEqual(update.UpdateJob(self.path, Path("/a"), kind="db").kind, "season")
+
+    def test_short_without_last_update_is_the_season(self):
+        job = update.UpdateJob(self.path, Path("/a"), kind="short")
+        self.assertEqual((job.kind, job.window), ("season", None))
+
     def test_season(self):
         self.assertEqual(update.current_season(date(2026, 11, 30)), 2027)
         self.assertEqual(update.current_season(date(2027, 3, 1)), 2027)

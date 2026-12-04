@@ -7,8 +7,8 @@ Serves the page (sie/static) and the JSON API:
     /api/competition/{id}      a competition with hill, rounds and jumps
     /api/jumpers               jumpers with jumps (jumper picker)
     /api/jumper/{fis_code}     a jumper with all his jumps per event
-    /api/refresh               POST starts «Update DB» (sie/update.py; ?kind=homologation:
-                               «Update homologations»), GET its progress
+    /api/refresh               POST starts an update (sie/update.py; ?kind=short, season or
+                               homologation), GET its progress
     /login                     login page; every other page and API needs a login
                                (create_app(require_login=False) or SIE_OPEN=1 opens it)
     /api/me, /api/login, /api/logout   session
@@ -201,9 +201,9 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
     updater = update.Updater(db_path, archive)
 
     def refresh(request):
-        """POST starts «Update DB» (one job at a time), GET its progress."""
+        """POST starts an update (kind short, season or homologation; one job at a time), GET its progress."""
         if request.method == "POST":
-            started, job = updater.start(request.session.get("user"), request.query_params.get("kind", "db"))
+            started, job = updater.start(request.session.get("user"), request.query_params.get("kind", "short"))
             return JSONResponse(dict(job.status(), started_now=started))
         return JSONResponse(updater.status() or {"running": False, "steps": []})
 

@@ -146,6 +146,23 @@ class ArchiveEventTests(unittest.TestCase):
             self.assertTrue((men / "2027JP0318RL.pdf").exists())
             self.assertFalse((women / "2027JP0318RL.pdf").exists())
 
+    def test_window_events(self):
+        # Update short: the events with a competition in the window, and the
+        # events of the FIS calendar that the table calendar does not know
+        import sqlite3
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "sie.db"
+            connection = sqlite3.connect(database)
+            connection.execute("CREATE TABLE calendar(codex, season, date, eventid)")
+            connection.executemany("INSERT INTO calendar VALUES (?, 2027, ?, ?)",
+                                   [("2027JP0318", "2026-12-04", "63026"), ("2027JP0319", "2026-12-06", "63026"),
+                                    ("2027JP0001", "2026-11-22", "62000"), ("2027JP0500", "2027-01-10", "64000")])
+            connection.commit()
+            connection.close()
+            ids = archive.window_eventids(database, 2027, date(2026, 11, 26), date(2026, 12, 7),
+                                          ["62000", "63026", "64000", "69999"])
+        self.assertEqual(ids, {"63026", "69999"})
+
     def test_gender_of_a_folder(self):
         self.assertEqual(archive.folder_gender(Path("2026-12-05 W WC Wisla HS134")), "W")
         self.assertEqual(archive.folder_gender(Path("2027-03-14 COCM Zakopane HS140")), "M")

@@ -248,6 +248,7 @@ def save_jumper(connection: sqlite3.Connection, data: dict, user: str, new: bool
                                [(alias, code) for alias in jumper["aliases"]])
         _log(connection, user, "jumper", code, "new" if new else "change", before, jumper)
         set_meta(connection, "lists_master", "db")
+        set_meta(connection, "lists_changed", now())   # workbooks: written again (SJpdf archive_xlsx)
     return jumper
 
 
@@ -263,6 +264,7 @@ def delete_jumper(connection: sqlite3.Connection, code: int, user: str) -> None:
         connection.execute("DELETE FROM jumper WHERE fis_code = ?", (code,))
         _log(connection, user, "jumper", code, "delete", before, None)
         set_meta(connection, "lists_master", "db")
+        set_meta(connection, "lists_changed", now())   # workbooks: written again (SJpdf archive_xlsx)
 
 
 def _hill(connection, hill_id: str) -> dict | None:
@@ -299,6 +301,7 @@ def save_hill(connection: sqlite3.Connection, data: dict, user: str, new: bool) 
             "UPDATE competition SET hill_id = ? WHERE place || ' ' || hill_label = ?", (hill_id, hill_id))
         _log(connection, user, "hill", hill_id, "new" if new else "change", before, hill)
         set_meta(connection, "lists_master", "db")
+        set_meta(connection, "lists_changed", now())   # workbooks: written again (SJpdf archive_xlsx)
     return hill
 
 
@@ -314,3 +317,4 @@ def delete_hill(connection: sqlite3.Connection, hill_id: str, user: str) -> None
         connection.execute("DELETE FROM hill WHERE hill_id = ?", (hill_id,))
         _log(connection, user, "hill", hill_id, "delete", before, None)
         set_meta(connection, "lists_master", "db")
+        set_meta(connection, "lists_changed", now())   # workbooks: written again (SJpdf archive_xlsx)

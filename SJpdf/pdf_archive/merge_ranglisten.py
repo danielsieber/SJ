@@ -78,15 +78,16 @@ def duplicate_jump_ids(paths: list[Path], log=print) -> dict[str, str]:
     return dropped
 
 
-def archive_rows(archive: Path, counts: dict | None = None, log=print):
+def archive_rows(archive: Path, counts: dict | None = None, log=print, paths: list[Path] | None = None):
     """All Ranglisten rows of the archive, without writing a file: yields
     (headers, row) with the row in the order of headers (the columns of the
     first workbook); a round found in two workbooks only once
     (duplicate_jump_ids). counts gets workbooks, rows and skipped. Used by
-    merge (the big xlsx) and by the SIE import straight into the database."""
+    merge (the big xlsx) and by the SIE import straight into the database;
+    paths: only these workbooks (Update short: the ones just written)."""
     counts = {} if counts is None else counts
     counts.update(workbooks=0, rows=0, skipped=0)
-    paths = workbooks(archive)
+    paths = workbooks(archive) if paths is None else paths
     dropped = duplicate_jump_ids(paths, log)
     headers: list[str] = []
     for index, path in enumerate(paths, start=1):
