@@ -316,7 +316,13 @@ async function selectCompetition(id) {
 async function setPage(page) {
   state.page = page;
   document.querySelectorAll("#pages button").forEach((b) => b.classList.toggle("active", b.dataset.page === page));
-  $("#picker").hidden = page === "lists" || page === "compare";
+  $("#picker").hidden = page === "lists" || page === "compare" || page === "admin";
+  if (page === "admin") {
+    renderTabs();
+    history.replaceState(null, "", "#page=admin");
+    renderWorkspace();
+    return;
+  }
   if (page === "compare") {
     renderTabs();
     history.replaceState(null, "", "#page=compare");
@@ -398,7 +404,7 @@ function renderJumperTabs() {
 function renderTabs() {
   if (state.page === "jumper") { renderJumperTabs(); return; }
   if (state.page === "lists") { renderListTabs(); return; }
-  if (state.page === "compare") { $("#tabs").replaceChildren(); return; }
+  if (state.page === "compare" || state.page === "admin") { $("#tabs").replaceChildren(); return; }
   const nav = $("#tabs");
   nav.replaceChildren();
   const rounds = state.comp ? state.comp.rounds : [];
@@ -450,6 +456,10 @@ function renderWorkspace() {
   }
   if (state.page === "compare") {
     renderHillCompare(workspace);
+    return;
+  }
+  if (state.page === "admin") {
+    renderAdminPage(workspace);
     return;
   }
   if (!state.comp) {
@@ -2253,8 +2263,41 @@ function renderHillsTable(workspace, name, items) {
 }
 
 // ---------- login ----------
+// The menu by the role: admins update, edit the lists and manage the users.
+const isAdmin = () => state.role === "admin";
 function showUser() {
   $("#login-button").textContent = state.user ? `Logout (${state.user})` : "Login";
+  document.querySelectorAll("#menu-panel .admin-only").forEach((element) => { element.hidden = !isAdmin(); });
+  document.querySelectorAll("#menu-panel .user-only").forEach((element) => { element.hidden = !state.user; });
+}
+
+// Own password; forced (no closing) while a start password is in use.
+function openPassword(forced = false) {
+  closePanels();
+  ["password-old", "password-new", "password-new2"].forEach((id) => { $(`#${id}`).value = ""; });
+  $("#password-error").textContent = "";
+  $("#password-title").textContent = forced ? "Choose your password" : "Change password";
+  $("#password-note").textContent = forced
+    ? "You are logged in with a start password. Choose your own password (at least 10 characters)." : "";
+  $("#password-dialog").dataset.forced = forced ? "1" : "";
+  $("#password-dialog .dialog-close").hidden = forced;
+  $("#password-dialog").showModal();
+  $("#password-old").focus();
+}
+
+async function savePassword() {
+  const [old, next, again] = ["password-old", "password-new", "password-new2"].map((id) => $(`#${id}`).value);
+  if (next !== again) { $("#password-error").textContent = "The new passwords differ."; return; }
+  try {
+    await getJson("/api/password", { method: "POST", headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ old, new: next }) });
+    const forced = $("#password-dialog").dataset.forced === "1";
+    $("#password-dialog").close();
+    toast("Password changed (other sessions are logged out)");
+    if (forced) location.reload();
+  } catch (error) {
+    $("#password-error").textContent = error.message;
+  }
 }
 
 function openLogin() {
@@ -2271,8 +2314,10 @@ async function login() {
       body: JSON.stringify({ name: $("#login-name").value, password: $("#login-password").value }),
     });
     state.user = data.user;
+    state.role = data.role;
     $("#login-dialog").close();
     showUser();
+    if (data.must_change) { openPassword(true); return; }
     toast(`Logged in as ${state.user}`);
     if (state.page === "lists") renderWorkspace();
   } catch (error) {
@@ -2284,6 +2329,7 @@ async function logout() {
   await getJson("/api/logout", { method: "POST" }).catch(() => null);
   if (state.loginRequired) { location.href = "/login"; return; }
   state.user = null;
+  state.role = null;
   showUser();
   toast("Logged out");
   if (state.page === "lists") renderWorkspace();
@@ -2345,8 +2391,6 @@ async function loadList(kind, force = false) {
     const data = await getJson(`/api/lists/${kind}`);
     state.lists[kind] = data.items;
     if (kind === "hills") state.unmatchedHomologations = data.unmatched || [];
-    state.user = data.user;
-    showUser();
   } catch (error) {
     toast(`List could not be loaded: ${error.message}`);
   }
@@ -2372,9 +2416,9 @@ function renderListsPage(workspace) {
   const limit = 500;
   section.innerHTML = `<div class="lists-head round-title">${LIST_KINDS[kind]}` +
     `<input id="list-search" type="search" placeholder="Search (any column)" value="${escapeHtml(state.listSearch)}">` +
-    (state.user ? `<button id="list-new">+ New</button>` : "") +
+    (isAdmin() ? `<button id="list-new">+ New</button>` : "") +
     `<span class="count">${items ? `${shown.length} of ${items.length}${shown.length > limit ? `, first ${limit} shown` : ""}` : "Loading …"}` +
-    `${state.user ? "" : " · login to edit (☰ › Login)"}</span></div>` +
+    `${isAdmin() ? "" : " · editing: admins only"}</span></div>` +
     `<table class="ranking-table lists-table"><thead><tr>${columns.map(([name, , cls]) =>
       `<th class="${cls === "num" ? "num" : ""}">${name}</th>`).join("")}</tr></thead><tbody>` +
     shown.slice(0, limit).map((item, i) => `<tr data-index="${items.indexOf(item)}">` + columns.map((column) => {
@@ -3145,7 +3189,7 @@ function openListItem(item, prefill) {
   const kind = state.listKind;
   const isNew = !item;
   state.editing = { kind, isNew, item };
-  const editable = Boolean(state.user);
+  const editable = isAdmin();
   $("#edit-title").textContent = isNew ? `New ${kind === "jumpers" ? "jumper" : "hill"}`
     : (kind === "jumpers" ? item.label || `${item.surname} ${item.firstname || ""}` : item.hill_id);
   const fields = $("#edit-fields");
@@ -3339,6 +3383,12 @@ function bindEvents() {
     closePanels();
     setPage("compare");
   });
+  $("#password-button").addEventListener("click", () => openPassword());
+  $("#password-form").addEventListener("submit", (event) => { event.preventDefault(); savePassword(); });
+  $("#password-dialog").addEventListener("cancel", (event) => {   // Escape: not while forced
+    if ($("#password-dialog").dataset.forced === "1") event.preventDefault();
+  });
+  $("#admin-button").addEventListener("click", () => { closePanels(); setPage("admin"); });
   $("#login-button").addEventListener("click", () => {
     closePanels();
     if (state.user) logout(); else openLogin();
@@ -3367,6 +3417,12 @@ async function start() {
   bindEvents();
   renderGenders();
   renderTabs();
+  try {   // who is logged in; a start password is changed first
+    const me = await getJson("/api/me");
+    state.user = me.user; state.role = me.role; state.loginRequired = !!me.login_required;
+    showUser();
+    if (me.must_change) { openPassword(true); return; }
+  } catch (error) { /* the competitions below report the problem */ }
   try {
     const data = await getJson("/api/competitions");
     state.competitions = data.competitions;
@@ -3378,9 +3434,6 @@ async function start() {
     toast(`Competitions could not be loaded: ${error.message}`);
     return;
   }
-  getJson("/api/me").then((data) => {
-    state.user = data.user; state.loginRequired = !!data.login_required; showUser();
-  }).catch(() => null);
   const hash = new URLSearchParams(location.hash.slice(1));
   if (hash.get("tab")) state.tab = hash.get("tab");
   if (hash.get("comp")) state.page = "competition";
@@ -3398,6 +3451,7 @@ async function start() {
     await setPage("jumper");
   }
   if (hash.get("page") === "compare") await setPage("compare");
+  if (hash.get("page") === "admin" && isAdmin()) await setPage("admin");
   if (LIST_KINDS[hash.get("list")]) {
     state.listKind = hash.get("list");
     await setPage("lists");
@@ -3912,4 +3966,74 @@ function compareTable(shown, ref, hills) {
   }).join("");
   return `<table class="compare-values"><thead><tr><th></th>${head}<th>range of the ${className} hills<br><small>lengths ÷ K · line: median</small></th></tr></thead>` +
     `<tbody>${body}</tbody></table>`;
+}
+
+// ---------- ☰ › Admin: the users (admins only) ----------
+// Admins: updates, lists, users; users: read. New users and resets get a
+// start password, shown once here, to be changed at the first login.
+async function renderAdminPage(workspace, shownPassword = null) {
+  if (!isAdmin()) {
+    workspace.innerHTML = '<p class="placeholder">Only for admins.</p>';
+    return;
+  }
+  let list;
+  try {
+    list = (await getJson("/api/users")).users;
+  } catch (error) {
+    workspace.innerHTML = `<p class="placeholder">Users could not be loaded: ${escapeHtml(error.message)}</p>`;
+    return;
+  }
+  if (state.page !== "admin") return;
+  const when = (iso) => (iso ? iso.replace("T", " ").slice(0, 16) : "–");
+  const rows = list.map((u) => `<tr data-name="${escapeHtml(u.name)}"><td><b>${escapeHtml(u.name)}</b>` +
+    `${u.name === state.user ? " <small>(you)</small>" : ""}</td>` +
+    `<td><select data-action="role"${u.name === state.user ? " disabled" : ""}>` +
+    ["admin", "user"].map((r) => `<option${r === u.role ? " selected" : ""}>${r}</option>`).join("") + "</select></td>" +
+    `<td>${when(u.last_login)}</td><td>${when(u.created)}</td>` +
+    `<td class="${u.failed_24h ? "red" : ""}">${u.failed_24h || ""}</td>` +
+    `<td>${u.must_change ? "start password" : ""}</td>` +
+    `<td><button data-action="reset">New start password</button>` +
+    (u.name === state.user ? "" : ` <button data-action="delete">Delete</button>`) + "</td></tr>").join("");
+  const section = document.createElement("section");
+  section.className = "admin-page";
+  section.innerHTML = `<div class="round-title">Users<span>admin: updates, lists, users · user: read · ` +
+    `5 failed logins: locked 15 minutes</span></div>` +
+    (shownPassword ? `<div class="admin-password">Start password for <b>${escapeHtml(shownPassword.name)}</b>: ` +
+      `<code>${escapeHtml(shownPassword.password)}</code> <button data-copy>Copy</button>` +
+      `<small>shown only now · to be changed at the first login</small></div>` : "") +
+    `<table class="ranking-table admin-table"><thead><tr><th>Name</th><th>Role</th><th>Last login</th><th>Created</th>` +
+    `<th title="Failed logins in the last 24 hours">Failed 24 h</th><th></th><th></th></tr></thead><tbody>${rows}</tbody></table>` +
+    `<form class="admin-new"><b>New user</b> <input name="name" placeholder="Name" required pattern="[A-Za-z0-9._@\\-]{2,40}">` +
+    `<select name="role"><option>user</option><option>admin</option></select> <button type="submit">Create</button></form>`;
+  workspace.replaceChildren(section);
+  const call = async (path, options, done) => {
+    try {
+      const data = await getJson(path, { headers: { "Content-Type": "application/json" }, ...options });
+      renderAdminPage(workspace, data.password ? data : null);
+      if (done) toast(done);
+    } catch (error) {
+      toast(error.message);
+    }
+  };
+  section.querySelector(".admin-new").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const form = new FormData(event.target);
+    call("/api/users", { method: "POST", body: JSON.stringify({ action: "create", name: form.get("name"), role: form.get("role") }) });
+  });
+  section.querySelectorAll("tr[data-name]").forEach((row) => {
+    const name = row.dataset.name, path = `/api/users/${encodeURIComponent(name)}`;
+    row.querySelector('[data-action="role"]').addEventListener("change", (event) =>
+      call(path, { method: "POST", body: JSON.stringify({ action: "role", role: event.target.value }) }, `${name}: ${event.target.value}`));
+    row.querySelector('[data-action="reset"]').addEventListener("click", () => {
+      if (confirm(`New start password for ${name}? The old password stops working and ${name} is logged out.`)) {
+        call(path, { method: "POST", body: JSON.stringify({ action: "reset" }) });
+      }
+    });
+    const remove = row.querySelector('[data-action="delete"]');
+    if (remove) remove.addEventListener("click", () => {
+      if (confirm(`Delete ${name}?`)) call(path, { method: "DELETE" }, `${name} deleted`);
+    });
+  });
+  const copy = section.querySelector("[data-copy]");
+  if (copy) copy.addEventListener("click", () => navigator.clipboard.writeText(shownPassword.password).then(() => toast("Copied")));
 }

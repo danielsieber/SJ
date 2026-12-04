@@ -150,20 +150,78 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
 
     # ---------- login ----------
     def me(request):
-        return JSONResponse({"user": request.session.get("user"), "login_required": require_login})
+        user = current_user(request)
+        return JSONResponse({"user": user and user["name"], "role": user and user["role"],
+                             "must_change": bool(user and user["must_change"]), "login_required": require_login})
 
     async def login(request):
         data = await request.json()
         name = str(data.get("name") or "").strip()
-        if name and write(users.login, name, str(data.get("password") or "")):
-            request.session["user"] = name
-            return JSONResponse({"user": name})
+        try:
+            user = write(users.login, name, str(data.get("password") or ""), client_ip(request)) if name else None
+        except users.UserError as error:
+            await asyncio.sleep(1)
+            return JSONResponse({"error": str(error)}, status_code=429)
+        if user:
+            request.session.clear()
+            request.session.update(user=user["name"], version=user["version"])
+            return JSONResponse({"user": user["name"], "role": user["role"], "must_change": user["must_change"]})
         await asyncio.sleep(1)   # slows down guessing
         return JSONResponse({"error": "Wrong name or password."}, status_code=401)
 
     def logout(request):
         request.session.clear()
         return JSONResponse({"user": None})
+
+    async def password(request):
+        """The own password: current and new; the other sessions end, this one stays."""
+        user = current_user(request)
+        if not user:
+            return JSONResponse({"error": "Please log in."}, status_code=401)
+        data = await request.json()
+        try:
+            version = write(users.change_password, user["name"], str(data.get("old") or ""), str(data.get("new") or ""))
+        except users.UserError as error:
+            return JSONResponse({"error": str(error)}, status_code=400)
+        request.session["version"] = version
+        return JSONResponse({"ok": True})
+
+    # ---------- users (admins) ----------
+    def admin_only(request):
+        user = current_user(request)
+        if not user:
+            return JSONResponse({"error": "Please log in."}, status_code=401)
+        if user["role"] != "admin":
+            return JSONResponse({"error": "Only for admins."}, status_code=403)
+        return None
+
+    def user_items(request):
+        return admin_only(request) or JSONResponse({"users": write(users.user_list)})
+
+    async def user_change(request):
+        denied = admin_only(request)
+        if denied:
+            return denied
+        name = request.path_params.get("name")
+        data = {} if request.method == "DELETE" else await request.json()
+        try:
+            if request.method == "DELETE":
+                if name == current_user(request)["name"]:
+                    raise users.UserError("You cannot delete yourself.")
+                write(users.delete_user, name)
+                return JSONResponse({"deleted": name})
+            action = data.get("action")
+            if action == "create":
+                password = write(users.create_user, str(data.get("name") or ""), str(data.get("role") or "user"))
+                return JSONResponse({"name": str(data.get("name")).strip(), "password": password})
+            if action == "reset":
+                return JSONResponse({"name": name, "password": write(users.reset_password, name)})
+            if action == "role":
+                write(users.set_role, name, str(data.get("role") or ""))
+                return JSONResponse({"name": name, "role": data.get("role")})
+            raise users.UserError("Unknown action.")
+        except users.UserError as error:
+            return JSONResponse({"error": str(error)}, status_code=400)
 
     # ---------- lists ----------
     LISTS = {"jumpers": (lists.jumper_list, lists.save_jumper, lists.delete_jumper, int),
@@ -173,7 +231,8 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         kind = request.path_params["kind"]
         if kind not in LISTS:
             return JSONResponse({"error": "Liste nicht gefunden"}, status_code=404)
-        data = {"items": write(LISTS[kind][0]), "user": request.session.get("user")}
+        user = current_user(request)
+        data = {"items": write(LISTS[kind][0]), "user": user and user["role"] == "admin" and user["name"]}
         if kind == "hills":   # FIS homologations without a hill in the list
             data["unmatched"] = write(lists.unmatched_homologations)
         return JSONResponse(data)
@@ -182,9 +241,10 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         kind = request.path_params["kind"]
         if kind not in LISTS:
             return JSONResponse({"error": "Liste nicht gefunden"}, status_code=404)
-        user = request.session.get("user")
-        if not user:
-            return JSONResponse({"error": "Zum Bearbeiten anmelden (☰ › Login)."}, status_code=401)
+        denied = admin_only(request)
+        if denied:
+            return denied
+        user = current_user(request)["name"]
         try:
             if request.method == "DELETE":
                 key = LISTS[kind][3](request.path_params["key"])
@@ -203,7 +263,10 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
     def refresh(request):
         """POST starts an update (kind short, season or homologation; one job at a time), GET its progress."""
         if request.method == "POST":
-            started, job = updater.start(request.session.get("user"), request.query_params.get("kind", "short"))
+            denied = admin_only(request)
+            if denied:
+                return denied
+            started, job = updater.start(current_user(request)["name"], request.query_params.get("kind", "short"))
             return JSONResponse(dict(job.status(), started_now=started))
         return JSONResponse(updater.status() or {"running": False, "steps": []})
 
@@ -219,6 +282,10 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         Route("/api/me", me),
         Route("/api/login", login, methods=["POST"]),
         Route("/api/logout", logout, methods=["POST"]),
+        Route("/api/password", password, methods=["POST"]),
+        Route("/api/users", user_items),
+        Route("/api/users", user_change, methods=["POST"]),
+        Route("/api/users/{name}", user_change, methods=["POST", "DELETE"]),
         Route("/api/lists/{kind}", list_items),
         Route("/api/lists/{kind}", list_change, methods=["POST"]),
         Route("/api/lists/{kind}/{key:path}", list_change, methods=["DELETE"]),
@@ -227,24 +294,60 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         Mount("/static", StaticFiles(directory=STATIC_DIRECTORY), name="static"),
     ], middleware=[Middleware(Revalidate),
                    Middleware(SessionMiddleware, secret_key=users.session_secret(db_path),
-                              session_cookie="sie_session", max_age=30 * 24 * 3600, same_site="lax"),
-                   Middleware(LoginGate, enabled=require_login)])
+                              session_cookie="sie_session", max_age=30 * 24 * 3600, same_site="lax",
+                              https_only=os.environ.get("SIE_SECURE_COOKIE", "").strip() in ("1", "true", "yes")),
+                   Middleware(LoginGate, db_path=db_path, enabled=require_login)])
     return app
 
 
+def current_user(request) -> dict | None:
+    """The logged-in user (name, role, must_change) checked by LoginGate."""
+    return request.scope.get("sie_user")
+
+
+def client_ip(request) -> str | None:
+    """The address of the browser (behind the proxy: the first X-Forwarded-For)."""
+    forwarded = request.headers.get("x-forwarded-for", "")
+    return forwarded.split(",")[0].strip() or (request.client.host if request.client else None)
+
+
 class LoginGate:
-    """Without a login only the login page is open: pages redirect to /login,
-    the API answers 401."""
+    """The session is checked against the user table on every request (a new
+    password or a deleted user ends it). Without a login only the login page
+    is open: pages redirect to /login, the API answers 401. A start password
+    must be changed first: until then the API answers 403."""
 
     OPEN = {"/login", "/api/login", "/api/me", "/static/app.css", "/favicon.ico"}
+    WHILE_CHANGING = {"/api/me", "/api/password", "/api/logout", "/api/login"}
 
-    def __init__(self, app, enabled: bool = True):
+    def __init__(self, app, db_path: Path | None = None, enabled: bool = True):
         self.app = app
+        self.db_path = db_path
         self.enabled = enabled
 
+    def user(self, session: dict) -> dict | None:
+        if not session.get("user") or self.db_path is None:
+            return None
+        connection = connect(self.db_path)
+        try:
+            user = users.session_user(connection, session["user"], session.get("version"))
+        finally:
+            connection.close()
+        if user is None:
+            session.clear()
+        return user
+
     async def __call__(self, scope, receive, send):
-        if (not self.enabled or scope["type"] != "http" or scope["path"] in self.OPEN
-                or scope.get("session", {}).get("user")):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        user = self.user(scope.get("session", {}))
+        scope["sie_user"] = user
+        path = scope["path"]
+        if user and user["must_change"] and path.startswith("/api/") and path not in self.WHILE_CHANGING:
+            response = JSONResponse({"error": "Please change your start password first.", "must_change": True},
+                                    status_code=403)
+            return await response(scope, receive, send)
+        if not self.enabled or path in self.OPEN or user:
             return await self.app(scope, receive, send)
         if scope["path"].startswith("/api/"):
             response = JSONResponse({"error": "Please log in."}, status_code=401)

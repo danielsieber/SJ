@@ -227,9 +227,21 @@ CREATE TABLE IF NOT EXISTS import_log (
 
 -- Users of the page (login to edit the lists); password as PBKDF2 hash (sie/users.py).
 CREATE TABLE IF NOT EXISTS user (
-    name          TEXT PRIMARY KEY,
-    password_hash TEXT NOT NULL,
-    created       TEXT
+    name            TEXT PRIMARY KEY,
+    password_hash   TEXT NOT NULL,
+    created         TEXT,
+    role            TEXT NOT NULL DEFAULT 'user',   -- admin: updates, lists, users; user: reads
+    must_change     INTEGER NOT NULL DEFAULT 0,     -- start password: to be changed at the next login
+    last_login      TEXT,
+    session_version INTEGER NOT NULL DEFAULT 1      -- +1 on a new password: logs out everywhere
+);
+
+-- Logins (ok or failed): failed ones lock name and address for a while.
+CREATE TABLE IF NOT EXISTS login_attempt (
+    time  TEXT NOT NULL,
+    name  TEXT,
+    ip    TEXT,
+    ok    INTEGER NOT NULL
 );
 
 -- Every change of the lists on the page: who, when, what (before / after as JSON).

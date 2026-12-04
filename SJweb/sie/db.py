@@ -24,7 +24,8 @@ def connect(path: Path | str) -> sqlite3.Connection:
 
 def migrate(connection: sqlite3.Connection) -> None:
     """Bring tables of an older database to the schema: jumper_alias with the
-    key (alias, fis_code), hill_alias with pts_gate_dgw."""
+    key (alias, fis_code), hill_alias with pts_gate_dgw, user with role,
+    must_change, last_login and session_version."""
     def columns(table: str) -> list[tuple]:
         return connection.execute(f"PRAGMA table_info({table})").fetchall()
 
@@ -39,6 +40,15 @@ def migrate(connection: sqlite3.Connection) -> None:
     hill_alias = columns("hill_alias")
     if hill_alias and "pts_gate_dgw" not in [c[1] for c in hill_alias]:
         connection.execute("ALTER TABLE hill_alias ADD COLUMN pts_gate_dgw REAL")
+    user = [c[1] for c in columns("user")]
+    if user and "role" not in user:
+        # the users so far could do everything: they stay admins
+        with connection:
+            connection.execute("ALTER TABLE user ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
+            connection.execute("ALTER TABLE user ADD COLUMN must_change INTEGER NOT NULL DEFAULT 0")
+            connection.execute("ALTER TABLE user ADD COLUMN last_login TEXT")
+            connection.execute("ALTER TABLE user ADD COLUMN session_version INTEGER NOT NULL DEFAULT 1")
+            connection.execute("UPDATE user SET role = 'admin'")
 
 
 def now() -> str:

@@ -102,7 +102,7 @@ class ListTests(unittest.TestCase):
         self.assertEqual([j["fis_code"] for j in lists.jumper_list(self.connection)], [8072])
 
     def test_web_login_and_edit(self):
-        users.add_user(self.connection, "daniel", "geheim123")
+        users.add_user(self.connection, "daniel", "geheim12345", "admin")
         app = web.create_app(self.path, Path(self.directory.name))
         status, _, _ = request(app, "GET", "/api/lists/jumpers")
         self.assertEqual(status, 401)                                   # everything needs a login
@@ -113,7 +113,7 @@ class ListTests(unittest.TestCase):
         self.assertEqual(status, 401)                                   # not logged in
         status, _, _ = request(app, "POST", "/api/login", {"name": "daniel", "password": "falsch"})
         self.assertEqual(status, 401)
-        status, data, cookie = request(app, "POST", "/api/login", {"name": "daniel", "password": "geheim123"})
+        status, data, cookie = request(app, "POST", "/api/login", {"name": "daniel", "password": "geheim12345"})
         self.assertEqual((status, data["user"]), (200, "daniel"))
         status, data, _ = request(app, "POST", "/api/lists/jumpers",
                                   {"item": {"fis_code": 8100, "nsa": "SUI", "surname": "HOESLI"}, "new": True}, cookie)

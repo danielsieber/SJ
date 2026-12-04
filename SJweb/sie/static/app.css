@@ -362,19 +362,19 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 .lists-table th { top: 40px; cursor: default; }
 .lists-table tbody tr { cursor: pointer; }
 .lists-table td.aliases { max-width: 360px; overflow: hidden; text-overflow: ellipsis; color: #555; }
-#login-dialog, #edit-dialog { padding: 0; border: 1px solid var(--bar-border); border-radius: 6px;
+#login-dialog, #edit-dialog, #password-dialog { padding: 0; border: 1px solid var(--bar-border); border-radius: 6px;
   box-shadow: 0 12px 40px rgba(0,0,0,.25); }
-#login-dialog { width: 340px; }
+#login-dialog, #password-dialog { width: 340px; }
 #edit-dialog { width: 560px; max-width: 94vw; }
-#login-dialog::backdrop, #edit-dialog::backdrop { background: rgba(0,0,0,.25); }
-#login-dialog header, #edit-dialog header { display: flex; justify-content: space-between; align-items: center;
+#login-dialog::backdrop, #edit-dialog::backdrop, #password-dialog::backdrop { background: rgba(0,0,0,.25); }
+#login-dialog header, #edit-dialog header, #password-dialog header { display: flex; justify-content: space-between; align-items: center;
   padding: 10px 14px; background: var(--bar); font-weight: 600; }
 .dialog-close { border: 0; background: none; font-size: 16px; }
-#login-form, #edit-form { padding: 10px 14px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
-#login-form label { display: flex; flex-direction: column; gap: 2px; }
+#login-form, #edit-form, #password-form { padding: 10px 14px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+#login-form label, #password-form label { display: flex; flex-direction: column; gap: 2px; }
 #edit-fields { display: grid; grid-template-columns: 150px 1fr; gap: 6px 10px; align-items: center; }
 #edit-fields label { color: #444; align-self: start; padding-top: 4px; }
-#edit-fields input, #edit-fields select, #edit-fields textarea, #login-form input { font: inherit; font-size: 14px; padding: 3px 6px; }
+#edit-fields input, #edit-fields select, #edit-fields textarea, #login-form input, #password-form input { font: inherit; font-size: 14px; padding: 3px 6px; }
 #edit-fields textarea { min-height: 80px; resize: vertical; }
 #edit-fields small { grid-column: 2; color: var(--muted); margin-top: -4px; }
 .dialog-error { margin: 0; color: var(--favourite); min-height: 1em; }
@@ -581,3 +581,17 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 .hill-profile.wide { margin-left: 0; width: 100%; }
 .hill-profile.wide text { font-size: 12px; }
 .hill-profile.wide text.hill-name { font-size: 18px; }
+
+/* ☰ › Admin and the password dialog */
+.admin-table td, .admin-table th { padding: 4px 10px; text-align: left; }
+.admin-table td.red { color: #c0392b; font-weight: 600; }
+.admin-table select { font-size: 12px; }
+.admin-table button, .admin-new button, .admin-password button { font-size: 12px; padding: 2px 8px; }
+.admin-new { margin: 12px 0; display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.admin-new input { height: 26px; }
+.admin-password { margin: 8px 0 12px; padding: 8px 12px; background: #fff8e1; border: 1px solid #f0d58c; font-size: 13px;
+                  display: flex; gap: 10px; align-items: center; }
+.admin-password code { font-size: 15px; background: #fff; padding: 2px 8px; border: 1px solid #ddd; user-select: all; }
+.admin-password small { color: var(--muted); }
+#password-dialog label small { color: var(--muted); }
+#password-note { font-size: 13px; margin: 0; }

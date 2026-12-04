@@ -127,10 +127,10 @@
     <div id="menu">
       <button id="menu-button" class="icon" title="Settings">&#9776;</button>
       <div id="menu-panel" hidden>
-        <div class="menu-section">Database</div>
-        <button id="refresh-short" title="Events from the last update less 7 days to today plus 3 days">&#x27F3; Update short</button>
-        <button id="refresh" title="The whole FIS season: calendar, all events">&#x27F3; Update season</button>
-        <button id="refresh-homologations">&#x27F3; Update homologations</button>
+        <div class="menu-section admin-only">Database</div>
+        <button id="refresh-short" class="admin-only" title="Events from the last update less 7 days to today plus 3 days">&#x27F3; Update short</button>
+        <button id="refresh" class="admin-only" title="The whole FIS season: calendar, all events">&#x27F3; Update season</button>
+        <button id="refresh-homologations" class="admin-only">&#x27F3; Update homologations</button>
         <small id="last-update"></small>
         <div class="menu-section">Lists</div>
         <button data-list="hills">Hills</button>
@@ -138,7 +138,8 @@
         <div class="menu-section">Tools</div>
         <button id="hill-compare-button">Hill compare</button>
         <div class="menu-section">More</div>
-        <button disabled>Admin <em>(coming)</em></button>
+        <button id="admin-button" class="admin-only">Admin (users)</button>
+        <button id="password-button" class="user-only">Change password</button>
         <button id="login-button">Login</button>
       </div>
     </div>
@@ -163,6 +164,19 @@
       <label>Password <input id="login-password" type="password" autocomplete="current-password" required></label>
       <p class="dialog-error" id="login-error"></p>
       <div class="dialog-buttons"><button type="submit" class="primary">Login</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="password-dialog">
+    <header><span id="password-title">Change password</span> <button class="dialog-close" title="Close">&#x2715;</button></header>
+    <form id="password-form" method="dialog">
+      <p id="password-note"></p>
+      <label>Current password <input id="password-old" type="password" autocomplete="current-password" required></label>
+      <label>New password <small>(at least 10 characters)</small>
+        <input id="password-new" type="password" autocomplete="new-password" minlength="10" required></label>
+      <label>New password again <input id="password-new2" type="password" autocomplete="new-password" minlength="10" required></label>
+      <p class="dialog-error" id="password-error"></p>
+      <div class="dialog-buttons"><button type="submit" class="primary">Save</button></div>
     </form>
   </dialog>
 

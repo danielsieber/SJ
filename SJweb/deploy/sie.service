@@ -8,6 +8,8 @@ WorkingDirectory=/srv/sieberlab/services/sie/app/SJweb
 Environment=SIE_DB=/srv/sieberlab/services/sie/data/sie.db
 Environment=SIE_PDF_ARCHIVE=/mnt/storage/sie/pdf-archive
 Environment=SJPDF_DATA_DIR=/srv/sieberlab/services/sie/data/sjpdf
+# the session cookie only over HTTPS (https://skijumping.sie.beer)
+Environment=SIE_SECURE_COOKIE=1
 ExecStart=/srv/sieberlab/.venvs/sie/bin/python -m sie.web --host 0.0.0.0 --port 8791
 Restart=on-failure
 RestartSec=3
