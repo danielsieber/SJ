@@ -93,3 +93,12 @@ class LoginGateTests(unittest.TestCase):
         self.assertIn(b"/api/login", body)
         self.assertEqual(get(self.app, "/static/app.css")[0], 200)
         self.assertEqual(get(self.app, "/static/app.js")[0], 302)
+
+    def test_scripts_and_styles_carry_their_version(self):
+        # Cloudflare keeps static files for hours: a changed file needs a new address
+        import re
+        page = web.versioned_page("index.html").body.decode()
+        self.assertRegex(page, r'/static/app\.js\?v=\w+"')
+        self.assertRegex(page, r'/static/app\.css\?v=\w+"')
+        self.assertNotRegex(page, r'/static/app\.js"')
+        self.assertIn(b"/static/app.css?v=", get(self.app, "/login")[2])

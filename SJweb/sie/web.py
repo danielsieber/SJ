@@ -24,6 +24,7 @@ import argparse
 import asyncio
 import base64
 import csv
+import re
 import sqlite3
 from functools import lru_cache
 from pathlib import Path
@@ -41,6 +42,20 @@ from .db import connect
 from .paths import find_db_path, pdf_archive_directory
 
 STATIC_DIRECTORY = Path(__file__).with_name("static")
+VERSIONED = re.compile(r'(/static/[\w.-]+\.(?:js|css))"')
+
+
+def versioned_page(name: str) -> Response:
+    """A page whose scripts and styles carry their version ('/static/app.js?v=…'):
+    Cloudflare keeps static files for hours (max-age=14400) whatever the
+    server says; a changed file gets a new address and is loaded at once."""
+    def version(match: re.Match) -> str:
+        path = STATIC_DIRECTORY / match.group(1)[len("/static/"):]
+        stat = path.stat() if path.is_file() else None
+        tag = f"{stat.st_mtime_ns:x}{stat.st_size:x}"[-10:] if stat else "0"
+        return f'{match.group(1)}?v={tag}"'
+    html = VERSIONED.sub(version, (STATIC_DIRECTORY / name).read_text(encoding="utf-8"))
+    return Response(html, media_type="text/html", headers={"Cache-Control": "no-cache"})
 FLAG_DIRECTORY = STATIC_DIRECTORY / "flags"
 
 
@@ -93,12 +108,12 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             connection.close()
 
     def index(request):
-        return FileResponse(STATIC_DIRECTORY / "index.html")
+        return versioned_page("index.html")
 
     def login_page(request):
         if request.session.get("user"):
             return RedirectResponse("/", status_code=302)
-        return FileResponse(STATIC_DIRECTORY / "login.html")
+        return versioned_page("login.html")
 
     def competitions(request):
         return JSONResponse({"competitions": read(api.competitions),
