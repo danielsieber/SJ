@@ -130,12 +130,29 @@ def read_links(folder: Path) -> dict[str, str]:
     return {row["url"]: row["pdf"] for row in pdf_links.read_rows(folder) if row["url"]}
 
 
+def names_its_folder(pdf: Path) -> bool:
+    """Whether the codex of a PDF tells its folder: not the programme
+    ('2027JP0318PROG'), which the FIS shares between the events of a place
+    (Wisla 2026: women and men, named after a codex of the men)."""
+    return not pdf.stem.upper().endswith("PROG")
+
+
+FOLDER_GENDER = re.compile(r"^\d{4}-\d{2}-\d{2} (?:([MWA]) \S|[A-Z]+?([MWA]) )")
+
+
+def folder_gender(folder: Path) -> str | None:
+    """'2026-12-05 W WC Wisla HS134' -> W, '2027-03-14 COCM Zakopane' -> M."""
+    match = FOLDER_GENDER.match(folder.name)
+    return (match.group(1) or match.group(2)) if match else None
+
+
 class ArchiveIndex:
     """Folder of each FIS link and of each codex ('2017JP3951') of the archive."""
 
     def __init__(self, directory: Path):
         self.folder_of_link: dict[str, Path] = {}
         self.folder_of_codex: dict[str, Path] = {}
+        self.programme_folders: dict[str, set[Path]] = defaultdict(set)   # codex -> folders with its PROG
         if directory.is_dir():
             for folder in sorted(directory.iterdir()):
                 if folder.is_dir():
@@ -146,8 +163,10 @@ class ArchiveIndex:
             self.folder_of_link[url] = folder
         for pdf in folder.glob("*.pdf"):
             codex = codex_of(pdf)
-            if codex is not None:
+            if codex is not None and names_its_folder(pdf):
                 self.folder_of_codex[codex] = folder
+            elif codex is not None:
+                self.programme_folders[codex].add(folder)
 
 
 class PdfDownloader:
@@ -186,7 +205,12 @@ def archive_event(
     event's other codexes, else to a new folder (folder_name)."""
     index = index or ArchiveIndex(output_directory)
     codexes = [f"{event.season}JP{int(codex):04d}" for codex in event.codexes]
-    found = Counter(index.folder_of_codex[codex] for codex in codexes if codex in index.folder_of_codex)
+    gender = event.records[0].get("gender") if event.records else None
+    found = Counter(index.folder_of_codex[codex] for codex in codexes if codex in index.folder_of_codex
+                    and folder_gender(index.folder_of_codex[codex]) in (None, gender))
+    if not found:   # only the programme so far: its folder of the event's gender
+        found = Counter(folder for codex in codexes for folder in index.programme_folders.get(codex, ())
+                        if folder.is_dir() and folder_gender(folder) in (None, gender))
     folder = found.most_common(1)[0][0] if found else output_directory / folder_name(event)
     missing = [attachment for url, attachment in event.attachments.items() if url not in index.folder_of_link]
     problems = []
@@ -206,7 +230,7 @@ def archive_event(
         destination.write_bytes(content)
         pdf_links.append_row(target, destination.name, attachment.url)
         index.folder_of_link[attachment.url] = target
-        if codex:
+        if codex and names_its_folder(destination):
             index.folder_of_codex.setdefault(codex, target)
         touched.add(target)
         added += 1

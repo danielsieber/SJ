@@ -124,6 +124,34 @@ class ArchiveEventTests(unittest.TestCase):
             self.assertEqual([path.name for path in output.iterdir()], [renamed.name])
             self.assertEqual(sorted(archive.read_links(renamed).values()), ["2027JP0471RL.pdf", "2027JP0472RL.pdf"])
 
+    def test_shared_programme_does_not_choose_the_folder(self):
+        # Wisla 2026: one FIS event for women and men; the programme (named
+        # after a codex of the men) lies in both folders. The men's results
+        # belong to the men's folder, not to the women's (read last).
+        event = archive.Event(2027, 46, [record("0318", date(2026, 12, 4), "QUA", place="Wisla"),
+                                         record("0319", date(2026, 12, 5), "WC", place="Wisla")], "WC",
+                              {"https://x/0318": Attachment("https://x/0318")})
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            women, men = output / "2026-12-05 W WC Wisla HS134", output / "2026-12-06 M WC Wisla LH"
+            for folder in (men, women):
+                folder.mkdir()
+                (folder / "2027JP0318PROG.pdf").write_bytes(b"%PDF")
+            (women / "2027JP0016RL.pdf").write_bytes(b"%PDF")
+            index = archive.ArchiveIndex(output)
+            index.add_folder(women)   # the women's folder read again after its downloads
+            folder, added, _problems = archive.archive_event(event, output, FakeDownloader(), log=lambda m: None,
+                                                             index=index)
+            self.assertEqual((folder, added), (output / "2026-12-06 M WC Wisla LH", 1))
+            self.assertTrue((men / "2027JP0318RL.pdf").exists())
+            self.assertFalse((women / "2027JP0318RL.pdf").exists())
+
+    def test_gender_of_a_folder(self):
+        self.assertEqual(archive.folder_gender(Path("2026-12-05 W WC Wisla HS134")), "W")
+        self.assertEqual(archive.folder_gender(Path("2027-03-14 COCM Zakopane HS140")), "M")
+        self.assertEqual(archive.folder_gender(Path("2027-03-14 WCW Zakopane HS140")), "W")
+        self.assertIsNone(archive.folder_gender(Path("Archiv")))
+
 
 
 if __name__ == "__main__":
