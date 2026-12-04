@@ -2548,7 +2548,8 @@ function initProfiles(root) {
     const draw = () => {
       // 420 px wide; full screen (double click): the whole frame, centred
       const full = box.classList.contains("maximized");
-      const width = full ? box.clientWidth : 420;
+      const wide = !full && box.classList.contains("wide");   // hill compare: the whole width
+      const width = full || wide ? box.clientWidth : 420;
       const base = full ? Math.min(width / (maxX - minX), (box.clientHeight - 14) / (maxY - minY)) : width / (maxX - minX);
       const height = full ? box.clientHeight : Math.round((maxY - minY) * base) + 14;
       const left = full ? (width - (maxX - minX) * base) / 2 : 0;
@@ -3704,8 +3705,63 @@ async function renderHillCompare(workspace) {
     return;
   }
   const ref = shown.find((x) => x.i === state.compareRef) || shown[0];
-  section.querySelector(".compare-graphic").innerHTML = compareGraphic(shown, ref);
+  section.querySelector(".compare-graphic").innerHTML = compareGraphic(shown, ref) +
+    '<button class="png-button" data-png="overlay" title="Save as PNG">PNG</button>';
   section.querySelector(".compare-table").innerHTML = compareTable(shown, ref, hills);
+  // below: each hill as on its certificate, large, the whole width
+  const sketches = document.createElement("div");
+  sketches.className = "compare-sketches";
+  sketches.innerHTML = shown.map(({ h, i, g }) => {
+    const title = `${h.place} ${h.name || ""} HS${fmt(h.hs, 0)} (${h.hom_no}) · certificate ${h.issued || "?"}`;
+    const head = `<div class="compare-sketch-head"><span style="color:${COMPARE_COLORS[i][0]}">${escapeHtml(title)}</span>` +
+      (g ? `<button class="png-button" data-png="sketch" title="Save as PNG">PNG</button>` : "") + "</div>";
+    return `<div class="compare-sketch" data-name="${escapeHtml(title)}">${head}` +
+      (g ? profileSvg({ ...h.profile, hill_name: title }).replace('class="hill-profile"', 'class="hill-profile wide"')
+        : '<p class="compare-note">Profile not complete: no sketch.</p>') + "</div>";
+  }).join("");
+  section.append(sketches);
+  initProfiles(sketches);
+  section.querySelectorAll(".png-button").forEach((button) => button.addEventListener("click", () => {
+    const holder = button.closest(".compare-sketch") || button.closest(".compare-graphic");
+    const svg = holder.querySelector("svg.compare-svg, .hill-profile svg");
+    const name = button.dataset.png === "overlay"
+      ? `hill-compare ${shown.map(({ h }) => `${h.place} HS${fmt(h.hs, 0)}`).join(" - ")}`
+      : holder.dataset.name;
+    saveSvgAsPng(svg, name);
+  }));
+}
+
+// An SVG drawn with the classes of app.css as a PNG (2x, white background):
+// the computed styles are written into a copy, which a canvas draws.
+function saveSvgAsPng(svg, name) {
+  const copy = svg.cloneNode(true);
+  const props = ["fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-linecap", "stroke-linejoin",
+                 "font-size", "font-weight", "font-family", "text-anchor", "opacity", "fill-opacity"];
+  const source = [svg, ...svg.querySelectorAll("*")], target = [copy, ...copy.querySelectorAll("*")];
+  source.forEach((element, n) => {
+    const style = getComputedStyle(element);
+    target[n].setAttribute("style", props.map((prop) => `${prop}:${style.getPropertyValue(prop)}`).join(";"));
+  });
+  const box = svg.viewBox.baseVal;
+  const width = box && box.width ? box.width : svg.clientWidth, height = box && box.height ? box.height : svg.clientHeight;
+  copy.setAttribute("width", width);
+  copy.setAttribute("height", height);
+  copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  const image = new Image();
+  image.onload = () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = width * 2;
+    canvas.height = height * 2;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const link = document.createElement("a");
+    link.download = `${name.replace(/[\/:*?"<>|·]+/g, " ").replace(/\s+/g, " ").trim()}.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  };
+  image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(copy));
 }
 
 // Landing hill as points (T, O, curve to P, K, L, curve to U, outrun).

@@ -571,3 +571,13 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 .cmp-range { fill: #e6e6ea; stroke: #c8c8d0; }
 .cmp-median { stroke: #888; }
 @media (max-width: 1100px) { .compare-body { grid-template-columns: 1fr; } }
+.compare-graphic { position: relative; }
+.png-button { font-size: 11px; padding: 1px 8px; border: 1px solid #c8c8d0; background: #fff; border-radius: 3px; cursor: pointer; }
+.png-button:hover { background: #f0f0f4; }
+.compare-graphic > .png-button { position: absolute; right: 8px; top: 8px; }
+.compare-sketches { margin-top: 16px; display: flex; flex-direction: column; gap: 16px; }
+.compare-sketch { background: #fff; border: 1px solid #dcdce0; padding: 8px; }
+.compare-sketch-head { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+.hill-profile.wide { margin-left: 0; width: 100%; }
+.hill-profile.wide text { font-size: 12px; }
+.hill-profile.wide text.hill-name { font-size: 18px; }
