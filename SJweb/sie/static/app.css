@@ -529,3 +529,15 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 .hill-profile .leader { fill: none; stroke: #1f4e79; stroke-width: 0.8; }
 .hill-profile text.hill-name { font-size: 13px; font-weight: 600; fill: #444; text-anchor: start; }
 .hill-profile.maximized text.hill-name { font-size: 22px; }
+
+/* jumper DGW: event choice and the parts shown */
+.round-title .dgw-event { margin-left: 10px; height: 24px; font-size: 12px; max-width: 360px; }
+.dgw-toggles button i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px;
+                        vertical-align: -1px; border: 1px solid rgba(0, 0, 0, 0.25); }
+.dgw-toggles button:not(.on) i { opacity: 0.35; }
+.ranking-table td.dgw-parts { position: relative; width: 240px; min-width: 240px; padding: 0; }
+.ranking-table td.dgw-parts svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.ranking.jumper-ranking { width: max-content; }
+.jumper-ranking > .round-title { display: flex; align-items: center; }
+.jumper-ranking > .round-title .dgw-toggles { margin-left: auto; padding-left: 16px; }
+.ranking-table.jumper-table tbody tr.day-end td { border-bottom: 1px solid #000; }

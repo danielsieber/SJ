@@ -31,6 +31,8 @@ const state = {
   hiddenGroups: new Set(),   // competition levels (AC, FC, COC, WC, WM) hidden on the jumper page
   hillsRef: "",              // Hills, Form: behind the 1st (""), 10th ("_10") or 30th ("_30") of the round
   formRef: "",
+  dgwEvent: null,            // jumper DGW: the event shown (comp_id), else the newest
+  dgwParts: new Set(["distance", "gate", "sync", "wind", "judges"]),   // jumper DGW: parts shown
   speedRef: "all",           // Speed: ±Med of the gate ("all") or behind the 1st / 10th / 30th fastest
   hillsOpen: new Set(),      // Hills: rows opened (hill, hill|year, hill|year|event)
   tab: "Gate",
@@ -367,7 +369,7 @@ async function selectJumper(fisCode) {
 }
 
 // ---------- tabs ----------
-const JUMPER_TABS = ["Jumps", "Form", "Results", "Speed", "Judges", "Hills"];
+const JUMPER_TABS = ["Jumps", "Form", "DGW", "Results", "Speed", "Judges", "Hills"];
 
 function renderJumperTabs() {
   const nav = $("#tabs");
@@ -1678,7 +1680,7 @@ const TABLE_COLUMNS = [
   ["Speed", (j) => j.speed, "num1"], ["±Med", (j) => j.speed_dev, "dev", { group: true }],
   ["Dist.", (j) => j.distance, "num1", { bold: true, bar: 30 }], ["±Med", (j) => j.distance_dev, "dev"],
   ["Dpts", (j) => j.dpts, "num1", { group: true, bold: true }],
-  ["Wind", (j) => j.wind, "num2"], ["Wpts", (j) => j.wpts, "num1", { bold: true }],
+  ["Wind", (j) => j.wind, "num2", { diverging: 3 }], ["Wpts", (j) => j.wpts, "num1", { group: true, bold: true }],
   ["Gate", (j) => j.gate, "gate"], ["Gpts", (j) => j.gate_pts, "num1", { group: true, bold: true }],
   ["A", (j) => j.j_a, "num1"], ["B", (j) => j.j_b, "num1"], ["C", (j) => j.j_c, "num1"],
   ["D", (j) => j.j_d, "num1"], ["E", (j) => j.j_e, "num1"], ["Jpts", (j) => j.jpts, "num1", { group: true, bold: true }],
@@ -1698,12 +1700,20 @@ function tableCell(j, [, get, kind, options = {}], best) {
     const share = Math.max(0, Math.min(1, (options.bar - (best - v)) / options.bar));
     style = ` style="background-image:linear-gradient(to right, #b9d3f0 ${share * 100}%, transparent ${share * 100}%)"`;
   }
+  if (options.diverging && typeof v === "number") {
+    // zero in the middle of the cell: negative red to the left, positive green to the right (full at ±diverging)
+    const half = Math.min(1, Math.abs(v) / options.diverging) * 50;
+    const [from, to, color] = v < 0 ? [50 - half, 50, "#f3b8b8"] : [50, 50 + half, "#b8deb2"];
+    style = ` style="background-image:linear-gradient(to right, transparent ${from}%, ${color} ${from}%, ${color} ${to}%, transparent ${to}%),` +
+      `linear-gradient(to right, transparent calc(50% - 0.5px), #c8c8d0 calc(50% - 0.5px), #c8c8d0 calc(50% + 0.5px), transparent calc(50% + 0.5px))"`;
+  }
   if (kind === "gate" && j.coach_gate) {
     classes.push("num", j.coach_success ? "green" : j.coach_success === false ? "red" : "");
     return `<td class="${classes.join(" ")}" title="Coach request, jury gate ${j.gate_jury ?? "–"}">${j.gate ?? ""} (${j.gate_jury ?? "–"})</td>`;
   }
-  if (v === null || v === undefined || v === "") return `<td class="${classes.join(" ")}"></td>`;
+  if (v === null || v === undefined || v === "") return `<td class="${classes.join(" ")}${kind === "html" ? " dgw-parts" : ""}"></td>`;
   if (kind === "text") return `<td class="${classes.join(" ")}">${escapeHtml(v)}</td>`;
+  if (kind === "html") return `<td class="${classes.join(" ")} dgw-parts">${v}</td>`;   // built here, escaped
   if (kind === "pdf") {
     return `<td class="${classes.join(" ")} pdf"><a href="/pdf/${v}/rl" target="_blank" rel="noopener" ` +
       `title="FIS result list ${escapeHtml(j.round.source_rl)}">PDF</a></td>`;
@@ -1770,11 +1780,20 @@ const JUMPER_COLUMNS = [
   ["Round", (j) => `${j.round.tab} ${j.round.label}`, "text"],
   ["Rk", (j) => ofText(j.rank ?? j.round_rank, j.round.rank_of), "rank", { bold: true }],
   ["Bib", (j) => j.bib, "num", { group: true }],
-  ...TABLE_COLUMNS.filter(([name]) => !["Rk", "Bib", "Name", "NSA", "YoB"].includes(name)).map((column) => {
-    if (column[0] === "Rd Rk") return ["Rd Rk", (j) => ofText(j.round_rank ?? j.rpts_rank, j.rpts_rank_of), "rank", { group: true }];
-    if (column[0] === "DGW Rk") return ["DGW Rk", (j) => ofText(j.dgw_rank, j.dgw_rank_of), "rank", { group: true }];
-    return column;
-  }),
+  // Time and Status before the DGW; at the end the parts of the DGW (bars)
+  ...(() => {
+    const columns = TABLE_COLUMNS.filter(([name]) => !["Rk", "Bib", "Name", "NSA", "YoB"].includes(name)).map((column) => {
+      if (column[0] === "Rd Rk") return ["Rd Rk", (j) => ofText(j.round_rank ?? j.rpts_rank, j.rpts_rank_of), "rank", { group: true }];
+      if (column[0] === "DGW Rk") return ["DGW Rk", (j) => ofText(j.dgw_rank, j.dgw_rank_of), "rank", { group: true }];
+      return column;
+    });
+    const late = columns.filter(([name]) => ["Time", "Status"].includes(name))
+      .map((c) => (c[0] === "Status" ? [c[0], c[1], c[2], { group: true }] : c));
+    const rest = columns.filter(([name]) => !["Time", "Status"].includes(name));
+    const at = rest.findIndex(([name]) => name === "DGW");
+    return [...rest.slice(0, at), ...late, ...rest.slice(at)];
+  })(),
+  ["DGW graphic", (j) => j.dgw_svg || null, "html", { parts: true }],
 ];
 
 // Averages of the event in the bar: Speed = mean of ±Med, Jpts = mean of the
@@ -1846,6 +1865,7 @@ function renderJumperPage(workspace) {
     .map((event) => ({ event, rounds: event.rounds.filter((r) => !state.hiddenTypes.has(r.round_type)) }))
     .filter((e) => e.rounds.length);
   const jumps = events.flatMap((e) => e.rounds.map((r) => Object.assign(r.jump, { round: r })));
+  dgwCells(events);
   const columns = JUMPER_COLUMNS.filter(([name, value]) => name !== "Time" || jumps.some((j) => value(j)));
   const head = columns.map(([name, , , options = {}]) => `<th class="${options.group ? "group" : ""}">${name}</th>`).join("");
   // Between the events a gap: the block above casts a soft shadow into it.
@@ -1856,17 +1876,20 @@ function renderJumperPage(workspace) {
     const results = (event.results || []).map((r) => (typeof r === "number" ? `${r}.` : r)).join("/");
     const bar = `<tr class="event g-${groupOf(event)}"><td colspan="${columns.length}">${escapeHtml(event.name)}<span>${hill}</span>` +
       (results ? `<b class="result" title="Final rank per competition (DNQ: not qualified)">${results}</b>` : "") + "</td></tr>";
-    return (index ? gap : "") + bar + rounds.map((r, i) => `<tr class="${r.round_type === "W" ? "comp" : i % 2 ? "zebra" : ""} ${NOT_JUMPED.includes(r.jump.status) ? "out" : ""}">` +
+    // a black line under the last jump of a day (not under the last of the event)
+    const dayEnd = (r, i) => (i + 1 < rounds.length && (rounds[i + 1].date || event.date) !== (r.date || event.date) ? "day-end" : "");
+    return (index ? gap : "") + bar + rounds.map((r, i) => `<tr class="${r.round_type === "W" ? "comp" : i % 2 ? "zebra" : ""} ${NOT_JUMPED.includes(r.jump.status) ? "out" : ""} ${dayEnd(r, i)}">` +
       columns.map((column) => tableCell(r.jump, column, r.best[BEST_OF[column[0]]])).join("") + "</tr>").join("");
   }).join("") + gap;
   const flag = state.flags.has(person.nsa) ? `<img class="title-flag" src="/flags/${person.nsa}.svg" alt="">` : "";
   const section = document.createElement("section");
-  section.className = "ranking";
+  section.className = "ranking jumper-ranking";   // as wide as the table: the toggles above the DGW graphic
   section.innerHTML = `<div class="round-title">${flag}${escapeHtml(person.surname || "")} ${escapeHtml(person.firstname || "")}` +
     `<span>${[person.nsa, person.birth_year, `FIS ${person.fis_code}`, `${jumps.length} jumps`, `${events.length} events`]
-      .filter(Boolean).join(" · ")} · ranks: rank/of · bars: full = best of the round</span></div>` +
+      .filter(Boolean).join(" · ")} · ranks: rank/of · bars: full = best of the round</span>${dgwToggles()}</div>` +
     `<table class="ranking-table jumper-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
   workspace.append(section);
+  wireDgwToggles(section);
 }
 
 // ---------- jumper charts ----------
@@ -1995,6 +2018,7 @@ function timeSeries(option, items, valueOf, useMedian = false, tipValue = null) 
 }
 
 function renderJumperChart(workspace, tab) {
+  if (tab === "DGW") { renderJumperDgw(workspace); return; }
   const items = jumperJumps();
   const name = `${state.jumper.jumper.surname || ""} ${state.jumper.jumper.firstname || ""}`;
   if (tab === "Results") {
@@ -3343,3 +3367,252 @@ async function start() {
 }
 
 start();
+
+// ---------- jumper DGW: the parts of a jump per round of one event ----------
+// Stacked bars in metres (points ÷ meter value): left of 0 the negative
+// parts (hatched), right of it the distance less these (so negatives +
+// distance bar = the distance), then the positive parts; the bar ends at the
+// sum. A red line joins the sums without the judges. Gate sync: the gate compensation of
+// the DGW (all jumps on gate 10), gate: the official gate points.
+const DGW_PARTS = [
+  ["distance", "Distance", "#85858f"],
+  ["gate", "Gate", "#f2d675"],
+  ["sync", "Gate sync", "#f4ad6e"],
+  ["wind", "Wind", "#8db7e6"],
+  ["judges", "Judges", "#97d18f"],
+];
+const DGW_COLOR = Object.fromEntries(DGW_PARTS.map(([key, , color]) => [key, color]));
+const DGW_NAME = Object.fromEntries(DGW_PARTS.map(([key, name]) => [key, name]));
+const HATCH = { symbol: "rect", symbolSize: 1, dashArrayX: [1, 0], dashArrayY: [2, 3], rotation: -Math.PI / 4,
+                color: "rgba(0, 0, 0, 0.6)" };
+
+// The parts of a jump [m]; null where unknown (no meter value, gate or DGW).
+function dgwParts(jump, hill) {
+  const meter = hill && hill.pts_per_m;
+  const per = (points) => (meter && points !== null && points !== undefined ? points / meter : null);
+  return {
+    distance: jump.distance ?? null,
+    gate: per(jump.gate_pts ?? (jump.gate !== null && jump.gate !== undefined ? 0 : null)),
+    sync: jump.dg !== null && jump.dg !== undefined && jump.distance !== null ? jump.dg - jump.distance : null,
+    wind: per(jump.wpts),
+    judges: per(jump.jpts),
+  };
+}
+
+// The parts as drawn: with the gate shown too, the gate sync less the gate
+// (the DGW holds the gate sync only: gate + rest = gate sync, not twice).
+function dgwDrawn(parts) {
+  const both = state.dgwParts.has("gate") && state.dgwParts.has("sync") && parts.gate !== null && parts.sync !== null;
+  return both ? { ...parts, sync: parts.sync - parts.gate } : parts;
+}
+
+function renderJumperDgw(workspace) {
+  const events = state.jumper.events.filter(eventShown)
+    .map((event) => ({ event, rounds: event.rounds.filter((r) => !state.hiddenTypes.has(r.round_type)
+                                                              && !NOT_JUMPED.includes(r.jump.status)
+                                                              && r.jump.distance !== null) }))
+    .filter((e) => e.rounds.length);
+  if (!events.length) {
+    workspace.innerHTML = '<p class="placeholder">No jumps of the round types and levels shown.</p>';
+    return;
+  }
+  const chosen = events.find((e) => e.event.comp_id === state.dgwEvent) || events[0];
+  const { event, rounds } = chosen;
+  const name = `${state.jumper.jumper.surname || ""} ${state.jumper.jumper.firstname || ""}`;
+  const options = events.map(({ event: e }) => `<option value="${e.comp_id}"${e === event ? " selected" : ""}>` +
+    `${escapeHtml(e.name)}</option>`).join("");   // the name begins with the date
+  const toggles = dgwToggles();
+  const section = document.createElement("section");
+  section.className = "round-row";
+  section.innerHTML = `<div class="round-title">DGW · ${escapeHtml(name)}` +
+    `<select class="dgw-event">${options}</select>${toggles}` +
+    `<span>parts of the jump [m] (points ÷ meter value) · hatched: negative, left of 0, taken from the distance · ` +
+    `red line: sum without the judges · gate sync: gate compensation of the DGW (gate 10), drawn less the gate when both are on</span></div><div class="chart full"></div>`;
+  workspace.append(section);
+  section.querySelector(".dgw-event").addEventListener("change", (e) => {
+    state.dgwEvent = Number(e.target.value);
+    renderWorkspace();
+  });
+  wireDgwToggles(section);
+
+  const shown = (key) => state.dgwParts.has(key);
+  const rows = rounds.map((round) => ({ round, parts: dgwParts(round.jump, event.hill) }));
+  const signed = ["wind", "gate", "sync"];   // order of the negatives from 0, reversed for the positives
+  const data = Object.fromEntries(["distance", "judges", ...signed.flatMap((k) => [`${k}-`, `${k}+`])].map((k) => [k, []]));
+  const totals = [];
+  const withoutJudges = [];
+  for (const { parts: raw } of rows) {
+    const parts = dgwDrawn(raw);
+    let negative = 0;
+    let total = shown("distance") ? parts.distance : 0;
+    for (const key of signed) {
+      const v = shown(key) ? parts[key] : null;
+      data[`${key}-`].push(v !== null && v < 0 ? v : 0);
+      data[`${key}+`].push(v !== null && v > 0 ? v : 0);
+      if (v !== null) total += v;
+      if (v !== null && v < 0) negative -= v;
+    }
+    data.distance.push(shown("distance") ? Math.max(0, parts.distance - negative) : 0);
+    const judges = shown("judges") ? parts.judges : null;
+    data.judges.push(judges || 0);
+    withoutJudges.push(total);
+    totals.push(total + (judges || 0));
+  }
+  const tip = (index) => {
+    const { round, parts: raw } = rows[index];
+    const parts = dgwDrawn(raw);   // as drawn: gate sync less the gate when both are on
+    const line = (key) => `<tr><td>${DGW_NAME[key]}</td><td class="pts">${parts[key] === null ? "–" :
+      (key === "distance" ? fmt(parts.distance) : signedText(parts[key]))} m</td></tr>`;
+    return `<table class="tip"><tr class="head"><td colspan="2"><b>${round.tab} ${escapeHtml(round.label)}</b> · ` +
+      `${escapeHtml(round.date || event.date || "")}</td></tr>` +
+      DGW_PARTS.map(([key]) => line(key)).join("") +
+      (parts !== raw ? `<tr><td>Gate + Gate sync (DGW)</td><td class="pts">${signedText(raw.sync)} m</td></tr>` : "") +
+      `<tr class="bold"><td>Shown</td><td class="pts">${fmt(totals[index])} m</td></tr>` +
+      (round.jump.dgw !== null && round.jump.dgw !== undefined
+        ? `<tr><td>DGW</td><td class="pts">${fmt(round.jump.dgw)} m</td></tr>` : "") + "</table>";
+  };
+  const bar = (key, values, negative) => ({
+    name: DGW_NAME[key.replace(/[+-]$/, "")], type: "bar", stack: "jump", barWidth: "58%", data: values,
+    itemStyle: { color: DGW_COLOR[key.replace(/[+-]$/, "")], borderColor: "#fff", borderWidth: 0.5,
+                 ...(negative ? { decal: HATCH } : {}) },
+    emphasis: { disabled: true },
+  });
+  const series = [
+    ...signed.map((k) => bar(`${k}-`, data[`${k}-`], true)),
+    bar("distance", data.distance),
+    ...[...signed].reverse().map((k) => bar(`${k}+`, data[`${k}+`])),
+    bar("judges", data.judges),
+    // the sum of the parts shown, at the end of the bar
+    { type: "bar", stack: "jump", data: rows.map(() => 0), silent: true, itemStyle: { color: "transparent" },
+      label: { show: true, position: "right", distance: 10, formatter: (p) => `${fmt(totals[p.dataIndex])} m`,
+               fontSize: 11, fontWeight: 600, color: "#333" } },
+  ];
+  // Red line at the sum without the judges: straight over each bar, from
+  // its lower end to the upper end of the next bar.
+  series.push({ type: "custom", silent: true, z: 5,
+    data: withoutJudges.map((v, i) => [v, i, withoutJudges[i + 1] ?? null]),
+    renderItem: (params, api) => {
+      const [x, y] = api.coord([api.value(0), api.value(1)]);
+      const half = api.size([0, 1])[1] * 0.58 / 2 + 3;
+      const points = [[x, y - half], [x, y + half]];
+      const next = api.value(2);
+      if (next !== null && !Number.isNaN(next)) {
+        const [nx, ny] = api.coord([next, api.value(1) + 1]);
+        points.push([nx, ny - half]);
+      }
+      return { type: "polyline", shape: { points }, style: { stroke: "#d62020", lineWidth: 3, fill: "none", lineJoin: "round" } };
+    } });
+  const k = event.hill && event.hill.k;
+  const hs = event.hill && event.hill.hs;
+  if ((k || hs) && !shown("sync")) {   // with the gate sync the bars are no distances on this hill
+    series[3].markLine = { silent: true, symbol: "none", label: { position: "start", fontSize: 10, color: "#888" },
+      lineStyle: { color: "#999", type: "dashed" },
+      data: [k ? { xAxis: k, name: "K", label: { formatter: `K ${fmt(k, 0)}` } } : null,
+             hs ? { xAxis: hs, name: "HS", label: { formatter: `HS ${fmt(hs, 0)}` } } : null].filter(Boolean) };
+  }
+  const element = section.querySelector(".chart");
+  element.style.width = `${workspace.clientWidth - 32}px`;
+  element.style.height = `${Math.min(Math.max(240, rows.length * 56 + 80), workspace.clientHeight - TITLE_HEIGHT - 24)}px`;
+  const option = {
+    animation: false,
+    grid: { left: 140, right: 70, top: 30, bottom: 36 },
+    tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, borderColor: "#e06666", padding: [6, 10],
+               formatter: (items) => tip(items[0].dataIndex) },
+    xAxis: { type: "value", name: "m", nameLocation: "end", interval: 10,
+             min: (v) => Math.min(0, Math.floor(v.min / 10) * 10), max: (v) => Math.ceil(v.max / 10) * 10, axisLabel: { fontSize: 10 },
+             splitLine: { lineStyle: { color: "#eeeef2" } } },
+    yAxis: { type: "category", inverse: true, data: rows.map(({ round }) => `${round.tab} ${round.label}`),
+             axisLabel: { fontSize: 12, fontWeight: 600, color: "#333" }, axisTick: { show: false } },
+    series,
+  };
+  const chart = echarts.init(element);
+  chart.setOption(option);
+  state.charts.push(chart);
+}
+
+function dgwToggles() {
+  return `<span class="ref-toggles dgw-toggles">${DGW_PARTS.map(([key, text, color]) =>
+    `<button data-part="${key}" class="${state.dgwParts.has(key) ? "on" : ""}"><i style="background:${color}"></i>${text}</button>`).join("")}</span>`;
+}
+
+function wireDgwToggles(root) {
+  root.querySelectorAll(".dgw-toggles button").forEach((button) => button.addEventListener("click", () => {
+    const part = button.dataset.part;
+    if (state.dgwParts.has(part)) state.dgwParts.delete(part); else state.dgwParts.add(part);
+    renderWorkspace();
+  }));
+}
+
+// The parts shown as segments [key, from, to, negative] (as in the DGW tab):
+// negatives left of 0, the distance less them from 0, then the positives.
+function dgwStack(raw) {
+  const parts = dgwDrawn(raw);
+  const shown = (key) => state.dgwParts.has(key) && parts[key] !== null;
+  const segments = [];
+  let left = 0;
+  for (const key of ["wind", "gate", "sync"]) {
+    if (shown(key) && parts[key] < 0) { segments.push([key, left + parts[key], left, true]); left += parts[key]; }
+  }
+  let right = shown("distance") ? Math.max(0, parts.distance + left) : 0;
+  if (right > 0) segments.push(["distance", 0, right, false]);
+  for (const key of ["sync", "gate", "wind"]) {
+    if (shown(key) && parts[key] > 0) { segments.push([key, right, right + parts[key], false]); right += parts[key]; }
+  }
+  const withoutJudges = right;
+  if (shown("judges") && parts.judges > 0) { segments.push(["judges", right, right + parts.judges, false]); right += parts.judges; }
+  return { segments, left, right, withoutJudges };
+}
+
+// Jumps table: per jump a small bar (one scale per event) and the
+// red line of the sums without the judges, joined from row to row within an
+// event. Sets jump.dgw_svg.
+const DGW_CELL = 240;   // width [px]
+function dgwCells(events) {
+  const stacks = new Map();
+  for (const { event, rounds } of events) {
+    for (const r of rounds) {
+      r.jump.dgw_svg = null;
+      if (NOT_JUMPED.includes(r.jump.status) || r.jump.distance === null || r.jump.distance === undefined) continue;
+      stacks.set(r, dgwStack(dgwParts(r.jump, event.hill)));
+    }
+  }
+  for (const { rounds } of events) {
+    // one scale per event (a ski flying hill would squeeze the others)
+    const own = rounds.map((r) => stacks.get(r)).filter(Boolean);
+    if (!own.length) continue;
+    const low = Math.min(0, ...own.map((x) => x.left));
+    const high = Math.max(...own.map((x) => x.right)) * 1.03;
+    const x = (v) => ((v - low) / (high - low)) * DGW_CELL;
+    rounds.forEach((r, i) => {
+      const stack = stacks.get(r);
+      if (!stack) return;
+      const before = stacks.get(rounds[i - 1]);
+      const after = stacks.get(rounds[i + 1]);
+      const end = x(stack.withoutJudges);
+      const bars = stack.segments.map(([key, from, to, negative]) =>
+        `<rect x="${x(from).toFixed(1)}" y="20" width="${Math.max(0, x(to) - x(from)).toFixed(1)}" height="60" ` +
+        `fill="${DGW_COLOR[key]}"/>` +
+        (negative ? `<rect x="${x(from).toFixed(1)}" y="20" width="${Math.max(0, x(to) - x(from)).toFixed(1)}" height="60" fill="url(#dgw-hatch)"/>` : "")).join("");
+      // the line: from the middle between the sums at the top of the cell,
+      // straight over the bar, to the middle towards the next one at the bottom
+      const points = [];
+      if (before) points.push([(x(before.withoutJudges) + end) / 2, 0]);
+      points.push([end, 20], [end, 80]);
+      if (after) points.push([(x(after.withoutJudges) + end) / 2, 100]);
+      const line = `<polyline points="${points.map(([a, b]) => `${a.toFixed(1)},${b}`).join(" ")}" fill="none" stroke="#d62020" ` +
+        `stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
+      const zero = `<line x1="${x(0).toFixed(1)}" y1="0" x2="${x(0).toFixed(1)}" y2="100" stroke="#888" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+      const parts = dgwParts(r.jump, events.find((e) => e.rounds.includes(r)).event.hill);
+      const drawn = dgwDrawn(parts);
+      const title = DGW_PARTS.map(([key, name]) => `${name} ${drawn[key] === null ? "–" : key === "distance" ? fmt(drawn[key]) : signedText(drawn[key])} m`).join(" · ") +
+        (drawn !== parts ? ` · Gate + Gate sync (DGW) ${signedText(parts.sync)} m` : "");
+      r.jump.dgw_svg = `<svg viewBox="0 0 ${DGW_CELL} 100" preserveAspectRatio="none"><title>${escapeHtml(title)}</title>${zero}${bars}${line}</svg>`;
+    });
+  }
+}
+
+// The hatching of the negative parts (once in the page, used by the cells).
+document.body.insertAdjacentHTML("beforeend",
+  '<svg width="0" height="0" style="position:absolute"><defs><pattern id="dgw-hatch" width="5" height="5" ' +
+  'patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="rgba(0,0,0,0.6)" ' +
+  'stroke-width="1.6"/></pattern></defs></svg>');

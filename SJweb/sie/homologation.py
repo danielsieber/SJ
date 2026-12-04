@@ -51,10 +51,24 @@ PDF_VALUES = {
     "HS": "hs", "h/n": "hn", "V0": "v0", "Vo": "v0",
     "e1": "e1", "e2": "e2", "es": "es", "t": "t", "γ": "gamma", "α": "alpha", "r1": "r1",
     "h": "h", "n": "n", "s": "s", "l1": "l1", "l2": "l2", "a": "a",
-    "β0": "beta0", "βp": "betap", "βP": "betap", "β": "beta", "βL": "betal",
+    "β0": "beta0", "βο": "beta0", "βo": "beta0", "βp": "betap", "βP": "betap", "β": "beta", "βL": "betal",
     "rL": "rl", "r2L": "r2l", "r2": "r2", "P": "p", "K": "k", "L": "l",
-    "b1": "b1", "bK": "bk", "bU": "bu", "d": "d", "q": "q", "zU": "zu",
+    "b1": "b1", "bK": "bk", "bU": "bu", "d": "d", "q": "q", "zU": "zu", "Zu": "zu", "ZU": "zu",
 }
+UNITS = ("m", "°", "m/s")
+
+
+def with_equals(tokens: list[str]) -> list[str]:
+    """«e 104,30 m», «e s 23,50 m»: the «=» is missing in some certificates,
+    put in where a label is followed by a number and its unit."""
+    result: list[str] = []
+    for i, token in enumerate(tokens):
+        result.append(token)
+        label = token if token in PDF_VALUES or token == "e" else None
+        if label and i + 2 < len(tokens) and number(tokens[i + 1]) is not None and tokens[i + 2] in UNITS \
+                and (i == 0 or tokens[i - 1] != "="):
+            result.append("=")
+    return result
 PROFILE = ("e1", "e2", "es", "t", "gamma", "alpha", "r1", "h", "n", "s", "l1", "l2", "a",
            "beta0", "betap", "beta", "betal", "rl", "r2l", "r2", "p", "k", "l", "hs",
            "b1", "bk", "bu", "d", "q", "zu", "v0", "hn")
@@ -150,8 +164,13 @@ def read_certificate(path: Path) -> dict:
         else:
             lines.append([word])
     values: dict = {}
+    # A typed certificate has its «=»; one missing is put in. Not in an OCR
+    # layer without them (its labels are unreliable: the values by position).
+    typed = sum(w["text"] == "=" for w in large) >= 15
     for line in lines:
         tokens = [w["text"] for w in sorted(line, key=lambda w: w["x0"])]
+        if typed:
+            tokens = with_equals(tokens)
         for i in range(1, len(tokens) - 1):
             if tokens[i] != "=":
                 continue
@@ -164,16 +183,20 @@ def read_certificate(path: Path) -> dict:
                 # «e =» without its index (lost in the OCR): the first is e1,
                 # then es (the gate section, below 40 m) or e2
                 column = "e1" if "e1" not in values else "es" if value < 40 else "e2"
+            if column == "es" and value is not None and value >= 40 and "e2" not in values:
+                column = "e2"   # «e_s = 82,10» in the place of e2 (Oberhof 2024): the gate section is shorter
             if column and value is not None and column not in values:
                 values[column] = value
     if len(values) < 20:   # older form with an OCR layer without the labels
         match = re.search(r"\bHS\s*(\d{2,3})\s*m\b", text)
         for column, value in grid_values(large, page_width, float(match.group(1)) if match else None).items():
             values.setdefault(column, value)
+    if 50 <= values.get("s", 0) < 55:
+        values["s"] = round(values["s"] - 50, 2)   # «s 2,38» read as «52,38» (OCR)
     match = re.search(r"\b(?:V0|Vo)\s*=?\s*(\d+[,.]\d+)\s*m/s", text)
     if match and "v0" not in values:
         values["v0"] = number(match.group(1))
-    match = re.search(r"h/n\s*=\s*(\d+[,.]\d+)", text)
+    match = re.search(r"h/n\s*=?\s*(\d+[,.]\d+)", text)
     if match and "hn" not in values:
         values["hn"] = number(match.group(1))
     # Head: number, dates, place, name, remarks.
@@ -308,7 +331,32 @@ def trusted_profile(values: dict, row: dict) -> dict:
     for key in ("hs", "k"):
         if profile.get(key) is not None and row.get(key) is not None and abs(profile[key] - row[key]) > 0.6:
             return {}
-    return profile
+    wrong = [key for key, value in profile.items() if not plausible(key, value, profile["k"])]
+    if len(wrong) > 3:   # the values of an OCR layer read in the wrong places
+        return {}
+    for key in wrong:
+        del profile[key]
+    return profile if len(profile) >= 12 else {}
+
+
+# Ranges of the values (angles and h/n, V0 as such, lengths relative to K),
+# wide around those of the certificates: outside a value is misread (OCR).
+RANGES = {
+    "gamma": (25, 40), "alpha": (7, 13), "beta0": (0, 12), "betap": (29, 41), "beta": (28, 40),
+    "betal": (25, 37), "hn": (0.4, 0.65), "v0": (15, 33),
+    "e1": (0.55, 1.6), "e2": (0.4, 1.3), "es": (0.08, 0.45), "t": (0.035, 0.15), "s": (0.012, 0.06),
+    "h": (0.3, 0.7), "n": (0.7, 1.08), "l1": (0.02, 0.3), "l2": (0.03, 0.3), "a": (0.4, 2.3),
+    "p": (0.7, 1.0), "k": (0.98, 1.02), "l": (1.02, 1.25), "hs": (1.02, 1.25), "r1": (0.5, 1.5),
+    "r2": (0.5, 1.6), "rl": (1.3, 6.5), "r2l": (0.9, 3.5), "b1": (1.0, 3.6), "bk": (0.14, 0.35),
+    "bu": (0.14, 0.35), "d": (0.25, 1.1), "q": (0.1, 0.75), "zu": (0.6, 1.05),
+}
+ABSOLUTE = {"gamma", "alpha", "beta0", "betap", "beta", "betal", "hn", "v0", "b1"}
+
+
+def plausible(key: str, value: float, k: float) -> bool:
+    low, high = RANGES.get(key, (float("-inf"), float("inf")))
+    x = value if key in ABSOLUTE else value / k
+    return low <= x <= high
 
 
 # ---------- the hills of SIE ----------

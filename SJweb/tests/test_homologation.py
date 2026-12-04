@@ -61,14 +61,27 @@ class HomologationTests(unittest.TestCase):
         self.assertIsNone(match("Kandersteg", "Loetschberg", 108))   # other HS
 
     def test_profile_only_from_a_clean_certificate(self):
-        clean = {key: 1.0 for key in homologation.PROFILE} | {"hs": 106.0, "k": 95.0}
+        def middle(key):   # a plausible value of each
+            low, high = homologation.RANGES[key]
+            return (low + high) / 2 * (1 if key in homologation.ABSOLUTE else 95)
+        clean = {key: middle(key) for key in homologation.PROFILE} | {"hs": 106.0, "k": 95.0}
         row = {"hs": 106, "k": 95}
         self.assertEqual(len(homologation.trusted_profile(clean, row)), len(homologation.PROFILE))
         self.assertEqual(homologation.trusted_profile({"hs": 106.0, "k": 95.0}, row), {})   # too few values
         self.assertEqual(homologation.trusted_profile(clean | {"k": 10.0}, row), {})        # K read wrong
-        partial = {key: 1.0 for key in homologation.PROFILE[:12]} | {"k": 95.0}
+        partial = {key: middle(key) for key in homologation.PROFILE[:12]} | {"k": 95.0}
         self.assertEqual(len(homologation.trusted_profile(partial, row)), 13)               # partly read, K right
         self.assertEqual(homologation.trusted_profile({k: v for k, v in partial.items() if k != "k"}, row), {})
+        # a misread value is left out (n = 5715 m), more than three: the whole profile
+        self.assertNotIn("n", homologation.trusted_profile(clean | {"n": 5715.0}, row))
+        self.assertEqual(homologation.trusted_profile(clean | {"n": 5715.0, "s": 165.0, "alpha": 75.0,
+                                                                "bk": 2110.0}, row), {})
+
+    def test_missing_equals_sign(self):
+        self.assertEqual(homologation.with_equals(["e1", "104,30", "m", "l1", "=", "18,51", "m"]),
+                         ["e1", "=", "104,30", "m", "l1", "=", "18,51", "m"])
+        self.assertEqual(homologation.with_equals(["e", "s", "23,50", "m", "48", "gates"]),
+                         ["e", "s", "=", "23,50", "m", "48", "gates"])
 
     def test_values_of_an_ocr_layer(self):
         for text, value in ((" 22,Oo m", 22.0), (" 24,s0 m", 24.5), (" 103,C)5 m", 103.05), (" 1 0,5C ) o", 10.5),
