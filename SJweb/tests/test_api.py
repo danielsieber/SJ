@@ -49,6 +49,19 @@ class ApiTests(unittest.TestCase):
         names = [c["name"] for c in api.competitions(self.connection, today="2026-11-28")]
         self.assertEqual(names, ["2026-03-22 M FC Zakopane HS140", "2026-03-15 W WC Oslo HS134"])
 
+    def test_event_under_way_is_listed(self):
+        # named after its last day (Wisla 2026: the men on Sunday), listed from its first round on
+        path = Path(self.directory.name) / "sie.db"
+        connection = db.connect(path)
+        with connection:
+            connection.execute("INSERT INTO round(round_id, comp_id, jump_id, round_no, round_type, codex, date) "
+                               "VALUES (20, 3, 'Garmisch 01T', 1, 'T', '2027JP0001', '2026-12-30')")
+        connection.close()
+        names = [c["name"] for c in api.competitions(self.connection, today="2026-12-30")]
+        self.assertEqual(names[0], "2027-01-01 M WC Garmisch HS142")
+        self.assertNotIn("2027-01-01 M WC Garmisch HS142",
+                         [c["name"] for c in api.competitions(self.connection, today="2026-12-29")])
+
     def test_competition_with_rounds_and_jumps(self):
         comp = api.competition(self.connection, 1)
         self.assertEqual(comp["hill"]["k"], 125)

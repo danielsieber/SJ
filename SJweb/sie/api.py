@@ -37,12 +37,15 @@ def open_readonly(path: Path | str) -> sqlite3.Connection:
 
 
 def competitions(connection: sqlite3.Connection, today: str | None = None) -> list[dict]:
-    """All competitions up to today, newest first (for the dropdown)."""
+    """The competitions with a round up to today, newest first (for the
+    dropdown): an event under way too, though named after its last day."""
     today = today or date.today().isoformat()
     return connection.execute(
         "SELECT comp_id AS id, name, date, season, gender, category, place, hill_id "
-        "FROM competition WHERE date <= ? ORDER BY date DESC, name",
-        (today,),
+        "FROM competition WHERE date <= ? OR EXISTS "
+        "(SELECT 1 FROM round r WHERE r.comp_id = competition.comp_id AND r.date <= ?) "
+        "ORDER BY date DESC, name",
+        (today, today),
     ).fetchall()
 
 
