@@ -39,9 +39,32 @@ class UpdateTests(unittest.TestCase):
         job.run()
         self.assertTrue(job.ok)
         self.assertEqual([s["state"] for s in job.steps], ["done", "done"])
-        self.assertEqual(list(job.log), ["── A ──", "one", "── B ──", "two"])
+        self.assertEqual(list(job.log)[:4], ["── A ──", "one", "── B ──", "two"])
         self.assertIn("+0 competitions", job.summary)
         self.assertFalse(job.running)
+
+    def test_new_pdfs_listed_at_the_end(self):
+        lines = ["Zeitraum 2026-11-27 bis 2026-12-07: 2 FIS-Events",
+                 "  2026-12-06 M WC Wisla LH: 2027JP0319RL.pdf",
+                 "  2026-12-06 M WC Wisla LH: 2027JP0319SLR1.pdf",
+                 "  2026-12-05 W WC Wisla HS134: 2027JP0018RL.pdf"]
+        job = self.job(step("FIS PDFs 27.11. – 07.12.", f"print({chr(10).join(lines)!r})"), step("Import", "print('ok')"))
+        job.run()
+        self.assertTrue(job.ok)
+        self.assertEqual(list(job.log)[-4:], [
+            "── New PDFs ──",
+            "2026-12-06 M WC Wisla LH: 2 – 2027JP0319RL, 2027JP0319SLR1",
+            "2026-12-05 W WC Wisla HS134: 1 – 2027JP0018RL",
+            list(job.log)[-1]])
+        self.assertRegex(list(job.log)[-1], r"^Finished with 3 new PDFs in 0'0\d\"$")
+        self.assertIn("Finished with 3 new PDFs", job.summary)
+        self.assertEqual(update.duration(85), "1'25\"")
+
+    def test_no_new_pdfs(self):
+        job = self.job(step("FIS PDFs", "print('nothing')"))
+        job.run()
+        self.assertEqual(list(job.log)[-2], "none")
+        self.assertRegex(list(job.log)[-1], r"^Finished with 0 new PDFs in ")
 
     def test_error_stops_the_chain(self):
         job = self.job(step("A", "import sys; print('bad'); sys.exit(3)"), step("B", "print('never')"))

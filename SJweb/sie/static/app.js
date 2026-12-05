@@ -3,8 +3,25 @@
 
 const FIXED_TABS = ["Info", "F1", "F2", "Gate", "Speed", "Wind", "Distance", "D1", "D2", "D3", "DGW1", "DGW2", "DGW3", "Judges", "P1", "P2"];
 const CHART_TABS = FIXED_TABS.filter((tab) => tab !== "Info");
+// One colour per kind of value, everywhere: [strong for bars and graphics,
+// light for tabs]. Also set as CSS variables (--c-wind, --c-wind-light …).
+const CATEGORY = {
+  distance: ["#6f9fd8", "#d6e8fb"],
+  gate:     ["#f0cd55", "#fff3c4"],
+  sync:     ["#c9962e", "#f3e2b8"],   // gate sync: a darker gate
+  speed:    ["#f39c55", "#ffe1c7"],
+  wind:     ["#72bf82", "#d9f2dc"],
+  judges:   ["#e486b0", "#fadbe8"],
+  points:   ["#45b3a5", "#d3f0ec"],
+  dgw:      ["#9a83d6", "#e6dcf7"],
+  field:    ["#c0956a", "#f3e6d6"],
+};
+for (const [key, [strong, light]] of Object.entries(CATEGORY)) {
+  document.documentElement.style.setProperty(`--c-${key}`, strong);
+  document.documentElement.style.setProperty(`--c-${key}-light`, light);
+}
 // Tabs of one kind in the same pastel colour (app.css, #tabs button[data-group]).
-const TAB_GROUPS = { Gate: "gate", Speed: "speed", Wind: "wind",
+const TAB_GROUPS = { Gate: "gate", Speed: "speed", Wind: "wind", DGW: "dgw",
                      Distance: "distance", D1: "distance", D2: "distance", D3: "distance",
                      DGW1: "dgw", DGW2: "dgw", DGW3: "dgw", Judges: "judges", P1: "points", P2: "points",
                      F1: "field", F2: "field" };
@@ -391,6 +408,7 @@ function renderJumperTabs() {
   for (const name of JUMPER_TABS) {
     const button = document.createElement("button");
     button.textContent = name;
+    if (TAB_GROUPS[name]) button.dataset.group = TAB_GROUPS[name];   // same colours as the competition tabs
     if (name === state.jumperTab) button.classList.add("active");
     button.addEventListener("click", () => {
       state.jumperTab = name;
@@ -2161,14 +2179,15 @@ function renderResultsChart(workspace, name) {
 }
 
 // Hills: per hill an expandable row; level 1 the years, 2 the competitions,
-// 3 the jumps. DGW and distance behind the 1st, 10th or 30th of the round [m].
+// 3 the jumps. Events / rank, the mean distance, points and DGW behind the 1st,
+// 10th or 30th of the round, the mean DGW, at the end the parts of the DGW (one scale per hill).
 function renderHillsTable(workspace, name, items) {
   const ref = state.hillsRef;
   // Rounds without gate and wind in the list: everybody under the same
   // conditions, DGW behind = distance behind (shown grey and italic).
   const behindDgw = (x) => behindValue(x.round, x.round.no_gate ? "distance" : "dgw", ref);
-  const behindDistance = (x) => behindValue(x.round, "distance", ref);
-  const shown = items.filter((x) => behindDgw(x) !== null || behindDistance(x) !== null);
+  const behindPoints = (x) => behindValue(x.round, "points", ref);
+  const shown = items.filter((x) => behindDgw(x) !== null || behindPoints(x) !== null);
   const mean = (list) => list.reduce((s, v) => s + v, 0) / list.length;
   const groupBy = (list, keyOf) => {
     const map = new Map();
@@ -2180,37 +2199,50 @@ function renderHillsTable(workspace, name, items) {
     return map;
   };
   const size = (hs) => (!hs ? "#8c8c8c" : hs >= 185 ? "#1f4e79" : hs >= 110 ? "#5b9bd5" : "#9dc3e6");
-  // Bar around 0 (at 70 %): behind to the left, ahead to the right; 30 m = full.
-  // DGW in strong colours (the better measure), distance light.
-  const bar = (v, strong) => {
+  // Bar with 0 at 70 %: what is left up to the best in colour (full: the
+  // best), behind it white; ahead of the reference green to the right.
+  // DGW and points in their colours (CATEGORY; grey: no gate in the list); full = 30 m, 60 points.
+  const bar = (v, color, full) => {
     if (v === null) return "";
-    const length = Math.min(1, Math.abs(v) / 30);
-    const [from, to] = v < 0 ? [70 - length * 70, 70] : [70, 70 + length * 30];
-    const color = v < 0 ? (strong ? "#5b8fd0" : "#cfe0f3") : (strong ? "#5aa02c" : "#cde6bd");
+    const length = Math.min(1, Math.abs(v) / full);
+    const left = v < 0 ? 70 - length * 70 : 70;
+    const ahead = v > 0 ? 70 + length * 30 : 70;
     return `background-image:linear-gradient(to right, transparent 69.6%, #888 69.6%, #888 70.2%, transparent 70.2%),` +
-      `linear-gradient(to right, transparent ${from}%, ${color} ${from}%, ${color} ${to}%, transparent ${to}%)`;
+      `linear-gradient(to right, ${color} ${left}%, transparent ${left}%, transparent 70%, #5aa02c 70%, #5aa02c ${ahead}%, transparent ${ahead}%)`;
   };
   const meanOf = (list, valueOf) => {
     const values = list.map(valueOf).filter((v) => v !== null && v !== undefined);
     return values.length ? mean(values) : null;
   };
   const signed = (v) => (v === null ? "" : `${v > 0 ? "+" : ""}${fmt(v)}`);
-  const row = (level, key, label, list, extra = "") => {
+  // the parts of the DGW: one scale per hill (all its jumps)
+  const partsOf = (x) => (x.jump.distance === null || x.jump.distance === undefined ? null : dgwParts(x.jump, x.event.hill));
+  const stackOf = (list) => {
+    const parts = list.map(partsOf).filter(Boolean);
+    return parts.length ? { parts: meanParts(parts), stack: dgwStack(meanParts(parts)) } : null;
+  };
+  let scale = null;
+  const graphic = (cell, before = null, after = null) =>
+    (cell && scale ? `<td class="dgw-parts">${dgwCellSvg(cell.stack, cell.parts, scale, before, after)}</td>` : '<td class="dgw-parts"></td>');
+  const row = (level, key, label, list, extra = "", cell = null, rowClass = "") => {
     const dgw = meanOf(list, behindDgw);
     const estimated = list.every((x) => x.round.no_gate);
     const someEstimated = !estimated && list.some((x) => x.round.no_gate && behindDgw(x) !== null);
-    const distance = meanOf(list, behindDistance);
+    const points = meanOf(list, behindPoints);
     const meanDistance = meanOf(list, (x) => x.jump.distance);
+    const dgwValue = meanOf(list, (x) => x.jump.dgw);
     const openable = level < 3;
     const open = state.hillsOpen.has(key);
     const caret = openable ? `<span class="caret-toggle">${open ? "&#9662;" : "&#9656;"}</span>` : "";
-    return `<tr class="l${level}${openable ? " open-able" : ""}" data-key="${escapeHtml(key)}">` +
-      `<td>${caret}${label}</td><td class="num group">${list.length}</td>` +
+    return `<tr class="l${level}${openable ? " open-able" : ""}${rowClass}" data-key="${escapeHtml(key)}">` +
+      `<td>${caret}${label}</td><td class="num group">${list.length}</td><td class="group">${extra}</td>` +
+      `<td class="num group">${meanDistance === null ? "" : fmt(meanDistance)}</td>` +
+      `<td class="num"><b>${signed(points)}</b></td><td class="bar group" style="${bar(points, CATEGORY.points[0], 60)}"></td>` +
       `<td class="num${estimated ? " estimated" : ""}"${estimated || someEstimated
         ? ' title="No gate and wind in the list (no compensation): DGW behind = distance behind"' : ""}>` +
-      `<b>${signed(dgw)}${someEstimated ? "*" : ""}</b></td><td class="bar group" style="${bar(dgw, !estimated)}"></td>` +
-      `<td class="num">${signed(distance)}</td><td class="bar" style="${bar(distance, false)}"></td>` +
-      `<td class="num group">${meanDistance === null ? "" : fmt(meanDistance)}</td><td>${extra}</td></tr>`;
+      `<b>${signed(dgw)}${someEstimated ? "*" : ""}</b></td><td class="bar group" style="${bar(dgw, estimated ? "#b8bcc6" : CATEGORY.dgw[0], 30)}"></td>` +
+      `<td class="num group">${dgwValue === null ? "" : fmt(dgwValue)}</td>` +
+      `${graphic(cell === null ? stackOf(list) : cell.own, cell && cell.before, cell && cell.after)}</tr>`;
   };
   // Biggest hill (HS) on top; below the newest year, competition first.
   const hsOf = (list) => (list[0].event.hill && list[0].event.hill.hs) || 0;
@@ -2220,6 +2252,8 @@ function renderHillsTable(workspace, name, items) {
   let body = "";
   for (const { hill, list } of hills) {
     const { hs, k } = list[0].event.hill || {};
+    const jumpStacks = list.map(partsOf).filter(Boolean).map(dgwStack);
+    scale = jumpStacks.length ? dgwScale(jumpStacks) : null;
     body += row(0, hill, `<i class="hs-dot" style="background:${size(hs)}"></i>${escapeHtml(hill)}` +
                 (k ? `<span class="k"> · K${fmt(k, 0)}</span>` : ""), list,
                 (({ size }) => `${size} event${size === 1 ? "" : "s"}`)(new Set(list.map((x) => x.event))));
@@ -2231,28 +2265,36 @@ function renderHillsTable(workspace, name, items) {
       for (const [event, eventList] of [...groupBy(yearList, (x) => x.event)].sort((a, b) => b[0].date.localeCompare(a[0].date))) {
         const eventKey = `${yearKey}|${event.comp_id}`;
         const results = (event.results || []).map((r) => (typeof r === "number" ? `${r}.` : r)).join("/");
-        body += row(2, eventKey, escapeHtml(event.name), eventList, results ? `Final ${results}` : "");
+        body += row(2, eventKey, escapeHtml(event.name), eventList, results ? `Final ${results}` : "", null,
+                    ` event g-${groupOf(event)}`);
         if (!state.hillsOpen.has(eventKey)) continue;
-        for (const x of eventList) {
+        // the jumps of a competition: the red line joined from row to row
+        const cells = eventList.map((x) => stackOf([x]));
+        eventList.forEach((x, i) => {
           body += row(3, `${eventKey}|${x.round.round_id}`, `${x.round.tab} ${x.round.label} · ${x.date}`, [x],
-                      `Rk ${ofText(x.jump.rank ?? x.jump.round_rank, x.round.rank_of) ?? "–"}`);
-        }
+                      `Rk ${ofText(x.jump.rank ?? x.jump.round_rank, x.round.rank_of) ?? "–"}`,
+                      { own: cells[i], before: cells[i] && cells[i - 1] ? cells[i - 1].stack : null,
+                        after: cells[i] && cells[i + 1] ? cells[i + 1].stack : null });
+        });
       }
     }
   }
   const section = document.createElement("section");
   section.className = "ranking";
   section.innerHTML = `<div class="round-title hills-head">Hills · ${escapeHtml(name)}${refToggles(REFS, ref)}` +
-    `<span>behind the ${refName(ref)} DGW and distance of the round [m] · grey italic / *: no gate in the list, DGW = distance · ` +
-    `click a row: years › competitions › jumps · dot: normal / large / flying hill</span></div>` +
+    `<span title="Bars: coloured = what is left up to the reference, white = behind it, green = ahead of it">behind the ${refName(ref)} of the round: points, DGW [m] · bars: coloured = what is left up to it, green = ahead · ` +
+    `grey italic / *: no gate in the list, DGW = distance · click a row: years › competitions › jumps · ` +
+    `dot: normal / large / flying hill</span>${dgwToggles()}</div>` +
     `<table class="hills-table"><thead><tr><th>Hill / year / competition / jump</th><th class="num group">Jumps</th>` +
-    `<th class="num">Ø behind DGW</th><th class="group"></th><th class="num">Ø behind Dist.</th><th></th>` +
-    `<th class="num group">Ø Dist. [m]</th><th></th></tr></thead><tbody>${body}</tbody></table>`;
+    `<th class="group">Events / rank</th><th class="num group">Ø Dist. [m]</th>` +
+    `<th class="num">Ø behind Pts</th><th class="group"></th><th class="num">Ø behind DGW</th><th class="group"></th>` +
+    `<th class="num group">Ø DGW [m]</th><th>DGW graphic</th></tr></thead><tbody>${body}</tbody></table>`;
   workspace.append(section);
-  section.querySelectorAll(".ref-toggles button").forEach((button) => button.addEventListener("click", () => {
+  section.querySelectorAll(".ref-toggles:not(.dgw-toggles) button").forEach((button) => button.addEventListener("click", () => {
     state.hillsRef = button.dataset.ref;
     renderWorkspace();
   }));
+  wireDgwToggles(section);
   section.querySelectorAll("tr.open-able").forEach((tr) => tr.addEventListener("click", () => {
     const key = tr.dataset.key;
     if (state.hillsOpen.has(key)) state.hillsOpen.delete(key); else state.hillsOpen.add(key);
@@ -3467,11 +3509,11 @@ start();
 // sum. A red line joins the sums without the judges. Gate sync: the gate compensation of
 // the DGW (all jumps on gate 10), gate: the official gate points.
 const DGW_PARTS = [
-  ["distance", "Distance", "#85858f"],
-  ["gate", "Gate", "#f2d675"],
-  ["sync", "Gate sync", "#f4ad6e"],
-  ["wind", "Wind", "#8db7e6"],
-  ["judges", "Judges", "#97d18f"],
+  ["distance", "Distance", CATEGORY.distance[0]],
+  ["gate", "Gate", CATEGORY.gate[0]],
+  ["sync", "Gate sync", CATEGORY.sync[0]],
+  ["wind", "Wind", CATEGORY.wind[0]],
+  ["judges", "Judges", CATEGORY.judges[0]],
 ];
 const DGW_COLOR = Object.fromEntries(DGW_PARTS.map(([key, , color]) => [key, color]));
 const DGW_NAME = Object.fromEntries(DGW_PARTS.map(([key, name]) => [key, name]));
@@ -3673,35 +3715,53 @@ function dgwCells(events) {
     // one scale per event (a ski flying hill would squeeze the others)
     const own = rounds.map((r) => stacks.get(r)).filter(Boolean);
     if (!own.length) continue;
-    const low = Math.min(0, ...own.map((x) => x.left));
-    const high = Math.max(...own.map((x) => x.right)) * 1.03;
-    const x = (v) => ((v - low) / (high - low)) * DGW_CELL;
+    const x = dgwScale(own);
     rounds.forEach((r, i) => {
       const stack = stacks.get(r);
       if (!stack) return;
-      const before = stacks.get(rounds[i - 1]);
-      const after = stacks.get(rounds[i + 1]);
-      const end = x(stack.withoutJudges);
-      const bars = stack.segments.map(([key, from, to, negative]) =>
-        `<rect x="${x(from).toFixed(1)}" y="20" width="${Math.max(0, x(to) - x(from)).toFixed(1)}" height="60" ` +
-        `fill="${DGW_COLOR[key]}"/>` +
-        (negative ? `<rect x="${x(from).toFixed(1)}" y="20" width="${Math.max(0, x(to) - x(from)).toFixed(1)}" height="60" fill="url(#dgw-hatch)"/>` : "")).join("");
-      // the line: from the middle between the sums at the top of the cell,
-      // straight over the bar, to the middle towards the next one at the bottom
-      const points = [];
-      if (before) points.push([(x(before.withoutJudges) + end) / 2, 0]);
-      points.push([end, 20], [end, 80]);
-      if (after) points.push([(x(after.withoutJudges) + end) / 2, 100]);
-      const line = `<polyline points="${points.map(([a, b]) => `${a.toFixed(1)},${b}`).join(" ")}" fill="none" stroke="#d62020" ` +
-        `stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
-      const zero = `<line x1="${x(0).toFixed(1)}" y1="0" x2="${x(0).toFixed(1)}" y2="100" stroke="#888" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
       const parts = dgwParts(r.jump, events.find((e) => e.rounds.includes(r)).event.hill);
-      const drawn = dgwDrawn(parts);
-      const title = DGW_PARTS.map(([key, name]) => `${name} ${drawn[key] === null ? "–" : key === "distance" ? fmt(drawn[key]) : signedText(drawn[key])} m`).join(" · ") +
-        (drawn !== parts ? ` · Gate + Gate sync (DGW) ${signedText(parts.sync)} m` : "");
-      r.jump.dgw_svg = `<svg viewBox="0 0 ${DGW_CELL} 100" preserveAspectRatio="none"><title>${escapeHtml(title)}</title>${zero}${bars}${line}</svg>`;
+      r.jump.dgw_svg = dgwCellSvg(stack, parts, x, stacks.get(rounds[i - 1]), stacks.get(rounds[i + 1]));
     });
   }
+}
+
+// The scale of DGW cells over stacks: x(value) -> 0 … DGW_CELL.
+function dgwScale(stacks) {
+  const low = Math.min(0, ...stacks.map((s) => s.left));
+  const high = Math.max(1, ...stacks.map((s) => s.right)) * 1.03;
+  return (v) => ((v - low) / (high - low)) * DGW_CELL;
+}
+
+// One DGW cell: the bar of the parts and the red line at the sum without
+// the judges, from the middle towards the row before (top) to the middle
+// towards the row after (bottom); before / after: their stacks, if joined.
+function dgwCellSvg(stack, parts, x, before = null, after = null) {
+  const end = x(stack.withoutJudges);
+  const bars = stack.segments.map(([key, from, to, negative]) =>
+    `<rect x="${x(from).toFixed(1)}" y="20" width="${Math.max(0, x(to) - x(from)).toFixed(1)}" height="60" ` +
+    `fill="${DGW_COLOR[key]}"/>` +
+    (negative ? `<rect x="${x(from).toFixed(1)}" y="20" width="${Math.max(0, x(to) - x(from)).toFixed(1)}" height="60" fill="url(#dgw-hatch)"/>` : "")).join("");
+  const points = [];
+  if (before) points.push([(x(before.withoutJudges) + end) / 2, 0]);
+  points.push([end, 20], [end, 80]);
+  if (after) points.push([(x(after.withoutJudges) + end) / 2, 100]);
+  const line = `<polyline points="${points.map(([a, b]) => `${a.toFixed(1)},${b}`).join(" ")}" fill="none" stroke="#d62020" ` +
+    `stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
+  const zero = `<line x1="${x(0).toFixed(1)}" y1="0" x2="${x(0).toFixed(1)}" y2="100" stroke="#888" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+  const drawn = dgwDrawn(parts);
+  const title = DGW_PARTS.map(([key, name]) => `${name} ${drawn[key] === null ? "–" : key === "distance" ? fmt(drawn[key]) : signedText(drawn[key])} m`).join(" · ") +
+    (drawn !== parts ? ` · Gate + Gate sync (DGW) ${signedText(parts.sync)} m` : "");
+  return `<svg viewBox="0 0 ${DGW_CELL} 100" preserveAspectRatio="none"><title>${escapeHtml(title)}</title>${zero}${bars}${line}</svg>`;
+}
+
+// The mean of the parts of several jumps (a hill, a year, a competition).
+function meanParts(list) {
+  const result = {};
+  for (const [key] of DGW_PARTS) {
+    const values = list.map((p) => p[key]).filter((v) => v !== null && v !== undefined);
+    result[key] = values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+  }
+  return result;
 }
 
 // The hatching of the negative parts (once in the page, used by the cells).

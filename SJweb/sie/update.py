@@ -29,6 +29,7 @@ way: the FIS homologations and their certificates into the table homologation.
 from __future__ import annotations
 
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -42,6 +43,27 @@ from .paths import SJPDF_DIRECTORY, find_db_path, pdf_archive_directory
 
 SJWEB_DIRECTORY = Path(__file__).resolve().parents[1]
 LOG_LINES = 400
+# a new PDF in the output of fis_pdf_archive.py: '  <folder>: <PDF>'
+NEW_PDF = re.compile(r"^  (?P<folder>\d{4}-\d{2}-\d{2} .+?): (?P<pdf>\d{4}JP\w+\.pdf)$", re.IGNORECASE)
+
+
+def duration(seconds: float) -> str:
+    """1'25\" (minutes and seconds)."""
+    seconds = round(seconds)
+    return f"{seconds // 60}'{seconds % 60:02d}\""
+
+
+def new_pdf_lines(new_pdfs: dict[str, list[str]], seconds: float) -> list[str]:
+    """The end of the log: per competition (event folder) its new PDFs, then
+    'Finished with 12 new PDFs in 1'25"'."""
+    lines = ["── New PDFs ──"]
+    for folder, pdfs in new_pdfs.items():
+        lines.append(f"{folder}: {len(pdfs)} – {', '.join(pdf.removesuffix('.pdf') for pdf in pdfs)}")
+    if not new_pdfs:
+        lines.append("none")
+    count = sum(len(pdfs) for pdfs in new_pdfs.values())
+    lines.append(f"Finished with {count} new PDF{'' if count == 1 else 's'} in {duration(seconds)}")
+    return lines
 
 
 def current_season(today: date | None = None) -> int:
@@ -192,6 +214,8 @@ class UpdateJob:
     def run(self) -> None:
         env = dict(os.environ, SIE_DB=str(self.db_path), SIE_PDF_ARCHIVE=str(self.archive),
                    PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
+        new_pdfs: dict[str, list[str]] = {}
+        begun = time.perf_counter()
         try:
             before = counts(self.db_path)
             for step in self.steps:
@@ -205,6 +229,9 @@ class UpdateJob:
                     line = line.rstrip()
                     if line:
                         self.log.append(line)
+                        found = NEW_PDF.match(line) if step["label"].startswith("FIS PDFs") else None
+                        if found:
+                            new_pdfs.setdefault(found["folder"], []).append(found["pdf"])
                 code = self.process.wait()
                 step["seconds"] = round(time.perf_counter() - started)
                 if code != 0:
@@ -224,6 +251,10 @@ class UpdateJob:
                     else f"Season {self.season}")
             self.summary = (f"{what}: {after['competitions'] - before['competitions']:+d} competitions, "
                             f"{after['jumps'] - before['jumps']:+d} jumps.")
+            ending = new_pdf_lines(new_pdfs, time.perf_counter() - begun)
+            for line in ending:
+                self.log.append(line)
+            self.summary += f" {ending[-1]}."
         except Exception as error:   # shown in the popup instead of a silent thread death
             self.ok = False
             self.summary = f"Error: {error}"

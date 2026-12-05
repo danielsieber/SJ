@@ -6,6 +6,7 @@
   --muted: #6b6b70;
   --panel: #ffffff;
   --favourite: #e00000;
+  --row-hover: #fff0a8;      /* a jump row under the mouse (jumper page) */
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   color: var(--text);
 }
@@ -232,14 +233,14 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 #tabs button.active { background: #fff; font-weight: 600; box-shadow: inset 0 -3px 0 #1d7a3e; }
 #tabs .round-tab { background: #f7f0f3; }
 /* groups of tabs in pastel colours (TAB_GROUPS in app.js); the active tab stays white */
-#tabs button[data-group="gate"]     { background: #fff3c4; }
-#tabs button[data-group="speed"]    { background: #ffe1c7; }
-#tabs button[data-group="wind"]     { background: #d9f2dc; }
-#tabs button[data-group="distance"] { background: #d6e8fb; }
-#tabs button[data-group="dgw"]      { background: #e6dcf7; }
-#tabs button[data-group="judges"]   { background: #fadbe8; }
-#tabs button[data-group="points"]   { background: #d3f0ec; }
-#tabs button[data-group="field"]    { background: #f3e6d6; }
+#tabs button[data-group="gate"]     { background: var(--c-gate-light); }
+#tabs button[data-group="speed"]    { background: var(--c-speed-light); }
+#tabs button[data-group="wind"]     { background: var(--c-wind-light); }
+#tabs button[data-group="distance"] { background: var(--c-distance-light); }
+#tabs button[data-group="dgw"]      { background: var(--c-dgw-light); }
+#tabs button[data-group="judges"]   { background: var(--c-judges-light); }
+#tabs button[data-group="points"]   { background: var(--c-points-light); }
+#tabs button[data-group="field"]    { background: var(--c-field-light); }
 #tabs button[data-group]:hover      { filter: brightness(0.95); }
 #tabs button[data-group].active     { background: #fff; filter: none; }
 
@@ -595,3 +596,19 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 .admin-password small { color: var(--muted); }
 #password-dialog label small { color: var(--muted); }
 #password-note { font-size: 13px; margin: 0; }
+.hills-table td.dgw-parts { position: relative; width: 240px; min-width: 240px; padding: 0; }
+.hills-table td.dgw-parts svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hills-head .dgw-toggles { margin-left: auto; }
+.hills-head { white-space: nowrap; }
+.hills-head > span:not(.ref-toggles) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* jumper page: the jump under the mouse yellow; Hills: competitions in the colour of their level */
+.ranking-table.jumper-table tbody tr:not(.event):not(.gap):hover td,
+.hills-table tr.l3:hover td { background-color: var(--row-hover); }
+.hills-table tr.l2.event td { border-top: 1px solid #c8c8d0; font-weight: 600; }
+.hills-table tr.l2.event.g-WM td { background-color: #dce9f9; }
+.hills-table tr.l2.event.g-WC td { background-color: #f9dcdc; }
+.hills-table tr.l2.event.g-COC td { background-color: #ebdfcf; }
+.hills-table tr.l2.event.g-FC td { background-color: #fce3c3; }
+.hills-table tr.l2.event.g-AC td { background-color: #e9f1cc; }
+.hills-table tr.l2.event:hover td { filter: brightness(0.96); }
