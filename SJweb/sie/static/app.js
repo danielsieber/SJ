@@ -692,8 +692,11 @@ function tooltip(jump, round, hill = null, head = null) {
     row(`Distance ${fmt(jump.distance)} m${share}`, fmt(jump.dpts), rankText(jump.distance_gate_rank, jump.distance_gate_rank_of));
   }
   if (jump.jpts !== null) {
-    const judges = [jump.j_a, jump.j_b, jump.j_c, jump.j_d, jump.j_e]
-      .filter((v) => v !== null).map((v) => fmt(v)).join(" ");
+    // marks low to high; with 5 judges the lowest and highest grey (not counted)
+    const marks = [jump.j_a, jump.j_b, jump.j_c, jump.j_d, jump.j_e]
+      .filter((v) => v !== null && v !== undefined).sort((a, b) => a - b);
+    const judges = marks.map((v, i) => (marks.length === 5 && (i === 0 || i === 4)
+      ? `<span class="dropped">${fmt(v)}</span>` : fmt(v))).join(" ");
     row(`Judges <span class="judges">${judges}</span>`, fmt(jump.jpts), rankText(jump.jury_rank, jump.jury_rank_of));
   }
   if (jump.rpts !== null) row("Roundpoints", fmt(jump.rpts), rankText(jump.round_rank ?? jump.rpts_rank, jump.rpts_rank_of), "total");
@@ -2088,12 +2091,12 @@ function renderJumperChart(workspace, tab) {
   if (tab === "Form") {
     const ref = state.formRef;
     const element = fullChart(workspace, `Form · ${escapeHtml(name)}`,
-      `points of the round behind the ${refName(ref)} of the round ÷ meter value [m] · line: mean per event`,
+      `Δ = points of the round less the ${refName(ref)} of the round ÷ meter value [m] · line: mean per event`,
       { refs: REFS, current: ref, change: (value) => { state.formRef = value; } });
-    const option = timeOption(`Behind the ${refName(ref)} [m]`);
+    const option = timeOption(`Δ to the ${refName(ref)} [m]`);
     option.series = [];
     timeSeries(option, items, (x) => behindBest(x.event, x.round, `points${ref}`), false,
-               (v) => [`Behind the ${refName(ref)}`, `${signedText(v)} m`]);
+               (v) => [`Δ to the ${refName(ref)}`, `${signedText(v)} m`]);
     eventBands(option, [...new Set(items.map((x) => x.event))]);
     makeChart(element, option);
   } else if (tab === "Speed") {
@@ -2199,22 +2202,30 @@ function renderHillsTable(workspace, name, items) {
     return map;
   };
   const size = (hs) => (!hs ? "#8c8c8c" : hs >= 185 ? "#1f4e79" : hs >= 110 ? "#5b9bd5" : "#9dc3e6");
-  // Bar with 0 at 70 %: what is left up to the best in colour (full: the
-  // best), behind it white; ahead of the reference green to the right.
-  // DGW and points in their colours (CATEGORY; grey: no gate in the list); full = 30 m, 60 points.
-  const bar = (v, color, full) => {
+  // Behind Pts and DGW: a scale with 0 at 70 %, behind red to the left (full =
+  // 60 points, 30 m), ahead green to the right, both sides the same scale.
+  const divergingBar = (v, full) => {
     if (v === null) return "";
-    const length = Math.min(1, Math.abs(v) / full);
-    const left = v < 0 ? 70 - length * 70 : 70;
-    const ahead = v > 0 ? 70 + length * 30 : 70;
+    const length = Math.min(1, Math.abs(v) / full) * 70;
+    const from = v < 0 ? 70 - length : 70;
+    const to = v > 0 ? Math.min(100, 70 + length) : 70;
+    const color = v < 0 ? "#d9534f" : "#5aa02c";
     return `background-image:linear-gradient(to right, transparent 69.6%, #888 69.6%, #888 70.2%, transparent 70.2%),` +
-      `linear-gradient(to right, ${color} ${left}%, transparent ${left}%, transparent 70%, #5aa02c 70%, #5aa02c ${ahead}%, transparent ${ahead}%)`;
+      `linear-gradient(to right, transparent ${from}%, ${color} ${from}%, ${color} ${to}%, transparent ${to}%)`;
   };
   const meanOf = (list, valueOf) => {
     const values = list.map(valueOf).filter((v) => v !== null && v !== undefined);
     return values.length ? mean(values) : null;
   };
   const signed = (v) => (v === null ? "" : `${v > 0 ? "+" : ""}${fmt(v)}`);
+  // G / W: gate and wind of a jump (rows of a hill, year or competition: empty)
+  const gateWind = (list, level) => {
+    if (level < 3) return "";
+    const { gate, wind } = list[0].jump;
+    const none = (v) => v === null || v === undefined;
+    if (none(gate) && none(wind)) return "";
+    return `G${none(gate) ? "–" : gate} / ${none(wind) ? "–" : fmt(wind, 2)}`;
+  };
   // the parts of the DGW: one scale per hill (all its jumps)
   const partsOf = (x) => (x.jump.distance === null || x.jump.distance === undefined ? null : dgwParts(x.jump, x.event.hill));
   const stackOf = (list) => {
@@ -2236,11 +2247,12 @@ function renderHillsTable(workspace, name, items) {
     const caret = openable ? `<span class="caret-toggle">${open ? "&#9662;" : "&#9656;"}</span>` : "";
     return `<tr class="l${level}${openable ? " open-able" : ""}${rowClass}" data-key="${escapeHtml(key)}">` +
       `<td>${caret}${label}</td><td class="num group">${list.length}</td><td class="group">${extra}</td>` +
+      `<td class="num group">${gateWind(list, level)}</td>` +
       `<td class="num group">${meanDistance === null ? "" : fmt(meanDistance)}</td>` +
-      `<td class="num"><b>${signed(points)}</b></td><td class="bar group" style="${bar(points, CATEGORY.points[0], 60)}"></td>` +
+      `<td class="num"><b>${signed(points)}</b></td><td class="bar group" style="${divergingBar(points, 60)}"></td>` +
       `<td class="num${estimated ? " estimated" : ""}"${estimated || someEstimated
         ? ' title="No gate and wind in the list (no compensation): DGW behind = distance behind"' : ""}>` +
-      `<b>${signed(dgw)}${someEstimated ? "*" : ""}</b></td><td class="bar group" style="${bar(dgw, estimated ? "#b8bcc6" : CATEGORY.dgw[0], 30)}"></td>` +
+      `<b>${signed(dgw)}${someEstimated ? "*" : ""}</b></td><td class="bar group" style="${divergingBar(dgw, 30)}"></td>` +
       `<td class="num group">${dgwValue === null ? "" : fmt(dgwValue)}</td>` +
       `${graphic(cell === null ? stackOf(list) : cell.own, cell && cell.before, cell && cell.after)}</tr>`;
   };
@@ -2282,12 +2294,14 @@ function renderHillsTable(workspace, name, items) {
   const section = document.createElement("section");
   section.className = "ranking";
   section.innerHTML = `<div class="round-title hills-head">Hills · ${escapeHtml(name)}${refToggles(REFS, ref)}` +
-    `<span title="Bars: coloured = what is left up to the reference, white = behind it, green = ahead of it">behind the ${refName(ref)} of the round: points, DGW [m] · bars: coloured = what is left up to it, green = ahead · ` +
+    `<span title="Bars: 0 at the grey line, red = behind the reference (full: 60 points, 30 m), green = ahead of it">Δ = difference to the ${refName(ref)} of the round: points, DGW [m] · bars: red = behind, green = ahead · ` +
     `grey italic / *: no gate in the list, DGW = distance · click a row: years › competitions › jumps · ` +
     `dot: normal / large / flying hill</span>${dgwToggles()}</div>` +
     `<table class="hills-table"><thead><tr><th>Hill / year / competition / jump</th><th class="num group">Jumps</th>` +
-    `<th class="group">Events / rank</th><th class="num group">Ø Dist. [m]</th>` +
-    `<th class="num">Ø behind Pts</th><th class="group"></th><th class="num">Ø behind DGW</th><th class="group"></th>` +
+    `<th class="group">Events / rank</th>` +
+    `<th class="num group" title="Gate / wind [m/s] of the jump">G / W</th><th class="num group">Ø Dist. [m]</th>` +
+    `<th class="num" title="Difference to the ${refName(ref)} of the round: points">Ø Δ Pts</th><th class="group"></th>` +
+    `<th class="num" title="Difference to the ${refName(ref)} of the round: DGW [m]">Ø Δ DGW [m]</th><th class="group"></th>` +
     `<th class="num group">Ø DGW [m]</th><th>DGW graphic</th></tr></thead><tbody>${body}</tbody></table>`;
   workspace.append(section);
   section.querySelectorAll(".ref-toggles:not(.dgw-toggles) button").forEach((button) => button.addEventListener("click", () => {
@@ -3615,7 +3629,11 @@ function renderJumperDgw(workspace) {
     ...signed.map((k) => bar(`${k}-`, data[`${k}-`], true)),
     bar("distance", data.distance),
     ...[...signed].reverse().map((k) => bar(`${k}+`, data[`${k}+`])),
-    bar("judges", data.judges),
+    // judges: the sum without them (the red line, the DGW when all parts are
+    // on) written in the left end of the judges bar
+    { ...bar("judges", data.judges),
+      label: { show: true, position: "insideLeft", distance: 10, fontSize: 11, fontWeight: 600, color: "#333",
+               formatter: (p) => (data.judges[p.dataIndex] ? `${fmt(withoutJudges[p.dataIndex])} m` : "") } },
     // the sum of the parts shown, at the end of the bar
     { type: "bar", stack: "jump", data: rows.map(() => 0), silent: true, itemStyle: { color: "transparent" },
       label: { show: true, position: "right", distance: 10, formatter: (p) => `${fmt(totals[p.dataIndex])} m`,

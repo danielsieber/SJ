@@ -184,6 +184,7 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 .tip td.rank { text-align: right; padding-left: 14px; min-width: 30px; color: var(--muted); }
 .tip .head td { padding-bottom: 2px; }
 .tip .judges { font-size: 11px; }
+.tip .judges .dropped { color: #a0a0a8; }   /* lowest and highest mark: not counted */
 .tip .total td { font-weight: 700; border-top: 1px solid #333; border-bottom: 3px double #333; }
 .tip .gap td { height: 8px; }
 .tip .bold td { font-weight: 700; }
