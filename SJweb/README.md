@@ -254,11 +254,39 @@ laufen; erneutes Öffnen zeigt ihn wieder. Pfade: `SIE_DB`,
 
 ## Server (sieberlab)
 
-Benutzerdienst `sie.service` (Port 8791) aus `deploy/sie.service`;
-Aktualisieren mit `bash deploy/update.sh` (pull, Tests, Neustart). Jede
-Seite verlangt ein Login (`/login`); lokal öffnet `SIE_OPEN=1` sie ohne.
-Öffentlich: https://skijumping.sie.beer (Cloudflare → Traefik → Container
-`sie-proxy` → Port 8791).
+Benutzerdienst `sie.service` von marius (Port 8791, nur auf 192.168.1.22) aus
+`deploy/sie.service`. Betrieb und Regeln des Servers: sieberlab-Repo,
+`services/sie/README.md` (dort auch die Einsätze). Jede Seite verlangt ein
+Login (`/login`); lokal öffnet `SIE_OPEN=1` sie ohne. Öffentlich:
+https://skijumping.sie.beer (Cloudflare → Traefik → Container `sie-proxy` →
+192.168.1.22:8791).
+
+Aktualisieren auf dem Server:
+
+```bash
+bash /srv/sieberlab/services/sie/app/SJweb/deploy/update.sh --check   # was käme dazu
+bash /srv/sieberlab/services/sie/app/SJweb/deploy/update.sh           # einspielen
+```
+
+`update.sh` bricht ab, solange ein «Update DB» läuft oder der Checkout
+lokale Änderungen hat; testet `origin/main` in einem eigenen Worktree, bevor
+etwas geändert wird; kopiert die DB nach `/mnt/storage/sie/backups`
+(`sie-before-<commit>-….db`); spult vor, installiert `requirements.lock`
+(nur wenn sich Versionen ändern), die Units und den Backup-Timer, startet neu
+(rund 5 s offline) und prüft `/login`; kommt die Seite nicht, zurück auf den
+alten Stand. Protokoll: `services/sie/data/deploy.log`. `--units` installiert
+die Units des laufenden Stands neu.
+
+- Versionen: `requirements.lock` (genau die venv des Servers);
+  `requirements.txt` bleibt die lose Liste für den PC. Eine neue Version nur
+  bewusst in der Lock-Datei ändern.
+- Backup: `sie-backup.timer` kopiert die DB täglich um 03:40 mit
+  `py -m sie.backup` (SQLite-Backup, Integritätsprüfung) vom SSD auf das RAID
+  `/mnt/storage/sie/backups`, behält 14 Tageskopien; Kopien vor einem Update
+  bleiben. Kein Backup ausser Haus.
+- Sandbox: `ProtectSystem`/`ProtectHome`/`PrivateTmp` wirken in Benutzer-Units
+  auf diesem Server nicht (Ubuntu 24.04, User-Namespaces gesperrt) und fehlen
+  darum bewusst.
 
 Arbeitsweise: Code lokal entwickeln, testen, pushen, auf dem Server
 `update.sh`. Die Daten (Update DB, Listen) pflegt der Server; am PC holt

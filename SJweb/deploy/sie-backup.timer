@@ -1,0 +1,11 @@
+[Unit]
+Description=SIE - daily copy of the database
+
+[Timer]
+OnCalendar=*-*-* 03:40
+# a missed run (server off at 03:40) runs after the next start
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

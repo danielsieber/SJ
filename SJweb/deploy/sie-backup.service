@@ -1,0 +1,12 @@
+[Unit]
+Description=SIE - daily copy of the database to the RAID (/mnt/storage/sie/backups)
+RequiresMountsFor=/mnt/storage
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/sieberlab/services/sie/app/SJweb
+Environment=SIE_DB=/srv/sieberlab/services/sie/data/sie.db
+ExecStart=/srv/sieberlab/.venvs/sie/bin/python -m sie.backup --dest /mnt/storage/sie/backups --keep 14
+Nice=10
+NoNewPrivileges=true
+UMask=0077

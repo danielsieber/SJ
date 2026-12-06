@@ -1,6 +1,7 @@
 [Unit]
 Description=SIE - Skijumping Irrelevant Engine
-After=network.target
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=simple
@@ -10,11 +11,17 @@ Environment=SIE_PDF_ARCHIVE=/mnt/storage/sie/pdf-archive
 Environment=SJPDF_DATA_DIR=/srv/sieberlab/services/sie/data/sjpdf
 # the session cookie only over HTTPS (https://skijumping.sie.beer)
 Environment=SIE_SECURE_COOKIE=1
-ExecStart=/srv/sieberlab/.venvs/sie/bin/python -m sie.web --host 0.0.0.0 --port 8791
+# only on the LAN address: sie-proxy (Traefik) connects there; not on Wi-Fi or NetBird
+ExecStart=/srv/sieberlab/.venvs/sie/bin/python -m sie.web --host 192.168.1.22 --port 8791
 Restart=on-failure
-RestartSec=3
+RestartSec=5
+TimeoutStopSec=30
 NoNewPrivileges=true
 UMask=0077
+# ProtectSystem/ProtectHome/PrivateTmp are left out on purpose: in a user unit on
+# this host (Ubuntu 24.04, kernel.apparmor_restrict_unprivileged_userns=1) they have
+# no effect (checked 6 December 2026 with systemd-run --user). Such a sandbox needs
+# a system unit as for SJA and SJ-DB (sudo, sieberlab host/systemd).
 
 [Install]
 WantedBy=default.target
