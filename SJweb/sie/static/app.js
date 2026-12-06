@@ -45,7 +45,7 @@ const state = {
   listSearch: "",
   user: null,                // logged in (may edit the lists)
   hiddenTypes: new Set(),    // round types (T, P, Q, W) hidden on the jumper page
-  hiddenGroups: new Set(),   // competition levels (AC, FC, COC, WC, WM) hidden on the jumper page
+  hiddenGroups: new Set(),   // competition levels (AC, FC, COC, WC, WM) and SF (ski flying, HS 185+) hidden on the jumper page
   formLast: 30,              // Form: the last 10 / 30 / 50 / 100 competitions
   formDgwRef: "",            // Form: DGW Δ to the 1st (""), 10th ("_10") or 30th ("_30") of the round
   hillsRef: "",              // Hills, Points: behind the 1st (""), 10th ("_10") or 30th ("_30") of the round
@@ -1912,7 +1912,9 @@ const GROUP_OF = { WSC: "WM", WJC: "WM", OWG: "WM", SFWM: "WM", WC: "WC", GP: "W
 const GROUP_BACKGROUND = { WM: "#e2edfb", WC: "#fde3e3", COC: "#efe4d6", FC: "#fdead3", AC: "#ebf3d2" };
 const GROUP_COLORS = { WM: "#1f5fd6", WC: "#d93025", COC: "#8b5a2b", FC: "#f08c00", AC: "#6aa31a" };
 const groupOf = (event) => GROUP_OF[event.category] || "AC";
-const eventShown = (event) => !state.hiddenGroups.has(groupOf(event));
+// SF: the competitions on a ski flying hill (HS 185 and more, as FIS), shown or hidden on top of their level.
+const flying = (event) => Boolean(event.hill && event.hill.hs >= 185);
+const eventShown = (event) => !state.hiddenGroups.has(groupOf(event)) && !(state.hiddenGroups.has("SF") && flying(event));
 // "2026-08-02 M GP Wisla HS134" -> "Wisla HS134"
 const placeOf = (event) => event.name.split(" ").slice(3).join(" ");
 
@@ -1944,7 +1946,7 @@ function renderJumperPage(workspace) {
       (results ? `<b class="result" title="Final rank per competition (DNQ: not qualified)">${results}</b>` : "") + "</td></tr>";
     // a black line under the last jump of a day (not under the last of the event)
     const dayEnd = (r, i) => (i + 1 < rounds.length && (rounds[i + 1].date || event.date) !== (r.date || event.date) ? "day-end" : "");
-    return (index ? gap : "") + bar + rounds.map((r, i) => `<tr class="${r.round_type === "W" ? "comp" : i % 2 ? "zebra" : ""} ${NOT_JUMPED.includes(r.jump.status) ? "out" : ""} ${dayEnd(r, i)}">` +
+    return (index ? gap : "") + bar + rounds.map((r, i) => `<tr class="${r.round_type === "W" ? "comp" : i % 2 ? "zebra" : ""} ${NOT_JUMPED.includes(r.jump.status) ? "out" : ""} ${dayEnd(r, i)}" data-comp="${event.comp_id}">` +
       columns.map((column) => tableCell(r.jump, column, r.best[BEST_OF[column[0]]])).join("") + "</tr>").join("");
   }).join("") + gap;
   const flag = state.flags.has(person.nsa) ? `<img class="title-flag" src="/flags/${person.nsa}.svg" alt="">` : "";
@@ -1956,6 +1958,12 @@ function renderJumperPage(workspace) {
     `<table class="ranking-table jumper-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
   workspace.append(section);
   wireDgwToggles(section);
+  // double-click on a DGW graphic: the DGW chart of its event in a big window
+  section.querySelectorAll("tr[data-comp] td.dgw-parts").forEach((td) => {
+    td.title = "Double-click: the DGW chart of this event";
+    td.addEventListener("dblclick", () => openDgwOverlay(Number(td.parentElement.dataset.comp)));
+  });
+  refreshDgwOverlay();
 }
 
 // ---------- jumper charts ----------
@@ -2877,15 +2885,39 @@ function initProfiles(root) {
       // An angle as on the certificates: a horizontal reference line, an arc
       // from it to the slope, the value at the arc. side: "down" (landing
       // hill, to the right and down) or "up" (inrun and table, up to the left).
-      const angle = (q, deg, side, name) => {
+      // below: the value under the reference line (α: the table is too short above)
+      const angle = (q, deg, side, name, below = false) => {
         if (deg === undefined || deg === null) return "";
         const x = Number(X(q)), y = Number(Y(q)), r = 26, a = (deg * Math.PI) / 180, s = side === "down" ? 1 : -1;
         const end = [x + s * r * Math.cos(a), y + s * r * Math.sin(a)];
-        const at = [x + s * (r + 5) * Math.cos(a / 2), y + s * (r + 5) * Math.sin(a / 2)];
+        const at = below ? [x + s * (r - 4), y + 14]
+          : [x + s * (r + 5) * Math.cos(a / 2), y + s * (r + 5) * Math.sin(a / 2) + (side === "down" ? 6 : -4)];
         return `<path class="angle-ref" d="M${x},${y} h${s * (r + 14)}"/>` +
           `<path class="angle-arc" d="M${x + s * r},${y} A${r},${r} 0 0 1 ${end[0].toFixed(1)},${end[1].toFixed(1)}"/>` +
           `<text class="value ${side === "down" ? "start" : "end"}" x="${at[0].toFixed(1)}" ` +
-          `y="${(at[1] + (side === "down" ? 6 : -4)).toFixed(1)}">${name} ${num(deg)}°</text>`;
+          `y="${at[1].toFixed(1)}">${name} ${num(deg)}°</text>`;
+      };
+      // A point of the inrun at a distance from the edge T along it (table,
+      // curve r1, straight part), for labels in the middle of e2.
+      const inrunAt = (d) => {
+        const curve = p.r1 * ((p.gamma - p.alpha) * Math.PI / 180);
+        const along = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+        if (d <= p.t) return along(g.T, g.E, d / p.t);
+        if (d <= p.t + curve) {
+          const f = (d - p.t) / curve;
+          return along(along(g.E, g.C1, f), along(g.C1, g.F, f), f);
+        }
+        const rest = Math.hypot(g.S[0] - g.F[0], g.S[1] - g.F[1]) || 1;
+        return along(g.F, g.S, Math.min(1, (d - p.t - curve) / rest));
+      };
+      // A height as h/n: a horizontal and a vertical line (grey, dotted), the
+      // value at the vertical one. from: the high point, to: the low one.
+      // across: first the horizontal line from the high point, the vertical one at the low point.
+      const heightLine = (from, to, text, side = "start", across = false) => {
+        const corner = across ? [to[0], from[1]] : [from[0], to[1]];
+        const x = across ? to[0] : from[0];
+        return `<path class="help-dotted" d="M${pt(from)} L${pt(corner)} L${pt(to)}"/>` +
+          label([x, (from[1] + to[1]) / 2], side === "start" ? 5 : -5, 3, text, `value ${side}`);
       };
       // A radius: dashed line from the middle of its curve to the centre, the
       // value in the middle of the line.
@@ -2900,14 +2932,29 @@ function initProfiles(root) {
         if (p.zu === undefined || p.zu === null) return "";
         // 20 % of the outrun a after U
         const x = Number(X([g.U[0] + 0.2 * (p.a || 40), 0])), top = Number(Y(g.T)), bottom = Number(Y(g.U));
-        return `<path class="help" d="M${X([g.K[0], 0])},${top} H${x + 10} M${x},${top} V${bottom}"/>` +
+        return `<path class="help-dotted" d="M${X([g.K[0], 0])},${top} H${x + 10} M${x},${top} V${bottom}"/>` +
           `<text class="value start" x="${x + 6}" y="${((top + bottom) / 2 + 4).toFixed(1)}">z<tspan class="index" dy="3">U</tspan>` +
           `<tspan dy="-3"> ${num(p.zu, 2)} m</tspan></text>`;
+      };
+      // HS 95 % (coach request): a grey point on the landing hill between K and
+      // L (distances along it: K = k, L = l), the value to the right of the
+      // slope, past the angle lines (the labels of K and L are on the left).
+      const hs95Mark = () => {
+        const hs = p.hs ?? p.l;
+        if (!hs || p.k === undefined || p.l === undefined) return "";
+        const d = Math.floor(hs * 0.95 * 2) / 2;
+        const [a, b, from, to] = d >= p.k ? [g.K, g.L, p.k, p.l] : [g.P, g.K, p.p ?? p.k, p.k];
+        const f = to > from ? Math.min(1, Math.max(0, (d - from) / (to - from))) : 0;
+        const q = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+        // past the labels of β and βL (right of the slope): a thin grey line to the value
+        const x = Number(X(q)), y = Number(Y(q)), off = full ? 118 : 96;
+        return `<g class="hs95"><path d="M${x + 4},${y} H${x + off - 3}"/><circle cx="${x}" cy="${y}" r="2.4"/>` +
+          label(q, off, 4, `HS95% ${num(d)} m`, "start") + "</g>";
       };
       let details = "";
       if (level >= 1.6) {   // h and n from the edge to K, the angle of the inrun
         const corner = [g.K[0], g.T[1]];
-        details += `<path class="help" d="M${pt(g.T)} L${pt(corner)} L${pt(g.K)}"/>` +
+        details += `<path class="help-hn" d="M${pt(g.T)} L${pt(corner)} L${pt(g.K)}"/>` +
           label([(g.T[0] + g.K[0]) / 2, g.T[1]], 0, -4, `n ${num(p.n, 2)} m`, "value") +
           label([g.K[0], (g.T[1] + g.K[1]) / 2], 6, 3, `h ${num(p.h, 2)} m`, "value start") +
           angle(g.mid, p.gamma, "up", "γ") +
@@ -2921,14 +2968,25 @@ function initProfiles(root) {
           `y="${(Math.min(Number(Y(g.T)), Number(Y(g.E))) - 46).toFixed(1)}">V<tspan class="index" dy="3">0</tspan>` +
           `<tspan dy="-3"> ${num(p.v0)} m/s (${p.v0 ? (p.v0 * 3.6).toFixed(1) : "?"} km/h)</tspan></text>` +
           label(g.S, 6, -22, `e1 ${num(p.e1, 2)} m`, "value start") +
-          (g.G && p.e2 !== undefined ? label(g.G, 6, -6, `e2 ${num(p.e2, 2)} m`, "value start") : "") +
-          // the gate section: number, spacing, length (above the inrun)
-          (g.G ? label(g.S, 6, -8,   // above the highest gate, below e1
-            [p.gate_info, p.es !== undefined ? `es ${num(p.es, 2)} m` : ""].filter(Boolean).join(" · "), "value start") : "") +
+          // e2 in the middle of its length (lowest gate to the edge), below the inrun
+          (g.G && p.e2 !== undefined ? label(inrunAt(p.e2 / 2), -6, 16, `e2 ${num(p.e2, 2)} m`, "value end") : "") +
+          // the gate section: number and spacing above the highest gate, es in the middle of the blue part
+          (g.G && p.gate_info ? label(g.S, 6, -8, p.gate_info, "value start") : "") +
+          // (above the line, to the right: the inrun falls away to the right)
+          (g.G && p.es !== undefined ? label([(g.S[0] + g.G[0]) / 2, (g.S[1] + g.G[1]) / 2], 8, -6,
+            `es ${num(p.es, 2)} m`, "value start") : "") +
+          // the heights of the highest and the lowest gate over the edge T, below the inrun:
+          // one vertical line under the highest gate, a short line to it at the lowest gate
+          heightLine(g.S, g.T, `top ${num(g.S[1] - g.T[1], 2)} m`, "start") +
+          (g.G ? `<path class="help-dotted" d="M${pt(g.G)} L${pt([g.S[0], g.G[1]])}"/>` +
+            label([g.S[0], g.G[1]], 5, 12, `low ${num(g.G[1] - g.T[1], 2)} m`, "value start") : "") +
+          // the height of K over U
+          heightLine(g.K, g.U, `K–U ${num(g.K[1] - g.U[1], 2)} m`, "start", true) +
           radius(g.r1, `r1 ${num(p.r1)} m`) + (g.r2 ? radius(g.r2, `r2 ${num(p.r2 ?? p.r2l)} m`) : "") +
           label(g.P, -6, 12, `P ${num(p.p, 2)} m`, "value end") +
           label(g.K, -6, 12, `K ${num(p.k, 2)} m`, "value end") +
           label(g.L, -6, 12, `L ${num(p.l, 2)} m (HS ${num(p.hs, 0)})`, "value end") +
+          hs95Mark() +
           // the outrun a: in the middle of the outrun
           label([(g.U[0] + g.end[0]) / 2, g.U[1]], 0, 16, `a ${num(p.a)} m`, "value") +
           zU();
@@ -2942,7 +3000,7 @@ function initProfiles(root) {
         const mx = (tx + Number(X(g.E))) / 2, my = (ty + Number(Y(g.E))) / 2;
         details += `<path class="leader" d="M${mx.toFixed(1)},${(my - 3).toFixed(1)} L${(mx - 14).toFixed(1)},${(my - 20).toFixed(1)}"/>` +
           `<text class="value end" x="${(mx - 16).toFixed(1)}" y="${(my - 23).toFixed(1)}">t ${num(p.t, 2)} m</text>` +
-          angle(g.T, p.alpha, "up", "α") +
+          angle(g.T, p.alpha, "up", "α", true) +
           `<path class="help" d="M${tx},${oy} H${dx + 16}"/>` +
           `<path class="dimension" d="M${dx},${ty} V${oy} M${dx - 4},${ty} H${dx + 4} M${dx - 4},${oy} H${dx + 4}"/>` +
           `<text class="value start" x="${dx + 6}" y="${((ty + oy) / 2 + 4).toFixed(1)}">s ${num(p.s, 2)} m</text>`;
@@ -2957,7 +3015,14 @@ function initProfiles(root) {
         (g.G ? `<path class="gates" d="M${pt(g.S)} L${pt(g.G)}"/>` : "") + details +
         mark(g.T, "T") + mark(g.P, "P") + mark(g.K, "K", "k") + mark(g.L, "L") + mark(g.U, "U") +
         // the name of the hill in the free space below the inrun (fixed while zooming)
-        `<text class="hill-name" x="12" y="${height - 12}">${escapeHtml(p.hill_name || "")}</text></svg>` +
+        // in lines: the hill in black, its name and the certificate in grey
+        (() => {
+          const lines = (p.hill_lines || [p.hill_name || ""]).filter(Boolean);
+          const size = full ? 22 : wide ? 18 : 13;
+          const first = height - 12 - (lines.length - 1) * size * 1.25;
+          return `<text class="hill-name" x="12" y="${first.toFixed(1)}">` + lines.map((line, i) =>
+            `<tspan x="12"${i ? ` dy="1.25em" class="name-sub"` : ""}>${escapeHtml(line)}</tspan>`).join("") + "</text>";
+        })() + "</svg>" +
         (view.z > 1 ? '<button class="zoom-reset" title="Back to the whole hill">1:1</button>'
           : `<span class="zoom-hint">zoom: mouse wheel · double click: ${full ? "back" : "full screen"}</span>`);
     };
@@ -3283,6 +3348,8 @@ function renderHillData(workspace) {
   columns[2].pop();   // the empty last row: the blocks pad themselves
   if (gates) p.gate_info = `${gates} gates${gateSize ? ` · ${gateSize}` : ""}`.replace(/<[^>]*>/g, "");
   p.hill_name = comp.hill_id || "";
+  const certOf = profile ? (used || winter) : null;   // the certificate of the profile
+  if (certOf) p.hill_lines = [comp.hill_id || "", certOf.name || "", `certificate (${certOf.hom_no}) ${certOf.issued || "?"}`];
   section.innerHTML = infoBlock("Hill data", columns, { closed: true, extra: profileSvg(p) }) +
     notes.map((n) => `<p class="dialog-note info-note">${n}</p>`).join("");
   workspace.append(section);
@@ -3742,6 +3809,51 @@ function dgwDrawn(parts) {
   return both ? { ...parts, sync: parts.sync - parts.gate } : parts;
 }
 
+// Jumps table: a double-click on a DGW graphic shows the chart of the DGW tab
+// for that event over the whole window; a double-click (or Escape) closes it.
+// The event list and the part toggles in it work as in the tab.
+function openDgwOverlay(compId) {
+  closeDgwOverlay();
+  state.dgwEvent = compId;
+  const overlay = document.createElement("div");
+  overlay.className = "dgw-overlay";
+  overlay.title = "Double-click: close";
+  // capture: before the double-click of the chart itself (full size)
+  overlay.addEventListener("dblclick", (event) => {
+    if (event.target.closest("select, button")) return;
+    event.stopPropagation();
+    closeDgwOverlay();
+  }, true);
+  document.body.append(overlay);
+  refreshDgwOverlay();
+}
+
+function refreshDgwOverlay() {
+  const overlay = document.querySelector(".dgw-overlay");
+  if (!overlay) return;
+  if (state.page !== "jumper" || !state.jumper) { closeDgwOverlay(); return; }
+  overlay.querySelectorAll(".chart").forEach((element) => {
+    const chart = echarts.getInstanceByDom(element);
+    if (chart) { state.charts = state.charts.filter((c) => c !== chart); chart.dispose(); }
+  });
+  overlay.replaceChildren();
+  renderJumperDgw(overlay);
+}
+
+function closeDgwOverlay() {
+  const overlay = document.querySelector(".dgw-overlay");
+  if (!overlay) return;
+  overlay.querySelectorAll(".chart").forEach((element) => {
+    const chart = echarts.getInstanceByDom(element);
+    if (chart) { state.charts = state.charts.filter((c) => c !== chart); chart.dispose(); }
+  });
+  overlay.remove();
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeDgwOverlay();
+});
+
 function renderJumperDgw(workspace) {
   const events = state.jumper.events.filter(eventShown)
     .map((event) => ({ event, rounds: event.rounds.filter((r) => !state.hiddenTypes.has(r.round_type)
@@ -4058,7 +4170,9 @@ async function renderHillCompare(workspace) {
     const head = `<div class="compare-sketch-head"><span style="color:${COMPARE_COLORS[i][0]}">${escapeHtml(title)}</span>` +
       (g ? `<button class="png-button" data-png="sketch" title="Save as PNG">PNG</button>` : "") + "</div>";
     return `<div class="compare-sketch" data-name="${escapeHtml(title)}">${head}` +
-      (g ? profileSvg({ ...h.profile, hill_name: title }).replace('class="hill-profile"', 'class="hill-profile wide"')
+      (g ? profileSvg({ ...h.profile, hill_name: title,
+                        hill_lines: [`${h.place} HS${fmt(h.hs, 0)}`, h.name || "", `certificate (${h.hom_no}) ${h.issued || "?"}`] })
+        .replace('class="hill-profile"', 'class="hill-profile wide"')
         : '<p class="compare-note">Profile not complete: no sketch.</p>') + "</div>";
   }).join("");
   section.append(sketches);
