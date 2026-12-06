@@ -91,7 +91,8 @@ if ! (cd "$work/src/SJweb" && env -u SIE_DB -u SIE_PDF_ARCHIVE -u SJPDF_DATA_DIR
 fi
 
 # ---------- 3. database copy ----------
-copy=$(cd "$APP/SJweb" && "$PY" -m sie.backup --db "$DB" --dest "$BACKUPS" --label "before-${new:0:7}") \
+# with the backup module of the new commit (the old checkout may not have one yet)
+copy=$(cd "$work/src/SJweb" && "$PY" -m sie.backup --db "$DB" --dest "$BACKUPS" --label "before-${new:0:7}") \
   || fail "database copy failed: nothing changed"
 log "database copy: $copy"
 
