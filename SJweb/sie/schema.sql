@@ -137,6 +137,16 @@ CREATE TABLE IF NOT EXISTS pdf_round (
     dgs    TEXT
 );
 
+-- FIS links of the PDFs (pdf_links.csv of each event folder, sie/pdf_links.py):
+-- the pages link to FIS even where the PDF archive is not (a PC with the
+-- database of the server).
+CREATE TABLE IF NOT EXISTS pdf_link (
+    folder TEXT NOT NULL,                   -- event folder = competition.name
+    pdf    TEXT NOT NULL,                   -- file name, '2027JP0252RL.pdf'
+    url    TEXT NOT NULL,
+    PRIMARY KEY (folder, pdf)
+);
+
 -- Equipment Control Reports (<codex>EQCR.pdf of the archive, sie/equipment.py).
 CREATE TABLE IF NOT EXISTS equipment_control (
     codex       TEXT NOT NULL,              -- '2027JP0300' (round.codex)

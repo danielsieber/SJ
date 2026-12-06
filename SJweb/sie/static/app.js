@@ -23,7 +23,7 @@ for (const [key, [strong, light]] of Object.entries(CATEGORY)) {
 // Tabs of one kind in the same pastel colour (app.css, #tabs button[data-group]).
 const TAB_GROUPS = { Gate: "gate", Speed: "speed", Wind: "wind", DGW: "dgw",
                      Distance: "distance", D1: "distance", D2: "distance", D3: "distance",
-                     DGW1: "dgw", DGW2: "dgw", DGW3: "dgw", Judges: "judges", P1: "points", P2: "points",
+                     DGW1: "dgw", DGW2: "dgw", DGW3: "dgw", Judges: "judges", P1: "points", P2: "points", Points: "points",
                      F1: "field", F2: "field" };
 // Resistor colour code by the last digit of the gate: 0 black, 1 brown, 2 red …
 const GATE_COLORS = ["#111111", "#8b4513", "#e00000", "#ff8c00", "#ffd800",
@@ -46,7 +46,9 @@ const state = {
   user: null,                // logged in (may edit the lists)
   hiddenTypes: new Set(),    // round types (T, P, Q, W) hidden on the jumper page
   hiddenGroups: new Set(),   // competition levels (AC, FC, COC, WC, WM) hidden on the jumper page
-  hillsRef: "",              // Hills, Form: behind the 1st (""), 10th ("_10") or 30th ("_30") of the round
+  formLast: 30,              // Form: the last 10 / 30 / 50 / 100 competitions
+  formDgwRef: "",            // Form: DGW Δ to the 1st (""), 10th ("_10") or 30th ("_30") of the round
+  hillsRef: "",              // Hills, Points: behind the 1st (""), 10th ("_10") or 30th ("_30") of the round
   formRef: "",
   dgwEvent: null,            // jumper DGW: the event shown (comp_id), else the newest
   dgwParts: new Set(["distance", "gate", "sync", "wind", "judges"]),   // jumper DGW: parts shown
@@ -400,7 +402,7 @@ async function selectJumper(fisCode) {
 }
 
 // ---------- tabs ----------
-const JUMPER_TABS = ["Jumps", "Form", "DGW", "Results", "Speed", "Judges", "Hills"];
+const JUMPER_TABS = ["Jumps", "Form", "Points", "DGW", "Results", "Speed", "Judges", "Hills"];
 
 function renderJumperTabs() {
   const nav = $("#tabs");
@@ -1777,7 +1779,9 @@ function tableCell(j, [, get, kind, options = {}], best) {
   if (kind === "text") return `<td class="${classes.join(" ")}">${escapeHtml(v)}</td>`;
   if (kind === "html") return `<td class="${classes.join(" ")} dgw-parts">${v}</td>`;   // built here, escaped
   if (kind === "pdf") {
-    return `<td class="${classes.join(" ")} pdf"><a href="/pdf/${v}/rl" target="_blank" rel="noopener" ` +
+    // straight to FIS when the link is known (pdf_link), else through the server
+    const href = j.round.rl_url || `/pdf/${v}/rl`;
+    return `<td class="${classes.join(" ")} pdf"><a href="${escapeHtml(href)}" target="_blank" rel="noopener" ` +
       `title="FIS result list ${escapeHtml(j.round.source_rl)}">PDF</a></td>`;
   }
   if (kind === "rank") return `<td class="${classes.join(" ")} num">${escapeHtml(v)}</td>`;
@@ -1814,9 +1818,9 @@ function renderRoundTab(workspace, round) {
     columns.map((column, i) => cell(j, column, i)).join("") + "</tr>").join("");
   const section = document.createElement("section");
   section.className = "ranking";
-  const pdfs = [["rl", "RL", "result list", round.source_rl], ["sl", "SL", "start list", round.source_sl]]
+  const pdfs = [["rl", "RL", "result list", round.source_rl, round.rl_url], ["sl", "SL", "start list", round.source_sl, round.sl_url]]
     .filter(([, , , source]) => source)
-    .map(([kind, text, what, source]) => `<a class="pdf-button" href="/pdf/${round.round_id}/${kind}" target="_blank" ` +
+    .map(([kind, text, what, source, url]) => `<a class="pdf-button" href="${escapeHtml(url || `/pdf/${round.round_id}/${kind}`)}" target="_blank" ` +
       `rel="noopener" title="FIS ${what} ${escapeHtml(source)}">PDF ${text}</a>`).join("");
   section.innerHTML = `<div class="round-title">${round.tab} ${round.label}${pdfs}<span>${round.date || ""} · ` +
     `${jumpedOf(round).length} jumps · ±Med: difference to the median of the same gate · ` +
@@ -2081,6 +2085,7 @@ function timeSeries(option, items, valueOf, useMedian = false, tipValue = null) 
 
 function renderJumperChart(workspace, tab) {
   if (tab === "DGW") { renderJumperDgw(workspace); return; }
+  if (tab === "Form") { renderJumperForm(workspace); return; }
   const items = jumperJumps();
   const name = `${state.jumper.jumper.surname || ""} ${state.jumper.jumper.firstname || ""}`;
   if (tab === "Results") {
@@ -2088,9 +2093,9 @@ function renderJumperChart(workspace, tab) {
   } else if (tab !== "Hills") {
     jumperLegend(workspace, true, tab === "Judges" ? "Median per event" : "Mean per event");
   }
-  if (tab === "Form") {
+  if (tab === "Points") {
     const ref = state.formRef;
-    const element = fullChart(workspace, `Form · ${escapeHtml(name)}`,
+    const element = fullChart(workspace, `Points · ${escapeHtml(name)}`,
       `Δ = points of the round less the ${refName(ref)} of the round ÷ meter value [m] · line: mean per event`,
       { refs: REFS, current: ref, change: (value) => { state.formRef = value; } });
     const option = timeOption(`Δ to the ${refName(ref)} [m]`);
@@ -2142,6 +2147,189 @@ function renderJumperChart(workspace, tab) {
   } else if (tab === "Hills") {
     renderHillsTable(workspace, name, items);
   }
+}
+
+// ---------- Form: the last 10 / 30 / 50 / 100 competitions ----------
+// Laid out like the Info tab: the title «Form» on the left, then four charts
+// side by side (Speed, DGW, Judges, Rank). x = number of the competition (not
+// the time); one line per level in its colour; vertical lines: a new season
+// (solid, with its name), the end of the summer season (dashed).
+const FORM_LAST = [[10, "Last 10"], [30, "Last 30"], [50, "Last 50"], [100, "Last 100"]];
+const FORM_GROUPS = ["WM", "WC", "COC", "FC", "AC"];
+
+// His competitions, oldest first: per event one per codex with a competition
+// round or a final result; trainings, trials and a qualification of their own
+// codex go with the next competition of the event (the last one if none).
+function formCompetitions() {
+  const list = [];
+  for (const event of state.jumper.events.filter(eventShown)) {
+    const results = event.results || [];
+    const resultRounds = event.result_rounds || [];
+    const byCodex = new Map();
+    for (const round of event.rounds) {
+      if (!byCodex.has(round.codex)) byCodex.set(round.codex, []);
+      byCodex.get(round.codex).push(round);
+    }
+    const lastDate = (rounds) => rounds.map((r) => r.date).filter(Boolean).sort().pop() || event.date;
+    const comps = [];
+    const others = [];
+    for (const rounds of byCodex.values()) {
+      const index = resultRounds.findIndex((id) => rounds.some((r) => r.round_id === id));
+      if (index >= 0 || rounds.some((r) => r.round_type === "W")) {
+        comps.push({ event, rounds: [...rounds], result: index >= 0 ? results[index] : null, date: lastDate(rounds) });
+      } else {
+        others.push(rounds);
+      }
+    }
+    if (!comps.length) continue;
+    comps.sort((a, b) => a.date.localeCompare(b.date));
+    for (const rounds of others) {
+      (comps.find((c) => c.date >= lastDate(rounds)) || comps[comps.length - 1]).rounds.push(...rounds);
+    }
+    list.push(...comps);
+  }
+  list.sort((a, b) => a.date.localeCompare(b.date) || a.event.date.localeCompare(b.event.date));
+  return list;
+}
+
+function renderJumperForm(workspace) {
+  const person = state.jumper.jumper;
+  const name = `${person.surname || ""} ${person.firstname || ""}`;
+  const comps = formCompetitions().slice(-state.formLast);
+  const legend = document.createElement("div");
+  legend.className = "legend";
+  legend.innerHTML = FORM_GROUPS.map((g) => `<span><i style="background:${GROUP_COLORS[g]}"></i>${g === "WC" ? "WC (GP)" : g}</span>`).join("") +
+    '<span class="legend-gap"></span><span><i class="line solid" style="border-top:2px solid #444"></i>new season</span>' +
+    '<span><i class="line" style="border-top:2px dashed #444"></i>end of the summer season</span>' +
+    '<span class="legend-gap"></span><span><i class="line solid" style="border-top:3px solid #222"></i>median of the winter</span>' +
+    '<span><i class="line" style="border-top:3px dashed #222"></i>median of the summer (per level, in its colour)</span>';
+  workspace.append(legend);
+  const page = document.createElement("div");
+  page.className = "info-page form-page";
+  const dgwRef = state.formDgwRef;
+  page.innerHTML = `<div class="round-title">Form · ${escapeHtml(name)}` +
+    refToggles(FORM_LAST.map(([n, t]) => [String(n), t]), String(state.formLast)).replace("ref-toggles", "ref-toggles form-last") +
+    `<small class="form-label">DGW Δ to</small>` + refToggles(REFS, dgwRef).replace("ref-toggles", "ref-toggles form-dgw") +
+    `<span>per competition: mean of his jumps (round types shown) · x: number of the competition, the newest on the right</span></div>` +
+    `<div class="info-block"><div class="info-title">Form</div>${'<div class="form-col"><div class="chart"></div></div>'.repeat(4)}</div>`;
+  workspace.append(page);
+  page.querySelectorAll(".form-last button").forEach((button) => button.addEventListener("click", () => {
+    state.formLast = Number(button.dataset.ref);
+    renderWorkspace();
+  }));
+  page.querySelectorAll(".form-dgw button").forEach((button) => button.addEventListener("click", () => {
+    state.formDgwRef = button.dataset.ref;
+    renderWorkspace();
+  }));
+  if (!comps.length) {
+    page.querySelector(".info-block").innerHTML = '<p class="placeholder">No competitions.</p>';
+    return;
+  }
+  const columns = [...page.querySelectorAll(".form-col .chart")];
+  const width = Math.max(300, Math.floor((workspace.clientWidth - 32 - 110 - 4 * 17) / 4));
+  const height = Math.round(width * 1.25);   // upright: 125 % of the width
+  columns.forEach((c) => { c.style.width = `${width}px`; c.style.height = `${height}px`; });
+
+  const mean = (values) => (values.length ? values.reduce((s, v) => s + v, 0) / values.length : null);
+  const jumped = (c) => c.rounds.filter((r) => !NOT_JUMPED.includes(r.jump.status) && !state.hiddenTypes.has(r.round_type));
+  const valuesOf = (c, get) => jumped(c).map(get).filter((v) => v !== null && v !== undefined);
+  const numeric = comps.map((c) => c.result).filter((r) => typeof r === "number");
+  const out = Math.ceil((Math.max(30, ...numeric) + 5) / 10) * 10;   // level of DNQ / DSQ
+  const charts = [
+    { title: "Speed ±Med [km/h]", digits: 2, zero: true,
+      value: (c) => mean(valuesOf(c, (r) => r.jump.speed_dev)), text: (v) => `${signedText(v, 2)} km/h` },
+    { title: `DGW Δ to the ${refName(dgwRef)} [m]`, digits: 1, zero: true,
+      value: (c) => mean(valuesOf(c, (r) => behindValue(r, r.no_gate ? "distance" : "dgw", dgwRef))), text: (v) => `${signedText(v)} m` },
+    { title: "Judges: Jpts ÷ 3", digits: 1,
+      value: (c) => { const m = mean(valuesOf(c, (r) => r.jump.jpts)); return m === null ? null : m / 3; }, text: (v) => fmt(v) },
+    { title: "Final rank", rank: true,
+      value: (c) => (c.result === null || c.result === undefined ? null : typeof c.result === "number" ? c.result : out),
+      text: (v, c) => (typeof c.result === "number" ? `${c.result}.` : String(c.result)) },
+  ];
+
+  // Season (May to April) and its parts: summer (May to October), winter.
+  const seasonOf = (date) => { const y = Number(date.slice(0, 4)); const m = Number(date.slice(5, 7)); return m >= 5 ? y : y - 1; };
+  const summer = (date) => { const m = Number(date.slice(5, 7)); return m >= 5 && m <= 10; };
+  const seasonName = (s) => `${String(s).slice(2)}/${String(s + 1).slice(2)}`;
+  // runs of competitions with the same key: [key, first index, last index]
+  const runs = (keyOf) => comps.reduce((list, c, i) => {
+    const key = keyOf(c);
+    if (list.length && list[list.length - 1][0] === key) list[list.length - 1][2] = i;
+    else list.push([key, i, i]);
+    return list;
+  }, []);
+  const seasons = runs((c) => seasonOf(c.date));
+  const parts = runs((c) => `${seasonOf(c.date)}|${summer(c.date) ? "S" : "W"}`);
+  // vertical lines between two competitions: solid at a new season, dashed after the summer
+  const marks = [];
+  comps.forEach((c, i) => {
+    if (!i) return;
+    const before = comps[i - 1].date;
+    if (seasonOf(c.date) !== seasonOf(before)) {
+      marks.push({ xAxis: i + 0.5, label: { show: false }, lineStyle: { color: "#444", type: "solid", width: 1.2 } });
+    } else if (summer(before) && !summer(c.date)) {
+      marks.push({ xAxis: i + 0.5, label: { show: false }, lineStyle: { color: "#444", type: "dashed", width: 1.2 } });
+    }
+  });
+
+  charts.forEach((spec, k) => {
+    const option = baseOption("Competition", "");
+    option.title = { text: spec.title, left: 8, top: 2, textStyle: { fontSize: 13, fontWeight: 600 } };
+    option.grid = { left: 44, right: 14, top: 40, bottom: 38 };
+    Object.assign(option.xAxis, { min: 0.5, max: comps.length + 0.5, nameGap: 22 });
+    stepAxis(option.xAxis, 1, false);
+    option.dataZoom = [{ type: "inside", xAxisIndex: 0, filterMode: "none" }];
+    if (spec.rank) {
+      Object.assign(option.yAxis, { inverse: true, min: 0, max: out, interval: 10, name: "",
+        axisLabel: { fontSize: 10, formatter: (v) => (v === out ? "DNQ" : v === 0 ? "1" : v) } });
+    } else {
+      Object.assign(option.yAxis, { scale: true, name: "" });
+    }
+    // Median of the summer (dashed) and of the winter (solid) of each season,
+    // per level in its colour; the rank: numeric ranks only (no DNQ). The
+    // lines do not react to the mouse (the balls have priority); the median
+    // is in the tooltip of each ball instead.
+    const medianOf = new Map();   // "part index|level" -> text
+    const medians = parts.flatMap(([key, from, to], p) => FORM_GROUPS.map((group) => {
+      const values = comps.slice(from, to + 1).filter((c) => groupOf(c.event) === group)
+        .map((c) => (spec.rank ? (typeof c.result === "number" ? c.result : null) : spec.value(c)))
+        .filter((v) => v !== null && v !== undefined && !Number.isNaN(v));
+      if (!values.length) return null;
+      const m = median(values);
+      const dashed = key.endsWith("S");
+      medianOf.set(`${p}|${group}`, `Median ${group} ${dashed ? "summer" : "winter"} ${seasonName(Number(key.split("|")[0]))}: ` +
+                                    `${spec.rank ? fmt(m, 0) : fmt(m, spec.digits)}`);
+      return [{ coord: [from + 1 - 0.4, m], lineStyle: { color: GROUP_COLORS[group], width: 3, type: dashed ? "dashed" : "solid" } },
+              { coord: [to + 1 + 0.4, m] }];
+    })).filter(Boolean);
+    const partOf = (i) => parts.findIndex(([, from, to]) => i >= from && i <= to);
+    option.series = FORM_GROUPS.map((group) => {
+      const data = comps.map((c, i) => ({ c, i, v: spec.value(c) }))
+        .filter(({ c, v }) => groupOf(c.event) === group && v !== null && !Number.isNaN(v))
+        .map(({ c, i, v }) => ({
+          value: [i + 1, spec.rank ? v : Math.round(v * 100) / 100],
+          symbol: spec.rank && typeof c.result !== "number" ? "diamond" : "circle",
+          tip: `<div class="round">${escapeHtml(c.event.name)}</div>` +
+               `<div>Competition ${i + 1} · ${c.date}</div><div>${spec.title}: <b>${spec.text(v, c)}</b></div>` +
+               (medianOf.has(`${partOf(i)}|${group}`) ? `<div class="muted">${medianOf.get(`${partOf(i)}|${group}`)}</div>` : ""),
+        }));
+      return { name: group, type: "line", data, symbolSize: 7, z: 3,
+               lineStyle: { color: GROUP_COLORS[group], width: 1.6 },
+               itemStyle: { color: GROUP_COLORS[group], borderColor: "#333", borderWidth: 0.4 } };
+    }).filter((s) => s.data.length);
+    option.series.push({ type: "line", data: [], silent: true, z: 1,
+      markLine: { silent: true, symbol: "none", label: { show: false },
+                  data: [...marks, ...(spec.zero ? [{ yAxis: 0, lineStyle: { color: "#999", type: "dotted" } }] : [])] } });
+    option.series.push({ type: "line", data: [], silent: true, z: 2,
+      markLine: { silent: true, symbol: "none", label: { show: false }, data: medians } });
+    // the name of each season on top, over its middle
+    option.yAxis = [option.yAxis, { type: "value", min: 0, max: 1, show: false }];
+    option.series.push({ type: "scatter", yAxisIndex: 1, symbolSize: 1, silent: true, itemStyle: { color: "transparent" },
+      data: seasons.map(([s, from, to]) => ({ value: [(from + to) / 2 + 1, 1],
+        label: { show: true, formatter: seasonName(s), position: "bottom", distance: 2, fontSize: 10, fontWeight: 600, color: "#444" } })) });
+    option.grid.top = 44;
+    makeChart(columns[k], option);
+  });
 }
 
 // Final rank per competition over the time, rank 1 on top; DNQ / DSQ below.

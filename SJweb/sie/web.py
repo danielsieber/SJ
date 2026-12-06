@@ -13,8 +13,9 @@ Serves the page (sie/static) and the JSON API:
                                (create_app(require_login=False) or SIE_OPEN=1 opens it)
     /api/me, /api/login, /api/logout   session
     /api/lists/jumpers|hills   the lists; POST saves, DELETE removes (login)
-    /pdf/{round_id}/rl         result list of a round: the FIS link (pdf_links.csv of
-                               the PDF archive), else the archived PDF; sl: start list
+    /pdf/{round_id}/rl         result list of a round: the FIS link (table pdf_link, else
+                               pdf_links.csv of the PDF archive), else the archived PDF;
+                               sl: start list (the pages link to FIS directly when known)
     /flags/{NSA}.svg           round flag of an NSA (sie/static/flags, flag-icons, MIT)
 """
 
@@ -143,7 +144,8 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         if source is None:
             return JSONResponse({"error": "PDF nicht gefunden"}, status_code=404)
         folder = archive / source[0]
-        url = fis_link(folder, source[1])
+        # the FIS link: from the database (pdf_link), else from pdf_links.csv of the archive
+        url = read(api.pdf_url, source[0], source[1][:-len(".pdf")]) or fis_link(folder, source[1])
         if url:
             return RedirectResponse(url, status_code=302)
         if (folder / source[1]).is_file():

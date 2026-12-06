@@ -51,6 +51,11 @@ py -m sie.importer
 - Ein Ersatz-FIS-Code, der in `SpringerID` als `FIS 900027` -> `7549`
   steht, wird durch den richtigen Code ersetzt. Ein FIS-Code zweimal in einer
   JumpID wird nur einmal übernommen (Warnung).
+- Die FIS-Links der PDFs (`pdf_links.csv` jedes Event-Ordners) kommen in die
+  Tabelle `pdf_link` (`sie/pdf_links.py`, allein: `py -m sie.pdf_links`). Die
+  Seite verlinkt die PDFs damit direkt auf fis-ski.com, auch auf einem PC mit
+  der Server-DB, dessen Archiv den Ordner nicht hat; ohne Link geht `/pdf/…`
+  über den Server (pdf_links.csv, sonst die PDF des Archivs).
 - Jeder Lauf steht in der Tabelle `import_log`, die Zeit des letzten Laufs in
   `meta.last_update` (Startpunkt für den Button «DB aktualisieren»).
 

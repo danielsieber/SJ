@@ -315,6 +315,13 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 #types[hidden], #groups[hidden] { display: none; }
 #types .toggle, #groups .toggle { height: 28px; border: 1px solid var(--bar-border); border-right: 0; }
 #groups .toggle { width: auto; padding: 0 8px; }
+/* switched on: C in the green of the competition balls, the levels in their colours (GROUP_COLORS) */
+#types .toggle[data-type="W"][aria-pressed="true"] { color: #2e8b57; }
+#groups .toggle[data-group="AC"][aria-pressed="true"] { color: #6aa31a; }
+#groups .toggle[data-group="FC"][aria-pressed="true"] { color: #f08c00; }
+#groups .toggle[data-group="COC"][aria-pressed="true"] { color: #8b5a2b; }
+#groups .toggle[data-group="WC"][aria-pressed="true"] { color: #d93025; }
+#groups .toggle[data-group="WM"][aria-pressed="true"] { color: #1f5fd6; }
 #types .toggle:first-child, #groups .toggle:first-child { border-radius: 4px 0 0 4px; }
 #types .toggle:last-child, #groups .toggle:last-child { border-right: 1px solid var(--bar-border); border-radius: 0 4px 4px 0; }
 
@@ -408,6 +415,12 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 /* ---- Info tab: blocks of columns (Hill data, Equipment control), compact ---- */
 .info-tab { padding: 6px 4px 10px; margin-bottom: 8px; border-bottom: 1px solid #000; }
 .info-block { display: flex; align-items: flex-start; flex-wrap: nowrap; }
+/* Jumper › Form: four charts side by side, a line between the columns */
+.form-col { flex: none; padding: 0 8px; }
+.form-col + .form-col { border-left: 1px solid #000; }
+.form-page .round-title { margin-bottom: 8px; }
+.form-page .form-label { margin-left: 14px; }
+.form-page .form-label + .ref-toggles { margin-left: 6px; }
 .info-title { flex: none; width: 110px; font-size: 15px; font-weight: 600; line-height: 20px; }
 .info-col, .info-table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 .info-col { flex: none; }

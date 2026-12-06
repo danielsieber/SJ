@@ -88,10 +88,30 @@ def competition(connection: sqlite3.Connection, comp_id: int) -> dict | None:
     for round_ in rounds:
         load_round(connection, round_, comp["hill"])
     comp["rounds"] = rounds
+    add_pdf_urls(connection, comp["name"], rounds)
     comp["pdf_hill"] = pdf_hill(connection, comp_id)
     add_round_times(connection, rounds)
     comp["equipment"] = equipment_control(connection, [r["codex"] for r in rounds])
     return comp
+
+
+def pdf_url(connection: sqlite3.Connection, folder: str, source: str | None) -> str | None:
+    """The FIS link of a PDF (table pdf_link), None when unknown."""
+    if not source:
+        return None
+    try:
+        row = connection.execute("SELECT url FROM pdf_link WHERE folder = ? AND pdf = ?",
+                                 (folder, f"{source}.pdf")).fetchone()
+    except sqlite3.OperationalError:   # database without the table yet
+        return None
+    return row["url"] if row else None
+
+
+def add_pdf_urls(connection: sqlite3.Connection, folder: str, rounds: list[dict]) -> None:
+    """round['rl_url'] / ['sl_url']: the FIS links of the result and start list."""
+    for round_ in rounds:
+        round_["rl_url"] = pdf_url(connection, folder, round_.get("source_rl"))
+        round_["sl_url"] = pdf_url(connection, folder, round_.get("source_sl"))
 
 
 def add_round_times(connection: sqlite3.Connection, rounds: list[dict]) -> None:
@@ -299,6 +319,7 @@ def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
                 round_["best"][f"{key}_10"] = ranked[9] if len(ranked) >= 10 else None
                 round_["best"][f"{key}_30"] = ranked[29] if len(ranked) >= 30 else None
             comp["rounds"].append(round_)
+        add_pdf_urls(connection, comp["name"], comp["rounds"])
         results = final_results(rounds, mine)
         comp["results"] = [value for value, _ in results]
         comp["result_rounds"] = [round_id for _, round_id in results]   # the jump behind each result
@@ -496,7 +517,7 @@ def add_ranks(jumps: list[dict]) -> None:
 
 def round_pdf(connection: sqlite3.Connection, round_id: int, kind: str) -> tuple[str, str] | None:
     """(competition name = archive folder, PDF file name) of the result list
-    ('rl') or start list ('sl') of a round."""
+    ('rl') or start list ('sl') of a round; the FIS link: pdf_url."""
     column = {"rl": "source_rl", "sl": "source_sl"}.get(kind)
     if column is None:
         return None

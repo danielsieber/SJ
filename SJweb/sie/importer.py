@@ -19,6 +19,7 @@ from .import_listen import import_listen
 from .equipment import import_reports
 from .import_daten import import_pdf_hill
 from .import_ranglisten import import_ranglisten, import_rows
+from .pdf_links import import_pdf_links
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -78,6 +79,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"Daten: {import_pdf_hill(connection, books)} PDFs "
                           "(meter value, gate and wind factors)")
                     print(f"Equipment control: {import_reports(connection, archive)} reports read")
+                    print(f"FIS links: {import_pdf_links(connection, archive)} (pdf_links.csv)")
                 else:
                     result = import_ranglisten(connection, path)
                 print(f"{path.name}: {result.rows} Sprünge, {result.rounds} Runden, "

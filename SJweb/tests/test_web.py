@@ -68,6 +68,41 @@ class PdfLinkTests(unittest.TestCase):
         for path in ("/pdf/11/sl", "/pdf/12/rl", "/pdf/10/xx"):
             self.assertEqual(get(self.app, path)[0], 404, path)
 
+    def test_fis_link_from_database_without_archive_folder(self):
+        # a PC with the database of the server: the event folder is not in its archive
+        root = Path(self.directory.name)
+        connection = db.connect(root / "sie.db")
+        connection.execute("INSERT INTO pdf_link(folder, pdf, url) VALUES "
+                           "('2026-03-22 M FC Zakopane HS140', '2026JP3202SLR1.pdf', 'https://fis.example/sl.pdf')")
+        connection.commit()
+        connection.close()
+        app = web.create_app(root / "sie.db", root / "empty-archive", require_login=False)
+        status, headers, _ = get(app, "/pdf/11/sl")
+        self.assertEqual((status, headers["location"]), (302, "https://fis.example/sl.pdf"))
+
+
+class PdfLinkImportTests(unittest.TestCase):
+    def test_import_and_round_urls(self):
+        from sie import api
+        from sie.pdf_links import import_pdf_links
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            folder = root / "2026-03-22 M FC Zakopane HS140"
+            folder.mkdir()
+            (folder / "pdf_links.csv").write_text(
+                "﻿pdf,url\n2026JP3202RL.pdf,https://fis.example/rl.pdf\n2026JP3202SLR1.pdf,https://fis.example/sl.pdf\n",
+                encoding="utf-8")
+            connection = db.connect(root / "sie.db")
+            self.assertEqual(import_pdf_links(connection, root), 2)
+            self.assertEqual(import_pdf_links(connection, root), 2)   # read again: replaced, not doubled
+            connection.close()
+            connection = api.open_readonly(root / "sie.db")
+            rounds = [{"source_rl": "2026JP3202RL", "source_sl": "2026JP3202SLR1"}, {"source_rl": "2026JP3202RLT"}]
+            api.add_pdf_urls(connection, "2026-03-22 M FC Zakopane HS140", rounds)
+            connection.close()
+            self.assertEqual([(r["rl_url"], r["sl_url"]) for r in rounds],
+                             [("https://fis.example/rl.pdf", "https://fis.example/sl.pdf"), (None, None)])
+
 
 class LoginGateTests(unittest.TestCase):
     def setUp(self):
