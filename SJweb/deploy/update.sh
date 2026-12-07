@@ -6,14 +6,16 @@
 #   bash /srv/sieberlab/services/sie/app/SJweb/deploy/update.sh --check    # only show what would change
 #   bash /srv/sieberlab/services/sie/app/SJweb/deploy/update.sh --units    # same commit: install units, restart
 #
-# 1. Refuses while an «Update DB» job runs (the restart would cut it off) and
+# 1. Refuses while an «Update DB» job or the nightly update runs (the restart
+#    would cut it off) and
 #    when the checkout has local changes.
 # 2. Fetches origin/main and runs the tests on it in a separate worktree,
 #    before anything changes: a failing test leaves the running version alone.
 # 3. Copies the database consistently to /mnt/storage/sie/backups
 #    (sie-before-<commit>-<time>.db; kept, not pruned).
 # 4. Fast-forwards the checkout, installs requirements.lock (exact versions,
-#    only when it changed), installs the units (sie.service, daily backup timer),
+#    only when it changed), installs the units (sie.service, daily backup timer,
+#    nightly update timer),
 #    restarts sie.service (about 5 s offline) and checks /login.
 # 5. If the page does not come back: the old commit, units and versions again,
 #    restart, exit 1. The database copy of step 3 stays for a manual restore.
@@ -27,7 +29,8 @@ DB=$SIE/data/sie.db
 BACKUPS=/mnt/storage/sie/backups
 LOG=$SIE/data/deploy.log
 URL=http://192.168.1.22:8791/login
-UNITS=(sie.service sie-backup.service sie-backup.timer)
+UNITS=(sie.service sie-backup.service sie-backup.timer sie-update.service sie-update.timer)
+TIMERS=(sie-backup.timer sie-update.timer)
 UNIT_DIR=$HOME/.config/systemd/user
 
 mode=update
@@ -45,6 +48,9 @@ fail() { log "STOP: $*"; exit 1; }
 main_pid=$(systemctl --user show -p MainPID --value sie.service)
 if [[ "$main_pid" != "0" ]] && pgrep -P "$main_pid" >/dev/null; then
   fail "an «Update DB» job is running (child processes of sie.service): try again when it is done"
+fi
+if [[ "$(systemctl --user is-active sie-update.service 2>/dev/null)" == activating ]]; then
+  fail "the nightly update (sie-update.service) is running: try again when it is done"
 fi
 if [[ -n "$(git -C "$APP" status --porcelain --untracked-files=no)" ]]; then
   fail "local changes in $APP: commit or discard them first"
@@ -105,7 +111,7 @@ if (( lock_changed )); then "$PY" -m pip install -q -r "$APP/SJweb/requirements.
 for unit in "${UNITS[@]}"; do cp "$APP/SJweb/deploy/$unit" "$UNIT_DIR/$unit"; done
 systemctl --user daemon-reload
 systemctl --user enable sie.service >/dev/null
-systemctl --user enable --now sie-backup.timer >/dev/null
+for timer in "${TIMERS[@]}"; do systemctl --user enable --now "$timer" >/dev/null; done
 systemctl --user restart sie.service
 
 up() { for _ in $(seq 1 20); do

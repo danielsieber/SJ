@@ -280,6 +280,19 @@ die Units des laufenden Stands neu.
 - Versionen: `requirements.lock` (genau die venv des Servers);
   `requirements.txt` bleibt die lose Liste für den PC. Eine neue Version nur
   bewusst in der Lock-Datei ändern.
+- Nächtliches Update: `sie-update.timer` startet `py -m sie.update --nightly`
+  jede Nacht zu einer zufälligen Zeit zwischen 01:13 und 06:54: «Update
+  short», freitags «Update season». Nur ein Update aufs Mal (Sperrdatei
+  `update.lock` neben der DB), auch zwischen Seite und Timer. Protokoll:
+  `journalctl --user -u sie-update.service`.
+- Neue Springer und Schanzen eines Updates kommen von selbst in die Listen
+  (`sie/auto_lists.py`, Benutzer «update» im Änderungsprotokoll): Springer mit
+  Name, NSA, Geschlecht, Geburtsdatum, Club und Ski aus den Arbeitsmappen der
+  Events (sonst Jahrgang aus `fis_athletes.csv`), Schanzen mit den Werten des
+  Resultat-PDFs (`pdf_hill`). Was fehlt, steht unter ☰ › Lists › ToDo (Tabelle
+  `todo`); ein Eintrag ist erledigt, sobald die Felder ausgefüllt sind, oder
+  per «Dismiss». Neutrale Athleten (AIN) kommen mit AIN und dem Hinweis, das
+  eigene Land einzutragen. Keine zusätzlichen Anfragen an die FIS.
 - Backup: `sie-backup.timer` kopiert die DB täglich um 03:40 mit
   `py -m sie.backup` (SQLite-Backup, Integritätsprüfung) vom SSD auf das RAID
   `/mnt/storage/sie/backups`, behält 14 Tageskopien; Kopien vor einem Update

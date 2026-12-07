@@ -16,11 +16,14 @@ changed, and only these are imported. Corrections older than the window
 and changes of the calendar come with «Update season».
 
 Each step runs as its own Python process; its output is kept for the
-progress popup. Afterwards the jumpers without an entry in the list are
-listed (to add them under ☰ › Lists › Jumpers).
+progress popup. Afterwards new jumpers and hills go into the lists by
+themselves, what is still empty into ☰ › Lists › ToDo (sie/auto_lists.py).
+Only one update runs at a time (lock file next to the database), also
+between the page and the nightly timer.
 
-    py -m sie.update          # Update season in the terminal
-    py -m sie.update --short  # Update short
+    py -m sie.update            # Update season in the terminal
+    py -m sie.update --short    # Update short
+    py -m sie.update --nightly  # the timer: Update season on Fridays, else Update short
 
 «Update homologations» (kind 'homologation') runs sie.homologation the same
 way: the FIS homologations and their certificates into the table homologation.
@@ -181,6 +184,50 @@ def missing_jumpers(db_path: Path, limit: int = 200) -> list[dict]:
         connection.close()
 
 
+class RunLock:
+    """One update at a time per database: a lock file next to it, held while
+    a job runs (the page and the nightly timer are separate processes)."""
+
+    def __init__(self, db_path: Path):
+        self.path = Path(db_path).with_name("update.lock")
+        self.handle = None
+
+    def acquire(self) -> bool:
+        self.handle = open(self.path, "a+")
+        try:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(self.handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            self.handle.close()
+            self.handle = None
+            return False
+        return True
+
+    def release(self) -> None:
+        if self.handle is None:
+            return
+        try:
+            if os.name == "nt":
+                import msvcrt
+                self.handle.seek(0)
+                msvcrt.locking(self.handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.handle, fcntl.LOCK_UN)
+        finally:
+            self.handle.close()
+            self.handle = None
+
+
+def nightly_kind(today: date | None = None) -> str:
+    """The timer: Update season on Fridays, else Update short."""
+    return "season" if (today or date.today()).weekday() == 4 else "short"
+
+
 class UpdateJob:
     """One run of the chain; the page polls status()."""
 
@@ -216,6 +263,15 @@ class UpdateJob:
                    PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
         new_pdfs: dict[str, list[str]] = {}
         begun = time.perf_counter()
+        lock = RunLock(self.db_path)
+        if not lock.acquire():
+            self.ok = False
+            self.summary = "Another update is running (the page or the nightly timer): try again later."
+            self.log.append(self.summary)
+            for step in self.steps:
+                step["state"] = "skipped"
+            self.finished = datetime.now().replace(microsecond=0).isoformat()
+            return
         try:
             before = counts(self.db_path)
             for step in self.steps:
@@ -246,11 +302,23 @@ class UpdateJob:
                 self.summary = (f"{after['homologations']} homologations, {after['matched']} in the hill list, "
                                 f"{after['profiles'] or 0} with the profile of the certificate.")
                 return
+            self.log.append("── Lists ──")
+            from . import auto_lists, db
+            connection = db.connect(self.db_path)
+            try:
+                found = auto_lists.run(connection, self.archive, self.log.append)
+            finally:
+                connection.close()
             self.missing = missing_jumpers(self.db_path)
             what = (f"{self.window[0]:%d.%m.} – {self.window[1]:%d.%m.%Y}" if self.window
                     else f"Season {self.season}")
             self.summary = (f"{what}: {after['competitions'] - before['competitions']:+d} competitions, "
                             f"{after['jumps'] - before['jumps']:+d} jumps.")
+            if not found["skipped"]:
+                self.summary += (f" Lists: {len(found['jumpers']):+d} jumpers, {len(found['hills']):+d} hills; "
+                                 f"{found['todo']} open in ☰ › Lists › ToDo.")
+                self.log.append(f"{len(found['jumpers'])} new jumpers, {len(found['hills'])} new hills, "
+                                f"{found['todo']} open ToDo items")
             ending = new_pdf_lines(new_pdfs, time.perf_counter() - begun)
             for line in ending:
                 self.log.append(line)
@@ -260,6 +328,7 @@ class UpdateJob:
             self.summary = f"Error: {error}"
             self.log.append(repr(error))
         finally:
+            lock.release()
             self.process = None
             self.finished = datetime.now().replace(microsecond=0).isoformat()
 
@@ -300,8 +369,12 @@ def main(argv: list[str] | None = None) -> int:
     import argparse
     parser = argparse.ArgumentParser(description="SIE: FIS -> archive -> workbooks -> database")
     parser.add_argument("--short", action="store_true", help="Update short (time window) instead of the season")
+    parser.add_argument("--nightly", action="store_true",
+                        help="the timer: Update season on Fridays, else Update short")
     args = parser.parse_args(argv)
-    job = UpdateJob(find_db_path(), pdf_archive_directory(), kind="short" if args.short else "season")
+    kind = nightly_kind() if args.nightly else "short" if args.short else "season"
+    job = UpdateJob(find_db_path(), pdf_archive_directory(), user="nightly" if args.nightly else None, kind=kind)
+    print(f"{KINDS[job.kind]} ({datetime.now():%a %d.%m.%Y %H:%M})", flush=True)
     if job.window:
         print(f"Update short: {job.window[0]} – {job.window[1]}")
     job.log = _Printer()

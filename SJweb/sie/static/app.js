@@ -360,6 +360,7 @@ async function setPage(page) {
     renderFavourites();
     renderWorkspace();
     loadList(state.listKind);
+    if (state.listKind !== "todo") loadList("todo").then(() => { if (state.page === "lists") renderListTabs(); });   // the count on the tab
     return;
   }
   const jumperPage = page === "jumper";
@@ -2596,7 +2597,7 @@ async function logout() {
 // ---------- lists: jumpers and hills (☰ › Lists) ----------
 // Read for everybody; new, change and delete after login. The database is
 // then the master of the lists (no longer SJ-Listen.xlsm).
-const LIST_KINDS = { jumpers: "Jumpers", hills: "Hills" };
+const LIST_KINDS = { jumpers: "Jumpers", hills: "Hills", todo: "ToDo" };
 const LIST_COLUMNS = {
   jumpers: [["FIS code", "fis_code"], ["NSA", "nsa"], ["Surname", "surname"], ["First name", "firstname"],
             ["G", "gender"], ["DoB", "dob"], ["YoB", "birth_year"], ["Club", "club"], ["Skis", "skis"],
@@ -2609,6 +2610,13 @@ const LIST_COLUMNS = {
           ["Competitions", "competitions", "num"],
           ["FIS homologation", (x) => fisHomologations(x), "fis", (x) => fisLinks(x)],
           ["Valid till", (x) => (winterHomologation(x) || {}).valid_till || "", "fis"]],
+  // ToDo (sie/auto_lists.py): jumpers and hills an update put into the list, with
+  // the fields still empty; a click opens the jumper or hill
+  todo: [["List", (x) => (x.list === "jumper" ? "Jumper" : "Hill")], ["Jumper / hill", "label"],
+         ["Still empty", (x) => x.fields.join(", ")], ["Note", "note"],
+         ["Since", (x) => (x.created || "").slice(0, 10)],
+         ["Done", (x) => (x.done || "").slice(0, 10), "", (x) => (x.done ? escapeHtml(x.done.slice(0, 10))
+           : isAdmin() ? `<button class="todo-dismiss" data-id="${x.id}" title="Remove from the list without filling in">Dismiss</button>` : "")]],
 };
 const LIST_FIELDS = {
   jumpers: [["fis_code", "FIS code", "number", "key"], ["nsa", "NSA", "text"], ["surname", "Surname", "text"],
@@ -2629,7 +2637,8 @@ function renderListTabs() {
   nav.replaceChildren();
   for (const [kind, name] of Object.entries(LIST_KINDS)) {
     const button = document.createElement("button");
-    button.textContent = name;
+    const open = kind === "todo" && state.lists.todo ? state.lists.todo.filter((x) => !x.done).length : 0;
+    button.textContent = open ? `${name} (${open})` : name;
     if (kind === state.listKind) button.classList.add("active");
     button.addEventListener("click", () => {
       state.listKind = kind;
@@ -2649,6 +2658,7 @@ async function loadList(kind, force = false) {
     const data = await getJson(`/api/lists/${kind}`);
     state.lists[kind] = data.items;
     if (kind === "hills") state.unmatchedHomologations = data.unmatched || [];
+    if (kind === "todo" && state.page === "lists") renderListTabs();   // the count on the tab
   } catch (error) {
     toast(`List could not be loaded: ${error.message}`);
   }
@@ -2674,7 +2684,7 @@ function renderListsPage(workspace) {
   const limit = 500;
   section.innerHTML = `<div class="lists-head round-title">${LIST_KINDS[kind]}` +
     `<input id="list-search" type="search" placeholder="Search (any column)" value="${escapeHtml(state.listSearch)}">` +
-    (isAdmin() ? `<button id="list-new">+ New</button>` : "") +
+    (isAdmin() && kind !== "todo" ? `<button id="list-new">+ New</button>` : "") +
     `<span class="count">${items ? `${shown.length} of ${items.length}${shown.length > limit ? `, first ${limit} shown` : ""}` : "Loading …"}` +
     `${isAdmin() ? "" : " · editing: admins only"}</span></div>` +
     `<table class="ranking-table lists-table"><thead><tr>${columns.map(([name, , cls]) =>
@@ -2701,8 +2711,38 @@ function renderListsPage(workspace) {
   if (add) add.addEventListener("click", () => openListItem(null));
   // A click on a row opens it; a link (certificate) only opens the link.
   section.querySelectorAll("tbody tr[data-index]").forEach((tr) => tr.addEventListener("click", (event) => {
-    if (!event.target.closest("a")) openListItem(items[Number(tr.dataset.index)]);
+    if (event.target.closest("a")) return;
+    const item = items[Number(tr.dataset.index)];
+    const dismiss = event.target.closest(".todo-dismiss");
+    if (dismiss) dismissTodo(item);
+    else if (kind === "todo") openTodo(item);
+    else openListItem(item);
   }));
+}
+
+// A ToDo item: its jumper or hill in the editor (tab Jumpers / Hills).
+async function openTodo(todo) {
+  const kind = todo.list === "jumper" ? "jumpers" : "hills";
+  await loadList(kind);
+  const item = (state.lists[kind] || []).find((x) => String(kind === "jumpers" ? x.fis_code : x.hill_id) === todo.key);
+  if (!item) { toast(`${todo.label}: not in the list (any more).`); return; }
+  state.listKind = kind;
+  state.listSearch = "";
+  history.replaceState(null, "", `#list=${kind}`);
+  renderListTabs();
+  renderWorkspace();
+  openListItem(item);
+}
+
+async function dismissTodo(todo) {
+  if (!confirm(`Remove «${todo.label}» from the ToDo list without filling in ${todo.fields.join(", ")}?`)) return;
+  try {
+    await getJson(`/api/lists/todo/${todo.id}`, { method: "DELETE" });
+    await loadList("todo", true);
+    renderListTabs();
+  } catch (error) {
+    toast(error.message);
+  }
 }
 
 // ---------- FIS homologations of a hill (sie/homologation.py) ----------
@@ -3579,6 +3619,7 @@ async function saveListItem() {
     });
     $("#edit-dialog").close();
     toast(`Saved: ${kind === "jumpers" ? data.item.label : data.item.hill_id}`);
+    delete state.lists.todo;   // filled fields leave the ToDo list
     await loadList(kind, true);
   } catch (error) {
     $("#edit-error").textContent = error.message;

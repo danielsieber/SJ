@@ -1,0 +1,13 @@
+[Unit]
+Description=SIE - nightly update at a random time between 01:13 and 06:54
+
+[Timer]
+OnCalendar=*-*-* 01:13
+# 01:13 + up to 5 h 41 min = 06:54, a new random time every night
+RandomizedDelaySec=20460
+AccuracySec=1min
+# a missed night (server off) runs after the next start
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -12,7 +12,7 @@ Serves the page (sie/static) and the JSON API:
     /login                     login page; every other page and API needs a login
                                (create_app(require_login=False) or SIE_OPEN=1 opens it)
     /api/me, /api/login, /api/logout   session
-    /api/lists/jumpers|hills   the lists; POST saves, DELETE removes (login)
+    /api/lists/jumpers|hills|todo   the lists; POST saves, DELETE removes (admins; todo: dismiss)
     /pdf/{round_id}/rl         result list of a round: the FIS link (table pdf_link, else
                                pdf_links.csv of the PDF archive), else the archived PDF;
                                sl: start list (the pages link to FIS directly when known)
@@ -38,7 +38,7 @@ from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Re
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from . import api, lists, update, users
+from . import api, auto_lists, lists, update, users
 from .db import connect
 from .paths import find_db_path, pdf_archive_directory
 
@@ -241,8 +241,13 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             return JSONResponse({"error": str(error)}, status_code=400)
 
     # ---------- lists ----------
+    def todo_save(connection, data, user, new):
+        raise lists.ListError("ToDo items come from the updates; edit the jumper or hill.")
+
+    # ToDo (sie/auto_lists.py): DELETE dismisses an item
     LISTS = {"jumpers": (lists.jumper_list, lists.save_jumper, lists.delete_jumper, int),
-             "hills": (lists.hill_list, lists.save_hill, lists.delete_hill, str)}
+             "hills": (lists.hill_list, lists.save_hill, lists.delete_hill, str),
+             "todo": (auto_lists.todo_list, todo_save, auto_lists.dismiss, int)}
 
     def list_items(request):
         kind = request.path_params["kind"]

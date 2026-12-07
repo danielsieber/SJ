@@ -1,0 +1,17 @@
+[Unit]
+Description=SIE - nightly update (Update short; Fridays Update season), new jumpers and hills into the lists
+RequiresMountsFor=/mnt/storage
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/sieberlab/services/sie/app/SJweb
+Environment=SIE_DB=/srv/sieberlab/services/sie/data/sie.db
+Environment=SIE_PDF_ARCHIVE=/mnt/storage/sie/pdf-archive
+Environment=SJPDF_DATA_DIR=/srv/sieberlab/services/sie/data/sjpdf
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/srv/sieberlab/.venvs/sie/bin/python -m sie.update --nightly
+# Update season fetches the whole season from FIS (2 s between requests)
+TimeoutStartSec=4h
+Nice=10
+NoNewPrivileges=true
+UMask=0077

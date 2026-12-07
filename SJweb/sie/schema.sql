@@ -137,6 +137,20 @@ CREATE TABLE IF NOT EXISTS pdf_round (
     dgs    TEXT
 );
 
+-- ToDo list of the lists (sie/auto_lists.py): a jumper or hill an update put into
+-- the list by itself, with the fields still empty (☰ › Lists › ToDo). An item is
+-- done when its fields are filled (checked on every look) or dismissed.
+CREATE TABLE IF NOT EXISTS todo (
+    id      INTEGER PRIMARY KEY,
+    list    TEXT NOT NULL,                  -- jumper / hill
+    key     TEXT NOT NULL,                  -- FIS code / SchanzenID
+    fields  TEXT NOT NULL,                  -- JSON: the fields still empty
+    note    TEXT,                           -- e.g. 'AIN: the own NSA?'
+    created TEXT NOT NULL,
+    done    TEXT,                           -- time: filled or dismissed
+    UNIQUE (list, key)
+);
+
 -- FIS links of the PDFs (pdf_links.csv of each event folder, sie/pdf_links.py):
 -- the pages link to FIS even where the PDF archive is not (a PC with the
 -- database of the server).
