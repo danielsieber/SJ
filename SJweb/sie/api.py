@@ -23,6 +23,9 @@ JUMP_COLUMNS = (
 )
 NOT_JUMPED = ("DNS", "NPS", "DSQ")   # no result of their own
 TEAM_CODES = ("LAD", "NAT", "MIX")   # mixed teams of A events instead of the NSA
+# Individual neutral athletes (Belarus, Russia): the result lists print AIN; the
+# list keeps their own NSA (BLR), shown and searched besides AIN.
+NEUTRAL_CODES = ("AIN",)
 SKI_BRANDS = {"Fischer-Werke": "Fischer", "Van Deer Racing": "Van Deer"}   # one name per brand
 DGW_BASE_GATE = 10
 
@@ -200,6 +203,7 @@ def jumpers(connection: sqlite3.Connection) -> list[dict]:
     """All jumpers with jumps in the database (for the jumper picker)."""
     return connection.execute(
         "SELECT j.fis_code, COUNT(*) AS jumps, COALESCE(p.nsa, MAX(j.nsa)) AS nsa, "
+        "GROUP_CONCAT(DISTINCT j.nsa) AS pdf_nsas, "   # NSAs of his result lists (AIN besides BLR)
         "COALESCE(p.surname, MAX(j.name_pdf)) AS surname, p.firstname, p.gender, p.birth_year "
         "FROM jump j LEFT JOIN jumper p ON p.fis_code = j.fis_code "
         "GROUP BY j.fis_code ORDER BY nsa, surname, p.firstname"
@@ -345,8 +349,10 @@ def add_order_and_names(jumps: list[dict]) -> None:
         surname = jump.pop("surname") or (name[0] if name else "")
         firstname = jump.pop("firstname") or (name[-1] if len(name) > 1 else "")
         jump["short"] = short_name(surname, firstname)
-        # Country for flag and favourite: the jumper's own NSA in a mixed team.
-        jump["country"] = (jump["jumper_nsa"] or jump["nsa"]) if jump["nsa"] in TEAM_CODES else jump["nsa"]
+        # Country for flag and favourite: the jumper's own NSA in a mixed team
+        # and for a neutral athlete (AIN); shown as «AIN (BLR)».
+        jump["country"] = ((jump["jumper_nsa"] or jump["nsa"]) if jump["nsa"] in TEAM_CODES + NEUTRAL_CODES
+                           else jump["nsa"])
         if jump.get("ski_brand"):
             jump["ski_brand"] = SKI_BRANDS.get(jump["ski_brand"], jump["ski_brand"])
 

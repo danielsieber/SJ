@@ -121,7 +121,13 @@ function filteredCompetitions() {
 }
 
 // Jumper picker: "SUI SIEBER Marius (8072)"; jumpers of the favourite NSAs first.
-const jumperText = (p) => `${p.nsa || "–"} ${p.surname || ""} ${p.firstname || ""} (${p.fis_code})`.replace(/\s+/g, " ");
+// «BLR (AIN) SVIATLOU Pavel (219945)»: the NSA of the list, other NSAs of his
+// result lists in brackets (neutral athletes AIN): the search finds both.
+const jumperText = (p) => {
+  const other = String(p.pdf_nsas || "").split(",").filter((n) => n && n !== p.nsa);
+  return `${p.nsa || "–"}${other.length ? ` (${other.join("/")})` : ""} ${p.surname || ""} ${p.firstname || ""} (${p.fis_code})`
+    .replace(/\s+/g, " ");
+};
 
 function filteredJumpers() {
   const words = $("#search").value.toLowerCase().split(/\s+/).filter(Boolean);

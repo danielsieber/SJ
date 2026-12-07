@@ -90,6 +90,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(set(jumpers), {1, 5, 900001})
         self.assertEqual((jumpers[1]["nsa"], jumpers[1]["surname"], jumpers[1]["jumps"]), ("SUI", "IMHOF", 1))
         self.assertEqual(jumpers[900001]["nsa"], "SLO")   # no jumper row: from the jump
+        self.assertEqual(jumpers[1]["pdf_nsas"], "SUI")   # NSAs of his result lists (search: AIN besides BLR)
 
     def test_jumper_events_with_his_rounds(self):
         data = api.jumper(self.connection, 1)
@@ -251,6 +252,13 @@ class RoundTests(unittest.TestCase):
         jumps[1].update(nsa="LAD", jumper_nsa="UKR")
         api.add_order_and_names(jumps)
         self.assertEqual([j["country"] for j in jumps], ["SUI", "UKR"])
+
+    def test_country_of_a_neutral_athlete(self):
+        jumps = [jump(1), jump(2)]
+        jumps[0].update(nsa="AIN", jumper_nsa="BLR")
+        jumps[1].update(nsa="AIN", jumper_nsa=None)   # not in the list yet: AIN
+        api.add_order_and_names(jumps)
+        self.assertEqual([j["country"] for j in jumps], ["BLR", "AIN"])
 
     def test_ranks_per_gate_of_how_many(self):
         api.add_dgw(self.jumps, self.hill)
