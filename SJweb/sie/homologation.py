@@ -457,6 +457,13 @@ def update(db_path: Path, pdf_folder: Path | None = None, log=print, reread: boo
     connection = connect(db_path)
     try:
         hills = [h for (h,) in connection.execute("SELECT hill_id FROM hill")]
+        # certificates read in by hand that the FIS list does not show
+        listed = {row.get("certificate") for row in rows}
+        extra = [row for row in extra_rows(connection) if row["certificate"] not in listed]
+        if extra:
+            log(f"{len(extra)} certificates read in by hand (not in the FIS list): "
+                + ", ".join(row["hom_no"] for row in extra))
+        rows = rows + extra
         new_pdfs = read = 0
         for i, row in enumerate(rows, 1):
             row["hill_id"] = match_hill(row, hills)
@@ -478,6 +485,11 @@ def update(db_path: Path, pdf_folder: Path | None = None, log=print, reread: boo
             profile = trusted_profile(values, row)
             read += bool(profile)
             row.update({key: values.get(key) for key in ("issued", "valid_till", "inspector", "inspection", "remarks")})
+            if row.get("note"):   # read in by hand: why, in the remarks
+                row["remarks"] = f"{row['remarks'] or ''} {row['note']}".strip()
+            if row.get("extra"):   # not in the FIS list: HS … of the certificate, then the hill
+                row.update({key: values.get(key) for key in ("hs", "k", "hn", "alpha", "beta") if values.get(key) is not None})
+                row["hill_id"] = match_hill(row, hills)
             row["gates"], row["gate_text"] = (values.get("gates"), values.get("gate_text")) if profile else (None, None)
             row["profile"] = json.dumps(profile) if profile else None
             row["pdf_values"] = len(profile)
@@ -502,6 +514,69 @@ def update(db_path: Path, pdf_folder: Path | None = None, log=print, reread: boo
     log(f"{result['homologations']} homologations, {result['matched']} matched to the hill list, "
         f"{result['profiles']} certificates with the profile, {result['new_pdfs']} new PDFs")
     return result
+
+
+# ---------- certificates read in by hand ----------
+def extra_rows(connection: sqlite3.Connection) -> list[dict]:
+    """The certificates of homologation_extra as rows of the FIS list."""
+    try:
+        rows = connection.execute("SELECT certificate, hom_no, place, nation, name, mat, note "
+                                  "FROM homologation_extra").fetchall()
+    except sqlite3.OperationalError:   # no table yet
+        return []
+    return [{"certificate": certificate, "hom_no": hom_no, "place": place, "nation": nation, "name": name,
+             "mat": mat, "slope": None, "mat_type": None, "note": f"({note})" if note else "(read in by hand)",
+             "extra": True}
+            for certificate, hom_no, place, nation, name, mat, note in rows]
+
+
+def add_certificate(db_path: Path, certificate: int, hom_no: str, place: str, nation: str | None = None,
+                    name: str | None = None, note: str | None = None, log=print) -> dict:
+    """Read in a certificate the FIS list does not show (e.g. temporary):
+    kept in homologation_extra, added to the table homologation now and by
+    every «Update homologations». Returns its row."""
+    import json
+
+    connection = connect(db_path)
+    try:
+        with connection:
+            connection.execute(
+                "INSERT INTO homologation_extra(certificate, hom_no, place, nation, name, mat, note, entered) "
+                "VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(certificate) DO UPDATE SET hom_no = excluded.hom_no, "
+                "place = excluded.place, nation = excluded.nation, name = excluded.name, mat = excluded.mat, "
+                "note = excluded.note", (certificate, hom_no, place, nation, name,
+                                         1 if hom_no.upper().endswith("-M") else 0, note, now()))
+        hills = [h for (h,) in connection.execute("SELECT hill_id FROM hill")]
+        [row] = [r for r in extra_rows(connection) if r["certificate"] == certificate]
+    finally:
+        connection.close()
+    pdf_folder = Path(db_path).parent / "homologation"
+    pdf_folder.mkdir(parents=True, exist_ok=True)
+    path = pdf_folder / f"{certificate}.pdf"
+    if not path.exists():
+        path.write_bytes(fetch(PDF_URL.format(certificate)))
+    values = read_certificate(path)
+    row.update({key: values.get(key) for key in ("hs", "k", "hn", "alpha", "beta")})
+    row["hill_id"] = match_hill(row, hills)
+    profile = trusted_profile(values, row)
+    row.update({key: values.get(key) for key in ("issued", "valid_till", "inspector", "inspection", "remarks")})
+    row["remarks"] = f"{row['remarks'] or ''} {row['note']}".strip()
+    row["gates"], row["gate_text"] = (values.get("gates"), values.get("gate_text")) if profile else (None, None)
+    row["profile"] = json.dumps(profile) if profile else None
+    row["pdf_values"] = len(profile)
+    row["fetched"] = now()
+    connection = connect(db_path)
+    try:
+        with connection:
+            connection.execute(
+                f"INSERT OR REPLACE INTO homologation({', '.join(COLUMNS)}) VALUES ({', '.join('?' * len(COLUMNS))})",
+                tuple(row.get(c) for c in COLUMNS))
+        apply_values(connection)
+    finally:
+        connection.close()
+    log(f"{hom_no} ({certificate}): {row['hill_id'] or 'no hill of the list'}, HS {row['hs']:g}, "
+        f"issued {row['issued']}, valid till {row['valid_till']}, {row['pdf_values']} profile values")
+    return row
 
 
 # ---------- values entered by hand ----------
@@ -603,7 +678,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--values", type=Path,
                         help="workbook as «Homologation fehlende Werte.xlsx»: the values entered by hand")
     parser.add_argument("--override", action="store_true", help="with --values: the workbook wins over the PDF")
+    parser.add_argument("--add", type=int, metavar="CERTIFICATE",
+                        help="read in a certificate the FIS list does not show (id of its PDF link), "
+                             "kept over «Update homologations»; with --hom-no, --place, --nation, --note")
+    parser.add_argument("--hom-no")
+    parser.add_argument("--place")
+    parser.add_argument("--nation")
+    parser.add_argument("--name")
+    parser.add_argument("--note")
     args = parser.parse_args(argv)
+    if args.add:
+        if not args.hom_no or not args.place:
+            parser.error("--add needs --hom-no and --place")
+        add_certificate(args.db or find_db_path(), args.add, args.hom_no, args.place, args.nation, args.name,
+                        args.note, log=lambda line: print(line, flush=True))
+        return 0
     if args.pdf:
         print(json.dumps(read_certificate(args.pdf), ensure_ascii=False, indent=1))
         return 0

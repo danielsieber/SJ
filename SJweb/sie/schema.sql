@@ -64,6 +64,20 @@ CREATE TABLE IF NOT EXISTS homologation (
 );
 CREATE INDEX IF NOT EXISTS homologation_hill ON homologation(hill_id);
 
+-- Certificates read in by hand that the FIS list does not show (e.g. a
+-- temporary certificate for one competition): «Update homologations» adds
+-- them again to the table homologation (sie.homologation --add).
+CREATE TABLE IF NOT EXISTS homologation_extra (
+    certificate INTEGER PRIMARY KEY,        -- FIS id of the certificate PDF
+    hom_no      TEXT NOT NULL,              -- '180/FIN'
+    place       TEXT NOT NULL,
+    nation      TEXT,
+    name        TEXT,
+    mat         INTEGER NOT NULL DEFAULT 0,
+    note        TEXT,                       -- why: 'temporary certificate for COC 2026'
+    entered     TEXT NOT NULL
+);
+
 -- Profile values of certificates entered by hand (a scan, a value the PDF does
 -- not give; e.g. «Homologation fehlende Werte … ergänzt.xlsx», sie.homologation
 -- --values). Kept over «Update homologations», which replaces the table
