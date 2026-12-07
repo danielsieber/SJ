@@ -489,6 +489,9 @@ def update(db_path: Path, pdf_folder: Path | None = None, log=print, reread: boo
             connection.executemany(
                 f"INSERT OR REPLACE INTO homologation({', '.join(COLUMNS)}) VALUES ({', '.join('?' * len(COLUMNS))})",
                 [tuple(row.get(c) for c in COLUMNS) for row in rows])
+        filled = apply_values(connection)
+        if filled:
+            log(f"{filled} values entered by hand filled into the profiles (table homologation_value)")
     finally:
         connection.close()
     unmatched = [r for r in rows if not r["hill_id"] and not r["mat"]]
@@ -501,6 +504,94 @@ def update(db_path: Path, pdf_folder: Path | None = None, log=print, reread: boo
     return result
 
 
+# ---------- values entered by hand ----------
+def apply_values(connection: sqlite3.Connection) -> int:
+    """Fill the profiles with the values of homologation_value where the
+    certificate gives none (the PDF wins). Returns the number of values filled."""
+    import json
+
+    values: dict[str, dict] = {}
+    for hom_no, key, value in connection.execute("SELECT hom_no, key, value FROM homologation_value"):
+        values.setdefault(hom_no, {})[key] = value
+    filled = 0
+    with connection:
+        for certificate, hom_no, profile in connection.execute(
+                "SELECT certificate, hom_no, profile FROM homologation").fetchall():
+            extra = values.get(hom_no)
+            if not extra:
+                continue
+            current = json.loads(profile or "{}")
+            new = {key: value for key, value in extra.items() if key in PROFILE and current.get(key) is None}
+            if not new:
+                continue
+            current.update(new)
+            connection.execute("UPDATE homologation SET profile = ? WHERE certificate = ?",
+                               (json.dumps(current), certificate))
+            filled += len(new)
+    return filled
+
+
+def import_values(connection: sqlite3.Connection, path: Path, override: bool = False, log=print) -> dict:
+    """Profile values of a workbook as «Homologation fehlende Werte.xlsx»
+    (column A Hom. Nr., row 3 the profile keys) into homologation_value:
+    only values the certificate does not give; a different value of the
+    certificate is reported and kept (override: the workbook wins)."""
+    import json
+    from openpyxl import load_workbook
+
+    book = load_workbook(path, read_only=True, data_only=True)
+    try:
+        rows = list(book.worksheets[0].iter_rows(values_only=True))
+    finally:
+        book.close()
+    keys = list(rows[2]) if len(rows) > 2 else []
+    rows = rows[3:]
+    profiles: dict[str, dict] = {}
+    for hom_no, profile in connection.execute("SELECT hom_no, profile FROM homologation"):
+        merged = profiles.setdefault(hom_no, {})
+        merged.update({k: v for k, v in json.loads(profile or "{}").items() if v is not None})
+    result = {"new": 0, "same": 0, "conflicts": [], "unknown": []}
+    entered = now()
+    with connection:
+        for row in rows:
+            hom_no = str(row[0] or "").strip()
+            if not hom_no:
+                continue
+            if hom_no not in profiles:
+                result["unknown"].append(hom_no)
+                continue
+            for key, value in zip(keys, row):
+                if key not in PROFILE or value is None or value == "":
+                    continue
+                try:
+                    value = float(value)
+                except (TypeError, ValueError):
+                    log(f"  {hom_no} {key}: not a number ({value!r})")
+                    continue
+                have = profiles[hom_no].get(key)
+                if have is not None and abs(have - value) < 1e-6:
+                    result["same"] += 1
+                    continue
+                if have is not None and not override:
+                    result["conflicts"].append((hom_no, key, have, value))
+                    continue
+                connection.execute(
+                    "INSERT INTO homologation_value(hom_no, key, value, source, entered) VALUES (?,?,?,?,?) "
+                    "ON CONFLICT(hom_no, key) DO UPDATE SET value = excluded.value, source = excluded.source, "
+                    "entered = excluded.entered", (hom_no, key, value, Path(path).name, entered))
+                if have is not None:   # override: the value of the certificate too
+                    connection.execute(
+                        "UPDATE homologation SET profile = json_set(profile, '$.' || ?, ?) WHERE hom_no = ?",
+                        (key, value, hom_no))
+                result["new"] += 1
+    result["filled"] = apply_values(connection)
+    for hom_no, key, have, value in result["conflicts"]:
+        log(f"  {hom_no} {key}: certificate {have:g}, workbook {value:g} (kept: certificate)")
+    log(f"{result['new']} values entered, {result['same']} already the same, {len(result['conflicts'])} different "
+        f"(kept), {len(result['unknown'])} homologations unknown; {result['filled']} filled into the profiles")
+    return result
+
+
 def main(argv: list[str] | None = None) -> int:
     import json
 
@@ -509,9 +600,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pdf", type=Path, help="only read this certificate and print its values")
     parser.add_argument("--reread", action="store_true",
                         help="no request to the FIS: read the certificates already loaded again")
+    parser.add_argument("--values", type=Path,
+                        help="workbook as «Homologation fehlende Werte.xlsx»: the values entered by hand")
+    parser.add_argument("--override", action="store_true", help="with --values: the workbook wins over the PDF")
     args = parser.parse_args(argv)
     if args.pdf:
         print(json.dumps(read_certificate(args.pdf), ensure_ascii=False, indent=1))
+        return 0
+    if args.values:
+        connection = connect(args.db or find_db_path())
+        try:
+            import_values(connection, args.values, args.override, log=lambda line: print(line, flush=True))
+        finally:
+            connection.close()
         return 0
     update(args.db or find_db_path(), log=lambda line: print(line, flush=True), reread=args.reread)
     return 0

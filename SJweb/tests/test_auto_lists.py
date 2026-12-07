@@ -103,6 +103,28 @@ class AutoListTests(unittest.TestCase):
         self.assertTrue(result["skipped"])
         self.assertIsNone(self.connection.execute("SELECT 1 FROM jumper WHERE fis_code = 219945").fetchone())
 
+    def test_hill_values_from_the_certificate_and_utc_of_the_nation(self):
+        with self.connection:
+            self.connection.execute("UPDATE pdf_hill SET gate_factor = NULL, headwind = NULL, tailwind = NULL")
+            self.connection.execute(
+                "INSERT INTO homologation(certificate, hom_no, place, nation, name, mat, hs, k, gate_pts, "
+                "head_pts, tail_pts, issued) VALUES (1, '320/SUI', 'Kandersteg', 'SUI', 'Lötschberg', 0, 106, 95, "
+                "7.0, 8.0, 12.0, '2024-06-01')")
+        auto_lists.run(self.connection, self.archive, log=lambda line: None)
+        hill = dict(zip(
+            ("gate_factor", "headwind", "tailwind", "utc_summer", "utc_winter"),
+            self.connection.execute("SELECT gate_factor, headwind, tailwind, utc_summer, utc_winter FROM hill "
+                                    "WHERE hill_id = 'Kandersteg HS106'").fetchone()))
+        self.assertEqual(hill, {"gate_factor": 7.0, "headwind": 8.0, "tailwind": 12.0, "utc_summer": 2, "utc_winter": 1})
+        self.assertEqual(self.connection.execute("SELECT hill_id FROM homologation").fetchone()[0], "Kandersteg HS106")
+        item = self.todo()[("hill", "Kandersteg HS106")]
+        self.assertEqual((item["fields"], item["note"]), (["Pts / Gate DGW"], None))
+
+    def test_meter_value_and_utc(self):
+        self.assertEqual([auto_lists.meter_value(k) for k in (200, 120, 95, 67, 22)], [1.2, 1.8, 2.0, 2.4, None])
+        self.assertEqual(auto_lists.utc_of_nation(self.connection, "KAZ"), (5, 5))
+        self.assertIsNone(auto_lists.utc_of_nation(self.connection, "USA"))
+
     def test_split_name(self):
         self.assertEqual(auto_lists.split_name("VON GRUENIGEN Remo"), ("VON GRUENIGEN", "Remo"))
         self.assertEqual(auto_lists.split_name("SVIATLOU Uladzislau"), ("SVIATLOU", "Uladzislau"))

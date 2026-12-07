@@ -9,7 +9,9 @@ the archive already has, without asking FIS again:
   skis from the sheet Ranglisten of the event workbooks (pdf2xlsx reads them
   from the start lists), else the birth year of ``fis_athletes.csv``.
 - Hill (competition with place and «HS…» but no hill in the list): HS, K,
-  meter value, wind and gate factors of its result PDF (table pdf_hill).
+  meter value, wind and gate factors of its result PDF (table pdf_hill); what
+  the PDF lacks from its FIS certificate (table homologation: K, gate and wind
+  factors), the meter value from K, the UTC offsets from its nation.
 
 What is still empty goes to the table ``todo`` (☰ › Lists › ToDo): jumpers
 without date of birth, club or skis (neutral athletes AIN: the own NSA),
@@ -232,14 +234,98 @@ def pdf_values(connection: sqlite3.Connection, comp_id: int) -> dict:
             "headwind": head, "tailwind": tail}
 
 
+def certificate(connection: sqlite3.Connection, hill_id: str) -> dict | None:
+    """The FIS homologation of a new hill (same HS, about the same place;
+    sie.homologation.match_hill), the winter certificate first, the newest
+    first; it gets the hill_id. None without one."""
+    from .homologation import match_hill
+    try:
+        rows = connection.execute(
+            "SELECT certificate, place, name, hs, k, gate_pts, head_pts, tail_pts, nation, mat, issued "
+            "FROM homologation WHERE hill_id IS NULL OR hill_id = ?", (hill_id,)).fetchall()
+    except sqlite3.OperationalError:   # no table yet
+        return None
+    keys = ("certificate", "place", "name", "hs", "k", "gate_pts", "head_pts", "tail_pts", "nation", "mat", "issued")
+    found = [dict(zip(keys, row)) for row in rows]
+    found = [row for row in found if match_hill(row, [hill_id])]
+    if not found:
+        return None
+    # the winter certificate (not mats), the newest
+    best = sorted([r for r in found if not r["mat"]] or found, key=lambda r: r["issued"] or "", reverse=True)[0]
+    with connection:
+        connection.execute("UPDATE homologation SET hill_id = ? WHERE certificate IN (%s)"
+                           % ",".join("?" * len(found)), (hill_id, *[r["certificate"] for r in found]))
+    return best
+
+
+# FIS meter value (points per metre) by the K-point: (lowest K, Pts./m)
+# (checked 7 Dec 2026 against the 164 hills of the list: all from K 25 on; the
+# very small hills differ, so none below K 25)
+METER_VALUES = ((170, 1.2), (100, 1.8), (80, 2.0), (70, 2.2), (60, 2.4), (50, 2.8), (40, 3.2),
+                (35, 3.6), (30, 4.0), (25, 4.4))
+
+
+def meter_value(k: float) -> float | None:
+    return next((value for low, value in METER_VALUES if k >= low), None)
+
+
+# (UTC summer, UTC winter) of the nations with one time zone (as the hill list:
+# AUT 2 / 1). Nations with several zones (USA, CAN, RUS) are not here: ToDo.
+UTC_OF_NATION = {
+    **{nation: (2, 1) for nation in ("AUT", "GER", "SUI", "ITA", "SLO", "POL", "CZE", "SVK", "NOR", "SWE", "FRA",
+                                     "AND", "ESP", "LIE", "CRO", "BIH", "SRB", "HUN", "NED", "BEL", "DEN", "MNE",
+                                     "MKD", "LUX")},
+    **{nation: (3, 2) for nation in ("FIN", "EST", "LAT", "LTU", "ROU", "BUL", "UKR", "GRE", "MDA")},
+    "GBR": (1, 0), "ISL": (0, 0), "TUR": (3, 3), "BLR": (3, 3), "GEO": (4, 4), "ARM": (4, 4),
+    "KAZ": (5, 5), "KGZ": (6, 6), "CHN": (8, 8), "JPN": (9, 9), "KOR": (9, 9),
+}
+
+
+def utc_of_nation(connection: sqlite3.Connection, nation: str | None) -> tuple | None:
+    """(UTC summer, UTC winter) of a nation: the table of the nations with one
+    time zone, else the hills of the nation already in the list when they all
+    have the same; None for several zones (USA, CAN, RUS …)."""
+    if not nation:
+        return None
+    if nation in UTC_OF_NATION:
+        return UTC_OF_NATION[nation]
+    try:
+        rows = connection.execute(
+            "SELECT DISTINCT h.utc_summer, h.utc_winter FROM hill h "
+            "JOIN homologation m ON m.hill_id = h.hill_id "
+            "WHERE m.nation = ? AND h.utc_summer IS NOT NULL AND h.utc_winter IS NOT NULL", (nation,)).fetchall()
+    except sqlite3.OperationalError:
+        return None
+    return tuple(rows[0]) if len(rows) == 1 else None
+
+
 def add_hills(connection: sqlite3.Connection, log=print) -> list[dict]:
-    """Put the missing hills into the list; returns the rows added."""
+    """Put the missing hills into the list; returns the rows added. Values the
+    result PDF does not give come from the FIS certificate of the hill, the
+    UTC offsets from the other hills of its nation."""
     added = []
     for m in missing_hills(connection):
         values = pdf_values(connection, m["comp_id"])
         hs_of_name = int(re.search(r"HS(\d+)$", m["hill_id"]).group(1))
+        cert = certificate(connection, m["hill_id"])
+        notes = []
+        if cert:
+            for key, cert_key in (("k", "k"), ("gate_factor", "gate_pts"), ("headwind", "head_pts"),
+                                  ("tailwind", "tail_pts")):
+                if values.get(key) is None and cert.get(cert_key) is not None:
+                    values[key] = cert[cert_key]
+                    notes.append(key)
+            utc = utc_of_nation(connection, cert.get("nation"))
+            if utc:
+                values["utc_summer"], values["utc_winter"] = utc
+                notes.append(f"UTC of {cert['nation']}")
+        if values.get("pts_per_m") is None and values.get("k"):
+            values["pts_per_m"] = meter_value(values["k"])
+            notes.append("Pts./m of K")
         data = {"hill_id": m["hill_id"], **values, "hs": values.get("hs") or hs_of_name,
                 "aliases": [{"name_pdf": m["hill_id"]}]}
+        if notes:
+            log(f"  {m['hill_id']}: from the certificate / derived: {', '.join(notes)}")
         try:
             hill = lists.save_hill(connection, data, USER, new=True)
         except lists.ListError as error:
@@ -250,7 +336,8 @@ def add_hills(connection: sqlite3.Connection, log=print) -> list[dict]:
             continue
         added.append(hill)
         log(f"  new hill: {hill['hill_id']}")
-        add_todo(connection, "hill", hill["hill_id"], hill_missing(hill), None)
+        add_todo(connection, "hill", hill["hill_id"], hill_missing(hill),
+                 None if cert else "no FIS certificate found (☰ › Update homologations?)")
     return added
 
 

@@ -64,6 +64,20 @@ CREATE TABLE IF NOT EXISTS homologation (
 );
 CREATE INDEX IF NOT EXISTS homologation_hill ON homologation(hill_id);
 
+-- Profile values of certificates entered by hand (a scan, a value the PDF does
+-- not give; e.g. «Homologation fehlende Werte … ergänzt.xlsx», sie.homologation
+-- --values). Kept over «Update homologations», which replaces the table
+-- homologation: afterwards they fill the profile again where the certificate
+-- PDF gives no value (the PDF wins).
+CREATE TABLE IF NOT EXISTS homologation_value (
+    hom_no  TEXT NOT NULL,                  -- '299/SUI'
+    key     TEXT NOT NULL,                  -- profile key: e1, alpha, zu, ...
+    value   REAL NOT NULL,
+    source  TEXT,                           -- file or user
+    entered TEXT NOT NULL,
+    PRIMARY KEY (hom_no, key)
+);
+
 -- Sheet FIS_Code: one row per jumper; FIS code 900000+ is a substitute code.
 CREATE TABLE IF NOT EXISTS jumper (
     fis_code   INTEGER PRIMARY KEY,
