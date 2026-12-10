@@ -669,13 +669,21 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .tip-multi { display: flex; gap: 14px; }
 .tip-multi > div + div { border-left: 1px solid #ddd; padding-left: 12px; }
 
-/* Fairness table (Fair tab, Info) */
+/* Fairness: the calculation «pts ÷ pts/m = m» (Fair tab, Info) */
 .fair-summary { margin: 2px 0 8px; }
-.fair-table th { font-size: 11px; font-weight: 600; color: #666; text-align: right; padding: 0 10px 2px 0; }
-.fair-table td { padding: 1px 10px 1px 0; }
-.fair-table td.red { color: var(--favourite); font-weight: 600; }
-.fair-table td.green { color: #138a36; font-weight: 600; }
-.fair-table .muted { color: #8a8a92; }
+.fair-factors { display: flex; gap: 0; }
+.fair-factor { padding: 0 18px; }
+.fair-factor + .fair-factor { border-left: 1px solid #000; }
+.fair-factor:first-child { padding-left: 0; }
+.fair-values td { padding: 0 4px 0 0; white-space: nowrap; }
+.fair-values td.lab { width: 36px; }
+.fair-values td.op { color: var(--muted); padding: 0 4px; }
+.fair-values td:last-child { padding-left: 8px; }
+.fair-values .muted, .fair-sum, .fair-factors .muted { color: var(--muted); }
+.fair-values .red { color: var(--favourite); }
+.fair-values .green { color: #138a36; }
+.fair-sum { margin: 4px 0 0; font-size: 12px; }
+.fair-factors { font-size: 12px; }
 /* Info › Fairness: title │ name │ values, text, example │ chart; a dotted line between the rows */
 .fair-grid { display: grid; grid-template-columns: 110px 140px 500px 400px; font-size: 13px; }
 .fair-title { font-size: 15px; font-weight: 600; line-height: 20px; }
@@ -685,13 +693,12 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .fair-chart-cell { border-left: 1px solid #000; padding: 2px 0 8px 16px; }
 .fair-grid .sep { border-top: 1px dotted #000; padding-top: 8px; }
 .fair-chart { width: 384px; height: 170px; }
-.fair-values td { padding: 0 8px 0 0; }
-.fair-values .lab { width: 40px; }
 .fair-text { margin: 4px 0 0; color: #333; line-height: 1.35; }
 .fair-text i { font-style: normal; font-weight: 600; color: #444; }
 .fair-grid .muted { color: var(--muted); }
 .fair-grid .red { color: var(--favourite); }
 .fair-grid .green { color: #138a36; }
 .fair-foot { margin-top: 4px; font-size: 12px; color: var(--muted); max-width: 1100px; }
-.fair-table + .dialog-note { max-width: 620px; white-space: normal; }
+.fair-summary .dialog-note { max-width: 1100px; white-space: normal; }
+.fair-factor .fair-name { padding: 0 0 2px; }
 .fair-chart.maximized { background: #fff; border-radius: 4px; }

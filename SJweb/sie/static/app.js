@@ -1955,38 +1955,64 @@ function fairData(comp, rounds) {
            jumpers: new Set(list.map((e) => e.j.fis_code)).size };
 }
 
-// The table: compensation, measured (±), diff = measured − compensation
-// (+: costs more than the points give back, the jumper is short changed), in
-// points, and the verdict (fair when the diff is within the ±).
+// One factor as a calculation in points (Fair tab and Info): comp, real and
+// diff each «pts ÷ meter value = m», diff from the values shown (so that it
+// adds up), ± in metres; fair when the diff is within the ±.
+// what: «Headwind» …, unit: «m/s» / «gate»; compPts, realM, se: from fairData.
+function fairValues(data, what, unit, compPts, realM, se) {
+  // real: the metres rounded to 0.1 m, the points from them (2.7 m × 2 = 5.4 pts)
+  const r = (v, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
+  const comp = r(compPts, 2);
+  const real = r(r(realM) * data.meter, 2);
+  const diff = r(real - comp, 2);
+  const meter = data.meter.toFixed(1);
+  // one decimal, two where needed (4.5 pts ÷ 2 = 2.25 m)
+  const fmt = (v, signed) => {
+    if (Math.abs(v) < 0.005) return "0.0";
+    const digits = Math.abs(v * 10 - Math.round(v * 10)) < 1e-6 ? 1 : 2;
+    return signed ? signedText(v, digits) : v.toFixed(digits);
+  };
+  const diffM = diff / data.meter;
+  const fair = Math.abs(diffM) <= se + 1e-9;
+  const verdict = fair ? '<b>fair</b> <span class="muted">(diff within ±)</span>'
+    : diff > 0 ? '<b class="red">less back than fair</b>' : '<b class="green">more back than fair</b>';
+  const line = (label, pts, extra, signed = false) =>
+    `<tr><td class="lab">${label}</td><td class="num">${fmt(pts, signed)} pts</td><td class="op">÷</td>` +
+    `<td class="num">${meter} pts/m</td><td class="op">=</td><td class="num">${fmt(pts / data.meter, signed)} m</td><td>${extra}</td></tr>`;
+  return '<table class="info-table fair-values"><tbody>' +
+    line("comp", comp, "") +
+    line("real", real, `<span class="muted">± ${se.toFixed(1)} m</span>`) +
+    line("diff", diff, verdict, true) + "</tbody></table>" + FAIR_SUM_MARK +
+    `<p class="fair-sum">${what} compensation was ${fmt(comp)} pts per ${unit}, real it was ${fmt(real)} pts.</p>`;
+}
+const FAIR_SUM_MARK = "<!--sum-->";   // Info: the explanation goes in here (before the sentence)
+
+// The three factors of fairData: [{ name, unit, html }] (html: the values or why not).
+function fairFactors(data) {
+  const w = data.wind;
+  const g = data.gate;
+  const none = (text) => `<p class="muted">${text}</p>`;
+  return [
+    { name: "Headwind", unit: "per m/s",
+      html: w ? fairValues(data, "Headwind", "m/s", data.headPts, w.b[1], w.se[1]) : none("no fit") },
+    { name: "Tailwind", unit: "per m/s",
+      html: w && data.withTail ? fairValues(data, "Tailwind", "m/s", data.tailPts, w.b[2], w.se[2])
+        : none(`too few tailwind jumps (${data.tails}, at least 8)`) },
+    { name: "Gate", unit: "per gate",
+      html: g && data.gateM !== null ? fairValues(data, "Gate", "gate", data.gatePts, g.slope, g.se)
+        : none(data.gateM === null ? "no gate points" : "only one gate per round") },
+  ];
+}
+
+// Fair tab: the three factors side by side, then n and the method.
 function fairTable(data) {
   if (data.error) return `<p class="dialog-note">Fairness: ${escapeHtml(data.error)}.</p>`;
-  const m = (v) => `${v.toFixed(1)} m`;
-  const sign = (v) => (Math.abs(v) < 0.05 ? "0.0" : signedText(v, 1));   // no «−0.0»
-  const row = (what, comp, compText, real, se, ok = true, note = "") => {
-    if (!ok) return `<tr><td class="lab">${what}</td><td class="num">${compText}</td><td colspan="4" class="muted">${note}</td></tr>`;
-    const diff = real - comp;
-    const fair = Math.abs(diff) <= se;
-    const verdict = fair ? "fair" : diff > 0 ? "less back than fair" : "more back than fair";
-    return `<tr><td class="lab">${what}</td><td class="num">${compText}</td>` +
-      `<td class="num">${m(real)} <span class="muted">± ${se.toFixed(1)}</span></td>` +
-      `<td class="num">${sign(diff)} m</td><td class="num">${sign(diff * data.meter)}</td>` +
-      `<td class="${fair ? "" : diff > 0 ? "red" : "green"}">${verdict}</td></tr>`;
-  };
-  const w = data.wind;
-  const rows = [
-    w ? row("Headwind <small>per m/s</small>", data.headM, m(data.headM), w.b[1], w.se[1]) : "",
-    w ? row("Tailwind <small>per m/s</small>", data.tailM, m(data.tailM), data.withTail ? w.b[2] : 0, data.withTail ? w.se[2] : 0,
-            data.withTail, `too few tailwind jumps (${data.tails})`) : "",
-    row("Gate <small>per gate</small>", data.gateM ?? 0,
-        data.gateM === null ? "?" : `${m(data.gateM)} <span class="muted">(${data.gatePts.toFixed(1)} pts)</span>`,
-        data.gate ? data.gate.slope : 0, data.gate ? data.gate.se : 0, Boolean(data.gate && data.gateM !== null),
-        data.gateM === null ? "no gate points" : "only one gate per round"),
-  ].join("");
-  return '<table class="info-table fair-table"><thead><tr><th></th><th>comp</th><th>real</th><th>diff</th><th>pts</th><th></th></tr></thead>' +
-    `<tbody>${rows}<tr><td class="lab">Jumps</td><td colspan="5">${data.list.length} ` +
-    `<span class="muted">(${data.jumpers} jumpers with at least 3 jumps, ${data.used.length} rounds)</span></td></tr></tbody></table>` +
-    '<p class="dialog-note">comp: what the points give back (points ÷ meter value) · real: what it costs in metres, ' +
-    'each jump against the median DGW of the same jumper · diff + : the jumper with tailwind or a lower gate is short changed.</p>';
+  return '<div class="fair-factors">' + fairFactors(data).map((f) =>
+    `<div class="fair-factor"><div class="fair-name">${f.name} <small>${f.unit}</small></div>${f.html}</div>`).join("") +
+    "</div>" +
+    `<p class="dialog-note">${data.list.length} jumps of ${data.jumpers} jumpers with at least 3 jumps, ${data.used.length} rounds · ` +
+    'comp: what the points give back · real: what it costs, each jump against the median DGW of the same jumper · ' +
+    'diff + : the jumper with tailwind or a lower gate is short changed.</p>';
 }
 
 // The colour of a round in Fair (as in the DGW charts).
@@ -2020,14 +2046,14 @@ function fairWindChart(element, data, colorOf, { yOf, yName, fit, compare, title
     const measured = (w) => a + fit.b[1] * Math.max(w, 0) + (data.withTail ? fit.b[2] * Math.min(w, 0) : 0);
     const from = data.withTail ? range[0] : Math.max(range[0], 0);
     const xs = [from, Math.min(Math.max(0, from), range[1]), range[1]];
-    option.series.push({ type: "line", z: 4, symbol: "none", silent: true, data: xs.map((w) => [w, measured(w)]),
-                         lineStyle: { color: "#2f5bd3", width: 2 } });
+    option.series.push({ type: "line", name: FAIR_REAL, z: 4, symbol: "none", silent: true, data: xs.map((w) => [w, measured(w)]),
+                         lineStyle: { color: "#2f5bd3", width: 2 }, itemStyle: { color: "#2f5bd3" } });
     if (compare) {
       const fair = (w) => a + data.headM * Math.max(w, 0) + data.tailM * Math.min(w, 0);
       const zero = Math.min(Math.max(0, range[0]), range[1]);
-      option.series.push({ type: "line", z: 4, symbol: "none", silent: true,
+      option.series.push({ type: "line", name: FAIR_COMP, z: 4, symbol: "none", silent: true,
                            data: [range[0], zero, range[1]].map((w) => [w, fair(w)]),
-                           lineStyle: { color: "#555", width: 1.5, type: "dashed" } });
+                           lineStyle: { color: "#555", width: 1.5, type: "dashed" }, itemStyle: { color: "#555" } });
       // between the lines: green = more back than fair (measured above), red = less
       const area = (lo, hi) => Array.from({ length: 25 }, (_, i) => {
         const w = lo + (hi - lo) * i / 24;
@@ -2045,18 +2071,41 @@ function fairWindChart(element, data, colorOf, { yOf, yName, fit, compare, title
           return { type: "polygon", shape: { points: poly },
                    style: { fill: above ? "rgba(63,154,107,0.25)" : "rgba(208,32,32,0.2)" } };
         } });
+      // only for the legend: the colours of the areas
+      option.series.push({ type: "scatter", name: FAIR_MORE, data: [], itemStyle: { color: "rgba(63,154,107,0.45)" } },
+                         { type: "scatter", name: FAIR_LESS, data: [], itemStyle: { color: "rgba(208,32,32,0.4)" } });
     }
   }
   option.titleExtra = title;
+  option.legend = fairLegend(Boolean(fit), compare && "areas");
   const chart = makeChart(element, option);
-  // full screen (double click): the whole wind range, back: the part again
-  if (view !== range) {
-    element.redraw = () => {
-      const full = element.classList.contains("maximized");
-      const [min, max] = full ? range : view;
-      chart.setOption({ xAxis: { min, max }, title: { text: `{s|${full ? "Headwind and tailwind" : title}}` } });
-    };
-  }
+  // full screen (double click): the legend; Info: the whole wind range, back: the part again
+  element.redraw = () => {
+    const full = element.classList.contains("maximized");
+    const [min, max] = full || view === range ? range : view;
+    const show = full && Boolean(fit);
+    chart.setOption({ xAxis: { min, max }, legend: [{ show }, { show }],
+                      title: { text: `{s|${full && view !== range ? "Headwind and tailwind" : title}}` } });
+  };
+}
+
+// The names of the lines and the legend in the full window (small: none).
+const FAIR_REAL = "real: measured (each jump against the median DGW of the jumper)";
+const FAIR_COMP = "comp: what the points give back (points ÷ meter value)";
+const FAIR_MORE = "more back than fair (real above comp)";
+const FAIR_LESS = "less back than fair (real below comp)";
+function fairLegend(lines, compare = true) {
+  // two legends: the lines (thin icons: solid, dashed), below them the areas
+  const base = { show: false, left: 70, orient: "vertical", textStyle: { fontSize: 12 },
+                 backgroundColor: "rgba(255,255,255,0.85)" };
+  if (!lines) return [{ ...base, data: [] }, { ...base, data: [] }];
+  return [
+    { ...base, top: 26, itemWidth: 28, itemHeight: 3,
+      data: [{ name: FAIR_REAL, icon: "rect" },
+             ...(compare ? [{ name: FAIR_COMP, icon: "path://M0,0H7V2H0Z M10,0H17V2H10Z M20,0H27V2H20Z" }] : [])] },
+    { ...base, top: 62, itemWidth: 28, itemHeight: 10,
+      data: compare === "areas" ? [{ name: FAIR_MORE, icon: "rect" }, { name: FAIR_LESS, icon: "rect" }] : [] },
+  ];
 }
 
 // Gate: the slope within the rounds (blue) and the compensation (dashed).
@@ -2074,13 +2123,20 @@ function fairGateChart(element, data, colorOf, { title, size = 8, yName = "Dista
   if (data.gate && data.gateM !== null) {
     const [mg, my] = [gateValues.reduce((sum, v) => sum + v, 0) / gateValues.length, ys.reduce((sum, v) => sum + v, 0) / ys.length];
     const ends = [option.xAxis.min + 0.5, option.xAxis.max - 0.5];
-    option.series.push({ type: "line", z: 4, symbol: "none", silent: true,
-                         data: ends.map((g) => [g, my + data.gate.slope * (g - mg)]), lineStyle: { color: "#2f5bd3", width: 2 } });
-    option.series.push({ type: "line", z: 4, symbol: "none", silent: true,
-                         data: ends.map((g) => [g, my + data.gateM * (g - mg)]), lineStyle: { color: "#555", width: 1.5, type: "dashed" } });
+    option.series.push({ type: "line", name: FAIR_REAL, z: 4, symbol: "none", silent: true,
+                         data: ends.map((g) => [g, my + data.gate.slope * (g - mg)]),
+                         lineStyle: { color: "#2f5bd3", width: 2 }, itemStyle: { color: "#2f5bd3" } });
+    option.series.push({ type: "line", name: FAIR_COMP, z: 4, symbol: "none", silent: true,
+                         data: ends.map((g) => [g, my + data.gateM * (g - mg)]),
+                         lineStyle: { color: "#555", width: 1.5, type: "dashed" }, itemStyle: { color: "#555" } });
   }
   option.titleExtra = title;
-  makeChart(element, option);
+  option.legend = fairLegend(Boolean(data.gate && data.gateM !== null));
+  const chart = makeChart(element, option);
+  element.redraw = () => {
+    const show = element.classList.contains("maximized") && Boolean(data.gate);
+    chart.setOption({ legend: [{ show }, { show }] });
+  };
 }
 
 function renderFair(workspace) {
@@ -3851,55 +3907,23 @@ function renderFairness(page) {
       `<p class="dialog-note">${escapeHtml(data.error)}.</p></div>`;
     return;
   }
-  const m = (v) => `${v.toFixed(1)} m`;
-  const p = (v) => `${v.toFixed(1)} pts`;
-  const sign = (v) => (Math.abs(v) < 0.05 ? "0.0" : signedText(v, 1));
-  const verdict = (diff, se) => (Math.abs(diff) <= se ? '<b>fair</b> <span class="muted">(diff within ±)</span>'
-    : diff > 0 ? '<b class="red">less back than fair</b>' : '<b class="green">more back than fair</b>');
-  // the table of a row: comp, real, diff (in metres and points), verdict
-  const values = (compM, compPts, real, se) => {
-    const diff = real - compM;
-    return '<table class="info-table fair-values"><tbody>' +
-      `<tr><td class="lab">comp</td><td class="num">${m(compM)}</td><td class="muted">${p(compPts)} ÷ ${data.meter.toFixed(1)} pts/m</td></tr>` +
-      `<tr><td class="lab">real</td><td class="num">${m(real)}</td><td class="muted">± ${se.toFixed(1)} m</td></tr>` +
-      `<tr><td class="lab">diff</td><td class="num">${sign(diff)} m</td><td>${sign(diff * data.meter)} pts · ${verdict(diff, se)}</td></tr>` +
-      "</tbody></table>";
-  };
   const w = data.wind;
   const windAll = stepRange(data.list.map((e) => e.j.wind), 0.5);
-  const head = w ? w.b[1] : null;
-  const tail = w && data.withTail ? w.b[2] : null;
-  const rows = [];
-  rows.push({
-    name: "Headwind", unit: "per m/s",
-    body: head === null ? '<p class="muted">no fit</p>' : values(data.headM, data.headPts, head, w.se[1]) +
-      '<p class="fair-text">Headwind carries the jumper further; the wind points take this away again.</p>' +
-      `<p class="fair-text"><i>Example</i> 1 m/s headwind: −${p(data.headPts)} = −${m(data.headM)}; ` +
-      `the jump is ${m(head)} further → ${sign(head - data.headM)} m.</p>`,
-    chart: (el, colorOf) => fairWindChart(el, data, colorOf, { yOf: (e) => data.dgOf(e.j) - e.base, yName: "D+G − median [m]",
-      fit: w, compare: true, title: "Headwind", range: windAll, view: [0, windAll[1]], size: 6 }),
-  });
-  rows.push({
-    name: "Tailwind", unit: "per m/s",
-    body: tail === null ? `<p class="muted">too few tailwind jumps (${data.tails}, at least 8)</p>` :
-      values(data.tailM, data.tailPts, tail, w.se[2]) +
-      `<p class="fair-text">Tailwind makes the jump shorter; the wind points give it back (here ${(data.tailPts / data.headPts).toFixed(2)} × the headwind factor).</p>` +
-      `<p class="fair-text"><i>Example</i> 1 m/s tailwind: +${p(data.tailPts)} = +${m(data.tailM)}; ` +
-      `the jump is ${m(tail)} shorter → ${sign(tail - data.tailM)} m.</p>`,
-    chart: (el, colorOf) => fairWindChart(el, data, colorOf, { yOf: (e) => data.dgOf(e.j) - e.base, yName: "D+G − median [m]",
-      fit: w, compare: true, title: "Tailwind", range: windAll, view: [windAll[0], 0], size: 6 }),
-  });
-  const g = data.gate;
-  rows.push({
-    name: "Gate", unit: "per gate",
-    body: !g || data.gateM === null ? `<p class="muted">${data.gateM === null ? "no gate points" : "only one gate per round"}</p>` :
-      values(data.gateM, data.gatePts, g.slope, g.se) +
-      '<p class="fair-text">A lower gate gives less speed and a shorter jump; the gate points give it back ' +
-      '(points per gate: the step of the gate points in the result lists).</p>' +
-      `<p class="fair-text"><i>Example</i> one gate lower: +${p(data.gatePts)} = +${m(data.gateM)}; ` +
-      `the jump is ${m(g.slope)} shorter → ${sign(g.slope - data.gateM)} m.</p>`,
-    chart: (el, colorOf) => fairGateChart(el, data, colorOf, { title: "Gate", size: 6, yName: "D+W − median [m]" }),
-  });
+  const [head, tail, gate] = fairFactors(data);
+  const text = (t) => `<p class="fair-text">${t}</p>`;
+  const withText = (factor, t) => factor.html.replace(FAIR_SUM_MARK, text(t));
+  const rows = [
+    { ...head, body: withText(head, "Headwind carries the jumper further; the wind points take this away again."),
+      chart: (el, colorOf) => fairWindChart(el, data, colorOf, { yOf: (e) => data.dgOf(e.j) - e.base, yName: "D+G − median [m]",
+        fit: w, compare: true, title: "Headwind", range: windAll, view: [0, windAll[1]], size: 6 }) },
+    { ...tail, body: withText(tail, "Tailwind makes the jump shorter; the wind points give it back " +
+        `(here ${(data.tailPts / data.headPts).toFixed(2)} × the headwind factor).`),
+      chart: (el, colorOf) => fairWindChart(el, data, colorOf, { yOf: (e) => data.dgOf(e.j) - e.base, yName: "D+G − median [m]",
+        fit: w, compare: true, title: "Tailwind", range: windAll, view: [windAll[0], 0], size: 6 }) },
+    { ...gate, body: withText(gate, "A lower gate gives less speed and a shorter jump; the gate points give it back " +
+        "(points per gate: the step of the gate points in the result lists)."),
+      chart: (el, colorOf) => fairGateChart(el, data, colorOf, { title: "Gate", size: 6, yName: "D+W − median [m]" }) },
+  ];
   section.innerHTML = '<div class="fair-grid">' + rows.map((row, i) =>
     `<div class="fair-title">${i === 0 ? '<span class="fair-link" title="Open the tab Fair">Fairness</span>' : ""}</div>` +
     `<div class="fair-name${i ? " sep" : ""}">${row.name} <small>${row.unit}</small></div>` +

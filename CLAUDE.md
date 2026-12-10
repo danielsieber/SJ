@@ -33,7 +33,8 @@ Gate-Kompensation gegen gemessen; Gate-Punkte pro Gate aus den Stufen der
 Gate-Punkte, nicht Gate factor pro m; Lahti: Wind fair, ein Gate tiefer −0.4 m;
 Tabelle comp/real/diff/pts über den Grafiken; Info-Rubrik «Fairness» mit
 Zeilen Headwind/Tailwind/Gate: Werte, Erklärung, Beispiel, kleine Grafik,
-Doppelklick gross mit ganzem Wind; Fairness steht vor Hill data); Wind × Distanz mit Punkte-Linien von P2 nach Distance (`pointsLines`,
+Doppelklick gross mit ganzem Wind und Legende comp/real; Fairness steht vor
+Hill data; Werte als Rechnung «8.0 pts ÷ 2.0 pts/m = 4.0 m», `fairValues`); Wind × Distanz mit Punkte-Linien von P2 nach Distance (`pointsLines`,
 P2 nur noch Roundpoints × Startorder); Ranglisten: Spalte St., Rang-Spalten je
 Section, gelber Zeilen-Hover; Equipment control ohne EQCR: DNS nicht mehr
 gelistet.
