@@ -90,6 +90,7 @@ def competition(connection: sqlite3.Connection, comp_id: int) -> dict | None:
     round_labels(rounds)
     for round_ in rounds:
         load_round(connection, round_, comp["hill"])
+    comp["speed_slope"] = add_speed_deviation(rounds)
     comp["rounds"] = rounds
     add_pdf_urls(connection, comp["name"], rounds)
     comp["pdf_hill"] = pdf_hill(connection, comp_id)
@@ -297,11 +298,15 @@ def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
         round_labels(rounds)
         comp["rounds"] = []
         mine = {}
+        loaded = []
         for round_ in rounds:
             if not connection.execute("SELECT 1 FROM jump WHERE round_id = ? AND fis_code = ?",
                                       (round_["round_id"], fis_code)).fetchone():
                 continue
             load_round(connection, round_, hill)
+            loaded.append(round_)
+        add_speed_deviation(loaded)   # the gate trend over the rounds of the event he jumped
+        for round_ in loaded:
             jumps = round_.pop("jumps")
             round_.pop("gate_points")
             for j in jumps:
@@ -482,6 +487,51 @@ def add_median_deviation(jumps: list[dict]) -> None:
         for jump in jumps:
             median = medians.get(jump["gate"]) if jump[key] is not None else None
             jump[f"{key}_dev"] = None if median is None or jump["status"] in NOT_JUMPED                 else round(jump[key] - median, 2) + 0.0
+
+
+def weighted_median(values: list[tuple[float, float]]) -> float | None:
+    """Median of (value, weight) pairs."""
+    values = sorted(values)
+    total = sum(w for _, w in values)
+    if not total:
+        return None
+    running = 0.0
+    for value, weight in values:
+        running += weight
+        if running >= total / 2:
+            return value
+    return values[-1][0]
+
+
+def add_speed_deviation(rounds: list[dict]) -> float | None:
+    """'speed_dev': the speed less the gate trend of the competition. The
+    slope (km/h per gate) from all rounds together (it depends on the hill,
+    not on the round): per round the median speed of each gate, between two
+    gates of the same round the slope, their median weighted by the jumps of
+    both gates. The level of a round: the median of speed - slope x gate of
+    its jumps (temperature, track). With one gate in the whole competition
+    (slope unknown): the median of the round, as before. Returns the slope."""
+    usable = {id(r): [j for j in r["jumps"] if j["speed"] is not None and j["gate"] is not None
+                      and j["status"] not in NOT_JUMPED] for r in rounds}
+    pairs: list[tuple[float, float]] = []
+    for jumps in usable.values():
+        by_gate: dict = defaultdict(list)
+        for jump in jumps:
+            by_gate[jump["gate"]].append(jump["speed"])
+        gates = sorted(by_gate)
+        for i, low in enumerate(gates):
+            for high in gates[i + 1:]:
+                slope = (statistics.median(by_gate[high]) - statistics.median(by_gate[low])) / (high - low)
+                pairs.append((slope, len(by_gate[low]) * len(by_gate[high])))
+    slope = weighted_median(pairs)
+    for round_ in rounds:
+        jumps = usable[id(round_)]
+        ids = {id(j) for j in jumps}
+        level = statistics.median(j["speed"] - (slope or 0.0) * j["gate"] for j in jumps) if jumps else None
+        for jump in round_["jumps"]:
+            jump["speed_dev"] = (round(jump["speed"] - (slope or 0.0) * jump["gate"] - level, 2) + 0.0
+                                 if level is not None and id(jump) in ids else None)
+    return None if slope is None else round(slope, 3)
 
 
 def rank(jumps: list[dict], key: str, target: str, lowest_first: bool = False) -> None:

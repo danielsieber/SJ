@@ -172,8 +172,15 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 .legend i.diamond { border-radius: 0; transform: rotate(45deg) scale(.85); }
 .legend i.dotted { background: transparent; border: 2px dotted #138a36; }
 .legend i.dotted.red { border-color: var(--favourite); }
-.legend i.triangle { border: 0; border-radius: 0; width: 0; height: 0; background: none;
-  border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 11px solid #666; }
+/* DSQ, NPS (lila) and DNS (light lila) as in the charts: 3D shapes */
+.legend i.status-icon, i.status-icon { border: 0; border-radius: 0; width: 12px; height: 12px; margin-right: 5px;
+  display: inline-block; vertical-align: -1px;
+  background: radial-gradient(circle at 35% 30%, #e4d2f6, #9a5bd6 50%, #4d2a72); }
+i.status-icon.dsq { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+i.status-icon.nps { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+i.status-icon.dns { clip-path: polygon(50% 0, 100% 38%, 81% 100%, 19% 100%, 0 38%);
+  background: radial-gradient(circle at 35% 30%, #ffffff, #e3d2f5 50%, #a88cc8); }
+.legend i.median-tick { width: 0; height: 11px; border: 0; border-left: 2px solid #333; border-radius: 0; }
 .legend i.flag { width: 13px; height: 13px; border: 0; background-size: cover; }
 .legend i.line.solid { border-top-style: solid; border-top-width: 1px; border-top-color: #555; }
 .legend i.band { width: 14px; height: 12px; border: 1px solid #c8c8d0; border-radius: 2px; }
@@ -348,6 +355,12 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 .ref-toggles button:first-child { border-radius: 4px 0 0 4px; }
 .ref-toggles button:last-child { border-right: 1px solid var(--bar-border); border-radius: 0 4px 4px 0; }
 .ref-toggles button.on { background: #fff; color: var(--accent); }
+/* Buttons right-aligned above a chart (F1, D2): rounds with their colour, T/P/Q/C, Top 1/10/30 */
+.chart-bar { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: 2px 0 4px; }
+.ref-toggles button i.dot { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%;
+  border: 1px solid #333; vertical-align: 0; }
+.ref-toggles button:not(.on) i.dot { opacity: .3; }
+.field-bars { display: grid; grid-template-columns: max-content max-content; gap: 10px; }
 .hills-table { border-collapse: collapse; background: #fff; font-size: 13px; border: 1px solid #dcdce0; min-width: 760px; }
 .hills-table th { position: sticky; top: 34px; z-index: 5; padding: 4px 8px; background: #e9e9ee;
   border-bottom: 1px solid #c8c8d0; font-weight: 600; text-align: left; white-space: nowrap; }
@@ -474,6 +487,10 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 .info-table i.card.yellow-card { background: #f2c200; }
 .info-table i.card.red-card { background: #d22; }
 .equipment-details .dialog-note { max-width: 900px; margin: 4px 0; }
+.info-block > .equipment-details { margin-left: 0; }   /* no EQCR: the list of the result lists */
+/* the remarks of a sanction: below it, indented and smaller */
+.info-table.sanctions tr.sanction-remark td { white-space: normal; max-width: 900px; font-size: 12px;
+  color: var(--muted); padding: 0 8px 4px 14px; }
 
 /* Timeline: a bar per round on one time axis for all days, a table below */
 .timeline { flex: none; }

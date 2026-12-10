@@ -1,30 +1,23 @@
 "use strict";
 // Experiment: three other views of the distances (tabs D1, D2, D3), each with
-// the zones of the hill in the background (K-(HS-K)..K blue, K..HS light red,
+// the zones of the hill in the background (P..K blue, without P K-(HS-K)..K, K..HS light red,
 // beyond HS red). Loaded before app.js; uses its helpers when a tab is drawn.
 //
 //   D1  Rounds compared: every jump as a dot (placed by wind), box = middle half,
 //       whiskers = 10 % .. 90 %, thick line = median; share beyond K and HS.
 //   D2  Jumper over the rounds: one row per jumper, a dot per round (filled =
-//       competition round), grey line = spread, best mean on top.
+//       competition round), grey line = spread, best median on top.
 //   P1  Like D1 with the round points, dots of a round placed by the wind.
 //   DGW1 Like P1 with the DGW.
 //   F1, F2  Field: how close together the jumpers were (DGW), see below.
-//   D3  Ranking per round: bar = distance in the colour of its zone, black tick
-//       = DGW (distance corrected for gate and wind): tick right of the bar =
-//       the conditions were against him, left = they helped.
+//   D3  Ranking per round: a column per jumper (best right) in the colour of
+//       the zone of his distance.
 
 const DISTANCE_VIEWS = { D1: renderDistanceV1, D2: renderDistanceV2, D3: renderDistanceV3,
                          P1: renderPointsCompared, DGW1: renderDgwCompared,
                          F1: renderField1, F2: renderField2 };
 const ROUND_COLORS = ["#4e79a7", "#f28e2b", "#59a14f", "#e15759", "#76b7b2",
                       "#edc948", "#b07aa1", "#ff9da7", "#9c755f", "#5f6b7a"];
-// Thin line joining the jumps of a jumper of a favourite NSA: one colour per NSA
-// in the order of the gate colours: 1st NSA brown, 2nd red, 3rd orange …
-const favLineColor = (nsa) => {
-  const i = Math.max(0, [...state.favNsas].sort().indexOf(nsa));
-  return GATE_COLORS[(i + 1) % GATE_COLORS.length];
-};
 const ZONE_COLORS = { short: "#9aa0aa", k: "#5b8fd9", hs: "#e07b7b", beyond: "#b71c1c" };
 
 function distanceRounds() {
@@ -48,7 +41,7 @@ function zoneOf(distance) {
   if (!k || !hs) return "k";
   if (distance >= hs) return "beyond";
   if (distance >= k) return "hs";
-  if (distance >= k - (hs - k)) return "k";
+  if (distance >= zoneStart()) return "k";   // from P (without P: K - (HS - K))
   return "short";
 }
 
@@ -62,6 +55,36 @@ function shortName(jump) {
   const upper = words.filter((w) => w === w.toUpperCase() && /\p{Lu}/u.test(w));
   const first = words.find((w) => !upper.includes(w));
   return upper.length ? `${upper.join(" ")}${first ? ` ${first[0]}.` : ""}` : words.join(" ");
+}
+
+// Buttons to show or hide rounds (01T, 02P … with their colour) and, with
+// types, all rounds of a type at once (T, P, Q, C); they change the rounds
+// shown (state.hiddenRounds, as «Rounds 7/7»). Returns the HTML; wireToggles
+// binds the clicks.
+const TYPE_LETTER = { T: "T", P: "P", Q: "Q", W: "C" };
+function roundToggles(rounds, colorOf, withTypes = false) {
+  const on = (r) => !state.hiddenRounds.has(r.tab);
+  const types = withTypes ? ["T", "P", "Q", "W"].filter((t) => rounds.some((r) => r.round_type === t)) : [];
+  return (types.length ? `<span class="ref-toggles type-toggles">${types.map((t) =>
+    `<button data-type="${t}" class="${rounds.some((r) => r.round_type === t && on(r)) ? "on" : ""}" ` +
+    `title="${TYPE_NAMES[t]}: all on / off">${TYPE_LETTER[t]}</button>`).join("")}</span>` : "") +
+    `<span class="ref-toggles round-toggles">${rounds.map((r) =>
+      `<button data-round="${r.tab}" class="${on(r) ? "on" : ""}" title="${escapeHtml(r.label)}">` +
+      `<i class="dot" style="background:${colorOf(r)}"></i>${r.tab}</button>`).join("")}</span>`;
+}
+
+function wireToggles(root, rounds) {
+  root.querySelectorAll(".round-toggles button").forEach((button) => button.addEventListener("click", () => {
+    const tab = button.dataset.round;
+    if (state.hiddenRounds.has(tab)) state.hiddenRounds.delete(tab); else state.hiddenRounds.add(tab);
+    renderWorkspace();
+  }));
+  root.querySelectorAll(".type-toggles button").forEach((button) => button.addEventListener("click", () => {
+    const of = rounds.filter((r) => r.round_type === button.dataset.type);
+    const anyOn = of.some((r) => !state.hiddenRounds.has(r.tab));
+    of.forEach((r) => (anyOn ? state.hiddenRounds.add(r.tab) : state.hiddenRounds.delete(r.tab)));
+    renderWorkspace();
+  }));
 }
 
 function viewSection(workspace, title, subtitle, height) {
@@ -80,8 +103,10 @@ function zoneLegend(workspace, extra = "") {
   const element = document.createElement("div");
   element.className = "legend";
   const band = (color, text) => `<span><i class="band" style="background:${color}"></i>${text}</span>`;
+  const p = hillP();   // rounded half up: 79.5 -> 80
   element.innerHTML = (k && hs
-    ? band("#e4efff", `${k - (hs - k)}–${k} m (to K)`) + band("#fde3e3", `${k}–${hs} m (K to HS)`) +
+    ? band("#e4efff", p ? `${Math.round(p)}–${k} m (P to K)` : `${k - (hs - k)}–${k} m (to K)`) +
+      band("#fde3e3", `${k}–${hs} m (K to HS)`) +
       band("#f6c4c4", `beyond HS ${hs} m`)
     : "") + extra;
   workspace.append(element);
@@ -108,9 +133,11 @@ const BOX_LEGEND =
   '<span><i class="band" style="background:rgba(60,60,80,.14)"></i>middle half of the jumps</span>' +
   '<span><i class="line solid" style="border-top:3px solid #222"></i>median</span>' +
   '<span><i class="line solid"></i>10 % – 90 %</span><span>dot colour: gate</span>';
-const windLegend = () => "<span>&uarr; headwind &middot; &darr; tailwind</span>" +
-  [...state.favNsas].sort().map((nsa) => `<span><i class="line solid" style="border-top:2px solid ${favLineColor(nsa)}"></i>` +
-    `${escapeHtml(nsa)}: jumps of a jumper joined</span>`).join("");
+// The jumps of a jumper of a favourite NSA joined: one colour per jumper by
+// age (favouriteColors), his short name in the legend.
+const windLegend = (favs) => "<span>&uarr; headwind &middot; &darr; tailwind</span>" +
+  [...favs.values()].map((fav) => `<span><i class="line solid" style="border-top:2px solid ${fav.color}"></i>` +
+    `${escapeHtml(fav.short)}</span>`).join("");
 
 function renderDistanceV1(workspace) {
   const { k, hs } = state.comp.hill || {};
@@ -121,7 +148,7 @@ function renderDistanceV1(workspace) {
       "left: median, share of jumps at least K and at least HS",
     stats: (d) => `Med ${fmt(quantile(d, 0.5))} m` +
       (k && hs ? ` · ≥K ${share(d, (v) => v >= k)} % · ≥HS ${share(d, (v) => v >= hs)} %` : ""),
-    legend: () => zoneLegend(workspace, BOX_LEGEND + windLegend()), bands: true,
+    legend: (favs) => zoneLegend(workspace, BOX_LEGEND + windLegend(favs)), bands: true,
   });
 }
 
@@ -136,7 +163,7 @@ function renderDgwCompared(workspace) {
     title: "DGW: rounds compared",
     subtitle: "each dot a jump · in a round: up = more headwind, down = more tailwind (per round, no scale)",
     stats: (d) => `Med ${fmt(quantile(d, 0.5))} m · best ${fmt(d[d.length - 1])} m`,
-    legend: () => plainLegend(workspace, BOX_LEGEND + windLegend()), bands: false,
+    legend: (favs) => plainLegend(workspace, BOX_LEGEND + windLegend(favs)), bands: false,
   });
 }
 
@@ -146,7 +173,7 @@ function renderPointsCompared(workspace) {
     title: "Round points: rounds compared",
     subtitle: "each dot a jump · in a round: up = more headwind, down = more tailwind (per round, no scale)",
     stats: (d) => `Med ${fmt(quantile(d, 0.5))} · best ${fmt(d[d.length - 1])}`,
-    legend: () => plainLegend(workspace, BOX_LEGEND + windLegend()),
+    legend: (favs) => plainLegend(workspace, BOX_LEGEND + windLegend(favs)),
     bands: false,
   });
 }
@@ -159,7 +186,8 @@ function renderCompared(workspace, cfg) {
     return;
   }
   const listOf = (r) => jumpedOf(r).filter(has);
-  cfg.legend();
+  const favs = favouriteColors(rounds);
+  cfg.legend(favs);
   const height = Math.max(380, Math.min(rounds.length * 90 + 70, workspace.clientHeight - 80));
   const element = viewSection(workspace, cfg.title, cfg.subtitle, height);
   const [min, max] = stepRange(rounds.flatMap(listOf).map(cfg.value), cfg.step);
@@ -199,7 +227,7 @@ function renderCompared(workspace, cfg) {
       item.tip = roundTip(j, r);
       items.push(item);
       if (isFavourite(j)) {
-        if (!favLines.has(j.fis_code)) favLines.set(j.fis_code, { color: favLineColor(j.country), points: [] });
+        if (!favLines.has(j.fis_code)) favLines.set(j.fis_code, { color: favs.get(j.fis_code).color, points: [] });
         favLines.get(j.fis_code).points.push(item.value);
       }
     }
@@ -210,7 +238,7 @@ function renderCompared(workspace, cfg) {
   for (const [fis, line] of favLines) {
     if (line.points.length > 1) {
       series.push({ type: "line", z: 2, symbol: "none", data: line.points, fis, triggerLineEvent: true,
-                    tooltip: { show: false }, lineStyle: { color: line.color, width: 1.2, opacity: 0.9 } });
+                    tooltip: { show: false }, lineStyle: { color: line.color, width: 2, opacity: 0.9 } });
     }
   }
   series.unshift({
@@ -230,7 +258,7 @@ function renderCompared(workspace, cfg) {
       ] };
     },
   });
-  if (cfg.bands) series.push(distanceBands("x", [min, max]));
+  if (cfg.bands) series.push(distanceBands("x", [min, max], "start"));   // y upside down: letters on top
   option.series = series;
   option.dataZoom = [{ type: "inside", xAxisIndex: 0, filterMode: "none" }];
   favHover(makeChart(element, option), series, favLines);
@@ -247,7 +275,8 @@ function favHover(chart, series, favLines) {
   };
   chart.on("mouseover", (params) => {
     off();
-    const fis = (params.data && params.data.jump && params.data.jump.fis_code) ?? (series[params.seriesIndex] || {}).fis;
+    const fis = (params.data && params.data.jump && params.data.jump.fis_code)
+      ?? (params.data && params.data.fis) ?? (series[params.seriesIndex] || {}).fis;
     const line = fis === undefined ? null : favLines.get(fis);
     if (!line || chart.isDisposed()) return;
     const px = line.points.map((v) => chart.convertToPixel({ gridIndex: 0 }, v));
@@ -265,49 +294,88 @@ function favHover(chart, series, favLines) {
   chart.on("datazoom", off);
 }
 
-// ---------- V2: jumper over the rounds ----------
-function renderDistanceV2(workspace) {
-  const rounds = distanceRounds();
-  if (!rounds.length) { noDistances(workspace); return; }
-  const jumpers = new Map();
-  rounds.forEach((r, ri) => withDistance(r).forEach((j) => {
-    if (!jumpers.has(j.fis_code)) jumpers.set(j.fis_code, { jump: j, entries: [] });
-    jumpers.get(j.fis_code).entries.push({ round: r, ri, jump: j });
-  }));
-  const mean = (p) => p.entries.reduce((s, e) => s + e.jump.distance, 0) / p.entries.length;
-  const people = [...jumpers.values()].sort((a, b) => mean(b) - mean(a));
-  people.forEach((p) => { p.mean = mean(p); });
-  zoneLegend(workspace, '<span>filled = competition round, ring = training, trial, qualification</span>' +
-    '<span><i class="line solid" style="border-top:3px solid #b5b5bd"></i>shortest to longest</span>' +
-    '<span><i class="line solid" style="border-top:2px solid #222;width:2px"></i>mean</span>' +
-    '<span>click a round in the legend to hide it</span>');
-  const rowPx = 19;
-  const element = viewSection(workspace, "Distance: jumper over the rounds",
-    `${people.length} jumpers · sorted by the mean distance of the rounds shown`, people.length * rowPx + 90);
-  const all = people.flatMap((p) => p.entries.map((e) => e.jump.distance));
-  const [min, max] = stepRange(all, 5);
+// ---------- V2: jumper over the rounds (D2; DGW in DGW3, Judges, Speed) ----------
+// One row per jumper, a dot per round (filled = competition round, ring =
+// training, trial, qualification), grey line = spread, tick = median; sorted
+// by the median of the rounds shown (so the order changes with them). Above:
+// buttons for the rounds and T/P/Q/C.
+const JUMPER_ROUNDS = {
+  Distance: { what: "Distance", value: (j) => j.distance, axis: "Distance [m]", step: 5, bands: true,
+              text: (v) => v.toFixed(1), unit: "distance" },
+  DGW: { what: "DGW", value: (j) => j.dgw, axis: "DGW [m]", step: 5, text: (v) => v.toFixed(1), unit: "DGW" },
+  Judges: { what: "Judges", value: (j) => j.jpts, axis: "Judges points", step: 1, text: (v) => v.toFixed(1),
+            unit: "judges points" },
+  Speed: { what: "Speed", value: (j) => j.speed_dev, axis: "Speed ± gate trend [km/h]", step: 0.5,
+           text: (v) => `${v > 0 ? "+" : ""}${v.toFixed(2)}`, unit: "speed ± gate trend" },
+};
 
-  const option = baseOption("Distance [m]", "");
-  option.grid = { left: 170, right: 24, top: 78, bottom: 40 };
+function renderDistanceV2(workspace) {
+  renderJumperRounds(workspace, JUMPER_ROUNDS.Distance, true);
+}
+
+// Label of a jumper: «1. WOLNY J. 🇵🇱 92.4» (rich text, the flag as image;
+// without a flag the NSA code), favourite red.
+function jumperLabel(jump, place, value, rich) {
+  const nsa = jump.country || "";
+  let flag = "";
+  if (nsa && state.flags.has(nsa)) {
+    rich[`g${nsa}`] = { backgroundColor: { image: `/flags/${nsa}.svg` }, width: 16, height: 11 };
+    flag = `{g${nsa}|}`;
+  } else if (nsa) flag = nsa;
+  const name = `${place ? `${place}. ` : ""}${shortName(jump)}`.replace(/[{}|]/g, "");
+  return `{${isFavourite(jump) ? "f" : "n"}|${name}} ${flag}${value ? ` {v|${value}}` : ""}`;
+}
+
+function renderJumperRounds(workspace, cfg, alone = false) {
+  const has = (j) => cfg.value(j) !== null && cfg.value(j) !== undefined;
+  const withValue = state.comp.rounds.filter((r) => jumpedOf(r).some(has));
+  if (!withValue.length) { if (alone) noDistances(workspace); return; }
+  const colorOf = (r) => ROUND_COLORS[withValue.indexOf(r) % ROUND_COLORS.length];
+  const rounds = withValue.filter((r) => !state.hiddenRounds.has(r.tab));
+  const jumpers = new Map();
+  rounds.forEach((r) => jumpedOf(r).filter(has).forEach((j) => {
+    if (!jumpers.has(j.fis_code)) jumpers.set(j.fis_code, { jump: j, entries: [] });
+    jumpers.get(j.fis_code).entries.push({ round: r, jump: j });
+  }));
+  const people = [...jumpers.values()];
+  people.forEach((p) => { p.median = median(p.entries.map((e) => cfg.value(e.jump))); });
+  people.sort((a, b) => b.median - a.median || shortName(a.jump).localeCompare(shortName(b.jump)));
+  if (alone && cfg.bands) zoneLegend(workspace);
+  const rowPx = 19;
+  const element = viewSection(workspace, `${cfg.what}: jumper over the rounds`,
+    `${people.length} jumpers · sorted by the median ${cfg.unit} of the rounds shown · filled = competition round, ` +
+    "ring = training, trial, qualification · grey = lowest to highest · tick = median", Math.max(160, people.length * rowPx + 70));
+  const bar = document.createElement("div");
+  bar.className = "chart-bar";
+  bar.style.width = element.style.width;
+  bar.innerHTML = roundToggles(withValue, colorOf, true);
+  element.before(bar);
+  wireToggles(bar, withValue);
+  if (!people.length) {
+    element.outerHTML = '<p class="placeholder">No round shown.</p>';
+    return;
+  }
+  const all = people.flatMap((p) => p.entries.map((e) => cfg.value(e.jump)));
+  const [min, max] = stepRange(all, cfg.step);
+
+  const option = baseOption(cfg.axis, "");
+  option.grid = { left: 210, right: 24, top: 54, bottom: 20 };
   Object.assign(option.xAxis, { min, max, position: "top", name: "" });
-  stepAxis(option.xAxis, 5, false);
-  const label = (p, i) => {
-    const text = `${i + 1}. ${shortName(p.jump)} ${p.jump.country || ""}`;
-    return isFavourite(p.jump) ? `{f|${text}}` : text;
-  };
+  stepAxis(option.xAxis, cfg.step, false);
+  option.xAxis.axisLabel.margin = 20;   // above the letters P, K, 95, HS of the zones
+  const rich = { n: { fontSize: 11, color: "#333" }, f: { color: FAVOURITE, fontWeight: 700, fontSize: 11 },
+                 v: { fontSize: 11, color: "#333", fontWeight: 600 } };
+  const labels = people.map((p, i) => jumperLabel(p.jump, i + 1, cfg.text(p.median), rich));
   Object.assign(option.yAxis, {
     min: -0.5, max: people.length - 0.5, inverse: true, name: "",
     axisTick: { show: false }, axisLine: { show: false },
     splitLine: { show: true, lineStyle: { color: "#f0f0f3" } },
-    axisLabel: { formatter: (v) => (Number.isInteger(v) && people[v] ? label(people[v], v) : ""), fontSize: 11,
-                 rich: { f: { color: FAVOURITE, fontWeight: 700, fontSize: 11 } } },
+    axisLabel: { formatter: (v) => (Number.isInteger(v) && labels[v] ? labels[v] : ""), fontSize: 11, rich },
     minInterval: 1, maxInterval: 1,
   });
-  option.legend = { top: 4, left: 170, right: 60, itemWidth: 12, itemHeight: 10, textStyle: { fontSize: 11 },
-                    data: rounds.map((r) => `${r.tab} ${r.label}`) };
   const spread = people.map((p, i) => {
-    const d = p.entries.map((e) => e.jump.distance);
-    return [i, Math.min(...d), Math.max(...d), p.mean];
+    const d = p.entries.map((e) => cfg.value(e.jump));
+    return [i, Math.min(...d), Math.max(...d), p.median];
   });
   option.series = [{
     type: "custom", z: 2, silent: true, data: spread, encode: { x: [1, 2, 3], y: 0 },
@@ -319,18 +387,18 @@ function renderDistanceV2(workspace) {
       ] };
     },
   }];
-  rounds.forEach((r, ri) => {
-    const color = ROUND_COLORS[ri % ROUND_COLORS.length];
+  rounds.forEach((r) => {
+    const color = colorOf(r);
     const filled = r.round_type === "W";
     option.series.push({
       name: `${r.tab} ${r.label}`, type: "scatter", z: 3, symbolSize: 10,
       symbol: filled ? "circle" : "emptyCircle",
       itemStyle: { color, borderColor: filled ? "#333" : color, borderWidth: filled ? 0.6 : 2 },
-      data: people.flatMap((p, i) => p.entries.filter((e) => e.ri === ri)
-        .map((e) => ({ value: [e.jump.distance, i], jump: e.jump, round: r, tip: roundTip(e.jump, r) }))),
+      data: people.flatMap((p, i) => p.entries.filter((e) => e.round === r)
+        .map((e) => ({ value: [cfg.value(e.jump), i], jump: e.jump, round: r, tip: roundTip(e.jump, r) }))),
     });
   });
-  option.series.push(distanceBands("x", [min, max]));
+  if (cfg.bands) option.series.push(distanceBands("x", [min, max], "start"));   // y upside down: letters on top
   option.dataZoom = [{ type: "inside", xAxisIndex: 0, filterMode: "none" }];
   rowHover(makeChart(element, option), people.length);
 }
@@ -371,65 +439,90 @@ function rowHover(chart, rows, onRow = null) {
   return show;
 }
 
-// ---------- V3: ranking per round ----------
+// ---------- V3: ranking per round (D3; DGW in DGW3) ----------
+// One chart per round over the whole width: a column per jumper, the best
+// right; under it his name and flag (favourite red), the value above it.
+// Distance: the column in the colour of its zone, the zones behind; DGW: one
+// colour. Hover on a jumper: marked in all rounds.
+const RANKINGS = {
+  Distance: { what: "Distance", value: (j) => j.distance, axis: "Distance [m]", zones: true },
+  DGW: { what: "DGW", value: (j) => j.dgw, axis: "DGW [m]", zones: false },
+};
+
 function renderDistanceV3(workspace) {
-  const rounds = distanceRounds();
-  if (!rounds.length) { noDistances(workspace); return; }
-  const colorBox = (zone, text) => `<span><i class="band" style="background:${ZONE_COLORS[zone]}"></i>${text}</span>`;
-  zoneLegend(workspace, '<span class="legend-gap"></span>' + colorBox("k", "landed to K") + colorBox("hs", "K to HS") +
-    colorBox("beyond", "beyond HS") + colorBox("short", "short") +
-    '<span><i class="line solid" style="border-top:0;border-left:2px solid #111;height:11px;width:0"></i>' +
-    'DGW: right of the bar = conditions against him, left = they helped</span>');
-  const all = rounds.flatMap(withDistance);
-  let [min, max] = stepRange([...all.map((j) => j.distance), ...all.map((j) => j.dgw)], 5);
-  const { k, hs } = state.comp.hill || {};
-  if (k && hs) min = Math.max(min, Math.floor((k - (hs - k)) / 5) * 5 - 10);   // very short jumps: label only
+  renderRanking(workspace, RANKINGS.Distance, true);
+}
+
+function renderRanking(workspace, cfg, alone = false) {
+  const has = (j) => cfg.value(j) !== null && cfg.value(j) !== undefined;
+  const rounds = state.comp.rounds.filter((r) => !state.hiddenRounds.has(r.tab) && jumpedOf(r).some(has));
+  if (!rounds.length) { if (alone) noDistances(workspace); return; }
+  if (alone && cfg.zones) {
+    const colorBox = (zone, text) => `<span><i class="band" style="background:${ZONE_COLORS[zone]}"></i>${text}</span>`;
+    zoneLegend(workspace, '<span class="legend-gap"></span>' + colorBox("k", hillP() ? "landed P to K" : "landed to K") +
+      colorBox("hs", "K to HS") + colorBox("beyond", "beyond HS") + colorBox("short", hillP() ? "short of P" : "short"));
+  }
+  const all = rounds.flatMap((r) => jumpedOf(r).filter(has)).map(cfg.value);
+  let [min, max] = stepRange(all, 5);
+  if (cfg.zones) {
+    const start = zoneStart();
+    if (start) min = Math.max(min, Math.floor(start / 5) * 5 - 10);   // very short jumps: cut, value written
+  }
   const section = document.createElement("section");
   section.className = "round-row";
-  section.innerHTML = '<div class="round-title">Distance: ranking per round' +
-    '<span>bar = distance, colour = zone · black tick = DGW (distance corrected for gate and wind)</span></div>' +
-    '<div class="charts wrap"></div>';
+  section.innerHTML = `<div class="round-title">${cfg.what}: ranking per round` +
+    `<span>a column per jumper, the best right${cfg.zones ? " · colour = zone" : ""}</span></div>` +
+    '<div class="charts"></div>';
   workspace.append(section);
   const box = section.querySelector(".charts");
+  box.style.flexDirection = "column";
   const linked = [];   // the charts of the rounds: hover on a jumper marks him in all of them
-  const width = Math.max(420, Math.floor((workspace.clientWidth - 32 - 2 * 10) / 3));
+  const width = workspace.clientWidth - 32;
   for (const r of rounds) {
-    const list = withDistance(r).sort((a, b) => b.distance - a.distance || (b.dgw ?? 0) - (a.dgw ?? 0));
+    const list = jumpedOf(r).filter(has).sort((a, b) => cfg.value(a) - cfg.value(b)
+      || (a.dgw ?? 0) - (b.dgw ?? 0));   // the best last = right
     const element = document.createElement("div");
     element.className = "chart";
     element.style.width = `${width}px`;
-    element.style.height = `${list.length * 15 + 80}px`;
+    element.style.height = "380px";
     box.append(element);
-    const option = baseOption("Distance [m]", "");
-    option.title = { text: `${r.tab} ${r.label}`, left: 8, top: 4, textStyle: { fontSize: 13, fontWeight: 600 } };
-    option.grid = { left: 128, right: 40, top: 46, bottom: 16 };
-    Object.assign(option.xAxis, { min, max, position: "top", name: "" });
-    stepAxis(option.xAxis, 5, false);
-    option.yAxis = {
-      type: "category", inverse: true, data: list.map((j, i) => `${i + 1}. ${shortName(j)}`),
-      axisTick: { show: false }, axisLine: { show: false },
-      axisLabel: { fontSize: 10, interval: 0,
-                   formatter: (text, i) => (isFavourite(list[i]) ? `{f|${text}}` : text),
-                   rich: { f: { color: FAVOURITE, fontWeight: 700, fontSize: 10 } } },
-    };
-    option.dataZoom = [{ type: "inside", xAxisIndex: 0, filterMode: "none" }];
+    const option = baseOption("", cfg.axis);
+    option.title = { text: `${r.tab} ${r.label}`, left: 60, top: 4, textStyle: { fontSize: 13, fontWeight: 600 } };
+    option.grid = { left: 60, right: 30, top: 34, bottom: 120 };
+    Object.assign(option.yAxis, { min, max });
+    stepAxis(option.yAxis, 5, false);
+    const rich = { n: { fontSize: 10, color: "#333" }, f: { color: FAVOURITE, fontWeight: 700, fontSize: 10 } };
+    const labels = list.map((j) => jumperLabel(j, 0, "", rich));
+    const narrow = (width - 90) / list.length < 26;
+    option.xAxis = { type: "category", data: list.map((j) => j.fis_code), axisTick: { show: false },
+                     axisLabel: { interval: 0, rotate: 90, fontSize: 10, rich, formatter: (v, i) => labels[i] } };
+    option.dataZoom = [];
     option.series = [
-      { type: "bar", barWidth: "45%", z: 2,
-        label: { show: true, position: "right", fontSize: 9, color: "#444", formatter: (p) => fmt(p.value) },
-        data: list.map((j) => ({ value: j.distance, jump: j, round: r, tip: roundTip(j, r),
-                                 itemStyle: { color: ZONE_COLORS[zoneOf(j.distance)] } })) },
-      { type: "scatter", z: 4, symbol: "rect", symbolSize: [2.5, 11],
-        itemStyle: { color: "#111" },
-        data: list.map((j, i) => (j.dgw === null || j.dgw === undefined ? null
-          : { value: [j.dgw, i], jump: j, round: r, tip: roundTip(j, r) })).filter(Boolean) },
-      distanceBands("x", [min, max]),
+      { type: "bar", barWidth: "70%", z: 2,
+        label: { show: true, position: "top", fontSize: 9, color: "#333", rotate: narrow ? 90 : 0,
+                 align: narrow ? "left" : "center", verticalAlign: "middle", distance: narrow ? 4 : 5,
+                 formatter: (p) => fmt(p.data.real) },
+        emphasis: { itemStyle: { borderColor: "#e0a800", borderWidth: 2 } },
+        data: list.map((j) => {
+          const v = cfg.value(j);
+          const color = cfg.zones ? ZONE_COLORS[zoneOf(v)] : isFavourite(j) ? FAVOURITE : "#4a78c2";
+          return { value: Math.max(v, min), real: v, jump: j, round: r, tip: roundTip(j, r), itemStyle: { color } };
+        }) },
     ];
+    if (cfg.zones) option.series.push(distanceBands("y", [min, max]));
     const chart = makeChart(element, option);
-    const entry = { list, show: null };
-    entry.show = rowHover(chart, list.length, (row) => {
-      const fis = row === null ? null : list[row].fis_code;
-      linked.forEach((e) => e.show(fis === null ? null : e.list.findIndex((j) => j.fis_code === fis)));   // -1: none
+    const entry = { list, chart };
+    chart.on("mouseover", (p) => {
+      if (p.seriesIndex !== 0) return;
+      const fis = list[p.dataIndex].fis_code;
+      linked.forEach((e) => {
+        if (e.chart.isDisposed()) return;
+        e.chart.dispatchAction({ type: "downplay", seriesIndex: 0 });
+        const i = e.list.findIndex((j) => j.fis_code === fis);
+        if (i >= 0) e.chart.dispatchAction({ type: "highlight", seriesIndex: 0, dataIndex: i });
+      });
     });
+    chart.on("mouseout", () => linked.forEach((e) => !e.chart.isDisposed() && e.chart.dispatchAction({ type: "downplay", seriesIndex: 0 })));
     linked.push(entry);
   }
 }
@@ -468,32 +561,52 @@ function fieldRounds(workspace) {
   return rounds;
 }
 
+// Reference of the right charts of F1: the 1st, 10th or 30th of the round.
+const FIELD_REFS = [["", "Top 1", 1], ["_10", "Top 10", 10], ["_30", "Top 30", 30]];
+// Jumpers ahead of the reference (Top 10 / 30), right of 0: gold.
+const FIELD_AHEAD = [[0, 5, "#f2b84b"], [5, 10, "#e09a2a"], [10, 15, "#c47d12"], [15, 20, "#9e6208"],
+                     [20, 25, "#7a4a05"], [25, 30, "#5a3604"]];
+
 function renderField1(workspace) {
-  const rounds = fieldRounds(workspace);
-  if (!rounds.length) return;
+  const withDgw = state.comp.rounds.filter((r) => jumpedOf(r).some(hasDgw));
+  // Colour of a round: by its place among all rounds (stays when others are hidden).
+  const roundColor = (r) => { const c = GATE_COLORS[(withDgw.indexOf(r) + 1) % GATE_COLORS.length]; return c === "#ffffff" ? "#b0b0b8" : c; };
+  const rounds = withDgw.filter((r) => !state.hiddenRounds.has(r.tab));
+  const ref = state.fieldRef || "";
+  const [, refText, refRank] = FIELD_REFS.find(([key]) => key === ref);
+  const refName = refRank === 1 ? "the best" : `the ${refRank}th`;
   const dgws = (r) => fieldRanked(r).map((j) => j.dgw);
   const section = document.createElement("section");
   section.className = "round-row";
   section.innerHTML = '<div class="round-title">Field: how close together the jumpers were' +
     '<span>DGW (distance corrected for gate and wind) · the closer together, the denser</span></div>' +
+    `<div class="field-bars"><div class="chart-bar">${roundToggles(withDgw, roundColor)}</div>` +
+    `<div class="chart-bar">${refToggles(FIELD_REFS.map(([key, text]) => [key, text]), ref)}</div></div>` +
     '<div class="field-grid">' + '<div class="chart"></div>'.repeat(3) + "</div>";
   workspace.append(section);
+  wireToggles(section, withDgw);
+  section.querySelectorAll(".ref-toggles:not(.round-toggles) button").forEach((button) => button.addEventListener("click", () => {
+    state.fieldRef = button.dataset.ref;
+    renderWorkspace();
+  }));
   const [c1, c3, c2] = section.querySelectorAll(".chart");
   const gap = 10;
   const width = Math.max(420, Math.floor((workspace.clientWidth - 32 - gap) / 2));
-  const height = Math.max(300, Math.floor((workspace.clientHeight - TITLE_HEIGHT - 30 - gap) / 2));
+  const height = Math.max(300, Math.floor((workspace.clientHeight - TITLE_HEIGHT - 64 - gap) / 2));
+  section.querySelectorAll(".chart-bar").forEach((bar) => { bar.style.width = `${width}px`; });
   [c1, c2, c3].forEach((c) => { c.style.width = `${width}px`; c.style.height = `${height}px`; });
   c1.style.height = `${2 * height + gap}px`;
-  const roundColor = (i) => GATE_COLORS[(i + 1) % GATE_COLORS.length];
-  const visible = (color) => (color === "#ffffff" ? "#b0b0b8" : color);
+  if (!rounds.length) {
+    section.querySelector(".field-grid").innerHTML = '<p class="placeholder">No DGW in the rounds shown.</p>';
+    return;
+  }
   const lyingRounds = { type: "category", inverse: true, data: rounds.map((r) => r.tab),
                         axisTick: { show: false }, axisLabel: { fontSize: 11, fontWeight: 600 } };
 
   // ----- left, double height: behind the best by rank -----
   const o1 = baseOption("Rank (DGW)", "Behind the best [m]");
   o1.title = fieldTitle("Behind the best by rank");
-  o1.grid = { left: 60, right: 16, top: 56, bottom: 40 };
-  o1.legend = fieldLegend;
+  o1.grid = { left: 60, right: 16, top: 40, bottom: 40 };
   const maxN = Math.max(...rounds.map((r) => fieldRanked(r).length));
   Object.assign(o1.xAxis, { min: 1, max: Math.max(2, maxN) });
   stepAxis(o1.xAxis, 1, false);
@@ -505,9 +618,9 @@ function renderField1(workspace) {
   const hs = state.comp.hill && state.comp.hill.hs;
   const limit = hs ? Math.floor(hs * 0.5 / 5) * 5 : null;
   if (limit && limit < o1.yAxis.max) Object.assign(o1.dataZoom[1], { startValue: 0, endValue: limit });
-  o1.series = rounds.map((r, i) => {
+  o1.series = rounds.map((r) => {
     const jumps = fieldRanked(r);
-    const color = visible(roundColor(i));
+    const color = roundColor(r);
     return { name: r.tab, type: "line", showSymbol: true, z: 3,
       lineStyle: { width: 1.6, color }, itemStyle: { color, borderColor: "#333", borderWidth: 0.5 },
       data: jumps.map((j, k) => {
@@ -530,38 +643,58 @@ function renderField1(workspace) {
   o3.legend = { ...fieldLegend, data: DGW_BANDS.map(([name]) => name) };
   o3.yAxis = lyingRounds;
   o3.dataZoom = [{ type: "inside", xAxisIndex: 0, filterMode: "none" }];
-  // Metres behind the best, shifted by «shift» so all values are >= 0 (bars
-  // stack only from 0 upwards); the axis is labelled -50 m … 0 all the same.
-  const bests = rounds.map((r) => dgws(r)[0]);
-  const behind = rounds.map((r, i) => dgws(r).map((v) => v - bests[i]));
-  const shift = -Math.floor(Math.min(...behind.flat()) / 10) * 10;
-  Object.assign(o3.xAxis, { min: 0, max: shift, interval: 10 });
-  o3.xAxis.axisLabel = { fontSize: 10, formatter: (v) => (v === shift ? "0" : `${round1(v - shift)} m`) };
+  // Metres to the reference (the 1st, 10th or 30th of the round), shifted by
+  // «shift» so all values are >= 0 (bars stack only from 0 upwards); the axis
+  // is labelled -50 m … 0 … +10 m all the same, every 5 m.
+  const refs = rounds.map((r) => { const l = dgws(r); return l[Math.min(refRank, l.length) - 1]; });
+  const behind = rounds.map((r, i) => dgws(r).map((v) => v - refs[i]));
+  const shift = -Math.floor(Math.min(...behind.flat()) / 5) * 5;
+  const ahead = Math.max(0, Math.ceil(Math.max(...behind.flat()) / 5) * 5);
+  o3.xAxis.name = refRank === 1 ? "Behind the best (DGW) [m]" : `Behind the ${refRank}th (DGW) [m]`;
+  Object.assign(o3.xAxis, { min: 0, max: shift + ahead, interval: 5 });
+  o3.xAxis.axisLabel = { fontSize: 10, formatter: (v) => (v === shift ? "0" : `${v > shift ? "+" : ""}${round1(v - shift)} m`) };
   o3.series = dgwBandSeries(behind.map((list) => list.map((v) => round1(v + shift))), rounds.map((r) => r.tab),
-    "60%", (v, slot) => `DGW ${fmt(v - shift + bests[slot])} m (${fmt(v - shift)} m)`);
+    "60%", (v, slot) => `DGW ${fmt(v - shift + refs[slot])} m (${v - shift > 0 ? "+" : ""}${fmt(v - shift)} m)`);
+  if (ahead) {   // the reference: a line at 0
+    o3.series.push({ type: "line", silent: true, symbol: "none", data: [],
+      markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: "#333", width: 1.2, type: "solid" },
+                  data: [{ xAxis: shift }] } });
+  }
   makeChart(c3, o3);
 
-  // ----- bottom right: jumpers close to the best, lying, the closest right -----
+  // ----- bottom right: jumpers close to the reference, lying; behind it to the
+  // left of 0 (the closest next to 0), ahead of it right of 0 (gold) -----
   const o2 = baseOption("Jumpers", "");
-  o2.title = fieldTitle("Jumpers close to the best");
+  o2.title = fieldTitle(refRank === 1 ? "Jumpers close to the best" : `Jumpers close to the ${refRank}th`);
   o2.grid = { left: 60, right: 24, top: 56, bottom: 40 };
   o2.legend = fieldLegend;
   o2.yAxis = lyingRounds;
-  o2.xAxis.inverse = true;   // right-aligned: 0 right, the bars grow to the left
   o2.xAxis.minInterval = 1;
+  o2.xAxis.axisLabel = { fontSize: 10, formatter: (v) => String(Math.abs(v)) };
   o2.dataZoom = [];
-  o2.series = [...FIELD_NEAR].reverse().map(([from, to, c]) => ({   // within 5 m first = right
-    name: from ? `${from}–${to} m` : `within ${to} m`, type: "bar", stack: "near", barWidth: "60%",
-    itemStyle: { color: c, borderColor: "#fff", borderWidth: 1 },
-    label: { show: true, fontSize: 10, color: "#222", formatter: (p) => (p.value ? p.value : "") },
-    data: rounds.map((r) => {
-      const back = dgws(r).map((v, i, l) => l[0] - v);
-      const count = back.filter((b) => (from ? b > from : true) && b <= to).length;
-      const total = back.filter((b) => b <= to).length;
-      return { value: count, tip: `${fieldHead(r)}<br>${count} jumpers ${from ? `${from}–${to} m` : `within ${to} m`} ` +
-        `behind the best<br>${total} of ${back.length} within ${to} m (best DGW ${fmt(dgws(r)[0])} m)` };
-    }),
-  }));
+  const bucket = (list, i, from, to, sign) => {   // jumpers from .. to metres behind (sign 1) / ahead (-1)
+    const back = list.map((v) => sign * (refs[i] - v));
+    return back.filter((b) => (from ? b > from : b >= 0 && (sign === 1 || b > 0)) && b <= to).length;
+  };
+  const near = (from, to, color, sign) => {
+    const name = sign === 1 ? (from ? `${from}–${to} m` : `within ${to} m`) : `ahead ${from}–${to} m`;
+    const data = rounds.map((r, i) => {
+      const count = bucket(dgws(r), i, from, to, sign);
+      return { value: sign === 1 ? -count : count,
+               tip: `${fieldHead(r)}<br>${count} jumpers ${name} ${sign === 1 ? "behind" : "of"} ${refName}` +
+                    `<br>(${refText}: DGW ${fmt(refs[i])} m)` };
+    });
+    return data.some((d) => d.value) || sign === 1 ? {
+      name, type: "bar", stack: "near", barWidth: "60%",
+      itemStyle: { color, borderColor: "#fff", borderWidth: 1 },
+      label: { show: true, fontSize: 10, color: "#222", formatter: (p) => (p.value ? Math.abs(p.value) : "") },
+      data } : null;
+  };
+  o2.series = [...[...FIELD_NEAR].reverse().map(([from, to, c]) => near(from, to, c, 1)),   // within 5 m next to 0
+               ...FIELD_AHEAD.map(([from, to, c]) => near(from, to, c, -1))].filter(Boolean);
+  o2.series.push({ type: "line", silent: true, symbol: "none", data: [],
+    markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: "#333", width: 1.2, type: "solid" },
+                data: [{ xAxis: 0 }] } });
   makeChart(c2, o2);
 }
 
@@ -577,10 +710,19 @@ function renderField1(workspace) {
 //                            jumpers per metre), the jumpers as balls below;
 //                            dashed: the limits.
 // Order in the row: distribution, gap, places, limit.
-// Gap to the one ahead: fixed scale 0-10 m; bars mid blue, favourite NSA mid
-// green, more than 10 m black (cut at 10 m, the tooltip gives the metres).
-const FIELD_GAP_MAX = 10;
-const FIELD_GAPS = [["Gap", "#4a78c2"], ["Favourite NSA", "#3f9a6b"], [`over ${FIELD_GAP_MAX} m`, "#111111"]];
+// Gap to the one ahead: one scale for all rounds of the competition, up to
+// the 95 % percentile of all gaps rounded up to a whole metre (at least 1 m);
+// bars mid blue, favourite NSA mid green, above the scale black (cut at its
+// top, the metres written over it).
+const FIELD_GAPS = [["Gap", "#4a78c2"], ["Favourite NSA", "#3f9a6b"], ["over", "#111111"]];
+
+function gapScale() {
+  const gaps = state.comp.rounds.flatMap((r) => {
+    const values = fieldRanked(r).map((j) => j.dgw);
+    return values.slice(1).map((v, k) => values[k] - v);
+  }).sort((a, b) => a - b);
+  return gaps.length ? Math.max(1, Math.ceil(quantile(gaps, 0.95) - 1e-9)) : 10;
+}
 const FIELD_LIMITS = [["Podium", 3, "#f2b84b"], ["Top 10", 10, "#3f9a6b"], ["Top 30", 30, "#4a78c2"],
                       ["Top 50", 50, "#85a9dd"]];
 
@@ -630,10 +772,11 @@ function renderField2(workspace) {
   head.innerHTML = '<div class="round-title">Field per round<span>DGW (distance corrected for gate and wind) · ' +
     "distribution, gap to the one ahead, places for a few metres, metres to the limit</span></div>";
   workspace.append(head);
+  const gapMax = gapScale();
   data.forEach((d, i) => {   // charts as large as in Gate
     const elements = roundRow(workspace, d.r, d.list.length, 4);
     distributionChart(elements[0], d, dgwRange, curves[i], peak);
-    gapChart(elements[1], d, maxN);
+    gapChart(elements[1], d, maxN, gapMax);
     placesChart(elements[2], d, maxN, top, bottom);
     limitChart(elements[3], d, maxN, needRange);
   });
@@ -722,29 +865,35 @@ function placesChart(element, { r, list, moves }, maxN, top, bottom) {
   rankBand(makeChart(element, option));
 }
 
-function gapChart(element, { r, list, values, limits }, maxN) {
+function gapChart(element, { r, list, values, limits }, maxN, gapMax) {
   const n = list.length;
   const option = baseOption("Rank (DGW)", "Gap to the one ahead [m]");
   option.title = fieldTitle(`Gap to the one ahead · ${r.tab}`);
   option.grid = { left: 60, right: 16, top: 56, bottom: 40 };
   // Legend in the title line: room above the chart for the ranks of the limits.
-  option.legend = { ...fieldLegend, top: 6, left: "auto", right: 60, data: FIELD_GAPS.map(([name]) => name) };
+  const names = FIELD_GAPS.map(([name], i) => (i === 2 ? `over ${gapMax} m` : name));
+  option.legend = { ...fieldLegend, top: 6, left: "auto", right: 60, data: names };
   Object.assign(option.xAxis, { min: 0.5, max: maxN + 0.5 });
   stepAxis(option.xAxis, 1, false);
   // The balls below the 0 line (short bars stay visible), x axis at the bottom.
-  Object.assign(option.yAxis, { min: -2, max: FIELD_GAP_MAX, interval: 2 });
+  const step = niceStep(gapMax / 5);
+  Object.assign(option.yAxis, { min: -step, max: Math.ceil(gapMax / step) * step, interval: step });
   option.yAxis.axisLabel = { fontSize: 10, formatter: (v) => (v < 0 ? "" : String(v)) };
   option.xAxis.axisLine = { onZero: false };
   // One bar series per colour (for the legend), stacked: one bar per rank.
-  const classOf = (gap, k) => (gap > FIELD_GAP_MAX ? 2 : isFavourite(list[k]) ? 1 : 0);
-  option.series = FIELD_GAPS.map(([name, color], ci) => ({
-    name, type: "bar", stack: "gap", barWidth: "70%", itemStyle: { color },
+  const classOf = (gap, k) => (gap > gapMax ? 2 : isFavourite(list[k]) ? 1 : 0);
+  option.series = FIELD_GAPS.map(([, color], ci) => ({
+    name: names[ci], type: "bar", stack: "gap", barWidth: "70%", itemStyle: { color },
+    // the black bars: the metres on top
+    label: ci === 2 ? { show: true, position: "top", fontSize: 9, color: "#111",
+                        formatter: (p) => (p.data.gap ? fmt(p.data.gap) : "") } : undefined,
     data: values.map((v, k) => {
       const gap = k ? round1(values[k - 1] - v) : null;
-      return gap === null || classOf(gap, k) !== ci ? [k + 1, null] : [k + 1, Math.min(gap, FIELD_GAP_MAX)];
+      return gap === null || classOf(gap, k) !== ci ? { value: [k + 1, null] }
+        : { value: [k + 1, Math.min(gap, gapMax)], gap: ci === 2 ? gap : null };
     }),
   }));
-  option.series.push(fieldBalls({ r, list }, (j, k) => [k + 1, -1]));
+  option.series.push(fieldBalls({ r, list }, (j, k) => [k + 1, -step / 2]));
   option.series.push({ type: "line", silent: true, symbol: "none", data: [],
     markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: "#555", width: 1, type: "solid" },
                 data: [{ yAxis: 0 }] } });

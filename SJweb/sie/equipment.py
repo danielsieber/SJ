@@ -24,6 +24,10 @@ HEADINGS = ("Competition Summary", "General Remarks", "Controls By Nation", "San
 NATION = re.compile(r"^(?P<name>.*?)\s*\((?P<nsa>[A-Z]{3})\)\s+(?P<athletes>\d+)\s+(?P<controls>\d+)$")
 SANCTION = re.compile(r"^(?P<bib>\d+)\s+(?P<name>.+?)\s+(?P<nsa>[A-Z]{3})\s+(?P<fis_code>\d{3,7})\s+(?P<violation>.*)$")
 SUMMARY = {"Rounds": "rounds", "Jumps": "jumps", "Total Controls": "controls", "Disqualifications": "disqualifications"}
+# A card heading: «Yellow Card - Disqualification - (Violation of Equipment Rules)».
+CARD = re.compile(r"^\w+ Card\b")
+# Raised when the reading changes: the reports are read again (import_reports).
+PARSER_VERSION = "2"
 HEADER_BOTTOM = 70     # place, cup, event, codex / date at the top of every page
 COLUMN_SPLIT = 300     # summary left, controllers right
 
@@ -49,7 +53,11 @@ def _text(words) -> str:
 
 
 def read_report(path: Path | str) -> dict:
-    """The values of an Equipment Control Report."""
+    """The values of an Equipment Control Report. A «Sanction Remarks
+    Equipment Control:» block belongs to the sanction above it (its
+    'remarks'); after it the list goes on with the next line starting with a
+    bib (same card) or with a new card. Remarks before any sanction:
+    'sanction_remarks'."""
     report: dict = {"controllers": [], "remarks": [], "nations": [], "sanctions": [], "sanction_remarks": []}
     section = None
     card = None
@@ -76,6 +84,16 @@ def read_report(path: Path | str) -> dict:
                     flush()
                     section = text
                     continue
+                if section == "Sanction Remarks Equipment Control:":
+                    # The list goes on: a sanction of the same card or a new card.
+                    if SANCTION.match(text) or CARD.match(text) or text.startswith("Bib Athlete Name"):
+                        section = "Sanctions"
+                    elif report["sanctions"]:
+                        report["sanctions"][-1].setdefault("remarks", []).append(text)
+                        continue
+                    else:
+                        report["sanction_remarks"].append(text)
+                        continue
                 if section == "Competition Summary":
                     left = _text(w for w in line["words"] if w["x0"] < COLUMN_SPLIT)
                     right = _text(w for w in line["words"] if w["x0"] >= COLUMN_SPLIT)
@@ -110,8 +128,6 @@ def read_report(path: Path | str) -> dict:
                     else:
                         pending.append(text)
                     continue
-                elif section == "Sanction Remarks Equipment Control:":
-                    report["sanction_remarks"].append(text)
     flush()
     header = report.pop("header", [])
     report["place"], report["cup"], report["event"] = (header + ["", "", ""])[:3]
@@ -135,8 +151,11 @@ def fis_links(folder: Path) -> dict[str, str]:
 
 
 def import_reports(connection: sqlite3.Connection, archive: Path, log=print) -> int:
-    """Read the reports of the archive that are new or changed (file size)."""
+    """Read the reports of the archive that are new or changed (file size);
+    all of them again when the reading has changed (PARSER_VERSION)."""
     known = dict(connection.execute("SELECT codex || '|' || folder, size FROM equipment_control").fetchall())
+    if db.get_meta(connection, "eqcr_parser") != PARSER_VERSION:
+        known = {}
     count = 0
     for path in sorted(Path(archive).glob("*/*EQCR.pdf")):
         codex = path.name[:-len("EQCR.pdf")]
@@ -157,6 +176,8 @@ def import_reports(connection: sqlite3.Connection, archive: Path, log=print) -> 
             connection.execute(f"INSERT OR REPLACE INTO equipment_control({', '.join(COLUMNS)}) "
                                f"VALUES ({', '.join('?' * len(COLUMNS))})", values)
         count += 1
+    with connection:
+        db.set_meta(connection, "eqcr_parser", PARSER_VERSION)
     return count
 
 
