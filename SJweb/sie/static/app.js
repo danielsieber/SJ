@@ -1,7 +1,7 @@
 "use strict";
 // SIE competition page: top bar, competition picker, tabs and the Gate tab.
 
-const FIXED_TABS = ["Info", "F1", "F2", "Gate", "Speed", "Wind", "Distance", "D1", "D2", "D3", "DGW1", "DGW2", "DGW3", "DGW4", "Judges", "P1", "P2"];
+const FIXED_TABS = ["Info", "F1", "F2", "Gate", "Speed", "Wind", "Distance", "D1", "D2", "D3", "DGW1", "DGW2", "DGW3", "DGW4", "Fair", "Judges", "P1", "P2"];
 const CHART_TABS = FIXED_TABS.filter((tab) => tab !== "Info");
 // One colour per kind of value, everywhere: [strong for bars and graphics,
 // light for tabs]. Also set as CSS variables (--c-wind, --c-wind-light …).
@@ -23,7 +23,7 @@ for (const [key, [strong, light]] of Object.entries(CATEGORY)) {
 // Tabs of one kind in the same pastel colour (app.css, #tabs button[data-group]).
 const TAB_GROUPS = { Gate: "gate", Speed: "speed", Wind: "wind", DGW: "dgw",
                      Distance: "distance", D1: "distance", D2: "distance", D3: "distance",
-                     DGW1: "dgw", DGW2: "dgw", DGW3: "dgw", DGW4: "dgw", Judges: "judges", P1: "points", P2: "points", Points: "points",
+                     DGW1: "dgw", DGW2: "dgw", DGW3: "dgw", DGW4: "dgw", Fair: "dgw", Judges: "judges", P1: "points", P2: "points", Points: "points",
                      F1: "field", F2: "field" };
 // Resistor colour code by the last digit of the gate: 0 black, 1 brown, 2 red …
 const GATE_COLORS = ["#111111", "#8b4513", "#e00000", "#ff8c00", "#ffd800",
@@ -520,8 +520,8 @@ function renderWorkspace() {
     renderGateTab(workspace);
   } else if (state.tab === "DGW3") {
     renderDgw3(workspace);
-  } else if (state.tab === "P2") {
-    renderP2(workspace);
+  } else if (state.tab === "Fair") {
+    renderFair(workspace);
   } else if (typeof DISTANCE_VIEWS !== "undefined" && DISTANCE_VIEWS[state.tab]) {
     DISTANCE_VIEWS[state.tab](workspace);   // experiment: distance-views.js
   } else if (TAB_CHARTS[state.tab]) {
@@ -782,14 +782,15 @@ const TAB_CHARTS = {
           ["tas", "wind", { trend: true, slope: "Wind/TAS", unit: "m/s per km/h" }],
           ["group", "nsa"], ["group", "ski"]],
   Wind: [["order", "wind", { connect: true, sigma: "m/s" }],
-         ["distance", "wind", { trend: true, slope: "Wind/Distance", unit: "m/s per m" }],
-         ["dg", "wind", { trend: true, slope: "Wind/(D+G)", unit: "m/s per m" }]],
-  Distance: [["order", "distance", { connect: true }], ["distance", "nsa", { median: true }],
+         ["distance", "wind", { trend: true, inverse: true, slope: "Distance/Wind", unit: "m per m/s" }],
+         ["dg", "wind", { trend: true, inverse: true, slope: "(D+G)/Wind", unit: "m per m/s" }]],
+  Distance: [["order", "distance", { connect: true }], ["points", "lines"], ["distance", "nsa", { median: true }],
              ["distance", "year", { median: true }]],
-  DGW2: [["order", "dgw"], ["dgw", "wind", { trend: true, slope: "Wind/DGW", unit: "m/s per m" }]],
+  DGW2: [["order", "dgw"], ["dgw", "wind", { trend: true, inverse: true, slope: "DGW/Wind", unit: "m per m/s" }]],
   DGW4: [["dgw", "nsa", { median: true, bands: "x" }],
          ["dgw", "year", { trend: true, slope: "DGW/Age", unit: "m per year older", bands: "x" }],
          ["dgw", "ski", { median: true, bands: "x" }]],
+  P2: [["order", "rpts"]],
   Judges: [["order", "jpts"], ["distance", "jpts", { trend: true, slope: "Judges/Distance", unit: "points per m" }],
            ["wind", "jpts", { trend: true, slope: "Judges/Wind", unit: "points per m/s" }]],
 };
@@ -895,6 +896,31 @@ function tooltipInWindow(option, element) {
   };
 }
 
+// All jumps (balls) lying where the pointer is (within 3 px of the one under
+// it): their tooltips side by side, one column per jump.
+function itemsAt(chart, params) {
+  if (!Array.isArray(params.value)) return [params.data];
+  const at = chart.convertToPixel({ seriesIndex: params.seriesIndex }, params.value);
+  if (!at) return [params.data];
+  const found = [];
+  (chart.getOption().series || []).forEach((series, index) => {
+    if (series.type !== "scatter") return;
+    (series.data || []).forEach((item) => {
+      if (!item || !(item.jump || item.tip) || !Array.isArray(item.value)) return;
+      const px = chart.convertToPixel({ seriesIndex: index }, item.value);
+      if (px && Math.abs(px[0] - at[0]) <= 3 && Math.abs(px[1] - at[1]) <= 3
+          && !found.some((f) => f.jump && f.jump === item.jump && f.round === item.round)) found.push(item);
+    });
+  });
+  return found.length ? found : [params.data];
+}
+
+function multiTip(items, one) {
+  if (items.length < 2) return one(items[0]);
+  return `<div class="tip-multi">${items.map((item) => `<div>${item.tip || !item.round ? one(item)
+    : `<div class="round">${item.round.tab} ${escapeHtml(item.round.label)}</div>${one(item)}`}</div>`).join("")}</div>`;
+}
+
 function pinOnClick(chart, element) {
   chart.on("click", (params) => {
     if (!params.data || !(params.data.jump || params.data.tip)) return;
@@ -902,8 +928,8 @@ function pinOnClick(chart, element) {
     const box = document.createElement("div");
     box.className = "pinned-tip";
     box.title = "Click to close";
-    box.innerHTML = params.data.tip || `<div class="round">${params.data.round.tab} ${params.data.round.label}</div>` +
-      tooltip(params.data.jump, params.data.round);
+    box.innerHTML = multiTip(itemsAt(chart, params), (data) => data.tip
+      || `<div class="round">${data.round.tab} ${data.round.label}</div>` + tooltip(data.jump, data.round));
     const area = element.getBoundingClientRect();
     const frame = workspace.getBoundingClientRect();
     box.style.left = `${area.left - frame.left + params.event.offsetX + 14}px`;
@@ -924,7 +950,7 @@ function toggleMaximized(element) {
 }
 
 document.addEventListener("keydown", (event) => {
-  const open = document.querySelector(".chart.maximized, .hill-profile.maximized");
+  const open = document.querySelector(".chart.maximized, .fair-chart.maximized, .hill-profile.maximized");
   if (event.key === "Escape" && open) {
     toggleMaximized(open);
     if (open.redraw) open.redraw();
@@ -1087,7 +1113,9 @@ function makeChart(element, option) {
   delete option.titleExtra;
   const second = row && row.dataset.round && element !== row.querySelector(".chart");
   if ((second || extra) && !option.title) {
-    const text = [second ? row.dataset.round : "", extra ? `{s|${extra}}` : ""].filter(Boolean).join("  ");
+    // «\n» in the extra text: a second line (each line its own rich block)
+    const lines = extra ? extra.split("\n").map((line) => `{s|${line}}`).join("\n") : "";
+    const text = [second ? row.dataset.round : "", lines].filter(Boolean).join("  ");
     option.title = { text, left: option.grid.left, top: 4,
                      textStyle: { fontSize: 12, fontWeight: 600, color: "#333",
                                   rich: { s: { fontSize: 11, fontWeight: 400, color: "#444" } } } };
@@ -1095,12 +1123,47 @@ function makeChart(element, option) {
   const zoomAxes = ownWheelZoom(option);
   tooltipInWindow(option, element);
   const chart = echarts.init(element);
+  // several jumps at the same place: all of them in the tooltip
+  const one = option.tooltip && option.tooltip.formatter;
+  if (typeof one === "function" && (!option.tooltip.trigger || option.tooltip.trigger === "item")) {
+    option.tooltip.formatter = (params) => (params.data && (params.data.jump || params.data.tip)
+      ? multiTip(itemsAt(chart, params), (data) => one({ ...params, data, value: data.value }))
+      : one(params));
+  }
   chart.setOption(option);
+  fitAxisName(chart, option);
   if (zoomAxes.length) wheelZoom(chart, element, option, zoomAxes);
   pinOnClick(chart, element);
-  element.addEventListener("dblclick", () => toggleMaximized(element));
+  element.addEventListener("dblclick", () => { toggleMaximized(element); if (element.redraw) element.redraw(); });
   state.charts.push(chart);
   return chart;
+}
+
+// Title of the left axis 8 px before its widest label (measured), the chart
+// as far left as the title needs (labels of NSA, ski brand, years differ).
+function fitAxisName(chart, option) {
+  const axis = [].concat(option.yAxis || [])[0];
+  if (!axis || !axis.name || axis.nameLocation !== "middle" || axis.position === "right" || !option.grid) return;
+  const grid = chart.getModel().getComponent("grid").coordinateSystem.getRect();
+  let left = Infinity;
+  let nameHeight = 14;
+  chart.getZr().storage.getDisplayList(true).forEach((element) => {
+    if (!element.style || typeof element.style.text !== "string" || element.style.text === "") return;
+    const rect = element.getBoundingRect().clone();
+    const matrix = element.getComputedTransform();
+    if (matrix) rect.applyTransform(matrix);
+    if (element.style.text === axis.name) { nameHeight = Math.min(rect.width, rect.height) || nameHeight; return; }
+    if (rect.x + rect.width > grid.x - 1 || rect.y + rect.height < grid.y - 8 || rect.y > grid.y + grid.height + 8) return;
+    left = Math.min(left, rect.x);
+  });
+  if (!Number.isFinite(left)) return;
+  const nameGap = Math.round(grid.x - left + 8);
+  const gridLeft = Math.max(Math.round(nameGap + nameHeight + 6), 30);
+  if (Math.abs(nameGap - (axis.nameGap || 0)) < 2 && Math.abs(gridLeft - grid.x) < 2) return;
+  const yAxis = [].concat(option.yAxis).map((a, i) => (i === 0 ? { nameGap } : {}));
+  const update = { grid: { left: gridLeft }, yAxis };
+  if (option.title && !Array.isArray(option.title) && option.title.left === option.grid.left) update.title = { left: gridLeft };
+  chart.setOption(update);
 }
 
 // Gate axis left, gate points of the round right ('-4.8P').
@@ -1277,19 +1340,21 @@ function medianSeries(groups, lineOf, colorOf) {
 
 // ---------- Speed, Wind, Distance, DGW2, Judges ----------
 function renderChartTab(workspace, tab) {
-  const specs = TAB_CHARTS[tab];
-  legend(workspace, competitionGates(), specs.some(([, , options]) => options && options.trend) ? "trend" : false);
   // One scale for all rounds of the competition, so the rounds can be compared.
   const all = state.comp.rounds.flatMap(jumpedOf);
+  const lines = TAB_CHARTS[tab].some(([x]) => x === "points") ? pointsLines(all) : null;
+  const specs = TAB_CHARTS[tab].filter(([x]) => x !== "points" || lines);
+  legend(workspace, competitionGates(), lines ? lines.legend
+    : specs.some(([, , options]) => options && options.trend) ? "trend" : false);
   for (const round of state.comp.rounds) {
     if (state.hiddenRounds.has(round.tab)) continue;
     const jumps = jumpedOf(round);
     if (tab === "Judges" && !jumps.some((j) => j.jpts !== null)) continue;   // training: no judges
     const used = specs.filter(([, y]) => y !== "ski" || all.some((j) => j.ski_brand));
     const elements = roundRow(workspace, round, jumps.length, used.length);
-    used.forEach(([x, y, options], i) => (x === "group"
-      ? groupSpeedChart(elements[i], round, jumps, all, y)
-      : scatterChart(elements[i], round, jumps, all, x, y, options || {})));
+    used.forEach(([x, y, options], i) => (x === "group" ? groupSpeedChart(elements[i], round, jumps, all, y)
+      : x === "points" ? p2Chart(elements[i], round, jumps, lines.xRange, lines.y)
+        : scatterChart(elements[i], round, jumps, all, x, y, options || {})));
   }
   // Below: the jumpers over the rounds (as D2) with the judges points / speed.
   if (tab === "Judges") renderJumperRounds(workspace, JUMPER_ROUNDS.Judges);
@@ -1376,8 +1441,8 @@ function trendLine(points) {
 
 // Text of a slope in the chart: «Distance/Speed: 0.85 m per km/h».
 // signed: always with + or − (DGW/Age: + = the older, the further).
-const slopeText = (name, slope, unit, signed = false) =>
-  `${name}: ${slope >= 0 ? (signed ? "+" : "") : "−"}${Math.abs(slope).toFixed(2)} ${unit}`;
+const slopeText = (name, slope, unit, signed = false, digits = 2) =>
+  `${name}: ${slope >= 0 ? (signed ? "+" : "") : "−"}${Math.abs(slope).toFixed(digits)} ${unit}`;
 
 // Standard deviation of the change from jump to jump (in the order of the
 // start, jumps without a value left out).
@@ -1435,6 +1500,14 @@ function scatterChart(element, round, jumps, all, xKey, yKey, options) {
       option.series.unshift({ type: "line", data: years.map((year) => [at(year), y.value({ birth_year: year })]),
                               symbol: "none", silent: true, z: 1, lineStyle: { color: "#555", width: 1 } });
       if (options.slope) extra.push(slopeText(options.slope, -fit.slope, options.unit, true));
+    }
+  } else if (options.trend && options.inverse) {
+    // the effect of y on x (wind on distance): x over y fitted, drawn in the chart's axes
+    const fit = trendLine(shown.map((j) => [y.value(j), x.value(j)]));
+    if (fit) {
+      option.series.unshift({ type: "line", data: fit.map(([yv, xv]) => [xv, yv]), symbol: "none", silent: true, z: 1,
+                              lineStyle: { color: "#555", width: 1 } });
+      if (options.slope) extra.push(slopeText(options.slope, fit.slope, options.unit, true, 1));
     }
   } else if (options.trend) {
     const line = trendLine(shown.map((j) => [x.value(j), y.value(j)]));
@@ -1495,29 +1568,19 @@ function windFactors(jumps) {
 
 const gateShift = (j, meter) => (j.gate_pts ? j.gate_pts / meter : 0);
 
-function renderP2(workspace) {
+// Wind × distance with the lines of equal distance + wind points (Distance tab,
+// 2nd chart): the scales and the legend; null without K or meter value.
+function pointsLines(all) {
   const hill = state.comp.hill || {};
-  if (!hill.k || !hill.pts_per_m) {
-    workspace.innerHTML = '<p class="placeholder">P2: no K point or meter value for this hill.</p>';
-    return;
-  }
+  if (!hill.k || !hill.pts_per_m) return null;
   const base = hill.k >= 170 ? 120 : 60;
-  legend(workspace, competitionGates(),
-    `<span><i class="line p1"></i>Distance + wind points (${base} = K at 0 m/s)</span>` +
-    '<span><i class="diamond p1"></i>With gate points (gate points ÷ meter value), line in the gate colour</span>');
-  const all = state.comp.rounds.flatMap(jumpedOf);
   const meter = hill.pts_per_m;
-  const y = axisSpec("wind", all, false);
   // Distance axis with room for the diamonds.
   const xRange = stepRange(all.flatMap((j) => (j.distance === null || j.distance === undefined
     ? [] : [j.distance, j.distance + gateShift(j, meter)])), 5);
-  for (const round of state.comp.rounds) {
-    if (state.hiddenRounds.has(round.tab)) continue;
-    const jumps = jumpedOf(round);
-    const [left, element] = roundRow(workspace, round, jumps.length, 2);
-    scatterChart(left, round, jumps, all, "order", "rpts", {});
-    p2Chart(element, round, jumps, xRange, y);
-  }
+  return { xRange, y: axisSpec("wind", all, false),
+           legend: `<span><i class="line p1"></i>Distance + wind points (${base} = K at 0 m/s)</span>` +
+             '<span><i class="diamond p1"></i>With gate points (gate points ÷ meter value), line in the gate colour</span>' };
 }
 
 function p2Chart(element, round, jumps, xRange, y) {
@@ -1734,14 +1797,28 @@ function distanceBands(dim, range, labels = true) {
   const clip = (v) => Math.max(range[0], Math.min(range[1], v));
   const band = (from, to, color) => [{ [key]: clip(from), itemStyle: { color } }, { [key]: clip(to) }];
   const p = hillP();
-  const label = (text, color = "#555") => (labels ? { formatter: text, color } : { show: false });
+  // Distance across (x): P, K, 95, HS inside the chart under its top edge, at
+  // the start of their zone (the line above the chart is for the round and
+  // the slope); otherwise (y; D1, D2: "start") at the end of the lines.
+  const inside = dim === "x" && labels === true;
+  const label = (text, color = "#555") => (labels && !inside ? { formatter: text, color } : { show: false });
+  const inRange = (v) => v !== null && v !== undefined && v >= range[0] && v < range[1];
+  const named = (area, text, value, color = "#555") => {
+    if (!inside || !inRange(value)) return area;
+    area[0].name = text;
+    area[0].label = { show: true, position: "insideTopLeft", distance: 3, color, fontSize: 10, fontWeight: 600,
+                      textBorderColor: "#fff", textBorderWidth: 2 };
+    return area;
+  };
   return {
     type: "scatter", data: [], silent: true, z: 0,
     // Half transparent, so the grid lines stay visible (on white the same
     // colours as before: #e4efff, #fde3e3, #f6c4c4).
-    markArea: { silent: true, data: [band(zoneStart(), k, "rgba(201,223,255,0.5)"),
-                                      band(k, hs, "rgba(251,199,199,0.5)"),
-                                      band(hs, range[1], "rgba(240,157,157,0.6)")] },
+    markArea: { silent: true, data: [named(band(zoneStart(), k, "rgba(201,223,255,0.5)"), p ? "P" : "", p),
+                                      named(band(k, hs, "rgba(251,199,199,0.5)"), "K", k),
+                                      named(band(hs, range[1], "rgba(240,157,157,0.6)"), "HS", hs),
+                                      ...(inside && inRange(hs95)
+                                        ? [named(band(hs95, hs95, "rgba(0,0,0,0)"), "95", hs95, "#d02020")] : [])] },
     markLine: { silent: true, symbol: "none", lineStyle: { color: "rgba(0,0,0,0)" },
                 label: { position: labels === "start" ? "start" : "end", color: "#555", fontSize: 10, fontWeight: 600 },
                 data: [...(p ? [{ [key]: p, label: label("P") }] : []),
@@ -1790,6 +1867,256 @@ function groupSpeedChart(element, round, jumps, all, group) {
   const chart = makeChart(element, option);
   if (chart && typeof rowHover === "function") rowHover(chart, list.length);
 }
+
+// ---------- Fair: are wind and gate compensated fairly? ----------
+// All rounds shown together. Each jump against the median DGW of the same
+// jumper in the competition (jumpers with at least 3 jumps), so his strength
+// drops out: «how much further than usual». Fair when a m/s or a gate costs in
+// reality as many metres as the points give back (points ÷ meter value).
+//   Wind: wind × (D+G − median): dashed the compensation, bent at 0 (head /
+//         tail factor), the measured line bent at 0 too; between them green
+//         where the jumpers got more back than fair, red less.
+//   Gate: gate × (distance + wind metres − median), slope within the rounds.
+//   Check: wind × (DGW − median): flat when fair.
+// Slopes with ± (standard error) and the number of jumps.
+
+// Least squares y = X·b: { b, se, n } (se from the residuals), null if singular.
+function leastSquares(X, y) {
+  const n = X.length;
+  const k = X[0] ? X[0].length : 0;
+  if (n <= k) return null;
+  const A = Array.from({ length: k }, (_, p) => [...Array.from({ length: k }, (_, q) => X.reduce((s, x) => s + x[p] * x[q], 0)),
+    ...Array.from({ length: k }, (_, q) => (p === q ? 1 : 0))]);
+  for (let i = 0; i < k; i++) {   // Gauss-Jordan: A -> [I | inverse]
+    let m = i;
+    for (let r = i + 1; r < k; r++) if (Math.abs(A[r][i]) > Math.abs(A[m][i])) m = r;
+    if (Math.abs(A[m][i]) < 1e-9) return null;
+    [A[i], A[m]] = [A[m], A[i]];
+    const f = A[i][i];
+    A[i] = A[i].map((v) => v / f);
+    for (let r = 0; r < k; r++) if (r !== i) { const g = A[r][i]; A[r] = A[r].map((v, c) => v - g * A[i][c]); }
+  }
+  const inv = A.map((row) => row.slice(k));
+  const Xty = Array.from({ length: k }, (_, p) => X.reduce((s, x, i) => s + x[p] * y[i], 0));
+  const b = inv.map((row) => row.reduce((s, v, q) => s + v * Xty[q], 0));
+  const rss = X.reduce((s, x, i) => s + (y[i] - x.reduce((t, v, q) => t + v * b[q], 0)) ** 2, 0);
+  const sigma2 = rss / (n - k);
+  return { b, se: inv.map((row, p) => Math.sqrt(Math.max(0, row[p] * sigma2))), n };
+}
+
+// The data and the fits of Fair for some rounds: { error } or the factors,
+// the jumps (list: each with its jumper's median DGW «base»), the wind fits on
+// D+G (wind) and on DGW (check) and the gate fit.
+function fairData(comp, rounds) {
+  const hill = comp.hill || {};
+  const pdf = comp.pdf_hill || {};
+  const cert = competitionCertificates(comp).used || {};
+  const pick = (...values) => values.find((v) => v !== null && v !== undefined && v !== "") ?? null;
+  const has = (v) => v !== null && v !== undefined;
+  const meter = pick(pdf.meter_value, hill.pts_per_m);
+  const headPts = pick(cert.head_pts, pdf.headwind, hill.headwind);
+  const tailPts = pick(cert.tail_pts, pdf.tailwind, hill.tailwind, headPts !== null ? headPts * 1.5 : null);
+  if (!meter || headPts === null) return { error: "no meter value or wind factors for this hill" };
+  // Points per gate (not the gate factor, which is per metre of inrun height):
+  // the step of the gate points of the rounds (Lahti 4.6 = 7 pts/m × 0.66 m);
+  // without gate points in the competition: the DGW value of the hill list.
+  const steps = comp.rounds.flatMap((r) => {
+    const list = Object.entries(r.gate_points || {}).map(([g, v]) => [Number(g), v]).sort((x, y) => x[0] - y[0]);
+    return list.slice(1).map(([g, v], i) => Math.abs((v - list[i][1]) / (g - list[i][0])));
+  }).filter((v) => v > 0);
+  const gatePts = steps.length ? median(steps) : pick(hill.pts_gate_dgw);
+  const headM = headPts / meter;
+  const tailM = tailPts / meter;
+  const gateM = gatePts !== null ? gatePts / meter : null;
+  // D+G and DGW with the same points per gate everywhere (base gate 10 as the DGW)
+  const dgOf = (j) => j.distance + (gatePts !== null ? (10 - j.gate) * gatePts / meter : 0);
+  const dgwOf = (j) => dgOf(j) + (j.wpts || 0) / meter;
+  const entries = rounds.flatMap((r) => jumpedOf(r).filter((j) => has(j.gate) && has(j.wind) && has(j.distance))
+    .map((j) => ({ j, r })));
+  const byJumper = new Map();
+  entries.forEach(({ j }) => { if (!byJumper.has(j.fis_code)) byJumper.set(j.fis_code, []); byJumper.get(j.fis_code).push(dgwOf(j)); });
+  const list = entries.filter(({ j }) => byJumper.get(j.fis_code).length >= 3)
+    .map((e) => ({ ...e, base: median(byJumper.get(e.j.fis_code)) }));
+  if (list.length < 10) return { error: "too few jumps (jumpers with at least 3 jumps)" };
+  const tails = list.filter((e) => e.j.wind < 0).length;
+  const withTail = tails >= 8;   // fewer tailwind jumps: no tail slope
+  // Wind: bent at 0 (head and tail apart): y = a + head·max(w, 0) + tail·min(w, 0)
+  const windFit = (yOf) => leastSquares(list.map((e) => (withTail ? [1, Math.max(e.j.wind, 0), Math.min(e.j.wind, 0)]
+    : [1, Math.max(e.j.wind, 0)])), list.map(yOf));
+  // Gate: slope within the rounds (each round its own level)
+  const used = [...new Set(list.map((e) => e.r))];
+  const yGate = (e) => e.j.distance + (e.j.wpts || 0) / meter - e.base;
+  const gateLevels = new Set(list.map((e) => `${e.r.tab}|${e.j.gate}`));
+  const gateFit = gateLevels.size > used.length
+    ? leastSquares(list.map((e) => [...used.map((r) => (r === e.r ? 1 : 0)), e.j.gate]), list.map(yGate)) : null;
+  return { meter, headPts, tailPts, gatePts, headM, tailM, gateM, dgOf, dgwOf, list, used, tails, withTail, yGate,
+           wind: windFit((e) => dgOf(e.j) - e.base), check: windFit((e) => dgwOf(e.j) - e.base),
+           gate: gateFit && { slope: gateFit.b[used.length], se: gateFit.se[used.length], n: gateFit.n },
+           jumpers: new Set(list.map((e) => e.j.fis_code)).size };
+}
+
+// The table: compensation, measured (±), diff = measured − compensation
+// (+: costs more than the points give back, the jumper is short changed), in
+// points, and the verdict (fair when the diff is within the ±).
+function fairTable(data) {
+  if (data.error) return `<p class="dialog-note">Fairness: ${escapeHtml(data.error)}.</p>`;
+  const m = (v) => `${v.toFixed(1)} m`;
+  const sign = (v) => (Math.abs(v) < 0.05 ? "0.0" : signedText(v, 1));   // no «−0.0»
+  const row = (what, comp, compText, real, se, ok = true, note = "") => {
+    if (!ok) return `<tr><td class="lab">${what}</td><td class="num">${compText}</td><td colspan="4" class="muted">${note}</td></tr>`;
+    const diff = real - comp;
+    const fair = Math.abs(diff) <= se;
+    const verdict = fair ? "fair" : diff > 0 ? "less back than fair" : "more back than fair";
+    return `<tr><td class="lab">${what}</td><td class="num">${compText}</td>` +
+      `<td class="num">${m(real)} <span class="muted">± ${se.toFixed(1)}</span></td>` +
+      `<td class="num">${sign(diff)} m</td><td class="num">${sign(diff * data.meter)}</td>` +
+      `<td class="${fair ? "" : diff > 0 ? "red" : "green"}">${verdict}</td></tr>`;
+  };
+  const w = data.wind;
+  const rows = [
+    w ? row("Headwind <small>per m/s</small>", data.headM, m(data.headM), w.b[1], w.se[1]) : "",
+    w ? row("Tailwind <small>per m/s</small>", data.tailM, m(data.tailM), data.withTail ? w.b[2] : 0, data.withTail ? w.se[2] : 0,
+            data.withTail, `too few tailwind jumps (${data.tails})`) : "",
+    row("Gate <small>per gate</small>", data.gateM ?? 0,
+        data.gateM === null ? "?" : `${m(data.gateM)} <span class="muted">(${data.gatePts.toFixed(1)} pts)</span>`,
+        data.gate ? data.gate.slope : 0, data.gate ? data.gate.se : 0, Boolean(data.gate && data.gateM !== null),
+        data.gateM === null ? "no gate points" : "only one gate per round"),
+  ].join("");
+  return '<table class="info-table fair-table"><thead><tr><th></th><th>comp</th><th>real</th><th>diff</th><th>pts</th><th></th></tr></thead>' +
+    `<tbody>${rows}<tr><td class="lab">Jumps</td><td colspan="5">${data.list.length} ` +
+    `<span class="muted">(${data.jumpers} jumpers with at least 3 jumps, ${data.used.length} rounds)</span></td></tr></tbody></table>` +
+    '<p class="dialog-note">comp: what the points give back (points ÷ meter value) · real: what it costs in metres, ' +
+    'each jump against the median DGW of the same jumper · diff + : the jumper with tailwind or a lower gate is short changed.</p>';
+}
+
+// The colour of a round in Fair (as in the DGW charts).
+function fairColors(comp) {
+  const withValue = comp.rounds.filter((r) => jumpedOf(r).some(hasDgw));
+  return (r) => ROUND_COLORS[withValue.indexOf(r) % ROUND_COLORS.length];
+}
+
+function fairDot(e, value, colorOf, size = 8) {
+  return { value, jump: e.j, round: e.r, symbolSize: size, tip: roundTip(e.j, e.r),
+           itemStyle: { color: colorOf(e.r), borderColor: "#333", borderWidth: 0.5, opacity: 0.85 } };
+}
+
+function fairYAxis(option, values) {
+  Object.assign(option.yAxis, { min: Math.floor(Math.min(...values) / 5) * 5, max: Math.ceil(Math.max(...values) / 5) * 5 });
+  alignAxis(option.yAxis);
+}
+
+// Wind: the measured line bent at 0; with compare: the compensation (dashed)
+// and the area between them. range: the wind shown (Info: head or tail only).
+// view: the part shown (Info: head or tail only; full screen: all of range).
+function fairWindChart(element, data, colorOf, { yOf, yName, fit, compare, title, range, view = range, size = 8 }) {
+  const { list } = data;
+  const option = baseOption("Wind [m/s]  (+ headwind)", yName);
+  Object.assign(option.xAxis, { min: view[0], max: view[1] });
+  stepAxis(option.xAxis, 0.5, false);
+  fairYAxis(option, list.map(yOf));
+  option.series = [{ type: "scatter", z: 3, data: list.map((e) => fairDot(e, [e.j.wind, yOf(e)], colorOf, size)) }];
+  if (fit) {
+    const a = fit.b[0];
+    const measured = (w) => a + fit.b[1] * Math.max(w, 0) + (data.withTail ? fit.b[2] * Math.min(w, 0) : 0);
+    const from = data.withTail ? range[0] : Math.max(range[0], 0);
+    const xs = [from, Math.min(Math.max(0, from), range[1]), range[1]];
+    option.series.push({ type: "line", z: 4, symbol: "none", silent: true, data: xs.map((w) => [w, measured(w)]),
+                         lineStyle: { color: "#2f5bd3", width: 2 } });
+    if (compare) {
+      const fair = (w) => a + data.headM * Math.max(w, 0) + data.tailM * Math.min(w, 0);
+      const zero = Math.min(Math.max(0, range[0]), range[1]);
+      option.series.push({ type: "line", z: 4, symbol: "none", silent: true,
+                           data: [range[0], zero, range[1]].map((w) => [w, fair(w)]),
+                           lineStyle: { color: "#555", width: 1.5, type: "dashed" } });
+      // between the lines: green = more back than fair (measured above), red = less
+      const area = (lo, hi) => Array.from({ length: 25 }, (_, i) => {
+        const w = lo + (hi - lo) * i / 24;
+        return [w, measured(w), fair(w)];
+      });
+      const parts = [area(from, Math.max(from, zero)), area(Math.max(zero, range[0]), range[1])]
+        .filter((part) => part[0][0] < part[part.length - 1][0]);
+      option.series.push({ type: "custom", z: 2, silent: true, clip: true, data: parts.map((_, i) => [i]), encode: { x: 0, y: 0 },
+        renderItem: (params, api) => {
+          const part = parts[params.dataIndex];
+          // measured above the compensation: further than the points take away (head) or
+          // less short than they give back (tail): an advantage on both sides
+          const above = part.reduce((sum, [, mv, fv]) => sum + (mv - fv), 0) > 0;
+          const poly = [...part.map(([w, mv]) => api.coord([w, mv])), ...[...part].reverse().map(([w, , fv]) => api.coord([w, fv]))];
+          return { type: "polygon", shape: { points: poly },
+                   style: { fill: above ? "rgba(63,154,107,0.25)" : "rgba(208,32,32,0.2)" } };
+        } });
+    }
+  }
+  option.titleExtra = title;
+  const chart = makeChart(element, option);
+  // full screen (double click): the whole wind range, back: the part again
+  if (view !== range) {
+    element.redraw = () => {
+      const full = element.classList.contains("maximized");
+      const [min, max] = full ? range : view;
+      chart.setOption({ xAxis: { min, max }, title: { text: `{s|${full ? "Headwind and tailwind" : title}}` } });
+    };
+  }
+}
+
+// Gate: the slope within the rounds (blue) and the compensation (dashed).
+function fairGateChart(element, data, colorOf, { title, size = 8, yName = "Distance + wind metres − median DGW [m]" }) {
+  const { list } = data;
+  const option = baseOption("Gate", yName);
+  const gateValues = list.map((e) => e.j.gate);
+  Object.assign(option.xAxis, { min: Math.min(...gateValues) - 1, max: Math.max(...gateValues) + 1 });
+  stepAxis(option.xAxis, 1, true);
+  const ys = list.map(data.yGate);
+  fairYAxis(option, ys);
+  // the rounds side by side at each gate (a little apart)
+  option.series = [{ type: "scatter", z: 3, data: list.map((e) => fairDot(e,
+    [e.j.gate + (data.used.indexOf(e.r) - (data.used.length - 1) / 2) * 0.08, data.yGate(e)], colorOf, size)) }];
+  if (data.gate && data.gateM !== null) {
+    const [mg, my] = [gateValues.reduce((sum, v) => sum + v, 0) / gateValues.length, ys.reduce((sum, v) => sum + v, 0) / ys.length];
+    const ends = [option.xAxis.min + 0.5, option.xAxis.max - 0.5];
+    option.series.push({ type: "line", z: 4, symbol: "none", silent: true,
+                         data: ends.map((g) => [g, my + data.gate.slope * (g - mg)]), lineStyle: { color: "#2f5bd3", width: 2 } });
+    option.series.push({ type: "line", z: 4, symbol: "none", silent: true,
+                         data: ends.map((g) => [g, my + data.gateM * (g - mg)]), lineStyle: { color: "#555", width: 1.5, type: "dashed" } });
+  }
+  option.titleExtra = title;
+  makeChart(element, option);
+}
+
+function renderFair(workspace) {
+  const comp = state.comp;
+  const shown = comp.rounds.filter((r) => !state.hiddenRounds.has(r.tab));
+  const data = fairData(comp, shown);
+  if (data.error) {
+    workspace.innerHTML = `<p class="placeholder">Fair: ${escapeHtml(data.error)}.</p>`;
+    return;
+  }
+  const colorOf = fairColors(comp);
+  const legendBox = document.createElement("div");
+  legendBox.className = "legend";
+  legendBox.innerHTML = roundLegend(data.used, colorOf) + FAIR_LEGEND;
+  workspace.append(legendBox);
+  const section = document.createElement("section");
+  section.className = "round-row";
+  section.innerHTML = '<div class="round-title">Fair: wind and gate compensation<span>all rounds shown · each jump ' +
+    'against the median DGW of the same jumper (at least 3 jumps) · fair: the measured line on the dashed one</span></div>' +
+    `<div class="fair-summary">${fairTable(data)}</div>` +
+    '<div class="charts">' + '<div class="chart"></div>'.repeat(3) + "</div>";
+  workspace.append(section);
+  const [cWind, cGate, cCheck] = section.querySelectorAll(".chart");
+  const range = stepRange(data.list.map((e) => e.j.wind), 0.5);
+  fairWindChart(cWind, data, colorOf, { yOf: (e) => data.dgOf(e.j) - e.base, yName: "D+G − median DGW [m]",
+                                        fit: data.wind, compare: true, title: "Wind compensation", range });
+  fairGateChart(cGate, data, colorOf, { title: "Gate compensation" });
+  fairWindChart(cCheck, data, colorOf, { yOf: (e) => data.dgwOf(e.j) - e.base, yName: "DGW − median DGW [m]",
+                                         fit: data.check, compare: false, title: "Check: DGW over wind (fair: flat)", range });
+}
+
+const FAIR_LEGEND =
+  '<span><i class="line solid" style="border-top:2px dashed #555"></i>compensation (points ÷ meter value)</span>' +
+  '<span><i class="line solid" style="border-top:2px solid #2f5bd3"></i>measured</span>' +
+  '<span><i class="band" style="background:rgba(63,154,107,.25)"></i>more back than fair</span>' +
+  '<span><i class="band" style="background:rgba(208,32,32,.2)"></i>less back than fair</span>';
 
 // ---------- DGW3: all rounds in one chart over the whole workspace ----------
 // Bands of the DGW of the ranks (podium, top 10 … top 80; hover: the round and
@@ -1920,7 +2247,7 @@ function renderDgw3(workspace) {
                         slots: fav.points.map((p) => p.slot) });
   }
   series.push(favSegments(favLines));
-  series.push(breakSeries(roundBreaks(slots), true, yMax));
+  series.push(breakSeries(roundBreaks(slots, true), true, yMax));
   series.push({ type: "scatter", z: 3, symbol: "circle", data: others });
   // (the short names right of the last balls: dgw3Names, as graphics)
   series.push({ type: "scatter", z: 6, symbol: "circle",
@@ -2012,15 +2339,22 @@ function round1(value) {
 // [header, value, kind, options]; group: vertical line after the column;
 // bar: bar length in the column (full = best of the round, empty = so far behind).
 const TABLE_COLUMNS = [
-  ["Rk", (j) => j.rank, "num", { bold: true }], ["Bib", (j) => j.bib, "num"], ["Name", (j) => j.name_pdf, "text"],
+  ["Rk", (j) => j.rank, "num", { bold: true }], ["Bib", (j) => j.bib, "num"],
+  ["Start", (j) => j.order, "num", { label: "St.", title: "Start order" }], ["Name", (j) => j.name_pdf, "text"],
   ["NSA", (j) => nsaText(j), "text"], ["YoB", (j) => j.birth_year, "num", { group: true }],
-  ["Speed", (j) => j.speed, "num1"], ["±Trend", (j) => j.speed_dev, "dev", { group: true }],
+  // a rank at the end of its section (the same as in the tooltip): speed of the
+  // same gate «3/28», the others of all («Rk /57» in the head)
+  ["Speed", (j) => j.speed, "num1"], ["±Trend", (j) => j.speed_dev, "dev"],
+  ["SpRk", (j) => ofText(j.speed_gate_rank, j.speed_gate_rank_of), "rk", { group: true, label: "Rk", title: "Speed rank of the same gate" }],
   ["Dist.", (j) => j.distance, "num1", { bold: true, bar: 30 }], ["±Med", (j) => j.distance_dev, "dev"],
-  ["Dpts", (j) => j.dpts, "num1", { group: true, bold: true }],
-  ["Wind", (j) => j.wind, "num2", { diverging: 3 }], ["Wpts", (j) => j.wpts, "num1", { group: true, bold: true }],
+  ["Dpts", (j) => j.dpts, "num1", { bold: true }],
+  ["DRk", (j) => j.distance_rank, "rk", { group: true, label: "Rk", of: true, title: "Distance rank of the round" }],
+  ["Wind", (j) => j.wind, "num2", { diverging: 3 }], ["Wpts", (j) => j.wpts, "num1", { bold: true }],
+  ["WRk", (j) => j.wind_rank, "rk", { group: true, label: "Rk", of: true, title: "Wind rank of the round (as in the tooltip)" }],
   ["Gate", (j) => j.gate, "gate"], ["Gpts", (j) => j.gate_pts, "num1", { group: true, bold: true }],
   ["A", (j) => j.j_a, "num1"], ["B", (j) => j.j_b, "num1"], ["C", (j) => j.j_c, "num1"],
-  ["D", (j) => j.j_d, "num1"], ["E", (j) => j.j_e, "num1"], ["Jpts", (j) => j.jpts, "num1", { group: true, bold: true }],
+  ["D", (j) => j.j_d, "num1"], ["E", (j) => j.j_e, "num1"], ["Jpts", (j) => j.jpts, "num1", { bold: true }],
+  ["JRk", (j) => j.jury_rank, "rk", { group: true, label: "Rk", of: true, title: "Judges rank of the round" }],
   ["Rpts", (j) => j.rpts, "num1", { bold: true, bar: 60 }], ["Rd Rk", (j) => j.round_rank, "num", { group: true }],
   ["Total", (j) => j.total, "num1", { bar: 120, group: true, bold: true }],
   ["DGW", (j) => j.dgw, "num1", { bar: 30 }], ["DGW Rk", (j) => j.dgw_rank, "num", { group: true }],
@@ -2058,6 +2392,7 @@ function tableCell(j, [, get, kind, options = {}], best) {
       `title="FIS result list ${escapeHtml(j.round.source_rl)}">PDF</a></td>`;
   }
   if (kind === "rank") return `<td class="${classes.join(" ")} num">${escapeHtml(v)}</td>`;
+  if (kind === "rk") return `<td class="${classes.join(" ")} num rk">${escapeHtml(v)}</td>`;   // small, grey
   if (kind === "dev") {
     classes.push("num", v > 0 ? "green" : v < 0 ? "red" : "");
     return `<td class="${classes.join(" ")}">${v > 0 ? "+" : ""}${fmt(v)}</td>`;
@@ -2085,8 +2420,11 @@ function renderRoundTab(workspace, round) {
   const best = columns.map(([, get, , options]) => (options && options.bar
     ? Math.max(...jumps.map(get).filter((v) => typeof v === "number")) : null));
   const cell = (j, column, i) => tableCell(j, column, best[i]);
-  const head = columns.map(([name, , , options = {}], i) =>
-    `<th data-column="${i}" class="${options.group ? "group" : ""} ${i === sortKey.column ? (sortKey.up ? "up" : "down") : ""}">${name}</th>`).join("");
+  const count = (get) => jumps.filter((j) => { const v = get(j); return v !== null && v !== undefined && v !== ""; }).length;
+  const head = columns.map(([name, get, , options = {}], i) =>
+    `<th data-column="${i}" class="${options.group ? "group" : ""} ${i === sortKey.column ? (sortKey.up ? "up" : "down") : ""}"` +
+    `${options.title ? ` title="${escapeHtml(options.title)}"` : ""}>${options.label || name}` +
+    `${options.of && count(get) ? `<small>/${count(get)}</small>` : ""}</th>`).join("");
   const body = jumps.map((j) => `<tr class="${isFavourite(j) ? "favourite" : ""} ${NOT_JUMPED.includes(j.status) ? "out" : ""}">` +
     columns.map((column, i) => cell(j, column, i)).join("") + "</tr>").join("");
   const section = document.createElement("section");
@@ -2121,7 +2459,7 @@ const JUMPER_COLUMNS = [
   ["Bib", (j) => j.bib, "num", { group: true }],
   // Time and Status before the DGW; at the end the parts of the DGW (bars)
   ...(() => {
-    const columns = TABLE_COLUMNS.filter(([name]) => !["Rk", "Bib", "Name", "NSA", "YoB"].includes(name)).map((column) => {
+    const columns = TABLE_COLUMNS.filter(([name]) => !["Rk", "Bib", "Start", "Name", "NSA", "YoB", "SpRk", "DRk", "WRk", "JRk"].includes(name)).map((column) => {
       if (column[0] === "Rd Rk") return ["Rd Rk", (j) => ofText(j.round_rank ?? j.rpts_rank, j.rpts_rank_of), "rank", { group: true }];
       if (column[0] === "DGW Rk") return ["DGW Rk", (j) => ofText(j.dgw_rank, j.dgw_rank_of), "rank", { group: true }];
       return column;
@@ -3493,10 +3831,91 @@ function renderInfoTab(workspace) {
   workspace.append(page);
   renderTimeline(page);
   renderEquipmentControl(page);
+  renderFairness(page);
   renderHillData(page);
   syncInfoColumns(page);
   initProfiles(page);
   if (!state.regulations && !state.regulationsLoading) { state.regulationsLoading = true; loadRegulations(); }
+}
+
+// Fairness (Info): one row each for headwind, tailwind and gate: the values
+// with an explanation and an example, then the chart (all rounds).
+function renderFairness(page) {
+  const comp = state.comp;
+  const data = fairData(comp, comp.rounds);
+  const section = document.createElement("section");
+  section.className = "info-tab";
+  page.append(section);
+  if (data.error) {
+    section.innerHTML = `<div class="info-block"><div class="info-title">Fairness</div>` +
+      `<p class="dialog-note">${escapeHtml(data.error)}.</p></div>`;
+    return;
+  }
+  const m = (v) => `${v.toFixed(1)} m`;
+  const p = (v) => `${v.toFixed(1)} pts`;
+  const sign = (v) => (Math.abs(v) < 0.05 ? "0.0" : signedText(v, 1));
+  const verdict = (diff, se) => (Math.abs(diff) <= se ? '<b>fair</b> <span class="muted">(diff within ±)</span>'
+    : diff > 0 ? '<b class="red">less back than fair</b>' : '<b class="green">more back than fair</b>');
+  // the table of a row: comp, real, diff (in metres and points), verdict
+  const values = (compM, compPts, real, se) => {
+    const diff = real - compM;
+    return '<table class="info-table fair-values"><tbody>' +
+      `<tr><td class="lab">comp</td><td class="num">${m(compM)}</td><td class="muted">${p(compPts)} ÷ ${data.meter.toFixed(1)} pts/m</td></tr>` +
+      `<tr><td class="lab">real</td><td class="num">${m(real)}</td><td class="muted">± ${se.toFixed(1)} m</td></tr>` +
+      `<tr><td class="lab">diff</td><td class="num">${sign(diff)} m</td><td>${sign(diff * data.meter)} pts · ${verdict(diff, se)}</td></tr>` +
+      "</tbody></table>";
+  };
+  const w = data.wind;
+  const windAll = stepRange(data.list.map((e) => e.j.wind), 0.5);
+  const head = w ? w.b[1] : null;
+  const tail = w && data.withTail ? w.b[2] : null;
+  const rows = [];
+  rows.push({
+    name: "Headwind", unit: "per m/s",
+    body: head === null ? '<p class="muted">no fit</p>' : values(data.headM, data.headPts, head, w.se[1]) +
+      '<p class="fair-text">Headwind carries the jumper further; the wind points take this away again.</p>' +
+      `<p class="fair-text"><i>Example</i> 1 m/s headwind: −${p(data.headPts)} = −${m(data.headM)}; ` +
+      `the jump is ${m(head)} further → ${sign(head - data.headM)} m.</p>`,
+    chart: (el, colorOf) => fairWindChart(el, data, colorOf, { yOf: (e) => data.dgOf(e.j) - e.base, yName: "D+G − median [m]",
+      fit: w, compare: true, title: "Headwind", range: windAll, view: [0, windAll[1]], size: 6 }),
+  });
+  rows.push({
+    name: "Tailwind", unit: "per m/s",
+    body: tail === null ? `<p class="muted">too few tailwind jumps (${data.tails}, at least 8)</p>` :
+      values(data.tailM, data.tailPts, tail, w.se[2]) +
+      `<p class="fair-text">Tailwind makes the jump shorter; the wind points give it back (here ${(data.tailPts / data.headPts).toFixed(2)} × the headwind factor).</p>` +
+      `<p class="fair-text"><i>Example</i> 1 m/s tailwind: +${p(data.tailPts)} = +${m(data.tailM)}; ` +
+      `the jump is ${m(tail)} shorter → ${sign(tail - data.tailM)} m.</p>`,
+    chart: (el, colorOf) => fairWindChart(el, data, colorOf, { yOf: (e) => data.dgOf(e.j) - e.base, yName: "D+G − median [m]",
+      fit: w, compare: true, title: "Tailwind", range: windAll, view: [windAll[0], 0], size: 6 }),
+  });
+  const g = data.gate;
+  rows.push({
+    name: "Gate", unit: "per gate",
+    body: !g || data.gateM === null ? `<p class="muted">${data.gateM === null ? "no gate points" : "only one gate per round"}</p>` :
+      values(data.gateM, data.gatePts, g.slope, g.se) +
+      '<p class="fair-text">A lower gate gives less speed and a shorter jump; the gate points give it back ' +
+      '(points per gate: the step of the gate points in the result lists).</p>' +
+      `<p class="fair-text"><i>Example</i> one gate lower: +${p(data.gatePts)} = +${m(data.gateM)}; ` +
+      `the jump is ${m(g.slope)} shorter → ${sign(g.slope - data.gateM)} m.</p>`,
+    chart: (el, colorOf) => fairGateChart(el, data, colorOf, { title: "Gate", size: 6, yName: "D+W − median [m]" }),
+  });
+  section.innerHTML = '<div class="fair-grid">' + rows.map((row, i) =>
+    `<div class="fair-title">${i === 0 ? '<span class="fair-link" title="Open the tab Fair">Fairness</span>' : ""}</div>` +
+    `<div class="fair-name${i ? " sep" : ""}">${row.name} <small>${row.unit}</small></div>` +
+    `<div class="fair-body${i ? " sep" : ""}">${row.body}</div>` +
+    `<div class="fair-chart-cell${i ? " sep" : ""}"><div class="fair-chart"></div></div>`).join("") +
+    '<div></div><div class="fair-foot" style="grid-column: 2 / 5">' +
+    `${data.list.length} jumps of ${data.jumpers} jumpers with at least 3 jumps, ${data.used.length} rounds. ` +
+    'real: what it costs in metres, each jump against the median DGW of the same jumper (D+G: distance and gate ' +
+    'metres without the wind; gate: distance and wind metres) · ± : standard error · diff + : the jumper with ' +
+    'tailwind or a lower gate is short changed · dashed: compensation, blue: measured</div></div>';
+  section.querySelector(".fair-link").addEventListener("click", () => {
+    const tab = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Fair");
+    if (tab) tab.click();
+  });
+  const colorOf = fairColors(comp);
+  section.querySelectorAll(".fair-chart").forEach((el, i) => rows[i].chart(el, colorOf));
 }
 
 // A block of the Info tab: the title (same width everywhere), then each
@@ -3783,9 +4202,10 @@ function nationTable(list, per, title) {
 // Without an EQCR: the DSQ, NPS and DNS of the result lists, one list sorted
 // by round and bib, with the whole reason of the list.
 function statusList() {
-  const rows = state.comp.rounds.flatMap((r, ri) => r.jumps.filter((j) => NOT_JUMPED.includes(j.status))
+  // DSQ and NPS only: rule violations (yellow card); DNS is none
+  const rows = state.comp.rounds.flatMap((r, ri) => r.jumps.filter((j) => j.status === "DSQ" || j.status === "NPS")
     .map((j) => ({ r, ri, j })));
-  if (!rows.length) return '<p class="dialog-note">No DSQ, NPS or DNS in the result lists.</p>';
+  if (!rows.length) return '<p class="dialog-note">No DSQ or NPS in the result lists.</p>';
   const bib = (j) => (Number.isFinite(Number(j.bib)) ? Number(j.bib) : 9999);
   rows.sort((a, b) => a.ri - b.ri || bib(a.j) - bib(b.j));
   return '<table class="info-table sanctions"><tbody>' + rows.map(({ r, j }) =>

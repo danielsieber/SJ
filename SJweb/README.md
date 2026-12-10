@@ -121,9 +121,15 @@ Die Seite liest die DB nur (read-only).
   zeigt einen gelben Balken über die ganze Zeile; Jahrgang-Achsen bei wenig
   Platz nur jedes zweite Jahr beschriftet. Achslinien immer am Rand (nie auf
   der 0 der anderen Achse); Hochachsen immer mit dem obersten Wert
-  beschriftet. Trenner zwischen Durchgängen (DGW3, F1, D1/P1/DGW1):
-  Codex-Wechsel graue Linie «0389 · Do 10.12.», Tageswechsel punktiert mit
-  Datum. Durchgänge werden nur unter «Rounds» gewählt (All, None, Comp,
+  beschriftet; Titel der linken Achse 8 px vor dem breitesten Label
+  (gemessen, `fitAxisName`). Distanz auf der x-Achse: P, K, 95, HS in der
+  Grafik unter der oberen Kante am Anfang ihrer Zone. Liegen mehrere Sprünge
+  an der gleichen Stelle (3 px), zeigt der Tooltip alle nebeneinander.
+  Trenner zwischen Durchgängen (DGW3, F1, D1/P1/DGW1): neuer Tag ausgezogen
+  («0389 · Mi 09.12.» mit neuem Codex, sonst das Datum), neuer Codex am
+  gleichen Tag gestrichelt («0389»), über dem ersten Durchgang der Start
+  «0388 · Di 08.12.»; die Beschriftung im neuen Bereich (rechts bzw. unter der
+  Linie); F1 nur die Linien. Durchgänge werden nur unter «Rounds» gewählt (All, None, Comp,
   T / P / Q / C, je Durchgang); D2 und F1 zeigen eine kleine Legende.
   - Speed: Wind × Speed, Distanz × Speed (Trend, «m per km/h»), Wind × True
     Air Speed (TAS = Speed + Wind × 3.6, Wind + = Gegenwind; Trend), Speed je
@@ -136,8 +142,11 @@ Die Seite liest die DB nur (read-only).
     Median im Durchgang. Unten «Speed: jumper over the rounds» (wie D2)
   - Wind: Wind × Startposition (mit Verbindungslinie, oben σ der Änderung von
     Sprung zu Sprung «σ Δ 0.62 m/s», nur echte Sprünge), Wind × Distanz
-    (Trend), Wind × Distanz + Gate (Trend)
-  - Distance: Distanz × Startposition (mit Verbindungslinie), NSA × Distanz,
+    (Trend als Distanz über Wind: «Distance/Wind: +4.7 m per m/s»), Wind ×
+    Distanz + Gate («(D+G)/Wind»)
+  - Distance: Distanz × Startposition (mit Verbindungslinie), Wind × Distanz
+    mit blauen Linien gleicher Distanz- plus Windpunkte (Hover: Linie und Wert
+    fett, die anderen blass; Gatepunkte als Diamant, ÷ Meterwert), NSA × Distanz,
     Jahrgang × Distanz (je mit Median-Strich in Dunkelgrau, ohne Trend)
   - D1 / P1 / DGW1: Durchgänge verglichen, eine Zeile pro Durchgang mit Box
     (mittlere Hälfte), Median und 10–90 %; Distanz / Roundpoints / DGW. In
@@ -208,20 +217,43 @@ Die Seite liest die DB nur (read-only).
       Top 10, 30 und 50 (Top 50 nur bei mehr als 50 Klassierten; «cut» im
       1. Wettkampf-Durchgang, «qualified» in der Qualifikation) bzw. die
       Reserve (−); gezeigt −20 bis +30 m, der Rest beim Herauszoomen
-  - DGW2: je Durchgang DGW × Startposition und Wind × DGW (Trend)
+  - DGW2: je Durchgang DGW × Startposition und Wind × DGW (Trend als DGW über
+    Wind, «DGW/Wind: m per m/s»; bei fairer Wind-Korrektur nahe 0)
+  - Fair: alle gezeigten Durchgänge, jeder Sprung gegen den Median-DGW des
+    gleichen Springers (mindestens 3 Sprünge). Wind × (D+G − Median) mit der
+    Kompensation gestrichelt (Knick bei 0: Headwind- bzw. Tailwind-Punkte ÷
+    Meter value) und der gemessenen Linie (ebenfalls mit Knick), dazwischen
+    grün = mehr zurück als fair, rot = weniger; Gate × (Distanz + Wind-Meter
+    − Median), Steigung innerhalb der Durchgänge, gegen die Punkte pro Gate
+    (Stufe der Gate-Punkte, z. B. 4.6 pts = 7 pts/m × 0.66 m) ÷ Meter value
+    («one gate lower: −0.4 m (−0.7 pts) less back than fair»); Kontrolle DGW − Median ×
+    Wind (fair: flach). D+G und DGW rechnet Fair in allen drei Grafiken mit
+    den Punkten pro Gate des Wettkampfs (ohne Gate-Punkte: Hill-Liste). Über den Grafiken eine Tabelle (`fairData`/`fairTable`):
+    Headwind, Tailwind (je pro m/s), Gate (pro Gate) mit comp (Punkte ÷ Meter
+    value), real (± Standardfehler), diff = real − comp in m und Punkten und
+    Urteil: «fair», wenn diff innerhalb ±, sonst «less back than fair» (rot,
+    diff +: Rückenwind bzw. tieferes Gate benachteiligt) oder «more back than
+    fair» (grün); dazu n Sprünge, Springer, Durchgänge. Zu wenig
+    Rückenwind-Sprünge (< 8) oder nur ein Gate: Hinweis statt Wert
+- Info: Rubrik «Fairness» über Hill data (alle Durchgänge), je eine Zeile
+  Headwind, Tailwind, Gate (punktierte Linie dazwischen): Name │ comp (Punkte
+  ÷ Meter value), real (±), diff in m und Punkten mit Urteil, Erklärung und
+  Beispiel («1 m/s headwind: −8.0 pts = −4.0 m; the jump is 4.0 m further →
+  0.0 m») │ kleine Grafik (Headwind nur Wind ≥ 0, Tailwind ≤ 0, Gate; Doppelklick:
+  gross, Headwind und Tailwind dann über den ganzen Wind mit Knick). Unten
+  n und die Methode; Klick auf «Fairness» öffnet den Tab Fair
   - Jury (nur Durchgänge mit Jurypunkten): Jurypunkte × Startposition,
     Jurypunkte × Distanz (Trend, Punkte pro m), Jurypunkte × Wind (Trend,
     Punkte pro m/s)
-  - P2: Roundpoints × Startposition (DSQ, NPS, DNS lila auf der untersten
-    Linie) und Wind × Distanz mit blauen Linien gleicher Distanz- plus
-    Windpunkte (Hover: Linie und Wert fett, die anderen blass); Gatepunkte als
-    Diamant (÷ Meterwert)
+  - P2: Roundpoints × Startposition (DSQ, NPS, DNS auf der untersten Linie)
 - Durchgangs-Tabs: Rangliste ohne DNS (Klick auf eine Spalte sortiert):
-  Rk, Bib, Name, NSA, YoB │ Speed, ±Trend │ Dist., ±Med, Dpts │ Wind, Wpts,
-  Gate, Gpts │ A–E, Jpts │ Rpts, Rd Rk │ Total │ DGW, DGW Rk │ Time (hh:mm,
+  Rk, Bib, St. (Startreihenfolge), Name, NSA, YoB │ Speed, ±Trend, Rk │
+  Dist., ±Med, Dpts, Rk │ Wind, Wpts, Rk │ Gate, Gpts │ A–E, Jpts, Rk │ Rpts, Rd Rk │ Total │ DGW, DGW Rk │ Time (hh:mm,
   falls vorhanden), Status. ±Trend: Abweichung zum Gate-Trend des Wettkampfs
   (siehe Speed), ±Med: Abweichung zum Median des gleichen Gates.
-  Fett: Rk, Dist., Dpts, Wpts, Gpts, Jpts, Rpts, Total.
+  Fett: Rk, Dist., Dpts, Wpts, Gpts, Jpts, Rpts, Total. Rang am Ende jeder
+  Section (klein, grau, wie im Tooltip): Speed des gleichen Gates «3/28»,
+  sonst über alle (Kopf «Rk /57»). Hover: gelber Balken über die Zeile.
   Im Titel «PDF RL» und «PDF SL»: FIS-Rangliste und Startliste.
   Balken: voll = Bester des Durchgangs, leer = 30 m (Dist., DGW), 60 (Rpts)
   bzw. 120 Punkte (Total) dahinter. Favorit-NSA fett auf grau.
@@ -475,8 +507,9 @@ des Verstosses (SCE …) und dort umbrochen (die Bemerkungen gehören zur Sankti
 darüber, die Liste geht mit der nächsten Bib-Zeile weiter), General remarks
 am Schluss; PDF-Knopf auf den Link der FIS. Neue Parser-Version
 (`PARSER_VERSION` in `sie/equipment.py`, Meta `eqcr_parser`): der nächste
-Import liest alle EQCR neu. Ohne EQCR im Archiv: DSQ, NPS, DNS aus den
-Ranglisten (eine Liste nach Durchgang und Bib, mit dem ganzen Grund).
+Import liest alle EQCR neu. Ohne EQCR im Archiv: DSQ und NPS (Regelverstoss,
+gelbe Karte; DNS nicht) aus den Ranglisten (eine Liste nach Durchgang und Bib,
+mit dem ganzen Grund).
 Tooltip einer Sanktion: der Artikel aus Teil C der FIS Specifications for
 Competition Equipment und die Standard-Juryentscheidung (Annex 2), aus
 `sie/static/regulations.json`; bei einer neuen Ausgabe `py -m sie.regulations`

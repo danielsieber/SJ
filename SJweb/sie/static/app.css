@@ -153,7 +153,7 @@ button:disabled { cursor: default; }
 .chart.full { flex: none; }
 .charts.wrap { flex-wrap: wrap; align-items: flex-start; }
 /* double-click: one chart over the whole window, the page dimmed behind it */
-.chart.maximized { position: fixed !important; inset: 16px; width: auto !important; height: auto !important; z-index: 1000;
+.chart.maximized, .fair-chart.maximized { position: fixed !important; inset: 16px; width: auto !important; height: auto !important; z-index: 1000;
                    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .4), 0 8px 40px rgba(0, 0, 0, .4); }
 body.has-maximized .pinned-tip { z-index: 1001; }
 /* Jumps: double-click on a DGW graphic, the DGW chart of the event over the window */
@@ -271,7 +271,11 @@ svg.status-icon { display: inline-block; vertical-align: -2px; margin-right: 5px
 .ranking-table th.down::after { content: " ▼"; font-size: 9px; }
 .ranking-table td { padding: 2px 6px; border-bottom: 1px solid #eeeef2; white-space: nowrap; }
 .ranking-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
-.ranking-table tbody tr:hover { background: #eef2ff; }
+/* the row under the pointer: a yellow band (as in D2) */
+.ranking-table tbody tr:hover td { background-color: rgba(255, 205, 40, 0.28); }
+.ranking-table tbody tr:hover { outline: 1px solid rgba(220, 160, 0, 0.6); }
+.ranking-table td.rk { font-size: 11px; color: #8a8a92; }
+.ranking-table th small { font-size: 9px; font-weight: 400; color: #8a8a92; }
 .ranking-table tr.out td { color: #9a9aa2; }
 .ranking-table td.green { color: #138a36; }
 .ranking-table td.red { color: var(--favourite); }
@@ -660,3 +664,34 @@ svg.status-icon { display: inline-block; vertical-align: -2px; margin-right: 5px
 /* Hill data: where a value comes from when not from the certificate (RL, List) */
 small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d6; border: 1px solid #e6c98a;
   border-radius: 3px; padding: 0 3px; margin-left: 3px; cursor: help; }
+
+/* several jumps at the same place: their tooltips side by side */
+.tip-multi { display: flex; gap: 14px; }
+.tip-multi > div + div { border-left: 1px solid #ddd; padding-left: 12px; }
+
+/* Fairness table (Fair tab, Info) */
+.fair-summary { margin: 2px 0 8px; }
+.fair-table th { font-size: 11px; font-weight: 600; color: #666; text-align: right; padding: 0 10px 2px 0; }
+.fair-table td { padding: 1px 10px 1px 0; }
+.fair-table td.red { color: var(--favourite); font-weight: 600; }
+.fair-table td.green { color: #138a36; font-weight: 600; }
+.fair-table .muted { color: #8a8a92; }
+/* Info › Fairness: title │ name │ values, text, example │ chart; a dotted line between the rows */
+.fair-grid { display: grid; grid-template-columns: 110px 140px 500px 400px; font-size: 13px; }
+.fair-title { font-size: 15px; font-weight: 600; line-height: 20px; }
+.fair-link { cursor: pointer; }
+.fair-name { font-weight: 600; color: #444; padding: 2px 16px 8px 0; white-space: nowrap; }
+.fair-body { border-left: 1px solid #000; padding: 2px 16px 8px; }
+.fair-chart-cell { border-left: 1px solid #000; padding: 2px 0 8px 16px; }
+.fair-grid .sep { border-top: 1px dotted #000; padding-top: 8px; }
+.fair-chart { width: 384px; height: 170px; }
+.fair-values td { padding: 0 8px 0 0; }
+.fair-values .lab { width: 40px; }
+.fair-text { margin: 4px 0 0; color: #333; line-height: 1.35; }
+.fair-text i { font-style: normal; font-weight: 600; color: #444; }
+.fair-grid .muted { color: var(--muted); }
+.fair-grid .red { color: var(--favourite); }
+.fair-grid .green { color: #138a36; }
+.fair-foot { margin-top: 4px; font-size: 12px; color: var(--muted); max-width: 1100px; }
+.fair-table + .dialog-note { max-width: 620px; white-space: normal; }
+.fair-chart.maximized { background: #fff; border-radius: 4px; }

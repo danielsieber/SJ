@@ -72,27 +72,33 @@ const shortDay = (iso) => {
   return `${WEEKDAYS[new Date(`${iso}T12:00:00`).getDay()]} ${d}.${m}.`;
 };
 
-// Between two rounds shown: a change of codex (at = index of the later round)
-// or, in the same codex, a change of day.
-function roundBreaks(rounds) {
+// Between two rounds shown: a change of day (solid line; with a new codex
+// «0389 · Mi 09.12.», else the date) or of codex on the same day (dashed,
+// «0389»). at = index of the later round. start: also the first round
+// («0388 · Di 08.12.», no line).
+function roundBreaks(rounds, start = false) {
+  const codex = (r) => String(r.codex || "").slice(-4);
   const breaks = [];
+  if (start && rounds.length) {
+    breaks.push({ at: 0, start: true, day: true, text: [codex(rounds[0]), shortDay(rounds[0].date)].filter(Boolean).join(" · ") });
+  }
   rounds.forEach((r, i) => {
     const before = rounds[i - 1];
     if (!before) return;
-    if (r.codex && before.codex && r.codex !== before.codex) {
-      breaks.push({ at: i, codex: true, text: `${String(r.codex).slice(-4)} · ${shortDay(r.date)}`.replace(/ · $/, "") });
-    } else if (r.date && before.date && r.date !== before.date) {
-      breaks.push({ at: i, codex: false, text: shortDay(r.date) });
-    }
+    const newDay = Boolean(r.date && before.date && r.date !== before.date);
+    const newCodex = Boolean(r.codex && before.codex && r.codex !== before.codex);
+    if (newDay) breaks.push({ at: i, day: true, text: [newCodex ? codex(r) : "", shortDay(r.date)].filter(Boolean).join(" · ") });
+    else if (newCodex) breaks.push({ at: i, day: false, text: codex(r) });
   });
   return breaks;
 }
 
-// The breaks as lines between two slots: codex change solid grey with
-// «0389 · Do 10.12.», day change thin dotted with the date. vertical: the
-// rounds on the x axis (DGW3), else rows (D1, P1, DGW1, F1). other: any value
-// of the other axis (only the slot axis is used).
-function breakSeries(breaks, vertical, other = 0) {
+// The breaks as lines between two slots: new day solid grey, new codex on the
+// same day dashed; the text in the area of the new day / codex (right of the
+// line, or below it); labels false: lines only (F1). vertical: the rounds on
+// the x axis (DGW3), else rows (D1, P1, DGW1, F1). other: any value of the
+// other axis (only the slot axis is used).
+function breakSeries(breaks, vertical, other = 0, labels = true) {
   return {
     type: "custom", z: 1, silent: true, clip: false, tooltip: { show: false },
     data: breaks.map((b) => (vertical ? [b.at, other] : [other, b.at])),
@@ -101,17 +107,21 @@ function breakSeries(breaks, vertical, other = 0) {
       const b = breaks[params.dataIndex];
       const grid = params.coordSys;
       const pos = (i) => (vertical ? api.coord([i, other])[0] : api.coord([other, i])[1]);
-      const at = (pos(b.at) + pos(b.at - 1)) / 2;
-      const shape = vertical ? { x1: at, y1: grid.y, x2: at, y2: grid.y + grid.height }
-        : { x1: grid.x, y1: at, x2: grid.x + grid.width, y2: at };
-      return { type: "group", children: [
-        { type: "line", shape, style: { stroke: b.codex ? "#8c8c94" : "#9a9aa4", lineWidth: b.codex ? 1.3 : 1,
-                                        lineDash: b.codex ? null : [2, 3] } },
-        { type: "text", x: vertical ? at + 4 : grid.x + grid.width - 3, y: vertical ? grid.y + 3 : at - 2,
-          style: { text: b.text, fill: "#666", font: `${b.codex ? 600 : 400} 10px sans-serif`,
-                   align: vertical ? "left" : "right", verticalAlign: vertical ? "top" : "bottom",
-                   backgroundColor: "rgba(255,255,255,0.8)", padding: [1, 2] } },
-      ] };
+      // the edge before the slot: between it and the one before (the first: half a slot before it)
+      const at = b.at > 0 ? (pos(b.at) + pos(b.at - 1)) / 2 : pos(0) - (pos(1) - pos(0)) / 2;
+      const children = [];
+      if (!b.start) {
+        const shape = vertical ? { x1: at, y1: grid.y, x2: at, y2: grid.y + grid.height }
+          : { x1: grid.x, y1: at, x2: grid.x + grid.width, y2: at };
+        children.push({ type: "line", shape, style: { stroke: "#8c8c94", lineWidth: b.day ? 1.3 : 1,
+                                                       lineDash: b.day ? null : [5, 4] } });
+      }
+      if (labels && b.text) {
+        children.push({ type: "text", x: vertical ? at + 4 : grid.x + grid.width - 3, y: vertical ? grid.y + 3 : at + 2,
+          style: { text: b.text, fill: "#666", font: "600 10px sans-serif", align: vertical ? "left" : "right",
+                   verticalAlign: "top", backgroundColor: "rgba(255,255,255,0.8)", padding: [1, 2] } });
+      }
+      return { type: "group", children };
     },
   };
 }
@@ -293,7 +303,7 @@ function renderCompared(workspace, cfg) {
     boxes.push([i, quantile(d, 0.25), quantile(d, 0.5), quantile(d, 0.75), quantile(d, 0.1), quantile(d, 0.9)]);
   });
   series.push(favSegments(favLines));   // dashed where a round shown was left out
-  series.push(breakSeries(roundBreaks(rounds), false, min));   // codex and day changes
+  series.push(breakSeries(roundBreaks(rounds, true), false, min));   // start, day and codex changes
   series.unshift({
     type: "custom", z: 2, silent: true, data: boxes, encode: { x: [1, 2, 3, 4, 5], y: 0 },
     renderItem: (params, api) => {
@@ -445,6 +455,12 @@ function renderJumperRounds(workspace, cfg, alone = false) {
       ] };
     },
   }];
+  // Equal values of a jumper in several rounds: the dots a little apart (±4 px) in his row.
+  people.forEach((p) => {
+    const same = new Map();
+    p.entries.forEach((e) => { const v = cfg.value(e.jump); if (!same.has(v)) same.set(v, []); same.get(v).push(e); });
+    same.forEach((list) => list.forEach((e, k) => { e.shift = (k - (list.length - 1) / 2) * 0.22; }));
+  });
   rounds.forEach((r) => {
     const color = colorOf(r);
     const filled = r.round_type === "W";
@@ -453,7 +469,7 @@ function renderJumperRounds(workspace, cfg, alone = false) {
       symbol: filled ? "circle" : "emptyCircle",
       itemStyle: { color, borderColor: filled ? "#333" : color, borderWidth: filled ? 0.6 : 2 },
       data: people.flatMap((p, i) => p.entries.filter((e) => e.round === r)
-        .map((e) => ({ value: [cfg.value(e.jump), i], jump: e.jump, round: r, tip: roundTip(e.jump, r) }))),
+        .map((e) => ({ value: [cfg.value(e.jump), i + (e.shift || 0)], jump: e.jump, round: r, tip: roundTip(e.jump, r) }))),
     });
   });
   if (cfg.bands) option.series.push(distanceBands("x", [min, max], "start"));   // y upside down: letters on top
@@ -709,7 +725,8 @@ function renderField1(workspace) {
   const o3 = baseOption("Behind the best (DGW) [m]", "");
   o3.title = fieldTitle("DGW of the ranks");
   o3.grid = { left: 60, right: 24, top: 56, bottom: 40 };
-  o3.legend = { ...fieldLegend, data: DGW_BANDS.map(([name]) => name) };
+  // the legend in the order of the bars from left to right: Top 80 … Podium
+  o3.legend = { ...fieldLegend, data: [...DGW_BANDS].reverse().map(([name]) => name) };
   o3.yAxis = lyingRounds;
   o3.dataZoom = [{ type: "inside", xAxisIndex: 0, filterMode: "none" }];
   // Metres to the reference (the 1st, 10th or 30th of the round), shifted by
@@ -729,7 +746,7 @@ function renderField1(workspace) {
       markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: "#333", width: 1.2, type: "solid" },
                   data: [{ xAxis: shift }] } });
   }
-  o3.series.push(breakSeries(roundBreaks(rounds), false, 0));   // codex and day changes
+  o3.series.push(breakSeries(roundBreaks(rounds), false, 0, false));   // day and codex changes, lines only
   makeChart(c3, o3);
 
   // ----- bottom right: jumpers close to the reference, lying; behind it to the
@@ -737,7 +754,10 @@ function renderField1(workspace) {
   const o2 = baseOption("Jumpers", "");
   o2.title = fieldTitle(refRank === 1 ? "Jumpers close to the best" : `Jumpers close to the ${refRank}th`);
   o2.grid = { left: 60, right: 24, top: 56, bottom: 40 };
-  o2.legend = fieldLegend;
+  // the legend in the order of the bars from left to right: 25–30 m … within 5 m, ahead 0–5 m …
+  const nearName = (from, to, sign) => (sign === 1 ? (from ? `${from}–${to} m` : `within ${to} m`) : `ahead ${from}–${to} m`);
+  o2.legend = { ...fieldLegend, data: [...FIELD_NEAR.map(([from, to]) => nearName(from, to, 1)),
+                                       ...FIELD_AHEAD.map(([from, to]) => nearName(from, to, -1))] };
   o2.yAxis = lyingRounds;
   o2.xAxis.minInterval = 1;
   o2.xAxis.axisLabel = { fontSize: 10, formatter: (v) => String(Math.abs(v)) };
@@ -762,10 +782,11 @@ function renderField1(workspace) {
   };
   o2.series = [...[...FIELD_NEAR].reverse().map(([from, to, c]) => near(from, to, c, 1)),   // within 5 m next to 0
                ...FIELD_AHEAD.map(([from, to, c]) => near(from, to, c, -1))].filter(Boolean);
+  o2.legend.data = o2.legend.data.filter((name) => o2.series.some((x) => x.name === name));
   o2.series.push({ type: "line", silent: true, symbol: "none", data: [],
     markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: "#333", width: 1.2, type: "solid" },
                 data: [{ xAxis: 0 }] } });
-  o2.series.push(breakSeries(roundBreaks(rounds), false, 0));   // codex and day changes
+  o2.series.push(breakSeries(roundBreaks(rounds), false, 0, false));   // day and codex changes, lines only
   makeChart(c2, o2);
 }
 

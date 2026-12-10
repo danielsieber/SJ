@@ -17,34 +17,31 @@ Zuletzt aktualisiert: 2026-12-10 (abends)
   (`services/sie/README.md`, `update.sh`).
 - Die Doku der Grafiken steht in `SJweb/README.md` (Abschnitt Tabs/Diagramme).
 
-## Letzte Arbeit (2026-12-10): 24 weitere Grafik-Inputs (noch nicht committet)
+## Letzte Arbeit (2026-12-10): Inputs 25–35 (committet, noch nicht gepusht)
 
-Nach Commit 0fab62b, alles lokal, Tests OK (SJweb 103, SJpdf 131), im Browser
-geprüft (Lahti, alle Tabs ohne JS-Fehler):
-Marker DSQ/NPS weiss mit rotem Rand, DNS weiss mit grünem Rand (`STATUS_MARK`,
-`statusIcon`), im Gate × Startorder ein halbes Gate tiefer; flache 4:3-Flaggen
-für Labels (`sie/static/flags/4x3`, `flatFlag`/`flagRich`); Speed-Mediane
-2 Stellen; Achslinie nie auf 0 (`axisLine.onZero = false`), Hochachse immer mit
-oberstem Wert (`alignAxis`); Zeilen-Hover gelb (NSA, Jahrgang, Skimarke);
-Jahrgang-Achse bei Platzmangel jedes 2. Jahr; DGW4 Jahrgang durchgehend,
-«DGW/Age … per year older»; Distance Jahrgang ohne Trend; Trenner
-Codex/Tag statt Lücke (`roundBreaks`/`breakSeries`) in DGW3, F1, D1/P1/DGW1;
-Favoriten-Linien mit weissem Rand und gestrichelt bei ausgelassenem Durchgang
-(`favSegments`, `favHover`); DG- und T/P/Q/C-Knöpfe aus D2/F1 entfernt,
-T/P/Q/C neu im Rounds-Menü, kleine Legende (`roundLegend`); D3 Flagge aufrecht,
-Name darunter; DGW3-Namen rechts einmal (dgw3Names); Judges × Wind neu
-(Reihenfolge Startorder, Distanz, Wind); Hill data: Wind/Gate factor
-Zertifikat → RL → Liste mit Marke, m = Pkt ÷ Meter value, V0 km/h 1 Stelle;
-EQCR-Remarks unter der Spalte des Verstosses.
-SJpdf `pdf2xlsx.py` `_add_ski_brands`: Skimarke über den Springer (Startliste
-des gleichen DG per Bib, sonst Name im Codex, sonst im Ordner) statt nur über
-die Bib (Fehler: Training bekam die Marke der Wettkampf-Bib, z. B. SIEBER
-«Slatnar»). Betroffene Arbeitsmappen ab Nov. 2026 neu erstellen und importieren.
+Commit 4d931ce enthält die 24 Inputs davor (Marker, flache Flaggen, Trenner,
+Rounds-Menü, Hill-data-Quellen, Skimarken in SJpdf). Danach lokal umgesetzt,
+Tests OK (SJweb 103), alle Tabs im Browser ohne JS-Fehler (Lahti):
+Tooltip zeigt alle Sprünge an der gleichen Stelle (`itemsAt`/`multiTip`, auch
+angeklickt); D2-Punkte gleichen Werts ±4 px versetzt; Trenner neu (Tag
+ausgezogen, Codex am gleichen Tag gestrichelt «0389», Start «0388 · Di 08.12.»,
+Text im neuen Bereich, F1 nur Linien, F1-Legenden in Balkenreihenfolge);
+Achsentitel 8 px vor dem breitesten Label (`fitAxisName`); P/K/95/HS in der
+Grafik (markArea-Labels); Wind-Trends als Distanz/DGW über Wind («m per m/s»,
+`inverse`); neuer Tab «Fair» (`renderFair`, `leastSquares`: Wind- und
+Gate-Kompensation gegen gemessen; Gate-Punkte pro Gate aus den Stufen der
+Gate-Punkte, nicht Gate factor pro m; Lahti: Wind fair, ein Gate tiefer −0.4 m;
+Tabelle comp/real/diff/pts über den Grafiken; Info-Rubrik «Fairness» mit
+Zeilen Headwind/Tailwind/Gate: Werte, Erklärung, Beispiel, kleine Grafik,
+Doppelklick gross mit ganzem Wind; Fairness steht vor Hill data); Wind × Distanz mit Punkte-Linien von P2 nach Distance (`pointsLines`,
+P2 nur noch Roundpoints × Startorder); Ranglisten: Spalte St., Rang-Spalten je
+Section, gelber Zeilen-Hover; Equipment control ohne EQCR: DNS nicht mehr
+gelistet.
 
 Offen / beim nächsten Mal:
-- Commit (auf Wort), Push und Deploy auf sieberlab (Rückfrage). Nach dem Deploy
+- Push und Deploy auf sieberlab (Rückfrage). Nach dem Deploy
   liest der nächste Import alle EQCR neu (Lahti 0388 prüfen).
-- Arbeitsmappen mit Skimarken neu erstellen (SJpdf) und importieren.
-- Nicht selbst getestet: Hover in D3 und P2-Hover; Ski-Brand-Grafiken mit
-  korrigierten Daten.
+- Arbeitsmappen mit Skimarken (ab Nov. 2026) in SJpdf neu erstellen und importieren.
+- Nicht selbst getestet: Hover in D3 und P2; Tooltip mit mehreren Sprüngen im
+  Detail; Fair mit wenig Rückenwind oder einem Gate.
 - `.claude/launch.json` (lokaler Start mit `SIE_OPEN=1`) ist absichtlich nicht im Git.
