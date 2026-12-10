@@ -17,7 +17,7 @@ Zuletzt aktualisiert: 2026-12-10 (abends)
   (`services/sie/README.md`, `update.sh`).
 - Die Doku der Grafiken steht in `SJweb/README.md` (Abschnitt Tabs/Diagramme).
 
-## Letzte Arbeit (2026-12-10): Inputs 25–35 (committet, noch nicht gepusht)
+## Letzte Arbeit (2026-12-10): Inputs 25–35 (gepusht, noch nicht deployt)
 
 Commit 4d931ce enthält die 24 Inputs davor (Marker, flache Flaggen, Trenner,
 Rounds-Menü, Hill-data-Quellen, Skimarken in SJpdf). Danach lokal umgesetzt,
@@ -40,7 +40,7 @@ Section, gelber Zeilen-Hover; Equipment control ohne EQCR: DNS nicht mehr
 gelistet.
 
 Offen / beim nächsten Mal:
-- Push und Deploy auf sieberlab (Rückfrage). Nach dem Deploy
+- Deploy auf sieberlab (Rückfrage); gepusht bis ab78c9f + CLAUDE.md-Commit. Nach dem Deploy
   liest der nächste Import alle EQCR neu (Lahti 0388 prüfen).
 - Arbeitsmappen mit Skimarken (ab Nov. 2026) in SJpdf neu erstellen und importieren.
 - Nicht selbst getestet: Hover in D3 und P2; Tooltip mit mehreren Sprüngen im
