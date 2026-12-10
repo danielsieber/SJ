@@ -57,34 +57,90 @@ function shortName(jump) {
   return upper.length ? `${upper.join(" ")}${first ? ` ${first[0]}.` : ""}` : words.join(" ");
 }
 
-// Buttons to show or hide rounds (01T, 02P … with their colour) and, with
-// types, all rounds of a type at once (T, P, Q, C); they change the rounds
-// shown (state.hiddenRounds, as «Rounds 7/7»). Returns the HTML; wireToggles
-// binds the clicks.
+// The rounds shown, a small legend (colour dot + tab) that wraps; which rounds
+// are shown is chosen only in «Rounds» (all, none, comp, T/P/Q/C, each round).
 const TYPE_LETTER = { T: "T", P: "P", Q: "Q", W: "C" };
-function roundToggles(rounds, colorOf, withTypes = false) {
-  const on = (r) => !state.hiddenRounds.has(r.tab);
-  const types = withTypes ? ["T", "P", "Q", "W"].filter((t) => rounds.some((r) => r.round_type === t)) : [];
-  return (types.length ? `<span class="ref-toggles type-toggles">${types.map((t) =>
-    `<button data-type="${t}" class="${rounds.some((r) => r.round_type === t && on(r)) ? "on" : ""}" ` +
-    `title="${TYPE_NAMES[t]}: all on / off">${TYPE_LETTER[t]}</button>`).join("")}</span>` : "") +
-    `<span class="ref-toggles round-toggles">${rounds.map((r) =>
-      `<button data-round="${r.tab}" class="${on(r) ? "on" : ""}" title="${escapeHtml(r.label)}">` +
-      `<i class="dot" style="background:${colorOf(r)}"></i>${r.tab}</button>`).join("")}</span>`;
+function roundLegend(rounds, colorOf) {
+  return `<span class="round-legend">${rounds.map((r) => `<span title="${escapeHtml(r.label)}">` +
+    `<i class="dot" style="background:${colorOf(r)}"></i>${r.tab}</span>`).join("")}</span>`;
 }
 
-function wireToggles(root, rounds) {
-  root.querySelectorAll(".round-toggles button").forEach((button) => button.addEventListener("click", () => {
-    const tab = button.dataset.round;
-    if (state.hiddenRounds.has(tab)) state.hiddenRounds.delete(tab); else state.hiddenRounds.add(tab);
-    renderWorkspace();
-  }));
-  root.querySelectorAll(".type-toggles button").forEach((button) => button.addEventListener("click", () => {
-    const of = rounds.filter((r) => r.round_type === button.dataset.type);
-    const anyOn = of.some((r) => !state.hiddenRounds.has(r.tab));
-    of.forEach((r) => (anyOn ? state.hiddenRounds.add(r.tab) : state.hiddenRounds.delete(r.tab)));
-    renderWorkspace();
-  }));
+// «Do 10.12.»
+const shortDay = (iso) => {
+  if (!iso) return "";
+  const [, m, d] = iso.split("-");
+  return `${WEEKDAYS[new Date(`${iso}T12:00:00`).getDay()]} ${d}.${m}.`;
+};
+
+// Between two rounds shown: a change of codex (at = index of the later round)
+// or, in the same codex, a change of day.
+function roundBreaks(rounds) {
+  const breaks = [];
+  rounds.forEach((r, i) => {
+    const before = rounds[i - 1];
+    if (!before) return;
+    if (r.codex && before.codex && r.codex !== before.codex) {
+      breaks.push({ at: i, codex: true, text: `${String(r.codex).slice(-4)} · ${shortDay(r.date)}`.replace(/ · $/, "") });
+    } else if (r.date && before.date && r.date !== before.date) {
+      breaks.push({ at: i, codex: false, text: shortDay(r.date) });
+    }
+  });
+  return breaks;
+}
+
+// The breaks as lines between two slots: codex change solid grey with
+// «0389 · Do 10.12.», day change thin dotted with the date. vertical: the
+// rounds on the x axis (DGW3), else rows (D1, P1, DGW1, F1). other: any value
+// of the other axis (only the slot axis is used).
+function breakSeries(breaks, vertical, other = 0) {
+  return {
+    type: "custom", z: 1, silent: true, clip: false, tooltip: { show: false },
+    data: breaks.map((b) => (vertical ? [b.at, other] : [other, b.at])),
+    encode: { x: 0, y: 1 },
+    renderItem: (params, api) => {
+      const b = breaks[params.dataIndex];
+      const grid = params.coordSys;
+      const pos = (i) => (vertical ? api.coord([i, other])[0] : api.coord([other, i])[1]);
+      const at = (pos(b.at) + pos(b.at - 1)) / 2;
+      const shape = vertical ? { x1: at, y1: grid.y, x2: at, y2: grid.y + grid.height }
+        : { x1: grid.x, y1: at, x2: grid.x + grid.width, y2: at };
+      return { type: "group", children: [
+        { type: "line", shape, style: { stroke: b.codex ? "#8c8c94" : "#9a9aa4", lineWidth: b.codex ? 1.3 : 1,
+                                        lineDash: b.codex ? null : [2, 3] } },
+        { type: "text", x: vertical ? at + 4 : grid.x + grid.width - 3, y: vertical ? grid.y + 3 : at - 2,
+          style: { text: b.text, fill: "#666", font: `${b.codex ? 600 : 400} 10px sans-serif`,
+                   align: vertical ? "left" : "right", verticalAlign: vertical ? "top" : "bottom",
+                   backgroundColor: "rgba(255,255,255,0.8)", padding: [1, 2] } },
+      ] };
+    },
+  };
+}
+
+// Lines of the favourite jumpers (favLines: fis -> { color, points: [[x, y]],
+// slots: [slot] }): from ball to ball, dashed where he left out a round shown
+// between them; a white edge (halo) under the line, so it stays visible on
+// bands of its own colour.
+function favSegments(favLines) {
+  const segments = [];
+  for (const [fis, line] of favLines) {
+    line.points.forEach((p, i) => {
+      const q = line.points[i + 1];
+      if (!q) return;
+      segments.push({ value: [...p, ...q], fis, color: line.color, dashed: line.slots[i + 1] - line.slots[i] > 1 });
+    });
+  }
+  return {
+    type: "custom", z: 4, data: segments, encode: { x: [0, 2], y: [1, 3] }, tooltip: { show: false }, clip: true,
+    renderItem: (params, api) => {
+      const [a, b] = [api.coord([api.value(0), api.value(1)]), api.coord([api.value(2), api.value(3)])];
+      const seg = segments[params.dataIndex];
+      const shape = { x1: a[0], y1: a[1], x2: b[0], y2: b[1] };
+      return { type: "group", children: [
+        { type: "line", shape, style: { stroke: "#fff", lineWidth: 4.5, lineCap: "round", opacity: 0.9 } },
+        { type: "line", shape, style: { stroke: seg.color, lineWidth: 2, lineDash: seg.dashed ? [6, 4] : null } },
+      ] };
+    },
+  };
 }
 
 function viewSection(workspace, title, subtitle, height) {
@@ -211,7 +267,7 @@ function renderCompared(workspace, cfg) {
   const dot = 10;
   const series = [];
   const boxes = [];
-  const favLines = new Map();   // fis_code -> { color, points: [[value, y], ...] round by round }
+  const favLines = new Map();   // fis_code -> { color, points: [[value, y], ...], slots: [round index] }
   rounds.forEach((r, i) => {
     const list = listOf(r).sort((a, b) => cfg.value(a) - cfg.value(b));
     const winds = list.map((j) => j.wind).filter((w) => w !== null && w !== undefined);
@@ -227,20 +283,17 @@ function renderCompared(workspace, cfg) {
       item.tip = roundTip(j, r);
       items.push(item);
       if (isFavourite(j)) {
-        if (!favLines.has(j.fis_code)) favLines.set(j.fis_code, { color: favs.get(j.fis_code).color, points: [] });
+        if (!favLines.has(j.fis_code)) favLines.set(j.fis_code, { color: favs.get(j.fis_code).color, points: [], slots: [] });
         favLines.get(j.fis_code).points.push(item.value);
+        favLines.get(j.fis_code).slots.push(i);
       }
     }
     series.push({ type: "scatter", z: 3, data: items });
     const d = list.map(cfg.value);
     boxes.push([i, quantile(d, 0.25), quantile(d, 0.5), quantile(d, 0.75), quantile(d, 0.1), quantile(d, 0.9)]);
   });
-  for (const [fis, line] of favLines) {
-    if (line.points.length > 1) {
-      series.push({ type: "line", z: 2, symbol: "none", data: line.points, fis, triggerLineEvent: true,
-                    tooltip: { show: false }, lineStyle: { color: line.color, width: 2, opacity: 0.9 } });
-    }
-  }
+  series.push(favSegments(favLines));   // dashed where a round shown was left out
+  series.push(breakSeries(roundBreaks(rounds), false, min));   // codex and day changes
   series.unshift({
     type: "custom", z: 2, silent: true, data: boxes, encode: { x: [1, 2, 3, 4, 5], y: 0 },
     renderItem: (params, api) => {
@@ -275,15 +328,21 @@ function favHover(chart, series, favLines) {
   };
   chart.on("mouseover", (params) => {
     off();
-    const fis = (params.data && params.data.jump && params.data.jump.fis_code)
-      ?? (params.data && params.data.fis) ?? (series[params.seriesIndex] || {}).fis;
+    const data = params.data;
+    const fis = (data && data.jump && data.jump.fis_code) ?? (data && data.fis)
+      ?? (series[params.seriesIndex] || {}).fis ?? (data && !Array.isArray(data) ? undefined
+        : (((series[params.seriesIndex] || {}).data || [])[params.dataIndex] || {}).fis);
     const line = fis === undefined ? null : favLines.get(fis);
     if (!line || chart.isDisposed()) return;
     const px = line.points.map((v) => chart.convertToPixel({ gridIndex: 0 }, v));
     overlay = new echarts.graphic.Group({ silent: true });
-    if (px.length > 1) {
+    if (px.length > 1) {   // white edge, then the line (dashed where a round was left out)
       overlay.add(new echarts.graphic.Polyline({ silent: true, z: 100, shape: { points: px },
-        style: { stroke: line.color, lineWidth: 3.5, fill: null } }));
+        style: { stroke: "#fff", lineWidth: 7, fill: null, lineCap: "round", lineJoin: "round" } }));
+      px.slice(1).forEach((b, k) => overlay.add(new echarts.graphic.Line({ silent: true, z: 100,
+        shape: { x1: px[k][0], y1: px[k][1], x2: b[0], y2: b[1] },
+        style: { stroke: line.color, lineWidth: 3.5,
+                 lineDash: line.slots && line.slots[k + 1] - line.slots[k] > 1 ? [8, 5] : null } })));
     }
     px.forEach(([x, y]) => overlay.add(new echarts.graphic.Circle({ silent: true, z: 101,
       shape: { cx: x, cy: y, r: 9 }, style: { fill: null, stroke: line.color, lineWidth: 2.5 } })));
@@ -298,7 +357,7 @@ function favHover(chart, series, favLines) {
 // One row per jumper, a dot per round (filled = competition round, ring =
 // training, trial, qualification), grey line = spread, tick = median; sorted
 // by the median of the rounds shown (so the order changes with them). Above:
-// buttons for the rounds and T/P/Q/C.
+// a small legend of the rounds shown (chosen in «Rounds»).
 const JUMPER_ROUNDS = {
   Distance: { what: "Distance", value: (j) => j.distance, axis: "Distance [m]", step: 5, bands: true,
               text: (v) => v.toFixed(1), unit: "distance" },
@@ -319,7 +378,7 @@ function jumperLabel(jump, place, value, rich) {
   const nsa = jump.country || "";
   let flag = "";
   if (nsa && state.flags.has(nsa)) {
-    rich[`g${nsa}`] = { backgroundColor: { image: `/flags/${nsa}.svg` }, width: 16, height: 11 };
+    rich[`g${nsa}`] = flagRich(nsa);   // flat flag
     flag = `{g${nsa}|}`;
   } else if (nsa) flag = nsa;
   const name = `${place ? `${place}. ` : ""}${shortName(jump)}`.replace(/[{}|]/g, "");
@@ -348,9 +407,8 @@ function renderJumperRounds(workspace, cfg, alone = false) {
   const bar = document.createElement("div");
   bar.className = "chart-bar";
   bar.style.width = element.style.width;
-  bar.innerHTML = roundToggles(withValue, colorOf, true);
+  bar.innerHTML = roundLegend(rounds, colorOf);
   element.before(bar);
-  wireToggles(bar, withValue);
   if (!people.length) {
     element.outerHTML = '<p class="placeholder">No round shown.</p>';
     return;
@@ -364,7 +422,7 @@ function renderJumperRounds(workspace, cfg, alone = false) {
   stepAxis(option.xAxis, cfg.step, false);
   option.xAxis.axisLabel.margin = 20;   // above the letters P, K, 95, HS of the zones
   const rich = { n: { fontSize: 11, color: "#333" }, f: { color: FAVOURITE, fontWeight: 700, fontSize: 11 },
-                 v: { fontSize: 11, color: "#333", fontWeight: 600 } };
+                 v: { fontSize: 11, color: "#333" } };
   const labels = people.map((p, i) => jumperLabel(p.jump, i + 1, cfg.text(p.median), rich));
   Object.assign(option.yAxis, {
     min: -0.5, max: people.length - 0.5, inverse: true, name: "",
@@ -488,14 +546,26 @@ function renderRanking(workspace, cfg, alone = false) {
     box.append(element);
     const option = baseOption("", cfg.axis);
     option.title = { text: `${r.tab} ${r.label}`, left: 60, top: 4, textStyle: { fontSize: 13, fontWeight: 600 } };
-    option.grid = { left: 60, right: 30, top: 34, bottom: 120 };
+    // Under each column its flat flag upright, below it the name turned (two rows
+    // of labels); the room below from the longest name.
+    const names = list.map((j) => shortName(j).replace(/[{}|]/g, ""));
+    const longest = Math.max(6, ...names.map((n) => n.length));
+    option.grid = { left: 60, right: 30, top: 34, bottom: Math.ceil(longest * 6.6) + 34 };
     Object.assign(option.yAxis, { min, max });
     stepAxis(option.yAxis, 5, false);
+    const flags = { c: { fontSize: 9, color: "#333" } };
+    list.forEach((j) => { if (state.flags.has(j.country)) flags[`g${j.country}`] = flagRich(j.country); });
+    const flagText = (j) => (state.flags.has(j.country) ? `{g${j.country}|}` : `{c|${j.country || ""}}`);
     const rich = { n: { fontSize: 10, color: "#333" }, f: { color: FAVOURITE, fontWeight: 700, fontSize: 10 } };
-    const labels = list.map((j) => jumperLabel(j, 0, "", rich));
     const narrow = (width - 90) / list.length < 26;
-    option.xAxis = { type: "category", data: list.map((j) => j.fis_code), axisTick: { show: false },
-                     axisLabel: { interval: 0, rotate: 90, fontSize: 10, rich, formatter: (v, i) => labels[i] } };
+    const ids = list.map((j) => j.fis_code);
+    option.xAxis = [
+      { type: "category", data: ids, axisTick: { show: false },
+        axisLabel: { interval: 0, margin: 5, rich: flags, formatter: (v, i) => flagText(list[i]) } },
+      { type: "category", data: ids, position: "bottom", offset: 22, axisLine: { show: false }, axisTick: { show: false },
+        axisLabel: { interval: 0, rotate: 90, fontSize: 10, rich, margin: 4, hideOverlap: false,
+                     formatter: (v, i) => `{${isFavourite(list[i]) ? "f" : "n"}|${names[i]}}` } },
+    ];
     option.dataZoom = [];
     option.series = [
       { type: "bar", barWidth: "70%", z: 2,
@@ -580,12 +650,11 @@ function renderField1(workspace) {
   section.className = "round-row";
   section.innerHTML = '<div class="round-title">Field: how close together the jumpers were' +
     '<span>DGW (distance corrected for gate and wind) · the closer together, the denser</span></div>' +
-    `<div class="field-bars"><div class="chart-bar">${roundToggles(withDgw, roundColor)}</div>` +
+    `<div class="field-bars"><div class="chart-bar">${roundLegend(rounds, roundColor)}</div>` +
     `<div class="chart-bar">${refToggles(FIELD_REFS.map(([key, text]) => [key, text]), ref)}</div></div>` +
     '<div class="field-grid">' + '<div class="chart"></div>'.repeat(3) + "</div>";
   workspace.append(section);
-  wireToggles(section, withDgw);
-  section.querySelectorAll(".ref-toggles:not(.round-toggles) button").forEach((button) => button.addEventListener("click", () => {
+  section.querySelectorAll(".ref-toggles button").forEach((button) => button.addEventListener("click", () => {
     state.fieldRef = button.dataset.ref;
     renderWorkspace();
   }));
@@ -660,6 +729,7 @@ function renderField1(workspace) {
       markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: "#333", width: 1.2, type: "solid" },
                   data: [{ xAxis: shift }] } });
   }
+  o3.series.push(breakSeries(roundBreaks(rounds), false, 0));   // codex and day changes
   makeChart(c3, o3);
 
   // ----- bottom right: jumpers close to the reference, lying; behind it to the
@@ -695,6 +765,7 @@ function renderField1(workspace) {
   o2.series.push({ type: "line", silent: true, symbol: "none", data: [],
     markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: "#333", width: 1.2, type: "solid" },
                 data: [{ xAxis: 0 }] } });
+  o2.series.push(breakSeries(roundBreaks(rounds), false, 0));   // codex and day changes
   makeChart(c2, o2);
 }
 

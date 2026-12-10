@@ -9,7 +9,7 @@ from datetime import date, datetime, time, timedelta
 import re
 import sys
 from pathlib import Path
-from typing import Sequence
+from typing import Any, Sequence
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -530,26 +530,46 @@ def _add_ranglisten(
     write_ranglisten_sheet(workbook, rows)
 
 
+def _bib_key(value: Any) -> Any:
+    """Bib of a row or start list the same way: 27, '27', 27.0 -> 27."""
+    text = str(value if value is not None else "").strip().lstrip("*")
+    try:
+        number = float(text)
+    except ValueError:
+        return text
+    return int(number) if number.is_integer() else text
+
+
 def _add_ski_brands(rows: list[dict], pdf_folders: Sequence[Path]) -> None:
     """Ski Brand of each Ranglisten row from the start lists (column SKI
-    BRAND, World Cup from November 2026 on): the start list of the same
-    competition (codex) by bib, else any start list of the folder by name."""
-    by_codex: dict[str, dict] = {}
+    BRAND, World Cup from November 2026 on), by the jumper, never by the bib
+    alone (training and competition have other bibs): the start list of the
+    same round (Source_SL) by bib, else by name in a start list of the same
+    competition (codex), else in any start list of the folder."""
+    by_list: dict[str, dict] = {}
+    by_codex: dict[str, dict[tuple, str]] = {}
     by_name: dict[tuple, str] = {}
     for folder in pdf_folders:
         for path in sorted(folder.glob("*SL*.pdf")):
-            brands = ski_brands(path)
-            if not brands:
+            if not ski_brands(path):
                 continue
-            by_codex.setdefault(path.stem[:10].upper(), {}).update(brands)
+            listed = by_list.setdefault(path.stem.upper(), {})
+            names = by_codex.setdefault(path.stem[:10].upper(), {})
             for row in extract_start_list(path):
-                if row.get("Ski Brand"):
-                    by_name.setdefault(name_key(row["Name"], ""), row["Ski Brand"])
-    if not by_codex:
+                if not row.get("Ski Brand"):
+                    continue
+                listed[_bib_key(row["Bib"])] = row["Ski Brand"]
+                key = name_key(row["Name"], "")
+                names.setdefault(key, row["Ski Brand"])
+                by_name.setdefault(key, row["Ski Brand"])
+    if not by_list:
         return
     for row in rows:
+        start_list = Path(str(row.get("Source_SL") or "")).stem.upper()
         codex = str(row.get("PDF") or "")[:10].upper()
-        row["Ski Brand"] = by_codex.get(codex, {}).get(row.get("Bib")) or by_name.get(name_key(row.get("Name"), ""))
+        key = name_key(row.get("Name"), "")
+        row["Ski Brand"] = (by_list.get(start_list, {}).get(_bib_key(row.get("Bib"))) if start_list else None) \
+            or by_codex.get(codex, {}).get(key) or by_name.get(key)
 
 
 _DEFAULT = object()

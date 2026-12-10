@@ -646,3 +646,24 @@ class HeadGenderTests(unittest.TestCase):
         self.assertEqual(_parse_hill_and_gender("MEDIUM HILL", "OPA Games", ["OPA Games", "Girls Younger"])[1], "WOMEN")
         # No gender printed (competitions of men, some of women): unknown.
         self.assertIsNone(_parse_hill_and_gender("NORMAL HILL INDIVIDUAL", "FIS Cup", ["FIS Cup", "Kranj (SLO)"])[1])
+
+
+class SkiBrandTests(unittest.TestCase):
+    def test_brand_by_jumper_not_by_bib_of_another_round(self):
+        # Training: other bibs than the competition; only the competition start
+        # list has the column SKI BRAND. Bib 27 in training is not bib 27 later.
+        from pdf_to_xlsx import pdf2xlsx as module
+        lists = {"2027JP0388SLR1": [{"Bib": 27, "Name": "ZHEN Weijie", "Ski Brand": "Slatnar"},
+                                    {"Bib": 6, "Name": "SIEBER Marius", "Ski Brand": None},
+                                    {"Bib": 3, "Name": "WOLNY Jakub", "Ski Brand": "Fischer"}]}
+        rows = [{"Name": "SIEBER Marius", "Bib": 27, "PDF": "2027JP0388RLT", "Source_SL": "2027JP0388SLT"},
+                {"Name": "ZHEN Weijie", "Bib": 3, "PDF": "2027JP0388RLT", "Source_SL": "2027JP0388SLT"},
+                {"Name": "WOLNY Jakub", "Bib": "3", "PDF": "2027JP0388RL1", "Source_SL": "2027JP0388SLR1"}]
+        with tempfile.TemporaryDirectory() as folder:
+            for stem in ("2027JP0388SLT", "2027JP0388SLR1"):
+                (Path(folder) / f"{stem}.pdf").write_bytes(b"")
+            brands = lambda path: {r["Bib"]: r["Ski Brand"] for r in lists.get(path.stem, []) if r["Ski Brand"]}
+            with patch.object(module, "ski_brands", brands), \
+                 patch.object(module, "extract_start_list", lambda path: lists.get(path.stem, [])):
+                module._add_ski_brands(rows, [Path(folder)])
+        self.assertEqual([row["Ski Brand"] for row in rows], [None, "Slatnar", "Fischer"])

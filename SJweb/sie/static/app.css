@@ -86,6 +86,9 @@ button:disabled { cursor: default; }
 .rounds-actions { display: flex; gap: 4px; padding-bottom: 6px; border-bottom: 1px solid #e3e3e3; }
 .rounds-actions button { flex: 1; border: 1px solid #c8c8c8; border-radius: 4px; background: #f3f3f3; font-size: 12px; padding: 2px 6px; }
 .rounds-actions button:hover { background: #e4e4e4; }
+.rounds-types { padding-top: 6px; }
+.rounds-types[hidden] { display: none; }
+.rounds-types button:not(.on) { color: #aaa; background: #fff; }
 #rounds-list { list-style: none; margin: 4px 0 0; padding: 0; max-height: 60vh; overflow-y: auto; }
 #rounds-list li { padding: 4px 10px; font-size: 15px; font-weight: 600; color: var(--accent); cursor: pointer; border-radius: 3px; }
 #rounds-list li:hover { background: #e8edff; }
@@ -172,14 +175,9 @@ body.has-maximized .pinned-tip { z-index: 1001; }
 .legend i.diamond { border-radius: 0; transform: rotate(45deg) scale(.85); }
 .legend i.dotted { background: transparent; border: 2px dotted #138a36; }
 .legend i.dotted.red { border-color: var(--favourite); }
-/* DSQ, NPS (lila) and DNS (light lila) as in the charts: 3D shapes */
-.legend i.status-icon, i.status-icon { border: 0; border-radius: 0; width: 12px; height: 12px; margin-right: 5px;
-  display: inline-block; vertical-align: -1px;
-  background: radial-gradient(circle at 35% 30%, #e4d2f6, #9a5bd6 50%, #4d2a72); }
-i.status-icon.dsq { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-i.status-icon.nps { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
-i.status-icon.dns { clip-path: polygon(50% 0, 100% 38%, 81% 100%, 19% 100%, 0 38%);
-  background: radial-gradient(circle at 35% 30%, #ffffff, #e3d2f5 50%, #a88cc8); }
+/* DSQ, NPS (white, red frame) and DNS (white, green frame): statusIcon() */
+svg.status-icon { display: inline-block; vertical-align: -2px; margin-right: 5px; overflow: visible;
+  filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
 .legend i.median-tick { width: 0; height: 11px; border: 0; border-left: 2px solid #333; border-radius: 0; }
 .legend i.flag { width: 13px; height: 13px; border: 0; background-size: cover; }
 .legend i.line.solid { border-top-style: solid; border-top-width: 1px; border-top-color: #555; }
@@ -360,6 +358,10 @@ i.status-icon.dns { clip-path: polygon(50% 0, 100% 38%, 81% 100%, 19% 100%, 0 38
 .ref-toggles button i.dot { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%;
   border: 1px solid #333; vertical-align: 0; }
 .ref-toggles button:not(.on) i.dot { opacity: .3; }
+/* the rounds shown (D2, F1): a small legend that wraps */
+.round-legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 10px; font-size: 11px; color: #555; }
+.round-legend i.dot { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; border: 1px solid #555; }
+.chart-bar { flex-wrap: wrap; min-width: 0; }
 .field-bars { display: grid; grid-template-columns: max-content max-content; gap: 10px; }
 .hills-table { border-collapse: collapse; background: #fff; font-size: 13px; border: 1px solid #dcdce0; min-width: 760px; }
 .hills-table th { position: sticky; top: 34px; z-index: 5; padding: 4px 8px; background: #e9e9ee;
@@ -489,8 +491,8 @@ i.status-icon.dns { clip-path: polygon(50% 0, 100% 38%, 81% 100%, 19% 100%, 0 38
 .equipment-details .dialog-note { max-width: 900px; margin: 4px 0; }
 .info-block > .equipment-details { margin-left: 0; }   /* no EQCR: the list of the result lists */
 /* the remarks of a sanction: below it, indented and smaller */
-.info-table.sanctions tr.sanction-remark td { white-space: normal; max-width: 900px; font-size: 12px;
-  color: var(--muted); padding: 0 8px 4px 14px; }
+.info-table.sanctions tr.sanction-remark td { white-space: normal; max-width: 640px; font-size: 12px;
+  color: var(--muted, #666); padding: 0 8px 4px 0; }
 
 /* Timeline: a bar per round on one time axis for all days, a table below */
 .timeline { flex: none; }
@@ -654,3 +656,7 @@ i.status-icon.dns { clip-path: polygon(50% 0, 100% 38%, 81% 100%, 19% 100%, 0 38
 .hills-table tr.l2.event.g-FC td { background-color: #fce3c3; }
 .hills-table tr.l2.event.g-AC td { background-color: #e9f1cc; }
 .hills-table tr.l2.event:hover td { filter: brightness(0.96); }
+
+/* Hill data: where a value comes from when not from the certificate (RL, List) */
+small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d6; border: 1px solid #e6c98a;
+  border-radius: 3px; padding: 0 3px; margin-left: 3px; cursor: help; }

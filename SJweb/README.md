@@ -111,8 +111,20 @@ Die Seite liest die DB nur (read-only).
   Roundpoints 0, 30 … 150). Trendlinien: die Steigung steht oben links im
   Diagramm neben dem Durchgang (auch im Vollbild und PNG), Legende «— Trend»
   nur in Tabs mit Trendlinie. Median einer Gruppe: kurzer senkrechter Strich.
-  Marker: DSQ Dreieck und NPS Raute lila (3D), DNS Fünfeck hell-lila an
-  seiner Startposition (Gate, Startreihenfolge auf der untersten Linie).
+  Marker (auch in Legenden und Listen): DSQ Pannendreieck und NPS Raute
+  (Regelverstoss, gelbe Karte) weiss mit rotem Rand, DNS Fünfeck weiss mit
+  grünem Rand, Ecken gerundet, leichter Schatten; an der Startposition
+  (Startreihenfolge auf der untersten Linie; Gate × Startreihenfolge: ein
+  halbes Gate unter dem gültigen Gate, DNS zwischen den Nachbarn).
+  Labels von NSA-Zeilen: flache 4:3-Flaggen (`sie/static/flags/4x3`), die
+  Kugeln bleiben für die Marker. Zeilen von NSA, Jahrgang, Skimarke: Hover
+  zeigt einen gelben Balken über die ganze Zeile; Jahrgang-Achsen bei wenig
+  Platz nur jedes zweite Jahr beschriftet. Achslinien immer am Rand (nie auf
+  der 0 der anderen Achse); Hochachsen immer mit dem obersten Wert
+  beschriftet. Trenner zwischen Durchgängen (DGW3, F1, D1/P1/DGW1):
+  Codex-Wechsel graue Linie «0389 · Do 10.12.», Tageswechsel punktiert mit
+  Datum. Durchgänge werden nur unter «Rounds» gewählt (All, None, Comp,
+  T / P / Q / C, je Durchgang); D2 und F1 zeigen eine kleine Legende.
   - Speed: Wind × Speed, Distanz × Speed (Trend, «m per km/h»), Wind × True
     Air Speed (TAS = Speed + Wind × 3.6, Wind + = Gegenwind; Trend), Speed je
     NSA und je Skimarke (falls vorhanden) als «Speed ± gate trend»: die
@@ -120,38 +132,40 @@ Die Seite liest die DB nur (read-only).
     (gewichteter Median der Steigungen zwischen den Gate-Medianen eines
     Durchgangs), das Niveau je Durchgang als Median; nur ein Gate im ganzen
     Wettkampf: Median des Durchgangs (`add_speed_deviation` in `sie/api.py`).
-    Label: Flagge bzw. Skimarke und Median, sortiert nach dem Median im
-    Durchgang. Unten «Speed: jumper over the rounds» (wie D2)
+    Label: Flagge bzw. Skimarke und Median (2 Stellen), sortiert nach dem
+    Median im Durchgang. Unten «Speed: jumper over the rounds» (wie D2)
   - Wind: Wind × Startposition (mit Verbindungslinie, oben σ der Änderung von
     Sprung zu Sprung «σ Δ 0.62 m/s», nur echte Sprünge), Wind × Distanz
     (Trend), Wind × Distanz + Gate (Trend)
   - Distance: Distanz × Startposition (mit Verbindungslinie), NSA × Distanz,
-    Jahrgang × Distanz (je mit Median-Strich in Dunkelgrau)
+    Jahrgang × Distanz (je mit Median-Strich in Dunkelgrau, ohne Trend)
   - D1 / P1 / DGW1: Durchgänge verglichen, eine Zeile pro Durchgang mit Box
     (mittlere Hälfte), Median und 10–90 %; Distanz / Roundpoints / DGW. In
     einem Durchgang liegen die Punkte nach Wind (oben Gegenwind, unten
     Rückenwind, pro Durchgang skaliert); die Sprünge eines Springers der
     Favorit-NSA sind verbunden (2 px), Farbe pro Springer nach Alter (ältester
-    braun, dann rot, orange …), Legende mit den Kurznamen, Hover hebt Linie
-    und Kugeln hervor
+    braun, dann rot, orange …) mit weissem Rand, gestrichelt wo ein
+    gezeigter Durchgang ausgelassen wurde; Legende mit den Kurznamen, Hover
+    hebt Linie und Kugeln hervor
   - D2: Springer über die Durchgänge, eine Zeile pro Springer «1. WOLNY J.
     Flagge 92.4» (Median), Favorit-NSA rot; sortiert nach dem Median der
     gezeigten Durchgänge (die Reihenfolge ändert sich mit ihnen), Strich =
-    Median. Oben rechts Knöpfe T / P / Q / C und je Durchgang (mit Farbpunkt);
-    sie schalten die Durchgänge wie «Rounds». Dasselbe mit DGW (unter DGW3,
+    Median (nicht fett). Oben rechts eine kleine Legende der gezeigten
+    Durchgänge (Farbpunkt). Dasselbe mit DGW (unter DGW3,
     ohne Zonen), Jurypunkten (unter Judges) und Speed ± gate trend (unter Speed)
   - D3: Rangliste je Durchgang als Säulen über die ganze Breite, der Beste
-    rechts, unter der Säule Name und Flagge (senkrecht, Favorit rot), die
+    rechts, unter der Säule die Flagge aufrecht, darunter der Name gedreht
+    (Platz nach dem längsten Namen, Favorit rot), die
     Distanz darüber; Farbe nach Zone (P bis K blau, K bis HS rot, über HS
     dunkelrot, vor P grau). Hover markiert den Springer in allen Durchgängen.
     Dasselbe mit DGW (unter DGW3, eine Farbe, Favorit rot)
   - DGW3: alle Durchgänge in einem Diagramm über den ganzen Arbeitsbereich,
     DGW-Bänder der Ränge (Podest, Top 10 … Top 80; Hover: Durchgang und DGW
-    am oberen und unteren Rang), Lücke beim Wechsel des Codex. Springer der
+    am oberen und unteren Rang), Trenner bei Codex- und Tageswechsel. Springer der
     Favorit-NSA als grosse Kugeln im Farbcode nach Alter (ältester braun,
     dann rot …), von
-    Durchgang zu Durchgang verbunden (auch über die Lücke, gestrichelt bei
-    ausgelassenem Durchgang, 2 px, weisser Ring), Kurzname links mit Linie zur
+    Durchgang zu Durchgang verbunden (gestrichelt bei ausgelassenem
+    Durchgang, 2 px mit weissem Rand, weisser Ring), Kurzname links mit Linie zur
     ersten Kugel und rechts der letzten Kugel; Hover: ganze Linie dicker; alle
     anderen als kleine weisse Kugeln mit dunklem Rand, gleiche DGW
     nebeneinander (Beeswarm); dünne weisse Linien zwischen den Bändern.
@@ -159,10 +173,11 @@ Die Seite liest die DB nur (read-only).
     grün, Top 40 mittelblau, Top 50 hellblau, ab Top 60 rot (WC-Qualifikation
     = 50), Top 70, 80 heller
   - DGW4: je Durchgang NSA × DGW (Flagge und Median-DGW, sortiert nach
-    Median), Jahrgang × DGW (Trend «m per year») und Skimarke × DGW (Name und
+    Median), Jahrgang × DGW (jedes Jahr ein Platz, Trend «DGW/Age: +0.05 m
+    per year older», + = je älter desto weiter) und Skimarke × DGW (Name und
     Median); Zonen P / K / 95 / HS
   - F1 (Field): Leistungsdichte über alle Durchgänge (DGW), drei Diagramme;
-    oben rechts Knöpfe je Durchgang (Farbpunkt, wie «Rounds»), keine Legende;
+    oben rechts eine kleine Legende der Durchgänge (Farbpunkt);
     über den rechten Diagrammen Top 1 · Top 10 · Top 30 (Referenz für beide).
     Links in doppelter Höhe Rückstand auf den Besten nach Rang (eine Linie
     pro Durchgang im Farbcode, Favorit-NSA mit Flagge), gezeigt bis 50 % von
@@ -194,8 +209,9 @@ Die Seite liest die DB nur (read-only).
       1. Wettkampf-Durchgang, «qualified» in der Qualifikation) bzw. die
       Reserve (−); gezeigt −20 bis +30 m, der Rest beim Herauszoomen
   - DGW2: je Durchgang DGW × Startposition und Wind × DGW (Trend)
-  - Jury (nur Durchgänge mit Jurypunkten): Jurypunkte × Distanz (Trend, mit
-    Steigung in Punkten pro m), Jurypunkte × Startposition
+  - Jury (nur Durchgänge mit Jurypunkten): Jurypunkte × Startposition,
+    Jurypunkte × Distanz (Trend, Punkte pro m), Jurypunkte × Wind (Trend,
+    Punkte pro m/s)
   - P2: Roundpoints × Startposition (DSQ, NPS, DNS lila auf der untersten
     Linie) und Wind × Distanz mit blauen Linien gleicher Distanz- plus
     Windpunkte (Hover: Linie und Wert fett, die anderen blass); Gatepunkte als
@@ -263,7 +279,8 @@ Die Seite liest die DB nur (read-only).
   (`#comp=969&tab=Gate`, `#jumper=8072`) zeigt direkt einen Wettkampf bzw.
   Springer.
 - ECharts wird von cdn.jsdelivr.net geladen; Flaggen: `sie/static/flags`
-  (flag-icons, MIT, Lizenz in `LICENSE.txt`), als Kugel unter `/flags/SUI.svg`.
+  (flag-icons, MIT, Lizenz in `LICENSE.txt`), als Kugel unter `/flags/SUI.svg`;
+  flach 4:3 für Labels unter `/static/flags/4x3/SUI.svg`.
 
 | API | Inhalt |
 |---|---|
@@ -439,6 +456,10 @@ Mittelpunkt, a in der Mitte des Auslaufs (in voller Länge gezeichnet).
   (HS, K, Gate factor, Headwind, Tailwind; Tooltip mit beiden Werten). Die
   PDF-Werte liest der Import aus dem Blatt Daten der Arbeitsmappen in die
   Tabelle `pdf_hill` (eine Zeile pro PDF = `round.source_rl`).
+- Wind und Gate factor: aus dem Zertifikat; fehlt er dort, aus einer
+  Rangliste (Marke «RL», Tooltip), sonst aus der Hill-Liste (Marke «List»).
+  Die Meter in Klammern = Punkte ÷ Meter value («8.00 / 12.00 pts (4.00 /
+  6.00 m)»). Speed des Zertifikats in km/h auf eine Stelle.
 - Meter value und HS 95% aus dem PDF (sonst Hill-Liste), DGW aus der
   Hill-Liste (Pts / Gate und in m), Speed des Zertifikats (V0) neben Median
   und Maximum der Sprünge.
@@ -449,7 +470,8 @@ vom PDF-Archiv schon geladen) liest der Import (`sie/equipment.py`, auch
 geänderte Dateien (Grösse). Pro Wettkampf (Codex): Runden, Teilnehmer /
 Nationen, Sprünge, Kontrollen, Disqualifikationen, Equipment Controllers,
 Kontrollen pro Nation, Sanktionen (Karte, Bib, Athlet, Verstoss) mit ihren
-«Sanction Remarks» eingerückt darunter (die Bemerkungen gehören zur Sanktion
+«Sanction Remarks» darunter, klein und grau, beginnend unter der Spalte
+des Verstosses (SCE …) und dort umbrochen (die Bemerkungen gehören zur Sanktion
 darüber, die Liste geht mit der nächsten Bib-Zeile weiter), General remarks
 am Schluss; PDF-Knopf auf den Link der FIS. Neue Parser-Version
 (`PARSER_VERSION` in `sie/equipment.py`, Meta `eqcr_parser`): der nächste
