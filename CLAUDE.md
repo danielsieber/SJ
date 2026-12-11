@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-10 (abends)
+Zuletzt aktualisiert: 2026-12-11
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -34,7 +34,10 @@ Gate-Punkte, nicht Gate factor pro m; Lahti: Wind fair, ein Gate tiefer −0.4 m
 Tabelle comp/real/diff/pts über den Grafiken; Info-Rubrik «Fairness» mit
 Zeilen Headwind/Tailwind/Gate: Werte, Erklärung, Beispiel, kleine Grafik,
 Doppelklick gross mit ganzem Wind und Legende comp/real; Fairness steht vor
-Hill data; Werte als Rechnung «8.0 pts ÷ 2.0 pts/m = 4.0 m», `fairValues`); Wind × Distanz mit Punkte-Linien von P2 nach Distance (`pointsLines`,
+Hill data; Werte als Rechnung «8.0 pts ÷ 2.0 pts/m = 4.0 m», `fairValues`, darüber
+Balken comp/real mit ±, `fairBars`; Urteil under-/over-compensated in
+Orange/Violett mit Satz, wer profitiert, fair grün; Gate-Grafik mit Flächen;
+n je Faktor; gleiche Dezimalstellen je Spalte; committet, nicht gepusht); Wind × Distanz mit Punkte-Linien von P2 nach Distance (`pointsLines`,
 P2 nur noch Roundpoints × Startorder); Ranglisten: Spalte St., Rang-Spalten je
 Section, gelber Zeilen-Hover; Equipment control ohne EQCR: DNS nicht mehr
 gelistet.

@@ -680,8 +680,10 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .fair-values td.op { color: var(--muted); padding: 0 4px; }
 .fair-values td:last-child { padding-left: 8px; }
 .fair-values .muted, .fair-sum, .fair-factors .muted { color: var(--muted); }
-.fair-values .red { color: var(--favourite); }
-.fair-values .green { color: #138a36; }
+.fair-values .under, .fair-effect.under { color: #c76a00; }
+.fair-values .over, .fair-effect.over { color: #7a3fb5; }
+.fair-values .fair, .fair-effect.fair { color: #138a36; }
+.fair-effect { margin: 4px 0 0; font-weight: 600; font-size: 12px; color: #444; }
 .fair-sum { margin: 4px 0 0; font-size: 12px; }
 .fair-factors { font-size: 12px; }
 /* Info › Fairness: title │ name │ values, text, example │ chart; a dotted line between the rows */
@@ -696,9 +698,14 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .fair-text { margin: 4px 0 0; color: #333; line-height: 1.35; }
 .fair-text i { font-style: normal; font-weight: 600; color: #444; }
 .fair-grid .muted { color: var(--muted); }
-.fair-grid .red { color: var(--favourite); }
-.fair-grid .green { color: #138a36; }
 .fair-foot { margin-top: 4px; font-size: 12px; color: var(--muted); max-width: 1100px; }
 .fair-summary .dialog-note { max-width: 1100px; white-space: normal; }
 .fair-factor .fair-name { padding: 0 0 2px; }
 .fair-chart.maximized { background: #fff; border-radius: 4px; }
+/* Fairness bars: comp grey dashed, real blue, ± whisker */
+.fair-bars { display: block; margin: 0 0 4px; overflow: visible; }
+.fair-bars text { font-size: 11px; fill: #444; dominant-baseline: middle; }
+.fair-bars text.lab { font-weight: 600; font-size: 12px; }
+.fair-bars rect.comp { fill: #e4e4e8; stroke: #555; stroke-width: 1; stroke-dasharray: 3 2; }
+.fair-bars rect.real { fill: rgba(47,91,211,0.75); }
+.fair-bars path.se { stroke: #222; stroke-width: 1.2; fill: none; }

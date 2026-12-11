@@ -223,28 +223,36 @@ Die Seite liest die DB nur (read-only).
     gleichen Springers (mindestens 3 Sprünge). Wind × (D+G − Median) mit der
     Kompensation gestrichelt (Knick bei 0: Headwind- bzw. Tailwind-Punkte ÷
     Meter value) und der gemessenen Linie (ebenfalls mit Knick), dazwischen
-    grün = mehr zurück als fair, rot = weniger; Gate × (Distanz + Wind-Meter
-    − Median), Steigung innerhalb der Durchgänge, gegen die Punkte pro Gate
+    orange = under-compensated (real steiler als comp), violett = over-compensated; Gate × (Distanz + Wind-Meter
+    − Median), Steigung innerhalb der Durchgänge (Fläche zwischen den Linien
+    orange/violett wie beim Wind), gegen die Punkte pro Gate
     (Stufe der Gate-Punkte, z. B. 4.6 pts = 7 pts/m × 0.66 m) ÷ Meter value
-    («one gate lower: −0.4 m (−0.7 pts) less back than fair»); Kontrolle DGW − Median ×
+    ; Kontrolle DGW − Median ×
     Wind (fair: flach). D+G und DGW rechnet Fair in allen drei Grafiken mit
     den Punkten pro Gate des Wettkampfs (ohne Gate-Punkte: Hill-Liste). Über den Grafiken Headwind, Tailwind (je pro m/s) und Gate
     (pro Gate) nebeneinander (`fairData`/`fairValues`), je als Rechnung
     «comp 8.0 pts ÷ 2.0 pts/m = 4.0 m», «real … = 4.0 m ± 0.5 m», «diff … = 0.0
     m» (real auf 0.1 m gerundet, die Punkte daraus, diff aus den gezeigten
-    Werten, so geht die Rechnung auf) und Satz «Gate compensation was 4.6 pts
-    per gate, real it was 5.4 pts»; Urteil: «fair», wenn diff innerhalb ±, sonst «less back than fair» (rot,
-    diff +: Rückenwind bzw. tieferes Gate benachteiligt) oder «more back than
-    fair» (grün); dazu n Sprünge, Springer, Durchgänge. Zu wenig
+    Werten, so geht die Rechnung auf; braucht ein Wert zwei Dezimalstellen,
+    dann alle Punkte bzw. alle Meter, die Dezimalpunkte untereinander) und
+    Satz «Gate compensation was 4.6 pts per gate, real it was 5.4 pts (n 274
+    jumps)», beim Wind n der Sprünge mit Head- bzw. Tailwind; darüber Balken (`fairBars`): comp grau
+    gestrichelt, real blau mit ± als Fehlerbalken (in Punkten), das Stück
+    dazwischen orange/violett, wenn nicht fair; gleiche Skala für alle drei;
+    Urteil: «fair» (grün), wenn diff innerhalb ±, sonst «under-compensated» (orange,
+    diff +: die Punkte gleichen weniger aus, als es kostet) oder
+    «over-compensated» (violett, diff −); darunter, wer profitiert: «Jumpers
+    with headwind keep an advantage of … / lose … too many», «Jumpers with
+    tailwind / after a lower gate are short changed by … / get … too many»,
+    bei fair «Within ± 1.0 pts: no clear advantage or disadvantage»; dazu n Sprünge, Springer, Durchgänge. Zu wenig
     Rückenwind-Sprünge (< 8) oder nur ein Gate: Hinweis statt Wert
 - Info: Rubrik «Fairness» über Hill data (alle Durchgänge), je eine Zeile
   Headwind, Tailwind, Gate (punktierte Linie dazwischen): Name │ die gleiche
-  Rechnung comp, real, diff mit Urteil, eine Erklärung und der Satz «…
-  compensation was … pts, real it was … pts» │ kleine Grafik (Headwind nur Wind ≥ 0, Tailwind ≤ 0, Gate; Doppelklick:
+  Rechnung comp, real, diff mit Urteil, Folge und Satz mit n │ kleine Grafik (Headwind nur Wind ≥ 0, Tailwind ≤ 0, Gate; Doppelklick:
   gross, Headwind und Tailwind dann über den ganzen Wind mit Knick). Gross
   (auch im Tab Fair) oben links die Legende: blau ausgezogen «real: measured»,
-  grau gestrichelt «comp: what the points give back», grün/rot «more/less back
-  than fair (real above/below comp)». Unten
+  grau gestrichelt «comp: what the points give back», orange/violett
+  «under-/over-compensated (real more/less than comp)». Unten
   n und die Methode; Klick auf «Fairness» öffnet den Tab Fair
   - Jury (nur Durchgänge mit Jurypunkten): Jurypunkte × Startposition,
     Jurypunkte × Distanz (Trend, Punkte pro m), Jurypunkte × Wind (Trend,
