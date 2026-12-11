@@ -1,0 +1,244 @@
+"""Cup standings of the FIS (PDFs in the event folders of the archive):
+World Cup <codex>WC.pdf, Grand Prix <codex>STGP.pdf, Continental, FIS,
+Inter-Continental, Alpen Cup <codex>STC.pdf. Per cup, gender and season
+the newest file of the archive is read: the events (number, place, date)
+and per jumper the points of each event, the total and the rank. The
+jumper page draws from it the cup points of a season as a staircase, also
+for events without a result list in the archive.
+
+    py -m sie.standings --db C:\\SJdata\\sie.db
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sqlite3
+from pathlib import Path
+
+import pdfplumber
+
+from . import db, paths
+
+PARSER_VERSION = "4"
+MONTHS = {"JAN": 1, "FEB": 2, "MAR": 3, "MRC": 3, "APR": 4, "MAY": 5, "JUN": 6, "JUL": 7, "AUG": 8,
+          "SEP": 9, "OCT": 10, "NOV": 11, "DEC": 12}
+EVENT = re.compile(r"(?:^|\s)(\d{1,2}) (\D.*?) (\d{1,2}) (" + "|".join(MONTHS) + r") (\d{4})(?=\s|$)")
+RANK = re.compile(r"\d{1,3}\.")
+NSA = re.compile(r"[A-Z]{3}")
+# file kind -> accepted when the first lines say so; the cup comes from the folder (STC) or the kind
+KINDS = {"WC": ("WC", "world cup standings"), "STGP": ("GP", "grand prix standing"), "STC": (None, "cup standings")}
+CUP_CATEGORIES = ("COC", "FC", "ICOC", "OPA", "AC")   # STC: the category of the folder
+FOLDER = re.compile(r"^(\d{4})-(\d{2})-(\d{2}) ([MWA]) (\S+) ")
+
+
+# One season from May to April (summer and winter together): FIS Cup, OPA, Alpen Cup.
+WHOLE_YEAR = ("FC", "OPA", "AC")
+
+
+def _season_key(year: int, month: int, cup: str = "") -> str:
+    """Summer (May to October): «2026»; winter: «2026/2027»; FIS Cup, OPA,
+    Alpen Cup: one season from May to April, «2026/2027»."""
+    if 5 <= month <= 10 and cup not in WHOLE_YEAR:
+        return str(year)
+    start = year if month >= 5 else year - 1
+    return f"{start}/{start + 1}"
+
+
+def _lines(page) -> list[list[dict]]:
+    words = sorted(page.extract_words(), key=lambda w: (round(w["top"]), w["x0"]))
+    lines: list[list[dict]] = []
+    for word in words:
+        if lines and abs(lines[-1][0]["top"] - word["top"]) < 2.5:
+            lines[-1].append(word)
+        else:
+            lines.append([word])
+    for line in lines:
+        line.sort(key=lambda w: w["x0"])
+    return lines
+
+
+def read_standings(path: Path | str) -> dict:
+    """{title, events: [{no, place, date}], rows: [{rank, name, nsa, total, points: {no: pts}}]}.
+    The points of an event: the number in its column (the x of the event
+    number in the head line «RANK NAME NSA 1 2 3 …»)."""
+    events: dict[int, dict] = {}
+    rows: list[dict] = []
+    title = ""
+    columns: dict[int, float] = {}
+    total_x = name_x = nsa_x = None
+    with pdfplumber.open(path) as pdf:
+        for number, page in enumerate(pdf.pages):
+            text = page.extract_text() or ""
+            if number == 0:
+                title = " ".join(text.split("\n")[:3])
+            for line in text.split("\n"):
+                for m in EVENT.finditer(line):
+                    no = int(m.group(1))
+                    events.setdefault(no, {"no": no, "place": m.group(2).strip().rstrip(","),
+                                           "date": f"{m.group(5)}-{MONTHS[m.group(4)]:02d}-{int(m.group(3)):02d}"})
+            words = page.extract_words()
+            for line in _lines(page):
+                texts = [w["text"].upper() for w in line]
+                if "NAME" in texts:
+                    name_x = next(w["x0"] for w in line if w["text"].upper() == "NAME")
+                if ("RANK" in texts or "RK" in texts) and any(t.isdigit() for t in texts):
+                    # the head line: the columns of the events (older lists: «Rk Total 1 2 …», Name above)
+                    columns = {int(w["text"]): (w["x0"] + w["x1"]) / 2 for w in line if w["text"].isdigit()}
+                    nsa_x = next((w["x0"] for w in line if w["text"].upper() in ("NSA", "NATION", "NAT")), None)
+                if "TOTAL" in texts:
+                    total = next(w for w in line if w["text"].upper() == "TOTAL")
+                    total_x = (total["x0"] + total["x1"]) / 2
+            if not columns or name_x is None:
+                continue
+            targets = dict(columns)
+            if total_x is not None:
+                targets[0] = total_x
+            left = min(targets.values()) - 25   # numbers right of this: points and total
+            for anchor in words:
+                if not (RANK.fullmatch(anchor["text"]) and anchor["x1"] <= name_x + 2):
+                    continue
+                top = anchor["top"]
+                if nsa_x is not None:
+                    # rank, NSA and the numbers at about the same height, the name up to
+                    # 7 higher (the line below with the event ranks or the club is ≥ 5 lower)
+                    near = sorted((w for w in words if -7.5 < w["top"] - top < 4.5), key=lambda w: w["x0"])
+                    nsa = next((w for w in near if NSA.fullmatch(w["text"]) and abs(w["x0"] - nsa_x) < 25), None)
+                    if nsa is None:
+                        continue
+                    name_words = [w for w in near if w["x0"] >= name_x - 3 and w["x1"] <= nsa["x0"] and w["top"] < top + 2]
+                else:
+                    # older lists: the name about 6 higher, the nation 6 lower under the name
+                    near = sorted((w for w in words if abs(w["top"] - top) < 9), key=lambda w: w["x0"])
+                    nsa = next((w for w in near if NSA.fullmatch(w["text"]) and w["top"] > top + 2
+                                and abs(w["x0"] - name_x) < 6), None)
+                    if nsa is None:
+                        continue
+                    name_words = [w for w in near if w["top"] < top - 2 and w["x0"] >= name_x - 3 and w["x0"] < left]
+                name = " ".join(w["text"] for w in name_words if not w["text"].isdigit())
+                numbers = [w for w in near if w["text"].isdigit() and w["x0"] > max(left, nsa["x1"])]
+                points: dict[int, int] = {}
+                total = None
+                for w in numbers:
+                    x = (w["x0"] + w["x1"]) / 2
+                    no = min(targets, key=lambda k: abs(targets[k] - x))
+                    if no == 0:
+                        total = int(w["text"])
+                    else:
+                        points[no] = int(w["text"])
+                if name:
+                    rows.append({"rank": int(anchor["text"][:-1]), "name": name, "nsa": nsa["text"],
+                                 "total": total, "points": points})
+    return {"title": title, "events": [events[k] for k in sorted(events)], "rows": rows}
+
+
+def candidates(archive: Path) -> dict[tuple, list[Path]]:
+    """The standings files per (cup, gender, season) of the archive, newest first."""
+    found: dict[tuple, list[tuple[str, Path]]] = {}
+    for kind, (cup_of_kind, _) in KINDS.items():
+        for path in Path(archive).glob(f"*/*{kind}.pdf"):
+            stem = path.name[:-len(f"{kind}.pdf")]
+            if not re.fullmatch(r"\d{4}JP\d{4}", stem):   # not e.g. …WCSL.pdf, …NCS.pdf
+                continue
+            folder = FOLDER.match(path.parent.name)
+            if not folder:
+                continue
+            year, month, day, gender, category = folder.groups()
+            cup = cup_of_kind or (category if category in CUP_CATEGORIES else None)
+            if not cup or gender == "A" or (kind == "WC" and category != "WC") or (kind == "STGP" and category != "GP"):
+                continue
+            key = (cup, gender, _season_key(int(year), int(month), cup))
+            date = f"{year}-{month}-{day}"
+            found.setdefault(key, []).append((f"{date}|{path.name}", path))
+    return {key: [path for _, path in sorted(files, reverse=True)] for key, files in found.items()}
+
+
+def import_standings(connection: sqlite3.Connection, archive: Path, log=print) -> int:
+    """Read the newest file of each cup, gender and season when it is new or
+    changed (or the reading changed); jumpers found by name and NSA in the jumps."""
+    known = {(r[0], r[1], r[2]): (r[3], r[4]) for r in connection.execute(
+        "SELECT cup, gender, season, file, size FROM cup_standing_file").fetchall()}
+    if db.get_meta(connection, "standings_parser") != PARSER_VERSION:
+        known = {}
+        with connection:   # all read again (the seasons may be cut differently)
+            for table in ("cup_standing", "cup_standing_event", "cup_standing_file"):
+                connection.execute(f"DELETE FROM {table}")
+    fis = {}
+    for surname, firstname, nsa, code in connection.execute("SELECT surname, firstname, nsa, fis_code FROM jumper"):
+        fis[(f"{surname or ''} {firstname or ''}".strip().upper(), nsa)] = code
+    for name, nsa, code in connection.execute(
+            "SELECT name_pdf, nsa, fis_code FROM jump WHERE name_pdf IS NOT NULL AND nsa IS NOT NULL GROUP BY name_pdf, nsa"):
+        fis[(name.upper(), nsa)] = code
+    # «NIKAIDO R.» (older World Cup lists): surname and the first letter, when only one jumper has them
+    initials: dict[tuple, set] = {}
+    for (name, nsa), code in fis.items():
+        parts = name.split(" ")
+        for i in range(1, len(parts)):
+            if parts[i][:1].isalpha():
+                initials.setdefault((f"{' '.join(parts[:i])} {parts[i][0]}.", nsa), set()).add(code)
+
+    def code_of(name: str, nsa: str):
+        key = (name.upper(), nsa)
+        if key in fis:
+            return fis[key]
+        codes = initials.get(key, set())
+        return next(iter(codes)) if len(codes) == 1 else None
+    count = 0
+    for (cup, gender, season), paths_ in sorted(candidates(archive).items()):
+        # the newest file that is a standings list (an AC folder may hold another «…STC.pdf»)
+        for path in paths_[:3]:
+            file = f"{path.parent.name}/{path.name}"
+            size = path.stat().st_size
+            if known.get((cup, gender, season)) == (file, size):
+                data = None
+                break
+            try:
+                data = read_standings(path)
+            except Exception as error:   # a broken PDF must not stop the import
+                log(f"  {file}: {error}")
+                continue
+            accepted = KINDS[next(k for k in KINDS if path.name.endswith(f"{k}.pdf"))][1]
+            if accepted.replace(" ", "") in data["title"].lower().replace(" ", "") and data["rows"]:
+                break
+        else:
+            continue
+        if data is None:
+            continue
+        with connection:
+            connection.execute("DELETE FROM cup_standing WHERE cup = ? AND gender = ? AND season = ?", (cup, gender, season))
+            connection.execute("DELETE FROM cup_standing_event WHERE cup = ? AND gender = ? AND season = ?",
+                               (cup, gender, season))
+            connection.executemany("INSERT INTO cup_standing_event(cup, gender, season, event_no, place, date) "
+                                   "VALUES (?,?,?,?,?,?)",
+                                   [(cup, gender, season, e["no"], e["place"], e["date"]) for e in data["events"]])
+            connection.executemany(
+                "INSERT OR REPLACE INTO cup_standing(cup, gender, season, name, nsa, fis_code, rank, total, points) "
+                "VALUES (?,?,?,?,?,?,?,?,?)",
+                [(cup, gender, season, r["name"], r["nsa"], code_of(r["name"], r["nsa"]), r["rank"],
+                  r["total"], json.dumps(r["points"])) for r in data["rows"]])
+            connection.execute("INSERT OR REPLACE INTO cup_standing_file(cup, gender, season, file, size) "
+                               "VALUES (?,?,?,?,?)", (cup, gender, season, file, size))
+        count += 1
+    with connection:
+        db.set_meta(connection, "standings_parser", PARSER_VERSION)
+    return count
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Cup standings of the PDF archive into the database")
+    parser.add_argument("--db", type=Path, help=f"database (default: {paths.find_db_path()})")
+    parser.add_argument("--archive", type=Path, help=f"PDF archive (default: {paths.pdf_archive_directory()})")
+    args = parser.parse_args()
+    connection = db.connect(args.db or paths.find_db_path())
+    try:
+        count = import_standings(connection, args.archive or paths.pdf_archive_directory())
+        total = connection.execute("SELECT COUNT(*) FROM cup_standing_file").fetchone()[0]
+        print(f"Cup standings: {count} read, {total} in the database")
+    finally:
+        connection.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

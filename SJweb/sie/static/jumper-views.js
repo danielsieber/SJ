@@ -1,0 +1,698 @@
+"use strict";
+// Jumper page: «what» × «how» like the competition page. The bar «what» in
+// groups (Jumps · Results ┃ ★ My charts · Form · Speed · Wind · Distance ·
+// DGW · Judges · Points ┃ Hills · Equipment), below it «how»: the views of
+// the section (All · vs 1st · vs 10th · vs 30th …). A view is «section.view»
+// («speed.top10») or a section alone («jumps», «form»). Loaded before app.js
+// (uses its functions and state only when called).
+
+const J_SECTIONS = [["jumps", "Jumps"], ["results", "Results"], ["mycharts", "★ My charts"], ["form", "Form"],
+                    ["speed", "Speed"], ["wind", "Wind"], ["distance", "Distance"], ["dgw", "DGW"], ["judges", "Judges"],
+                    ["points", "Points"], ["hills", "Hills"], ["equipment", "Equipment"]];
+const J_GROUPS = [["jumps", "results"], ["mycharts", "form", "speed", "wind", "distance", "dgw", "judges", "points"],
+                  ["hills", "equipment"]];
+const J_VIEW_NAMES = {
+  all: "All", top1: "vs 1st", top10: "vs 10th", top30: "vs 30th", event: "Event", ranks: "Ranks", cup: "Cup points",
+  gain: "Round gain", h2h: "Head-to-head", training: "Training → comp.", consistency: "Consistency",
+  seasons: "Seasons", style: "Style bonus", luck: "Wind luck", start: "Start position",
+};
+const J_SECTION_VIEWS = {
+  results: ["ranks", "cup", "gain", "h2h"],
+  speed: ["all", "top1", "top10", "top30"],
+  wind: ["luck", "start"],
+  distance: ["all", "top1", "top10", "top30"],
+  dgw: ["event", "top1", "top10", "top30", "training", "consistency", "seasons"],
+  judges: ["all", "style"],
+  points: ["top1", "top10", "top30"],
+  hills: ["top1", "top10", "top30"],
+};
+// the tabs of before (and the views of the first version)
+const J_OLD = { Jumps: "jumps", Form: "form", Points: "points.top1", DGW: "dgw.event", Results: "results.ranks",
+                Speed: "speed.all", Judges: "judges.all", Hills: "hills.top1" };
+const J_REF = { top1: "", top10: "_10", top30: "_30" };
+
+const jumperName = () => `${state.jumper.jumper.surname || ""} ${state.jumper.jumper.firstname || ""}`;
+const jSection = (view) => String(view || "").split(".")[0];
+
+// Every view: draws into a container (the workspace or a block of My charts).
+const J_RENDER = {
+  jumps: (w) => renderJumpsTable(w),
+  form: (w) => renderJumperForm(w),
+  "results.ranks": (w) => { jumperLegend(w, false); renderResultsChart(w, jumperName()); },
+  "results.cup": (w) => renderCupPoints(w),
+  "results.gain": (w) => renderRoundGain(w),
+  "results.h2h": (w) => renderHeadToHead(w),
+  "speed.all": (w) => { jumperLegend(w, true, "Mean per event"); renderJumperChart(w, "Speed", "all"); },
+  "wind.luck": (w) => renderWindLuck(w),
+  "wind.start": (w) => renderStartPosition(w),
+  "distance.all": (w) => renderDistance(w, null),
+  "dgw.event": (w) => renderJumperDgw(w),
+  "dgw.training": (w) => renderTrainingComp(w),
+  "dgw.consistency": (w) => renderConsistency(w),
+  "dgw.seasons": (w) => renderSeasonBoxes(w),
+  "judges.all": (w) => { jumperLegend(w, true, "Median per event"); renderJumperChart(w, "Judges"); },
+  "judges.style": (w) => renderStyleBonus(w),
+  equipment: (w) => renderEquipment(w),
+};
+for (const [view, ref] of Object.entries(J_REF)) {
+  J_RENDER[`speed.${view}`] = (w) => { jumperLegend(w, true, "Mean per event"); renderJumperChart(w, "Speed", ref); };
+  J_RENDER[`distance.${view}`] = (w) => renderDistance(w, ref);
+  J_RENDER[`dgw.${view}`] = (w) => renderDgwBehind(w, ref);
+  J_RENDER[`points.${view}`] = (w) => { jumperLegend(w, true, "Mean per event"); renderJumperChart(w, "Points", ref); };
+  J_RENDER[`hills.${view}`] = (w) => {
+    renderHillsTable(w, jumperName(), jumperJumps(), ref);
+    // the reference is chosen in the bar «how»: the toggles of the table not needed
+    w.querySelectorAll(".hills-head > .ref-toggles:not(.dgw-toggles)").forEach((t) => t.remove());
+  };
+}
+
+// A valid view: old names mapped, a section to its last (or first) view.
+function jumperView(view) {
+  if (J_OLD[view]) return J_OLD[view];
+  if (view === "mycharts" || J_RENDER[view]) return view;
+  if (J_SECTION_VIEWS[view]) {
+    const last = state.jumperLast[view];
+    return J_RENDER[last] ? last : `${view}.${J_SECTION_VIEWS[view][0]}`;
+  }
+  return "jumps";
+}
+
+function jumperGo(view) {
+  state.jumperBack = null;
+  state.jumperTab = jumperView(view);
+  state.jumperLast[jSection(state.jumperTab)] = state.jumperTab;
+  state.jumperEdit = false;
+  saveSettings();
+  renderJumperTabs();
+  renderWorkspace();
+}
+
+const jViewTitle = (view) => {
+  const section = jSection(view);
+  const what = (J_SECTIONS.find(([k]) => k === section) || [, section])[1];
+  const how = view.includes(".") ? J_VIEW_NAMES[view.split(".")[1]] : "";
+  return how ? `${what} · ${how}` : what;
+};
+
+function renderJumperTabs() {
+  state.jumperTab = jumperView(state.jumperTab);
+  const nav = $("#tabs");
+  nav.replaceChildren();
+  const section = jSection(state.jumperTab);
+  for (const keys of J_GROUPS) {
+    const group = document.createElement("div");
+    group.className = "tab-group";
+    for (const key of keys) {
+      const button = document.createElement("button");
+      button.textContent = J_SECTIONS.find(([k]) => k === key)[1];
+      if (key === section) button.classList.add("active");
+      button.addEventListener("click", () => jumperGo(key));
+      group.append(button);
+    }
+    nav.append(group);
+  }
+  // «how»: the views of the section; on the right the star (My charts)
+  const bar = $("#subtabs");
+  bar.replaceChildren();
+  for (const view of J_SECTION_VIEWS[section] || []) {
+    const button = document.createElement("button");
+    button.textContent = J_VIEW_NAMES[view];
+    if (`${section}.${view}` === state.jumperTab) button.classList.add("active");
+    button.addEventListener("click", () => jumperGo(`${section}.${view}`));
+    bar.append(button);
+  }
+  const right = document.createElement("div");
+  right.className = "subtabs-right";
+  if (state.jumperBack && state.jumperBack.view === state.jumperTab) {
+    const back = document.createElement("button");
+    back.className = "my-back";
+    back.textContent = "‹ Back to My charts";
+    const index = state.jumperBack.index;
+    back.addEventListener("click", () => {
+      jumperGo("mycharts");
+      const blocks = [...$("#workspace").querySelectorAll(".my-item")];
+      blocks.slice(0, index + 1).forEach((block) => {
+        if (block.dataset.drawn) return;
+        block.dataset.drawn = "1";
+        state.myObserver.unobserve(block);
+        block.draw();
+      });
+      if (blocks[index]) blocks[index].scrollIntoView({ block: "start" });
+    });
+    right.append(back);
+  }
+  if (section === "mycharts") {
+    myJumperControls(right);
+  } else if (state.jumper) {
+    const mine = state.myCharts.jumper.items;
+    const on = mine.includes(state.jumperTab);
+    const star = document.createElement("button");
+    star.className = `my-star${on ? " on" : ""}`;
+    star.textContent = on ? "★ In My charts" : "☆ My charts";
+    star.title = on ? "Remove this view from My charts (jumpers)" : "Add this view to My charts (jumpers)";
+    star.addEventListener("click", () => {
+      const at = mine.indexOf(state.jumperTab);
+      if (at >= 0) mine.splice(at, 1); else mine.push(state.jumperTab);
+      saveMyCharts();
+      toast(at >= 0 ? "Removed from My charts" : "Added to My charts");
+      renderJumperTabs();
+    });
+    right.append(star);
+  }
+  if (right.children.length) bar.append(right);
+  bar.hidden = !bar.children.length;
+}
+
+function renderJumperPage(workspace) {
+  if (!state.jumper) {
+    workspace.innerHTML = '<p class="placeholder">Choose a jumper.</p>';
+    return;
+  }
+  const view = jumperView(state.jumperTab);
+  if (view === "mycharts") { renderMyJumperCharts(workspace); return; }
+  J_RENDER[view](workspace);
+}
+
+// ---------- My charts of the jumper page ----------
+function myJumperControls(right) {
+  const edit = document.createElement("button");
+  edit.textContent = state.jumperEdit ? "Done" : "Edit";
+  edit.title = state.jumperEdit ? "Back to the report" : "Order and remove the charts";
+  edit.addEventListener("click", () => { state.jumperEdit = !state.jumperEdit; renderJumperTabs(); renderWorkspace(); });
+  const start = document.createElement("label");
+  start.innerHTML = 'Open jumpers with <select><option value="last">the last view</option>' +
+    '<option value="mycharts">My charts</option><option value="jumps">Jumps</option></select>';
+  const select = start.querySelector("select");
+  select.value = state.myCharts.jumper.start;
+  select.addEventListener("change", () => { state.myCharts.jumper.start = select.value; saveMyCharts(); });
+  const where = document.createElement("span");
+  where.className = "hint";
+  where.textContent = state.myStored === "server" ? "saved for your login" : "saved in this browser";
+  right.append(edit, start, where);
+}
+
+function renderMyJumperCharts(workspace) {
+  if (state.myObserver) state.myObserver.disconnect();
+  const items = state.myCharts.jumper.items.filter((id) => J_RENDER[id]);
+  if (state.jumperEdit) {
+    const list = document.createElement("ol");
+    list.className = "my-edit";
+    if (!items.length) list.innerHTML = '<li class="empty">No charts yet.</li>';
+    items.forEach((id) => {
+      const li = document.createElement("li");
+      li.innerHTML = `<span class="name">${escapeHtml(jViewTitle(id))}</span>` +
+        '<button data-move="-1" title="Up">↑</button><button data-move="1" title="Down">↓</button>' +
+        '<button data-remove title="Remove">✕</button>';
+      li.addEventListener("click", (event) => {
+        const button = event.target.closest("button");
+        if (!button) return;
+        const mine = state.myCharts.jumper.items;
+        const at = mine.indexOf(id);
+        if (button.dataset.remove !== undefined) mine.splice(at, 1);
+        else moveItem(mine, at, at + Number(button.dataset.move));
+        saveMyCharts();
+        renderWorkspace();
+      });
+      list.append(li);
+    });
+    workspace.append(list);
+    return;
+  }
+  if (!items.length) {
+    workspace.innerHTML = '<p class="placeholder">No charts yet. Choose a view and click ☆ My charts in the bar above; ' +
+      'the views come here in that order, for every jumper.</p>';
+    return;
+  }
+  state.myObserver = new IntersectionObserver((entries) => entries.forEach((entry) => {
+    if (!entry.isIntersecting || entry.target.dataset.drawn) return;
+    entry.target.dataset.drawn = "1";
+    state.myObserver.unobserve(entry.target);
+    entry.target.draw();
+  }), { rootMargin: "400px 0px" });
+  items.forEach((id, index) => {
+    const block = document.createElement("section");
+    block.className = "my-item my-jumper";
+    block.innerHTML = `<div class="my-title"><b>${index + 1}. ${escapeHtml(jViewTitle(id))}</b>` +
+      '<a href="#" class="my-open" title="Open the view">open ›</a></div><div class="my-body"></div>';
+    block.querySelector(".my-open").addEventListener("click", (event) => {
+      event.preventDefault();
+      jumperGo(id);
+      state.jumperBack = { view: id, index };
+      renderJumperTabs();
+    });
+    const body = block.querySelector(".my-body");
+    block.draw = () => J_RENDER[id](body);
+    workspace.append(block);
+    state.myObserver.observe(block);
+  });
+}
+
+// ---------- helpers ----------
+// Season: May to April («25/26»); summer May to October.
+const jSeason = (date) => { const y = Number(date.slice(0, 4)); const m = Number(date.slice(5, 7)); return m >= 5 ? y : y - 1; };
+const jSeasonName = (s) => `${String(s).slice(2)}/${String(s + 1).slice(2)}`;
+const jMean = (values) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);
+function jStd(values) {
+  if (values.length < 2) return null;
+  const m = jMean(values);
+  return Math.sqrt(values.reduce((a, v) => a + (v - m) ** 2, 0) / (values.length - 1));
+}
+function quartiles(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const q = (p) => {
+    const at = (sorted.length - 1) * p;
+    const lo = Math.floor(at);
+    return sorted[lo] + (sorted[Math.min(lo + 1, sorted.length - 1)] - sorted[lo]) * (at - lo);
+  };
+  return [sorted[0], q(0.25), q(0.5), q(0.75), sorted[sorted.length - 1]].map((v) => Math.round(v * 100) / 100);
+}
+// DGW of the round less the 1st / 10th / 30th; rounds without gate in the list: the distance.
+const dgwBehind = (round, ref) => behindValue(round, round.no_gate ? "distance" : "dgw", ref);
+const jPlaceholder = (w, text) => w.insertAdjacentHTML("beforeend", `<p class="placeholder">${text}</p>`);
+// A plain chart of a whole width (no legend of the round types).
+function jChart(w, title, info, height) {
+  const element = fullChart(w, `${title} · ${escapeHtml(jumperName())}`, info);
+  if (height) element.style.height = `${height}px`;
+  return element;
+}
+
+// ---------- Distance ----------
+// All: distance less the K point (comparable over the hills); vs 1st / 10th / 30th of the round.
+function renderDistance(w, ref) {
+  jumperLegend(w, true, "Mean per event");
+  const element = jChart(w, "Distance", ref === null
+    ? "distance less the K point of the hill [m] · line: mean per event"
+    : `distance less the ${refName(ref)} longest of the round [m] · line: mean per event`);
+  const option = timeOption(ref === null ? "Distance − K [m]" : `Distance vs the ${refName(ref)} [m]`);
+  option.series = [];
+  const items = jumperJumps().filter((x) => x.jump.distance !== null && x.jump.distance !== undefined);
+  const value = (x) => (ref === null ? (x.event.hill && x.event.hill.k ? Math.round((x.jump.distance - x.event.hill.k) * 10) / 10 : null)
+    : behindValue(x.round, "distance", ref));
+  timeSeries(option, items, value, false, (v) => [ref === null ? "Distance − K" : `Δ to the ${refName(ref)}`, `${signedText(v)} m`]);
+  eventBands(option, [...new Set(items.map((x) => x.event))]);
+  makeChart(element, option);
+}
+
+// ---------- DGW vs the 1st / 10th / 30th ----------
+function renderDgwBehind(w, ref) {
+  jumperLegend(w, true, "Mean per event");
+  const element = jChart(w, "DGW", `DGW of the round less the ${refName(ref)} of the round [m] ` +
+    "(no gate in the list: the distance) · line: mean per event");
+  const option = timeOption(`DGW Δ to the ${refName(ref)} [m]`);
+  option.series = [];
+  const items = jumperJumps();
+  timeSeries(option, items, (x) => dgwBehind(x.round, ref), false, (v) => [`DGW Δ to the ${refName(ref)}`, `${signedText(v)} m`]);
+  eventBands(option, [...new Set(items.filter((x) => dgwBehind(x.round, ref) !== null).map((x) => x.event))]);
+  makeChart(element, option);
+}
+
+// ---------- Judges: style bonus ----------
+function renderStyleBonus(w) {
+  jumperLegend(w, true, "Mean per event");
+  const element = jChart(w, "Style bonus", "judges points ÷ 3 less the median of the round ÷ 3 " +
+    "(+: the judges gave him more than to the middle of the field) · line: mean per event");
+  const option = timeOption("Jpts ÷ 3 vs median");
+  option.series = [];
+  const value = (x) => (x.jump.jpts === null || !x.round.median || x.round.median.jpts === null ? null
+    : Math.round((x.jump.jpts - x.round.median.jpts) / 3 * 10) / 10);
+  const items = jumperJumps();
+  timeSeries(option, items, value, false, (v) => ["Style bonus (per judge)", signedText(v)]);
+  eventBands(option, [...new Set(items.filter((x) => value(x) !== null).map((x) => x.event))]);
+  makeChart(element, option);
+}
+
+// ---------- Wind: luck and start position ----------
+// Luck [m] = what the wind gave (his wind less the median of the round × the
+// metres per m/s of the round) + what the compensation gave (his wind points
+// less the median ÷ meter value). Exact compensation: 0; +: lucky.
+function windLuck(x) {
+  const m = x.round.median;
+  const meter = x.event.hill && x.event.hill.pts_per_m;
+  if (!m || m.wind === null || m.wpts === null || x.round.wind_slope === null || x.round.wind_slope === undefined
+      || x.jump.wind === null || x.jump.wpts === null || !meter) return null;
+  return Math.round(((x.jump.wind - m.wind) * x.round.wind_slope + (x.jump.wpts - m.wpts) / meter) * 10) / 10;
+}
+
+function renderWindLuck(w) {
+  jumperLegend(w, true, "Mean per event");
+  const items = jumperJumps();
+  const values = items.map(windLuck).filter((v) => v !== null);
+  const mean = jMean(values);
+  const element = jChart(w, "Wind luck", "estimate [m]: (his wind − median wind of the round) × metres per m/s of the round " +
+    "(distance with the gate points as metres over the wind, least squares) + (his wind points − median) ÷ meter value · " +
+    `+: the wind helped more than the compensation took · ${values.length} jumps, mean ${mean === null ? "–" : `${signedText(mean)} m`}`);
+  const option = timeOption("Wind luck [m]");
+  option.series = [];
+  timeSeries(option, items, windLuck, false, (v) => ["Wind luck", `${signedText(v)} m`]);
+  eventBands(option, [...new Set(items.filter((x) => windLuck(x) !== null).map((x) => x.event))]);
+  makeChart(element, option);
+}
+
+function renderStartPosition(w) {
+  jumperLegend(w, true, "Mean per 10 % of the start list");
+  const items = jumperJumps().filter((x) => x.jump.start_order && x.round.median && x.round.median.count
+                                       && x.jump.wind !== null && x.round.median.wind !== null);
+  const element = jChart(w, "Start position", "x: his place in the start list of the round (0 % first, 100 % last) · " +
+    "y: his wind less the median wind of the round [m/s] (+: more headwind) · line: mean per 10 %");
+  const option = baseOption("Start position [%]", "Wind vs median [m/s]");
+  option.grid = { left: 56, right: 24, top: 30, bottom: 40 };
+  Object.assign(option.xAxis, { min: 0, max: 100 });
+  option.series = [];
+  const at = (x) => Math.min(100, Math.round((x.jump.start_order - 1) / Math.max(1, x.round.median.count - 1) * 100));
+  const value = (x) => Math.round((x.jump.wind - x.round.median.wind) * 100) / 100;
+  for (const type of ["T", "P", "Q", "W"]) {
+    const data = items.filter((x) => x.round.round_type === type)
+      .map((x) => ({ value: [at(x), value(x)], tip: jumpTip(x, ["Wind vs median", `${signedText(value(x), 2)} m/s`]) }));
+    if (data.length) option.series.push({ name: TYPE_NAMES[type], type: "scatter", symbolSize: 7,
+      itemStyle: { color: sphere(TYPE_COLORS[type]), borderColor: "#333", borderWidth: 0.4 }, data });
+  }
+  const bins = Array.from({ length: 10 }, (_, i) => items.filter((x) => Math.min(9, Math.floor(at(x) / 10)) === i).map(value));
+  option.series.push({ type: "line", silent: true, symbol: "circle", symbolSize: 5, lineStyle: { color: "#555", width: 1.6 },
+                       itemStyle: { color: "#555" },
+                       data: bins.map((b, i) => (b.length ? [i * 10 + 5, Math.round(jMean(b) * 100) / 100] : null)).filter(Boolean) });
+  option.series.push({ type: "line", data: [], silent: true, markLine: { silent: true, symbol: "none", label: { show: false },
+                       lineStyle: { color: "#888", type: "dashed" }, data: [{ yAxis: 0 }] } });
+  makeChart(element, option);
+}
+
+// ---------- DGW: training → competition, consistency, seasons ----------
+function renderTrainingComp(w) {
+  const ref = "_10";
+  const rows = [];
+  for (const event of state.jumper.events.filter(eventShown)) {
+    const of = (types) => event.rounds.filter((r) => types.includes(r.round_type) && !NOT_JUMPED.includes(r.jump.status))
+      .map((r) => dgwBehind(r, ref)).filter((v) => v !== null);
+    const training = of(["T", "P"]);
+    const comp = of(["W"]);
+    if (training.length && comp.length) rows.push({ event, training: jMean(training), comp: jMean(comp), n: [training.length, comp.length] });
+  }
+  w.insertAdjacentHTML("beforeend", `<div class="legend">${["AC", "FC", "COC", "WC", "WM"].map((g) =>
+    `<span><i style="background:${GROUP_COLORS[g]}"></i>${g === "WC" ? "WC (GP)" : g}</span>`).join("")}` +
+    '<span class="legend-gap"></span><span><i class="line"></i>the same in training and competition</span></div>');
+  const better = rows.filter((r) => r.comp > r.training).length;
+  const element = jChart(w, "Training → competition",
+    `per event: mean DGW Δ to the 10th of the round in training and trial (x) and in the competition (y) [m] · ` +
+    `above the line: better in the competition · ${rows.length} events, ${better} better in the competition`);
+  if (!rows.length) { element.parentElement.remove(); jPlaceholder(w, "No event with training (or trial) and competition."); return; }
+  const option = baseOption("Training and trial: DGW Δ to the 10th [m]", "Competition: DGW Δ to the 10th [m]");
+  option.grid = { left: 60, right: 24, top: 30, bottom: 44 };
+  const all = rows.flatMap((r) => [r.training, r.comp]);
+  const lo = Math.floor(Math.min(...all) - 1);
+  const hi = Math.ceil(Math.max(...all) + 1);
+  Object.assign(option.xAxis, { min: lo, max: hi });
+  Object.assign(option.yAxis, { min: lo, max: hi });
+  option.series = ["AC", "FC", "COC", "WC", "WM"].map((group) => ({
+    name: group, type: "scatter", symbolSize: 10,
+    itemStyle: { color: sphere(GROUP_COLORS[group]), borderColor: "#333", borderWidth: 0.4 },
+    data: rows.filter((r) => groupOf(r.event) === group).map((r) => ({
+      value: [Math.round(r.training * 10) / 10, Math.round(r.comp * 10) / 10],
+      tip: `<div class="round">${escapeHtml(r.event.name)}</div><div>Training and trial: <b>${signedText(r.training)} m</b> (${r.n[0]} jumps)</div>` +
+           `<div>Competition: <b>${signedText(r.comp)} m</b> (${r.n[1]} jumps)</div>`,
+    })),
+  })).filter((s) => s.data.length);
+  option.series.push({ type: "line", silent: true, symbol: "none", data: [[lo, lo], [hi, hi]],
+                       lineStyle: { color: "#888", type: "dashed" } });
+  makeChart(element, option);
+}
+
+function renderConsistency(w) {
+  const ref = "_10";
+  const window = 10;
+  const items = jumperJumps().filter((x) => x.round.round_type === "W" && dgwBehind(x.round, ref) !== null)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.round.round_no - b.round.round_no);
+  const element = jChart(w, "Consistency", `σ (standard deviation) of the DGW Δ to the 10th [m] over his last ${window} competition jumps ` +
+    "(the smaller, the steadier) · grey bars: σ of the season");
+  if (items.length < window) { element.parentElement.remove(); jPlaceholder(w, `Fewer than ${window} competition jumps.`); return; }
+  const option = timeOption(`σ of the last ${window} [m]`);
+  option.grid.top = 40;
+  option.series = [];
+  const data = [];
+  for (let i = window - 1; i < items.length; i += 1) {
+    const values = items.slice(i - window + 1, i + 1).map((x) => dgwBehind(x.round, ref));
+    const s = Math.round(jStd(values) * 100) / 100;
+    data.push({ value: [items[i].date, s], tip: jumpTip(items[i], [`σ of the last ${window}`, `${fmt(s, 2)} m`]) });
+  }
+  option.series.push({ name: "σ", type: "line", data, symbolSize: 5, lineStyle: { color: "#1f5fd6", width: 1.6 },
+                       itemStyle: { color: "#1f5fd6" } });
+  const seasons = new Map();
+  for (const x of items) {
+    const s = jSeason(x.date);
+    if (!seasons.has(s)) seasons.set(s, []);
+    seasons.get(s).push(x);
+  }
+  option.series.push({ type: "line", data: [], silent: true, z: 1, markArea: { silent: true, itemStyle: { color: "rgba(0,0,0,0.05)" },
+    data: [...seasons].filter(([, list]) => list.length >= 3).map(([s, list]) => {
+      const sd = jStd(list.map((x) => dgwBehind(x.round, ref)));
+      return [{ xAxis: list[0].date, yAxis: 0, label: { show: true, position: "insideTop", fontSize: 10, color: "#555",
+                                                       formatter: `${jSeasonName(s)}: σ ${fmt(sd, 1)} m (${list.length})` } },
+              { xAxis: list[list.length - 1].date, yAxis: Math.round(sd * 100) / 100 }];
+    }) } });
+  makeChart(element, option);
+}
+
+function renderSeasonBoxes(w) {
+  const items = jumperJumps();
+  const seasons = [...new Set(items.map((x) => jSeason(x.date)))].sort();
+  const element = jChart(w, "Seasons", "per season the spread of his DGW Δ to the 10th and to the 30th of the round [m] " +
+    "(box: middle half, line: median, whiskers: smallest and largest) · round types and levels shown");
+  const option = baseOption("Season", "DGW Δ [m]");
+  option.grid = { left: 56, right: 24, top: 46, bottom: 40 };
+  option.legend = { top: 4, left: "center", data: ["vs 10th", "vs 30th"] };
+  option.xAxis = { type: "category", data: seasons.map(jSeasonName), name: "Season", nameLocation: "middle", nameGap: 26,
+                   axisLabel: { fontSize: 10 }, nameTextStyle: { fontWeight: 600, fontSize: 11 } };
+  option.dataZoom = [];
+  option.tooltip = { trigger: "item", formatter: (p) => {
+    const [, min, q1, med, q3, max] = p.value;
+    return `<div class="round">${p.name} · ${p.seriesName}</div><div>n ${p.data.n}</div>` +
+      `<div>median <b>${signedText(med)} m</b></div><div>middle half ${signedText(q1)} … ${signedText(q3)} m</div>` +
+      `<div>range ${signedText(min)} … ${signedText(max)} m</div>`;
+  } };
+  option.series = [["_10", "vs 10th", "#1f5fd6"], ["_30", "vs 30th", "#2e8b3d"]].map(([ref, name, color]) => ({
+    name, type: "boxplot", itemStyle: { color: mix(color, "#ffffff", 0.75), borderColor: color },
+    data: seasons.map((s) => {
+      const values = items.filter((x) => jSeason(x.date) === s).map((x) => dgwBehind(x.round, ref)).filter((v) => v !== null);
+      return values.length ? { value: quartiles(values), n: values.length } : { value: [], n: 0 };
+    }),
+  }));
+  option.series.push({ type: "line", data: [], silent: true, markLine: { silent: true, symbol: "none", label: { show: false },
+                       lineStyle: { color: "#888", type: "dashed" }, data: [{ yAxis: 0 }] } });
+  makeChart(element, option);
+}
+
+// ---------- Results: cup points, round gain, head-to-head ----------
+const CUP_COLORS = { WC: "#d93025", GP: "#f06b5b", COC: "#8b5a2b", ICOC: "#b98a5a", FC: "#f08c00", OPA: "#6aa31a", AC: "#3f7d0e" };
+const CUP_NAMES = { WC: "World Cup", GP: "Grand Prix", COC: "Continental Cup", ICOC: "Inter-Continental Cup",
+                    FC: "FIS Cup", OPA: "OPA Cup", AC: "Alpen Cup" };
+// «2026/2027» or «2026» (summer)
+const cupSeasonName = (season) => (season.includes("/") ? `${season.slice(2, 4)}/${season.slice(7, 9)}` : `S ${season}`);
+
+function renderCupPoints(w) {
+  const cups = state.jumper.cups || [];
+  if (!cups.length) {
+    jPlaceholder(w, "No cup standings for him in the archive (World Cup, Grand Prix, COC, FIS Cup, OPA, Alpen Cup).");
+    return;
+  }
+  const seasons = [...new Set(cups.map((c) => c.season))].sort((a, b) => b.localeCompare(a));
+  const shown = state.cupSeason && (state.cupSeason === "all" || seasons.includes(state.cupSeason)) ? state.cupSeason : "all";
+  const list = cups.filter((c) => shown === "all" || c.season === shown);
+  const section = document.createElement("section");
+  section.className = "round-row";
+  section.innerHTML = `<div class="round-title">Cup points · ${escapeHtml(jumperName())}` +
+    `<select class="cup-season"><option value="all">all seasons</option>${seasons.map((s) =>
+      `<option value="${s}"${s === shown ? " selected" : ""}>${cupSeasonName(s)}</option>`).join("")}</select>` +
+    "<span>his points added up over the events of each cup and season (from the cup standings PDFs, also events " +
+    "without a result list here) · dot: an event with points · at the end: rank in the cup</span></div><div class=\"chart full\"></div>";
+  w.append(section);
+  section.querySelector(".cup-season").addEventListener("change", (event) => { state.cupSeason = event.target.value; renderWorkspace(); });
+  const element = section.querySelector(".chart");
+  element.style.width = `${w.clientWidth - 32}px`;
+  element.style.height = `${Math.max(380, w.clientHeight - TITLE_HEIGHT - 150)}px`;
+  const option = timeOption("Cup points");
+  option.grid.top = 40;
+  option.legend = { top: 4, left: "center", data: [...new Set(list.map((c) => CUP_NAMES[c.cup]))] };
+  option.series = list.map((c) => {
+    let sum = 0;
+    const data = c.events.filter((e) => e.date).map((e) => {
+      sum += e.points;
+      return { value: [e.date, sum], symbolSize: e.points ? 6 : 0,
+               tip: `<div class="round">${escapeHtml(CUP_NAMES[c.cup])} ${cupSeasonName(c.season)} · event ${e.no}</div>` +
+                    `<div>${escapeHtml(e.place)} · ${e.date}</div><div>Points <b>${e.points}</b> · sum <b>${sum}</b></div>` };
+    });
+    const last = data[data.length - 1];
+    if (last) last.label = { show: true, position: "right", fontSize: 10, color: CUP_COLORS[c.cup],
+                             formatter: `${c.rank}.${c.ranked ? `/${c.ranked}` : ""}` };
+    return { name: CUP_NAMES[c.cup], type: "line", step: "end", data, symbol: "circle",
+             lineStyle: { color: CUP_COLORS[c.cup], width: 2 }, itemStyle: { color: CUP_COLORS[c.cup] } };
+  });
+  delete option.xAxis.max;
+  makeChart(element, option);
+  // the table: per season and cup rank, points, the leader
+  const table = document.createElement("table");
+  table.className = "ranking-table cup-table";
+  table.innerHTML = "<thead><tr><th>Season</th><th>Cup</th><th class=\"num\">Rank</th><th class=\"num\">Points</th>" +
+    "<th class=\"num\">Leader</th><th class=\"num\">Events with points</th></tr></thead><tbody>" +
+    [...cups].sort((a, b) => b.season.localeCompare(a.season) || a.cup.localeCompare(b.cup)).map((c) =>
+      `<tr><td>${cupSeasonName(c.season)}</td><td><i class="cup-dot" style="background:${CUP_COLORS[c.cup]}"></i>${escapeHtml(CUP_NAMES[c.cup])}</td>` +
+      `<td class="num">${c.rank}.${c.ranked ? ` / ${c.ranked}` : ""}</td><td class="num">${c.total}</td><td class="num">${c.leader ?? ""}</td>` +
+      `<td class="num">${c.events.filter((e) => e.points).length} / ${c.events.length}</td></tr>`).join("") + "</tbody>";
+  w.append(table);
+}
+
+// The competitions with two competition rounds he jumped: rank after the 1st
+// round and the final rank (of the result list). A competition: the
+// competition rounds up to the round of its final result (event.result_rounds).
+function roundGains() {
+  const out = [];
+  for (const event of state.jumper.events.filter(eventShown)) {
+    const ends = event.result_rounds || [];
+    let rounds = [];
+    for (const round of [...event.rounds].sort((a, b) => a.round_no - b.round_no)) {
+      if (round.round_type === "W") rounds.push(round);
+      const at = ends.indexOf(round.round_id);
+      if (at < 0) continue;
+      const final = (event.results || [])[at];
+      if (rounds.length >= 2 && typeof final === "number") {
+        const first = rounds[0];
+        const last = rounds[rounds.length - 1];
+        const after1 = first.jump.rank ?? first.jump.round_rank;
+        if (after1 && !NOT_JUMPED.includes(first.jump.status) && !NOT_JUMPED.includes(last.jump.status)) {
+          out.push({ event, first, last, after1, final, gain: after1 - final, date: last.date || event.date });
+        }
+      }
+      rounds = [];
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function renderRoundGain(w) {
+  const rows = roundGains();
+  const up = rows.filter((r) => r.gain > 0).length;
+  const down = rows.filter((r) => r.gain < 0).length;
+  const mean = jMean(rows.map((r) => r.gain));
+  const element = jChart(w, "Round gain", "per competition with two rounds: rank after the 1st round less the final rank " +
+    `(+: places won in the 2nd round) · ${rows.length} competitions: ${up} better, ${down} worse` +
+    (mean === null ? "" : `, mean ${signedText(mean)}`));
+  if (!rows.length) { element.parentElement.remove(); jPlaceholder(w, "No competition with two rounds."); return; }
+  const option = baseOption("Competition", "Places won in the 2nd round");
+  option.grid = { left: 56, right: 24, top: 30, bottom: 40 };
+  option.xAxis = { type: "category", data: rows.map((r, i) => i + 1), name: "Competition (oldest left)", nameLocation: "middle",
+                   nameGap: 26, axisLabel: { fontSize: 10 }, nameTextStyle: { fontWeight: 600, fontSize: 11 } };
+  option.series = [{ type: "bar", barMaxWidth: 18, data: rows.map((r) => ({
+    value: r.gain,
+    itemStyle: { color: r.gain > 0 ? "#2e8b3d" : r.gain < 0 ? "#c62828" : "#999", borderColor: GROUP_COLORS[groupOf(r.event)], borderWidth: 1 },
+    tip: `<div class="round">${escapeHtml(r.event.name)}</div><div>${r.date}</div>` +
+         `<div>after the 1st round <b>${r.after1}.</b> · final <b>${r.final}.</b></div><div>gain <b>${signedText(r.gain, 0)}</b></div>`,
+  })) }];
+  makeChart(element, option);
+}
+
+// Head-to-head: the rounds both jumped; his points less the other's.
+async function renderHeadToHead(w) {
+  const me = state.jumper.jumper;
+  const others = (state.jumpers || []).filter((p) => p.fis_code !== me.fis_code && (!me.gender || !p.gender || p.gender === me.gender));
+  const section = document.createElement("section");
+  section.className = "round-row";
+  const current = state.h2h && state.h2h !== me.fis_code ? others.find((p) => p.fis_code === state.h2h) : null;
+  section.innerHTML = `<div class="round-title">Head-to-head · ${escapeHtml(jumperName())} vs ` +
+    `<input class="h2h-input" list="h2h-list" placeholder="another jumper (name, NSA)" value="${current ? escapeHtml(jumperText(current)) : ""}">` +
+    `<datalist id="h2h-list">${others.map((p) => `<option value="${escapeHtml(jumperText(p))}">`).join("")}</datalist>` +
+    "<span>the rounds both jumped (round types and levels shown): his points less the other's, in metres (÷ meter value)</span></div>";
+  w.append(section);
+  const input = section.querySelector(".h2h-input");
+  input.addEventListener("change", () => {
+    const found = others.find((p) => jumperText(p) === input.value);
+    if (!found) return;
+    state.h2h = found.fis_code;
+    state.h2hData = null;
+    renderWorkspace();
+  });
+  if (!current) { jPlaceholder(w, "Choose another jumper."); return; }
+  if (!state.h2hData || state.h2hData.jumper.fis_code !== current.fis_code) {
+    try {
+      state.h2hData = await getJson(`/api/jumper/${current.fis_code}`);
+    } catch (error) {
+      toast(`Jumper could not be loaded: ${error.message}`);
+      return;
+    }
+    if (!w.isConnected) return;
+  }
+  const theirs = new Map(state.h2hData.events.flatMap((e) => e.rounds.map((r) => [r.round_id, r.jump])));
+  const rows = jumperJumps().filter((x) => theirs.has(x.round.round_id) && !NOT_JUMPED.includes(theirs.get(x.round.round_id).status))
+    .map((x) => {
+      const other = theirs.get(x.round.round_id);
+      const meter = x.event.hill && x.event.hill.pts_per_m;
+      const diff = meter && x.jump.points !== null && other.points !== null ? Math.round((x.jump.points - other.points) / meter * 10) / 10 : null;
+      return { ...x, other, diff };
+    }).filter((x) => x.diff !== null).sort((a, b) => a.date.localeCompare(b.date));
+  const wins = rows.filter((x) => x.diff > 0).length;
+  const losses = rows.filter((x) => x.diff < 0).length;
+  // the final ranks of the competitions both have
+  let compWins = 0, compLosses = 0;
+  for (const event of state.jumper.events.filter(eventShown)) {
+    const other = state.h2hData.events.find((e) => e.comp_id === event.comp_id);
+    if (!other) continue;
+    (event.results || []).forEach((r, i) => {
+      const o = (other.results || [])[i];
+      if (typeof r === "number" && typeof o === "number") { if (r < o) compWins += 1; else if (o < r) compLosses += 1; }
+      else if (typeof r === "number" && o !== undefined && o !== null) compWins += 1;
+      else if (typeof o === "number" && r !== undefined && r !== null) compLosses += 1;
+    });
+  }
+  section.querySelector("span").insertAdjacentHTML("beforeend",
+    ` · rounds <b>${wins} : ${losses}</b> · competitions (final rank) <b>${compWins} : ${compLosses}</b>`);
+  if (!rows.length) { jPlaceholder(w, "No round both jumped."); return; }
+  jumperLegend(w, true, "Mean per event");
+  w.append(section);   // the legend above the title
+  const chart = document.createElement("div");
+  chart.className = "chart full";
+  section.append(chart);
+  chart.style.width = `${w.clientWidth - 32}px`;
+  chart.style.height = `${Math.max(380, w.clientHeight - TITLE_HEIGHT - 70)}px`;
+  const option = timeOption(`Δ points vs ${current.surname || ""} [m]`);
+  option.series = [];
+  timeSeries(option, rows, (x) => x.diff, false, (v) => [`vs ${escapeHtml(current.surname || "")}`, `${signedText(v)} m`]);
+  eventBands(option, [...new Set(rows.map((x) => x.event))]);
+  makeChart(chart, option);
+}
+
+// ---------- Equipment: ski brands, disqualifications, sanctions ----------
+function renderEquipment(w) {
+  const name = jumperName();
+  const jumps = state.jumper.events.filter(eventShown).flatMap((event) => event.rounds.map((round) => ({ event, round, jump: round.jump,
+    date: round.date || event.date }))).sort((a, b) => a.date.localeCompare(b.date));
+  // ski brands: periods of the same brand
+  const periods = [];
+  for (const x of jumps) {
+    const brand = x.jump.ski_brand;
+    if (!brand) continue;
+    const last = periods[periods.length - 1];
+    if (last && last.brand === brand) { last.to = x.date; last.n += 1; } else periods.push({ brand, from: x.date, to: x.date, n: 1 });
+  }
+  const sanctions = state.jumper.sanctions || [];
+  const out = jumps.filter((x) => ["DSQ", "NPS"].includes(x.jump.status));
+  const codexOf = new Map(jumps.map((x) => [x.round.codex, x]));
+  const rows = [
+    ...out.map((x) => ({ date: x.date, what: x.jump.status, event: x.event.name, round: `${x.round.tab} ${x.round.label}`,
+                         text: x.jump.dsq_reason || "", card: "" })),
+    ...sanctions.map((s) => {
+      const x = codexOf.get(s.codex);
+      return { date: x ? x.date : (s.date || ""), what: "EQCR", event: x ? x.event.name : `${s.place || ""} ${s.event || ""}`,
+               round: s.codex, text: [s.violation, ...(s.remarks || [])].filter(Boolean).join(" · "), card: s.card || "" };
+    }),
+  ].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const section = document.createElement("section");
+  section.className = "ranking equipment-page";
+  section.innerHTML = `<div class="round-title">Equipment · ${escapeHtml(name)}<span>ski brands from the result lists · ` +
+    "disqualifications (DSQ, NPS) of the result lists and sanctions of the Equipment Control Reports</span></div>" +
+    "<h4>Ski brands</h4>" + (periods.length
+      ? `<table class="ranking-table"><thead><tr><th>Brand</th><th>From</th><th>To</th><th class="num">Jumps</th></tr></thead><tbody>${
+        [...periods].reverse().map((p) => `<tr><td>${escapeHtml(p.brand)}</td><td>${p.from}</td><td>${p.to}</td><td class="num">${p.n}</td></tr>`).join("")}</tbody></table>`
+      : '<p class="placeholder">No ski brands in his result lists.</p>') +
+    `<h4>Disqualifications and sanctions (${rows.length})</h4>` + (rows.length
+      ? `<table class="ranking-table"><thead><tr><th>Date</th><th>What</th><th>Event</th><th>Round / codex</th><th>Card</th><th>Reason</th></tr></thead><tbody>${
+        rows.map((r) => `<tr class="${r.what === "EQCR" ? "" : "out red"}"><td>${escapeHtml(r.date)}</td><td>${escapeHtml(r.what)}</td>` +
+          `<td>${escapeHtml(r.event)}</td><td>${escapeHtml(r.round)}</td><td>${escapeHtml(r.card)}</td><td>${escapeHtml(r.text)}</td></tr>`).join("")}</tbody></table>`
+      : '<p class="placeholder">No disqualification or sanction.</p>');
+  w.append(section);
+}

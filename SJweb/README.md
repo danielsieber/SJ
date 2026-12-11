@@ -69,6 +69,7 @@ py -m sie.importer
 | `competition` | Wettkampfkopie, z. B. `2026-09-13 M FC Einsiedeln HS117` |
 | `round` | Runde (JumpID), Typ T/P/Q/W, Codex, Quell-PDFs |
 | `jump` | eine Zeile der Ranglisten; Schlüssel (Runde, FIS-Code) |
+| `cup_standing`, `cup_standing_event`, `cup_standing_file` | Cup-Wertungen aus den Standings-PDFs des Archivs (`sie/standings.py`) |
 
 ## Webseite
 
@@ -378,17 +379,48 @@ Die Seite liest die DB nur (read-only).
   «PDF»: die FIS-Rangliste des Durchgangs. Spalten wie in den
   Ranglisten ohne Name, NSA, YoB, dafür Round; Ränge als «Rang/von», Balken im
   Vergleich zum Besten des Durchgangs.
-- Jumper-Tabs: Jumps (Tabelle), Form (Rückstand der Punkte auf den Besten
-  des Durchgangs ÷ Meter Value über die Zeit, Linie = Mittel pro Event; Legende fix oben; Zoom nur auf der Zeitachse, die bis heute reicht;
-  Qualifikation: Dpts + Jpts + Wpts + Gpts), Results (Schlussränge, Farbe =
-  Kategorie, DNQ unten), Speed (±Trend, Wechsel der Skimarke), Jury (Jpts ÷ 3, Linie = Median pro Event),
-  Hills (nach HS absteigend, mit K; pro Schanze aufklappbar: Jahre ›
-  Wettkämpfe › Sprünge, neueste zuoberst; Kopf mit Top 1/10/30 fix; Rückstand
-  DGW (kräftiger Balken) und Distanz auf den 1., 10. oder 30. des Durchgangs, Ø
-  Distanz; Durchgänge ohne Gate in der Liste, z. B. OPA, FC: DGW-Rückstand =
-  Distanz-Rückstand, grau kursiv bzw. *). Form: Top 1/10/30 = Rückstand der Punkte auf den 1., 10., 30.;
-  Speed: All = ± Gate-Trend, Top 1/10/30 = gegenüber der schnellsten, 10.- bzw.
-  30.-schnellsten Speed, alle mit dem Gate-Trend des Events umgerechnet.
+- Jumper-Seite «Was × Wie» wie die Wettkampfseite (`sie/static/jumper-views.js`,
+  geladen vor app.js). Leiste «Was» in Gruppen: Jumps · Results ┃ ★ My charts ·
+  Form · Speed · Wind · Distance · DGW · Judges · Points ┃ Hills · Equipment;
+  darunter «Wie». Ansichten `bereich.ansicht` (`J_RENDER`), alte Tab-Namen
+  umgeleitet (`J_OLD`), pro Bereich die letzte Ansicht (`state.jumperLast`):
+  | Ansicht | Inhalt |
+  |---|---|
+  | `jumps` | Tabelle aller Sprünge |
+  | `results.ranks` | Schlussränge, Farbe = Stufe, DNQ unten |
+  | `results.cup` | Cup-Punkte als Treppe je Cup und Saison aus den Standings-PDFs (auch Events ohne RL), Endrang, Tabelle Saison/Cup/Rang/Punkte/Leader |
+  | `results.gain` | Rang nach dem 1. DG minus Schlussrang je Wettkampf mit 2 DG (Wettkampf = W-Durchgänge bis zur Runde des Schlussrangs) |
+  | `results.h2h` | Head-to-head: Punktedifferenz ÷ Meter Value je gemeinsamem Durchgang, Bilanz Durchgänge und Schlussränge |
+  | `form` | wie bisher (4 Grafiken, Last 10/30/50/100) |
+  | `speed.all` / `.top1` / `.top10` / `.top30` | ±Trend bzw. gegenüber der schnellsten, 10., 30. Speed |
+  | `wind.luck` | Wind-Glück [m] = (Wind − Median) × m pro m/s des Durchgangs + (Wpts − Median) ÷ Meter Value; + = Wind half mehr als die Kompensation nahm |
+  | `wind.start` | Startposition (0–100 %) × Wind gegenüber dem Median, Mittel je 10 % |
+  | `distance.all` / `.top1` / `.top10` / `.top30` | Distanz − K bzw. gegenüber dem 1., 10., 30. |
+  | `dgw.event` | DGW-Teile eines Events (bisher Tab DGW) |
+  | `dgw.top1` / `.top10` / `.top30` | DGW-Rückstand über die Zeit |
+  | `dgw.training` | je Event Ø DGW Δ zum 10. in Training/Probe (x) und Wettkampf (y), Diagonale |
+  | `dgw.consistency` | σ der DGW Δ zum 10. über die letzten 10 Wettkampfsprünge, σ je Saison |
+  | `dgw.seasons` | Boxplot je Saison (Mai–April) DGW Δ zum 10. und 30. |
+  | `judges.all` / `judges.style` | Jpts ÷ 3 / Style-Bonus: (Jpts − Median des Durchgangs) ÷ 3 |
+  | `points.top1` / `.top10` / `.top30` | Punkterückstand ÷ Meter Value |
+  | `hills.top1` / `.top10` / `.top30` | Schanzentabelle (Referenz in der Leiste) |
+  | `equipment` | Skimarken-Perioden, DSQ/NPS mit Grund, Sanktionen aus den EQCR |
+- My charts für Springer: ☆ My charts rechts in der Leiste «Wie» nimmt die
+  ganze Ansicht auf; gespeichert in `mycharts.jumper` (gleicher Speicher
+  wie My charts, Server mit Login, sonst Browser); Bericht mit Edit (↑ ↓ ✕),
+  «open» mit «‹ Back to My charts», «Open jumpers with» the last view / My
+  charts / Jumps.
+- API Springer zusätzlich: je Durchgang `median` (wind, wpts, jpts, gate_pts,
+  distance, count) und `wind_slope` (m pro m/s, kleinste Quadrate der Distanz
+  mit Gate-Punkten in m über den Wind, mind. 10 Sprünge, 0–15), `sanctions`
+  (EQCR mit seinem FIS-Code), `cups` (Cup-Wertungen).
+- Cup-Wertungen (`py -m sie.standings`, auch im Import): pro Cup (WC, GP,
+  COC, ICOC, FC, OPA, AC), Geschlecht und Saison die neueste Standings-Datei
+  (`…WC.pdf`, `…STGP.pdf`, `…STC.pdf`; bei einer anderen Datei gleichen Namens
+  bis zu 3 ältere). Saison: WC Winter «2026/2027», GP Sommer «2026», COC und
+  ICOC Sommer und Winter getrennt, FC/OPA/AC Mai–April. Gelesen nach
+  Wortpositionen (neues und altes Layout), Springer über Name und NSA (auch
+  «NIKAIDO R.»). Nationen-, Skiflug-, Tournee-Wertungen später (Rubrik Listen).
   Durchgangsart W (Wettkampf) heisst in der Anzeige C (Competition): «03C». Toggles T / P / Q / C
   (Durchgangsarten) und AC / FC / COC / WC / WM (Stufe: WM = WSC, WJC, OWG;
   WC = WC, GP; COC = COC, ICOC, UVS; FC; AC = AC, OPA, YOG, EYOF, CHI, JUN),

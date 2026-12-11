@@ -214,6 +214,42 @@ CREATE TABLE IF NOT EXISTS equipment_control (
     PRIMARY KEY (codex, folder)
 );
 
+-- Cup standings of the PDF archive (sie.standings): per cup (WC, GP, COC,
+-- FC, ICOC, OPA, AC), gender and season (summer «2026», winter «2026/2027»)
+-- the newest standings file, its events and per jumper the points per event.
+CREATE TABLE IF NOT EXISTS cup_standing_file (
+    cup     TEXT NOT NULL,
+    gender  TEXT NOT NULL,
+    season  TEXT NOT NULL,
+    file    TEXT,                       -- folder/file of the archive
+    size    INTEGER,                    -- read again when it changes
+    PRIMARY KEY (cup, gender, season)
+);
+
+CREATE TABLE IF NOT EXISTS cup_standing_event (
+    cup      TEXT NOT NULL,
+    gender   TEXT NOT NULL,
+    season   TEXT NOT NULL,
+    event_no INTEGER NOT NULL,
+    place    TEXT,
+    date     TEXT,
+    PRIMARY KEY (cup, gender, season, event_no)
+);
+
+CREATE TABLE IF NOT EXISTS cup_standing (
+    cup      TEXT NOT NULL,
+    gender   TEXT NOT NULL,
+    season   TEXT NOT NULL,
+    name     TEXT NOT NULL,             -- as in the PDF: 'PREVC Domen'
+    nsa      TEXT NOT NULL,
+    fis_code INTEGER,                   -- found by name and NSA in the jumps
+    rank     INTEGER,
+    total    INTEGER,
+    points   TEXT,                      -- JSON: {event number: points}
+    PRIMARY KEY (cup, gender, season, name, nsa)
+);
+CREATE INDEX IF NOT EXISTS cup_standing_fis ON cup_standing(fis_code);
+
 -- One round of a competition copy (JumpID), e.g. '... HS117 01W'.
 CREATE TABLE IF NOT EXISTS round (
     round_id   INTEGER PRIMARY KEY,

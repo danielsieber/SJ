@@ -353,6 +353,8 @@ def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
                 round_["best"][key] = ranked[0] if ranked else None
                 round_["best"][f"{key}_10"] = ranked[9] if len(ranked) >= 10 else None
                 round_["best"][f"{key}_30"] = ranked[29] if len(ranked) >= 30 else None
+            round_["median"] = round_medians(jumps)
+            round_["wind_slope"] = wind_slope(jumps, hill)
             comp["rounds"].append(round_)
         add_pdf_urls(connection, comp["name"], comp["rounds"])
         results = [(rank_after_cut(connection, rounds, round_id, fis_code) or value
@@ -362,7 +364,81 @@ def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
         comp["result_rounds"] = [round_id for _, round_id in results]   # the jump behind each result
         events.append(comp)
     events.sort(key=lambda c: (c["date"] or "", c["name"]), reverse=True)
-    return {"jumper": person or {"fis_code": fis_code}, "events": events}
+    return {"jumper": person or {"fis_code": fis_code}, "events": events,
+            "sanctions": jumper_sanctions(connection, fis_code), "cups": jumper_cups(connection, fis_code)}
+
+
+def round_medians(jumps: list[dict]) -> dict:
+    """The median of the round (jumps made): wind, wind points, judges points, start order."""
+    made = [j for j in jumps if j["status"] not in NOT_JUMPED]
+    out = {}
+    for key in ("wind", "wpts", "jpts", "gate_pts", "distance"):
+        values = [j[key] for j in made if j.get(key) is not None]
+        out[key] = round(statistics.median(values), 3) if values else None
+    out["count"] = len(made)
+    return out
+
+
+def wind_slope(jumps: list[dict], hill: dict | None) -> float | None:
+    """Metres per m/s of wind in the round: least squares of the distance
+    (with the gate points as metres added) on the wind; None with fewer than
+    10 jumps or no spread of the wind. Kept between 0 and 15 m per m/s."""
+    meter = hill and hill.get("pts_per_m")
+    points = [(j["wind"], j["distance"] + (j["gate_pts"] or 0) / meter if meter else j["distance"])
+              for j in jumps if j["status"] not in NOT_JUMPED and j.get("wind") is not None
+              and j.get("distance") is not None]
+    if len(points) < 10:
+        return None
+    mx = sum(x for x, _ in points) / len(points)
+    my = sum(y for _, y in points) / len(points)
+    sxx = sum((x - mx) ** 2 for x, _ in points)
+    if sxx / len(points) < 0.01:   # (almost) the same wind for all (σ under 0.1 m/s)
+        return None
+    slope = sum((x - mx) * (y - my) for x, y in points) / sxx
+    return round(min(15.0, max(0.0, slope)), 2)
+
+
+def jumper_sanctions(connection: sqlite3.Connection, fis_code: int) -> list[dict]:
+    """His sanctions in the Equipment Control Reports: codex, place, date, card, violation."""
+    try:
+        rows = connection.execute("SELECT codex, place, date, cup, event, sanctions FROM equipment_control "
+                                  "WHERE sanctions LIKE ?", (f"%{fis_code}%",)).fetchall()
+    except sqlite3.OperationalError:
+        return []
+    out, seen = [], set()
+    for row in rows:
+        for sanction in json.loads(row["sanctions"] or "[]"):
+            if str(sanction.get("fis_code")) != str(fis_code) or (row["codex"], sanction.get("violation")) in seen:
+                continue
+            seen.add((row["codex"], sanction.get("violation")))
+            out.append({"codex": row["codex"], "place": row["place"], "date": row["date"], "cup": row["cup"],
+                        "event": row["event"], "card": sanction.get("card"), "violation": sanction.get("violation"),
+                        "remarks": sanction.get("remarks")})
+    return sorted(out, key=lambda s: s["codex"])
+
+
+def jumper_cups(connection: sqlite3.Connection, fis_code: int) -> list[dict]:
+    """His cup standings (sie.standings): per cup, gender and season the
+    events with his points (0 where none), his total and rank, the leader's total."""
+    try:
+        rows = connection.execute("SELECT cup, gender, season, rank, total, points FROM cup_standing "
+                                  "WHERE fis_code = ? ORDER BY season, cup", (fis_code,)).fetchall()
+    except sqlite3.OperationalError:   # database without the tables yet
+        return []
+    out = []
+    for row in rows:
+        key = (row["cup"], row["gender"], row["season"])
+        points = {int(k): v for k, v in json.loads(row["points"] or "{}").items()}
+        events = [{"no": e["event_no"], "place": e["place"], "date": e["date"], "points": points.get(e["event_no"], 0)}
+                  for e in connection.execute("SELECT event_no, place, date FROM cup_standing_event "
+                                              "WHERE cup = ? AND gender = ? AND season = ? ORDER BY event_no", key)]
+        leader = connection.execute("SELECT MAX(total) AS m FROM cup_standing WHERE cup = ? AND gender = ? AND season = ?",
+                                    key).fetchone()["m"]
+        count = connection.execute("SELECT COUNT(*) AS n FROM cup_standing WHERE cup = ? AND gender = ? AND season = ?",
+                                   key).fetchone()["n"]
+        out.append({"cup": row["cup"], "gender": row["gender"], "season": row["season"], "rank": row["rank"],
+                    "total": row["total"], "leader": leader, "ranked": count, "events": events})
+    return out
 
 
 def rank_after_cut(connection: sqlite3.Connection, rounds: list[dict], round_id: int, fis_code: int) -> int | None:

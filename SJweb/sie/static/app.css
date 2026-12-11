@@ -767,3 +767,11 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .fair-bars rect.real { fill: rgba(47,91,211,0.75); }
 .fair-bars path.se { stroke: #222; stroke-width: 1.2; fill: none; }
 .fair-sum { white-space: nowrap; }
+
+/* Jumper page: cup points table, equipment */
+.cup-table { margin-top: 12px; max-width: 760px; }
+.cup-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.equipment-page h4 { margin: 14px 0 6px; font-size: 14px; }
+.equipment-page table { max-width: 1100px; }
+.h2h-input { margin: 0 8px; padding: 2px 6px; font-size: 13px; min-width: 260px; }
+.cup-season { margin-left: 10px; font-size: 13px; }

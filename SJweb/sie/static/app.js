@@ -78,7 +78,8 @@ const state = {
   page: "competition",       // competition / jumper
   jumpers: null,             // jumper picker list (loaded on the first visit)
   jumper: null,              // the jumper shown: {jumper, events}
-  jumperTab: "Jumps",        // tab of the jumper page
+  jumperTab: "jumps",        // view of the jumper page («speed.top10», jumper-views.js)
+  jumperLast: {},            // jumper page: per section the view last shown
   listKind: "jumpers",       // lists page: jumpers / hills
   lists: {},                 // loaded lists {jumpers: [...], hills: [...]}
   listSearch: "",
@@ -95,7 +96,7 @@ const state = {
   hillsOpen: new Set(),      // Hills: rows opened (hill, hill|year, hill|year|event)
   tab: "gate.round",          // the view shown (VIEWS key, «results.01T», «info», «mycharts»)
   lastView: {},              // per section the view last shown (dgw: "dgw.compare")
-  myCharts: { items: [], rounds: "all", start: "last" },   // My charts (server or browser)
+  myCharts: { items: [], rounds: "all", start: "last", jumper: { items: [], start: "last" } },   // My charts (server or browser); jumper: My charts of the jumper page
   myStored: "browser",       // where My charts are kept: server (logged in) or browser
   myEdit: false,             // My charts: edit mode (order, remove)
   genders: new Set(["M", "W", "A"]),
@@ -118,6 +119,8 @@ function loadSettings() {
     if (saved.tab) state.tab = saved.tab;   // normalised in selectCompetition (old names)
     if (saved.lastView && typeof saved.lastView === "object") state.lastView = saved.lastView;
     if (saved.page === "jumper") state.page = "jumper";
+    if (saved.jumperTab) state.jumperTab = saved.jumperTab;   // normalised in renderJumperTabs (old names)
+    if (saved.jumperLast && typeof saved.jumperLast === "object") state.jumperLast = saved.jumperLast;
     state.lastJumperId = saved.jumperId || null;   // shown again when switching to the jumper page
     return saved;
   } catch {
@@ -130,6 +133,7 @@ function saveSettings() {
     genders: [...state.genders], favNsas: [...state.favNsas], tab: state.tab, lastView: state.lastView,
     compId: state.comp ? state.comp.comp_id : null, page: state.page,
     jumperId: state.jumper ? state.jumper.jumper.fis_code : state.lastJumperId || null,
+    jumperTab: state.jumperTab, jumperLast: state.jumperLast,
   }));
 }
 
@@ -452,33 +456,20 @@ async function selectJumper(fisCode) {
   const person = state.jumper.jumper;
   if (!person.nsa && state.jumpers) Object.assign(person, state.jumpers.find((p) => p.fis_code === fisCode) || {});
   $("#picker-label").textContent = jumperText(person);
+  const start = state.myCharts.jumper.start;
+  if (start === "mycharts" || start === "jumps") state.jumperTab = start;
+  state.h2hData = null;
+  renderTabs();
   history.replaceState(null, "", `#jumper=${fisCode}`);
   saveSettings();
   renderWorkspace();
 }
 
 // ---------- tabs ----------
-const JUMPER_TABS = ["Jumps", "Form", "Points", "DGW", "Results", "Speed", "Judges", "Hills"];
-
-function renderJumperTabs() {
-  const nav = $("#tabs");
-  nav.replaceChildren();
-  for (const name of JUMPER_TABS) {
-    const button = document.createElement("button");
-    button.textContent = name;
-    if (TAB_GROUPS[name]) button.dataset.group = TAB_GROUPS[name];   // same colours as the competition tabs
-    if (name === state.jumperTab) button.classList.add("active");
-    button.addEventListener("click", () => {
-      state.jumperTab = name;
-      renderJumperTabs();
-      renderWorkspace();
-    });
-    nav.append(button);
-  }
-}
+// (the bars of the jumper page: jumper-views.js, renderJumperTabs)
 
 function renderTabs() {
-  if (state.page === "jumper") { $("#subtabs").hidden = true; renderJumperTabs(); return; }
+  if (state.page === "jumper") { renderJumperTabs(); return; }
   if (state.page === "lists") { $("#subtabs").hidden = true; renderListTabs(); return; }
   if (state.page === "compare" || state.page === "admin") {
     $("#tabs").replaceChildren();
@@ -622,7 +613,7 @@ function renderWorkspace() {
     : state.tab === "gate.round" ? GATE_CHARTS.length : state.tab === "field.round" ? FIELD2_CHARTS.length : null;
   chartSize(perRow);
   const jumperShown = state.page === "jumper" && Boolean(state.jumper);
-  $("#types").hidden = !(jumperShown && state.jumperTab !== "Results");
+  $("#types").hidden = !(jumperShown && !["results.ranks", "results.cup", "equipment"].includes(state.jumperTab));
   $("#groups").hidden = !jumperShown;
   document.querySelectorAll("#types .toggle").forEach((b) => b.setAttribute("aria-pressed", !state.hiddenTypes.has(b.dataset.type)));
   document.querySelectorAll("#groups .toggle").forEach((b) => b.setAttribute("aria-pressed", !state.hiddenGroups.has(b.dataset.group)));
@@ -2905,15 +2896,8 @@ const eventShown = (event) => !state.hiddenGroups.has(groupOf(event)) && !(state
 // "2026-08-02 M GP Wisla HS134" -> "Wisla HS134"
 const placeOf = (event) => event.name.split(" ").slice(3).join(" ");
 
-function renderJumperPage(workspace) {
-  if (!state.jumper) {
-    workspace.innerHTML = '<p class="placeholder">Choose a jumper.</p>';
-    return;
-  }
-  if (state.jumperTab !== "Jumps") {
-    renderJumperChart(workspace, state.jumperTab);
-    return;
-  }
+// The table of all his jumps (jumper page, Jumps).
+function renderJumpsTable(workspace) {
   const { jumper: person } = state.jumper;
   // Events of the levels shown, with the rounds of the types shown; empty events left out.
   const events = state.jumper.events.filter(eventShown)
@@ -3078,7 +3062,7 @@ function timeSeries(option, items, valueOf, useMedian = false, tipValue = null) 
                                    lineStyle: { color: "#888", type: "dashed" }, data: [{ yAxis: 0 }] } });
 }
 
-function renderJumperChart(workspace, tab) {
+function renderJumperChart(workspace, tab, ref = "") {
   if (tab === "DGW") { renderJumperDgw(workspace); return; }
   if (tab === "Form") { renderJumperForm(workspace); return; }
   const items = jumperJumps();
@@ -3089,10 +3073,8 @@ function renderJumperChart(workspace, tab) {
     jumperLegend(workspace, true, tab === "Judges" ? "Median per event" : "Mean per event");
   }
   if (tab === "Points") {
-    const ref = state.formRef;
     const element = fullChart(workspace, `Points · ${escapeHtml(name)}`,
-      `Δ = points of the round less the ${refName(ref)} of the round ÷ meter value [m] · line: mean per event`,
-      { refs: REFS, current: ref, change: (value) => { state.formRef = value; } });
+      `Δ = points of the round less the ${refName(ref)} of the round ÷ meter value [m] · line: mean per event`);
     const option = timeOption(`Δ to the ${refName(ref)} [m]`);
     option.series = [];
     timeSeries(option, items, (x) => behindBest(x.event, x.round, `points${ref}`), false,
@@ -3100,12 +3082,10 @@ function renderJumperChart(workspace, tab) {
     eventBands(option, [...new Set(items.map((x) => x.event))]);
     makeChart(element, option);
   } else if (tab === "Speed") {
-    const ref = state.speedRef;
     const element = fullChart(workspace, `Speed · ${escapeHtml(name)}`,
       (ref === "all" ? "speed ± gate trend of the competition [km/h]"
         : `speed behind the ${ref === "" ? "fastest" : `${refName(ref)} fastest`} of the round, all corrected with the gate trend [km/h]`) +
-      " · line: mean per event · vertical lines: ski brand",
-      { refs: [["all", "All"], ...REFS], current: ref, change: (value) => { state.speedRef = value; } });
+      " · line: mean per event · vertical lines: ski brand");
     const option = timeOption(ref === "all" ? "Speed ±Trend [km/h]"
       : `Speed vs the ${ref === "" ? "fastest" : `${refName(ref)} fastest`} [km/h]`);
     option.series = [];
@@ -3367,8 +3347,7 @@ function renderResultsChart(workspace, name) {
 // Hills: per hill an expandable row; level 1 the years, 2 the competitions,
 // 3 the jumps. Events / rank, the mean distance, points and DGW behind the 1st,
 // 10th or 30th of the round, the mean DGW, at the end the parts of the DGW (one scale per hill).
-function renderHillsTable(workspace, name, items) {
-  const ref = state.hillsRef;
+function renderHillsTable(workspace, name, items, ref = state.hillsRef) {
   // Rounds without gate and wind in the list: everybody under the same
   // conditions, DGW behind = distance behind (shown grey and italic).
   const behindDgw = (x) => behindValue(x.round, x.round.no_gate ? "distance" : "dgw", ref);
@@ -4313,8 +4292,11 @@ async function loadMyCharts() {
   }
   if (saved && Array.isArray(saved.items)) {
     const items = saved.items.filter((id) => typeof id === "string").map((id) => (id === "fair" ? "info.fairness" : id));
+    const jumper = saved.jumper && Array.isArray(saved.jumper.items) ? saved.jumper : {};
     state.myCharts = { items: [...new Set(items)], rounds: saved.rounds || "all",
-                       start: saved.start || "last" };
+                       start: saved.start || "last",
+                       jumper: { items: [...new Set((jumper.items || []).filter((id) => typeof id === "string"))],
+                                 start: jumper.start || "last" } };
   }
 }
 

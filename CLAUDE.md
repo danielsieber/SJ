@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-11
+Zuletzt aktualisiert: 2026-12-11 (abends)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -75,8 +75,24 @@ Graue Zeilen nur Rk, Bib, Name, NSA, YoB, Total, Time, Status; Schlussrang der
 Springerseite nach dem Cut (`api.rank_after_cut`, Lahti Sieber 29.).
 Results: Spalten bis YoB fixiert (`freezeColumns`), Favoriten hellgelb, Hover gelb.
 Results: Cup-Punkte nach Total im letzten W-Durchgang (`cupOf`, nicht WM/Team).
-Offen: My jumper charts nach Umbau der Springerseite (Was × Wie).
-Später: mehrere Sets mit Namen; Jumper-Seite gleich umbauen.
+Später: mehrere Sets mit Namen.
+
+## Springerseite «Was × Wie» und Cup-Wertungen (2026-12-11, lokal, nicht committet)
+
+Umgesetzt (README Abschnitt Webseite, Tabelle der Ansichten):
+- `sie/static/jumper-views.js` (vor app.js geladen): Leiste Jumps · Results ┃
+  ★ My charts · Form · Speed · Wind · Distance · DGW · Judges · Points ┃
+  Hills · Equipment, darunter «Wie» (All · vs 1st · vs 10th · vs 30th …).
+- Neue Grafiken: Cup points (Treppe), Round gain, Head-to-head, Wind luck,
+  Start position, Distance, DGW vs 1st/10th/30th, Training → comp.,
+  Consistency (σ), Seasons (Boxplot), Style bonus, Equipment (Skimarken, DSQ, EQCR).
+- My charts für Springer (`mycharts.jumper`), «Open jumpers with».
+- `sie/standings.py`: Standings-PDFs (WC, STGP, STC) → `cup_standing*`
+  (auch im Import; lokal 138 Saisons, erster Lauf ca. 10 Min.).
+- API Springer: `median`, `wind_slope` je Durchgang, `sanctions`, `cups`.
+Tests 112 OK, alle Ansichten im Browser ohne JS-Fehler (Sieber).
+Offen: Nationen-/Skiflug-/Tournee-Wertungen und Rubrik «Listen»; 50
+Namen der Standings ohne FIS-Code (Schreibweise).
 
 Offen / beim nächsten Mal:
 - Deploy auf sieberlab (Rückfrage). Nach dem Deploy
