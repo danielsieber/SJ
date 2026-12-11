@@ -119,14 +119,14 @@ DSQ-Liste über den Seitenumbruch; nicht qualifiziert und später DSQ
 in `db\backups\sie-before-rl2-2026-12-11.db`). Les Tuffes YOG 2020 (Nordic
 Mixed Team 3285): RL2 ist das Langlauf-Resultat, RL1 allein ist der Sprung-
 durchgang (Ordner jetzt 2020-01-22, lokal importiert; 3 Kombinierer ohne
-FIS-Code in SJ-Listen: Reponen, Kersting, Baud). Auf dem Server noch nicht.
+FIS-Code in SJ-Listen: Reponen, Kersting, Baud). Auf dem Server deployt (17ecc92).
 Update short (2026-12-11): heute ±3 Tage (fehlte eine Nacht: ab dem letzten
 Update), Mappen nur der Event-Ordner im Fenster (`archive_xlsx.py --start/--end`)
 statt der ganzen Saison.
 Offen: Nationen-Wertung (`…NCS.pdf`), Skiflug, Tournee.
 
 Offen / beim nächsten Mal:
-- Deploy a00b4a0 auf sieberlab am 2026-12-11 (Mappen der 9 Ordner neu, Import OK). Nächster Deploy mit Rückfrage. Nach dem Deploy
+- Deploy a00b4a0 und 17ecc92 auf sieberlab am 2026-12-11 (Mappen neu, Import OK, Eintrag services/sie/deploy/2026-12-11-lists-jwsc.md committet 010f25e, nicht gepusht). Nächster Deploy mit Rückfrage. Nach dem Deploy
   liest der nächste Import alle EQCR neu (Lahti 0388 prüfen).
 - Arbeitsmappen mit Skimarken (ab Nov. 2026) in SJpdf neu erstellen und importieren.
 - Nicht selbst getestet: Hover in D3 und P2; Tooltip mit mehreren Sprüngen im
