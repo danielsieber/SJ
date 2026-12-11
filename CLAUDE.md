@@ -17,7 +17,7 @@ Zuletzt aktualisiert: 2026-12-11
   (`services/sie/README.md`, `update.sh`).
 - Die Doku der Grafiken steht in `SJweb/README.md` (Abschnitt Tabs/Diagramme).
 
-## Letzte Arbeit (2026-12-10): Inputs 25–35 (gepusht, noch nicht deployt)
+## Letzte Arbeit (2026-12-10/11): Inputs 25–35 und Fairness (gepusht, noch nicht deployt)
 
 Commit 4d931ce enthält die 24 Inputs davor (Marker, flache Flaggen, Trenner,
 Rounds-Menü, Hill-data-Quellen, Skimarken in SJpdf). Danach lokal umgesetzt,
@@ -37,13 +37,37 @@ Doppelklick gross mit ganzem Wind und Legende comp/real; Fairness steht vor
 Hill data; Werte als Rechnung «8.0 pts ÷ 2.0 pts/m = 4.0 m», `fairValues`, darüber
 Balken comp/real mit ±, `fairBars`; Urteil under-/over-compensated in
 Orange/Violett mit Satz, wer profitiert, fair grün; Gate-Grafik mit Flächen;
-n je Faktor; gleiche Dezimalstellen je Spalte; committet, nicht gepusht); Wind × Distanz mit Punkte-Linien von P2 nach Distance (`pointsLines`,
+n je Faktor als eigene Zeile; gleiche Dezimalstellen je Spalte); Wind × Distanz mit Punkte-Linien von P2 nach Distance (`pointsLines`,
 P2 nur noch Roundpoints × Startorder); Ranglisten: Spalte St., Rang-Spalten je
 Section, gelber Zeilen-Hover; Equipment control ohne EQCR: DNS nicht mehr
 gelistet.
 
+## In Arbeit (ab 2026-12-11): neue Struktur der Homepage und «My charts»
+
+Stand vor dem Umbau: Commit «Fairness: n on its own line» (gepusht), dorthin
+kann man zurück. Plan:
+1. Umbau A, Was × Wie statt 18 Tabs: Leiste «Was» Speed · Gate · Wind ·
+   Distance · Judges · Points · DGW; Leiste «Wie» Per round · Compare rounds
+   (heute D1/P1/DGW1) · Jumpers (D2) · Ranking (D3) · Groups; dazu Overview
+   (Info), Results (Ranglisten mit Durchgangsauswahl), Analysis (Field, Fair,
+   Gate). Jede Grafik mit fester ID (z. B. `distance.round.wind`); URL
+   `#comp=…&m=…&v=…`; «Rounds» gilt weiter überall.
+2. «My charts» als Bericht: Stern ☆/★ in jeder Grafik; eine Seite zum
+   Scrollen in der eigenen Reihenfolge; Grafiken über alle Durchgänge in
+   voller Breite, Grafiken pro Durchgang als Zeile von links nach rechts
+   (gleiche Skala), erst beim Hineinscrollen gezeichnet. Davor eine
+   Aggregat-Grafik «All rounds · n …» (1.5-fach breit, Hintergrund leicht
+   getönt, Titel fett, Abstand und Trennlinie vor 01T), Punkte in
+   Durchgangsfarbe, Trend über alle; nur wo sinnvoll (Zusammenhänge wie
+   (D+G)/DGW × Wind, Speed × Wind, Judges × Distanz/Wind, Groups, Gate ×
+   Speed), nicht bei × Startposition und den Punkte-Linien.
+   Speicher pro Login auf dem Server (`user_prefs`, `GET/PUT /api/prefs`),
+   lokal ohne Login im Browser; mit der Rounds-Regel.
+3. «Edit» in My charts (Ziehen, Entfernen), Einstellung «Open competitions
+   with: My charts / Info / last tab». Später mehrere Sets mit Namen.
+
 Offen / beim nächsten Mal:
-- Deploy auf sieberlab (Rückfrage); gepusht bis ab78c9f + CLAUDE.md-Commit. Nach dem Deploy
+- Deploy auf sieberlab (Rückfrage). Nach dem Deploy
   liest der nächste Import alle EQCR neu (Lahti 0388 prüfen).
 - Arbeitsmappen mit Skimarken (ab Nov. 2026) in SJpdf neu erstellen und importieren.
 - Nicht selbst getestet: Hover in D3 und P2; Tooltip mit mehreren Sprüngen im

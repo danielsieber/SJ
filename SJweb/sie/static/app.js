@@ -2002,8 +2002,8 @@ function fairValues(data, what, unit, compPts, realM, se, scale, kind, n) {
     line("real", real, `<span class="muted">± ${fmtM(r(se))} m</span>`) +
     line("diff", diff, verdict, true) + "</tbody></table>" +
     `<p class="fair-effect ${tone || "fair"}">${effect}</p>` +
-    `<p class="fair-sum">${what} compensation was ${fmt(comp)} pts per ${unit}, real it was ${fmt(real)} pts ` +
-    `(n ${n} ${{ head: "jumps with headwind", tail: "jumps with tailwind", gate: "jumps" }[kind]}).</p>`;
+    `<p class="fair-sum">${what} compensation was ${fmt(comp)} pts per ${unit}, real it was ${fmt(real)} pts.<br>` +
+    `<span class="fair-n">n ${n} ${{ head: "jumps with headwind", tail: "jumps with tailwind", gate: "jumps" }[kind]}</span></p>`;
 }
 
 // The bars above the calculation: comp (grey, dashed) and real (blue, ± as a

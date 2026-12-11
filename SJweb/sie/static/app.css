@@ -709,3 +709,4 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .fair-bars rect.comp { fill: #e4e4e8; stroke: #555; stroke-width: 1; stroke-dasharray: 3 2; }
 .fair-bars rect.real { fill: rgba(47,91,211,0.75); }
 .fair-bars path.se { stroke: #222; stroke-width: 1.2; fill: none; }
+.fair-sum { white-space: nowrap; }
