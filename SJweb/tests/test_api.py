@@ -75,6 +75,11 @@ class ApiTests(unittest.TestCase):
         self.assertEqual([j["order"] for j in jumps], [None, 1, 2])
         self.assertIsNone(api.competition(self.connection, 99))
 
+    def test_speed_under_50_not_measured(self):
+        jumps = [{"speed": 0.0, "speed_rank": 26}, {"speed": 88.4, "speed_rank": 1}, {"speed": None, "speed_rank": None}]
+        api.drop_unmeasured_speed(jumps)
+        self.assertEqual([(j["speed"], j["speed_rank"]) for j in jumps], [(None, None), (88.4, 1), (None, None)])
+
     def test_short_name(self):
         self.assertEqual(api.short_name("PEIER", "Killian"), "KPE")
         self.assertEqual(api.short_name("DE LEEUW", "Marc"), "MDE")

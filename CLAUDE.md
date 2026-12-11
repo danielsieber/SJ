@@ -62,6 +62,10 @@ Grafik in My charts (`FIELD2_CHARTS`, `field2Context`, `drawField2`);
 Durchgangs-Titel in Timeline-Farben (`roundTitleColor`); Grafiken 16:10,
 2 (ab 1800 px 3) + ein Drittel sichtbar (`chartSize(perRow)`); Aggregat gleich
 gross; Flaggen an NSA-Achsen (`fitAxisName` misst auch Bilder).
+Dann: Leisten 34 px ohne Farben, Auswahl weiss/fett/grüner Strich;
+«‹ Back to My charts» nach «open» (`state.myBack`); Speed < 50 km/h gilt als
+nicht gemessen (`api.drop_unmeasured_speed`, DB unverändert).
+Field «Gap to the one ahead»: Legende unter dem Titel (☆ in der Werkzeugleiste).
 Später: mehrere Sets mit Namen; Jumper-Seite gleich umbauen.
 
 Offen / beim nächsten Mal:

@@ -233,28 +233,18 @@ svg.status-icon { display: inline-block; vertical-align: -2px; margin-right: 5px
 #update-missing li:hover { background: #eef2ff; color: var(--accent); }
 
 /* ---- tabs ---- */
+/* no colours; the chosen tab: white, bold, a thick green line below */
 #tabs {
-  display: flex; flex: none; overflow-x: auto; height: 46px;
-  background: #f1f1f4; border-bottom: 1px solid #d5d5da;
+  display: flex; flex: none; overflow-x: auto; height: 34px;
+  background: #ececf0; border-bottom: 1px solid #d5d5da;
 }
 #tabs button {
-  flex: none; padding: 0 22px; border: 0; border-right: 1px solid #d5d5da;
-  background: transparent; font-size: 17px; color: var(--text);
+  flex: none; padding: 0 18px; border: 0; border-right: 1px solid #d5d5da;
+  background: transparent; font-size: 14px; color: #666;
 }
-#tabs button:hover { background: #e6e6ea; }
-#tabs button.active { background: #fff; font-weight: 600; box-shadow: inset 0 -3px 0 #1d7a3e; }
-#tabs .round-tab { background: #f7f0f3; }
-/* groups of tabs in pastel colours (TAB_GROUPS in app.js); the active tab stays white */
-#tabs button[data-group="gate"]     { background: var(--c-gate-light); }
-#tabs button[data-group="speed"]    { background: var(--c-speed-light); }
-#tabs button[data-group="wind"]     { background: var(--c-wind-light); }
-#tabs button[data-group="distance"] { background: var(--c-distance-light); }
-#tabs button[data-group="dgw"]      { background: var(--c-dgw-light); }
-#tabs button[data-group="judges"]   { background: var(--c-judges-light); }
-#tabs button[data-group="points"]   { background: var(--c-points-light); }
-#tabs button[data-group="field"]    { background: var(--c-field-light); }
-#tabs button[data-group]:hover      { filter: brightness(0.95); }
-#tabs button[data-group].active     { background: #fff; filter: none; }
+#tabs button:hover { background: #e0e0e6; color: var(--text); }
+#tabs button.active { background: #fff; color: #111; font-weight: 700; box-shadow: inset 0 -4px 0 #1d7a3e; }
+#tabs button.sep { margin-left: 10px; border-left: 1px solid #d5d5da; }
 
 /* the views of a measure (Per round, Compare rounds …), the rounds of Results */
 #subtabs {
@@ -264,20 +254,20 @@ svg.status-icon { display: inline-block; vertical-align: -2px; margin-right: 5px
 #subtabs[hidden] { display: none; }
 #subtabs > button {
   flex: none; height: 100%; padding: 0 16px; border: 0; border-right: 1px solid #e3e3e8;
-  background: transparent; font-size: 14px; color: var(--text);
+  background: transparent; font-size: 14px; color: #666;
 }
-#subtabs > button:hover:not(:disabled) { background: #ececf0; }
-#subtabs > button.active { background: #fff; font-weight: 600; box-shadow: inset 0 -3px 0 #1d7a3e; }
+#subtabs > button:hover:not(:disabled) { background: #ececf0; color: var(--text); }
+#subtabs > button.active { background: #fff; color: #111; font-weight: 700; box-shadow: inset 0 -4px 0 #1d7a3e; }
 #subtabs > button:disabled { color: #bbb; cursor: default; }
 #subtabs .subtabs-right { margin-left: auto; display: flex; align-items: center; gap: 12px; padding: 0 12px;
   font-size: 13px; color: var(--muted); white-space: nowrap; }
 #subtabs .subtabs-right button { padding: 3px 10px; border: 1px solid #ccc; border-radius: 4px; background: #fff; font-size: 13px; }
 #subtabs .my-star.on { color: #9a6c00; border-color: #e0b400; background: #fff8dc; }
 #subtabs .hint { font-size: 12px; color: var(--muted); }
-#tabs button.sep { margin-left: 10px; border-left: 1px solid #d5d5da; }
+#subtabs .my-back { color: var(--accent); border-color: var(--accent); }
 
 /* ---- My charts: a report ---- */
-.my-item { margin: 0 0 22px; min-height: 120px; }
+.my-item { margin: 0 0 22px; min-height: 120px; scroll-margin-top: 44px; }   /* below the sticky legend */
 .my-title { display: flex; align-items: baseline; gap: 14px; margin: 4px 0 6px; font-size: 15px; }
 .my-title .my-open { font-size: 12px; color: var(--accent); text-decoration: none; }
 .my-title .my-open:hover { text-decoration: underline; }

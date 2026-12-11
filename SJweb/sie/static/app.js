@@ -488,7 +488,7 @@ function renderTabs() {
   for (const [key, name] of SECTIONS) {
     const button = document.createElement("button");
     button.textContent = name;
-    if (TAB_GROUPS[key]) button.dataset.group = TAB_GROUPS[key];   // pastel colour, app.css
+    if (TAB_GROUPS[key]) button.dataset.group = TAB_GROUPS[key];
     if (key === "speed" || key === "field") button.classList.add("sep");   // a gap before the measures, after them
     if (key === section) button.classList.add("active");
     button.addEventListener("click", () => goTo(sectionStart(key)));
@@ -522,6 +522,7 @@ function normalTab(tab) {
 }
 
 function goTo(tab) {
+  state.myBack = null;   // the way back from «open» ends with any other choice
   state.tab = normalTab(tab);
   state.lastView[sectionOf(state.tab)] = state.tab;
   state.myEdit = false;
@@ -562,6 +563,26 @@ function renderSubtabs() {
   }
   const right = document.createElement("div");
   right.className = "subtabs-right";
+  if (state.myBack && state.myBack.view === state.tab) {
+    const back = document.createElement("button");
+    back.className = "my-back";
+    back.textContent = "\u2039 Back to My charts";
+    back.title = "Back to the same place in My charts";
+    const index = state.myBack.index;
+    back.addEventListener("click", () => {
+      goTo("mycharts");   // the charts are drawn when seen: to the block, the browser keeps it in place
+      // the charts above drawn now (drawn later they would push it down), then to the block
+      const blocks = [...$("#workspace").querySelectorAll(".my-item")];
+      blocks.slice(0, index + 1).forEach((block) => {
+        if (block.dataset.drawn) return;
+        block.dataset.drawn = "1";
+        state.myObserver.unobserve(block);
+        block.draw();
+      });
+      if (blocks[index]) blocks[index].scrollIntoView({ block: "start" });
+    });
+    right.append(back);
+  }
   if (section === "mycharts") myChartsControls(right);
   else if (WHOLE_VIEWS.has(state.tab)) {
     const on = state.myCharts.items.includes(state.tab);
@@ -572,7 +593,7 @@ function renderSubtabs() {
     star.addEventListener("click", () => toggleMyChart(state.tab));
     right.append(star);
   } else if (PER_ROUND_VIEWS.has(state.tab)) {
-    right.innerHTML = '<span class="hint">☆ in a chart: add it to My charts</span>';
+    right.insertAdjacentHTML("beforeend", '<span class="hint">☆ in a chart: add it to My charts</span>');
   }
   if (right.children.length) bar.append(right);
   bar.hidden = !bar.children.length;
@@ -4293,7 +4314,12 @@ function renderMyCharts(workspace) {
     block.innerHTML = `<div class="my-title"><b>${index + 1}. ${escapeHtml(item.title)}</b>` +
       `<a href="#" class="my-open" title="Open the view">${item.kind === "view" ? "open" : escapeHtml(myViewName(item.view))} ›</a></div>` +
       '<div class="my-body"></div>';
-    block.querySelector(".my-open").addEventListener("click", (event) => { event.preventDefault(); goTo(item.view); });
+    block.querySelector(".my-open").addEventListener("click", (event) => {
+      event.preventDefault();
+      goTo(item.view);
+      state.myBack = { view: state.tab, index };   // «‹ Back to My charts»: to this chart
+      renderSubtabs();
+    });
     const body = block.querySelector(".my-body");
     block.draw = () => {
       if (item.kind === "view") { VIEWS[item.view](body); return; }

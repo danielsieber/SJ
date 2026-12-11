@@ -190,6 +190,7 @@ def load_round(connection: sqlite3.Connection, round_: dict, hill: dict | None) 
     ).fetchall()
     add_order_and_names(jumps)
     add_gate_in_effect(jumps)
+    drop_unmeasured_speed(jumps)
     round_["jumps"] = jumps
     round_["gate_points"] = gate_points(jumps)
     add_coach_request(jumps, round_["gate_points"], hill)
@@ -198,6 +199,18 @@ def load_round(connection: sqlite3.Connection, round_: dict, hill: dict | None) 
     add_dgw(jumps, hill)
     add_median_deviation(jumps)
     add_ranks(jumps)
+
+
+MIN_SPEED = 50.0   # km/h: below it the speed was not measured (0.0 in some lists)
+
+
+def drop_unmeasured_speed(jumps: list[dict]) -> None:
+    """A speed under 50 km/h counts as not measured: no speed, no speed rank
+    (the DB keeps the value; the gate trend, TAS and ranks go without it)."""
+    for jump in jumps:
+        if jump["speed"] is not None and jump["speed"] < MIN_SPEED:
+            jump["speed"] = None
+            jump["speed_rank"] = None
 
 
 def jumpers(connection: sqlite3.Connection) -> list[dict]:

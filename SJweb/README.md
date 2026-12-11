@@ -92,8 +92,9 @@ Die Seite liest die DB nur (read-only).
   Aktualisierung (12', 3h, 4d), Listen Hills und Jumpers, Logout.
 - Unter der Kopfzeile zwei Leisten (seit 2026-12-11, «Was × Wie»):
   - Erste Leiste «Was»: ★ My charts, Overview (Info), Results, dann die
-    Grössen Speed · Gate · Wind · Distance · Judges · Points · DGW (Pastellfarben)
-    und Field, Fair.
+    Grössen Speed · Gate · Wind · Distance · Judges · Points · DGW und Field,
+    Fair. Beide Leisten gleich hoch, ohne Farben; der gewählte Tab weiss,
+    fett, mit dickem grünem Strich unten, die anderen grau.
   - Zweite Leiste «Wie», je nach «Was»: Per round · Compare rounds · Jumpers ·
     Ranking · Groups (grau, wo es die Ansicht für die Grösse nicht gibt);
     bei Results die Durchgänge 01T, 02P … (Rangliste), bei Field All rounds /
@@ -122,7 +123,8 @@ Die Seite liest die DB nur (read-only).
   - Bericht: eine Seite zum Scrollen in der eigenen Reihenfolge; Grafiken
     pro Durchgang als Zeile von links nach rechts (gleiche Skala), ganze
     Ansichten in voller Breite; gezeichnet erst beim Hineinscrollen.
-    «Gate × Speed ›» öffnet die Ansicht.
+    «Gate × Speed ›» öffnet die Ansicht; dort führt «‹ Back to My charts»
+    rechts in der Leiste zurück zur gleichen Grafik im Bericht.
   - «All rounds · n …» vor 01T, wo ein Zusammenzug Sinn macht ((D+G)/DGW ×
     Wind, Speed × Wind, TAS × Wind, Judges × Distanz/Wind, Groups, Gate ×
     Speed; nicht bei × Startposition, den Punkte-Linien und Field): gleich
@@ -182,6 +184,8 @@ Die Seite liest die DB nur (read-only).
     (gewichteter Median der Steigungen zwischen den Gate-Medianen eines
     Durchgangs), das Niveau je Durchgang als Median; nur ein Gate im ganzen
     Wettkampf: Median des Durchgangs (`add_speed_deviation` in `sie/api.py`).
+    Speed unter 50 km/h (in manchen Listen 0.0) gilt überall als nicht
+    gemessen: kein Wert, kein Rang, nicht im Trend (`drop_unmeasured_speed`).
     Label: Flagge bzw. Skimarke und Median (2 Stellen), sortiert nach dem
     Median im Durchgang. Unten «Speed: jumper over the rounds» (wie D2)
   - Wind: Wind × Startposition (mit Verbindungslinie, oben σ der Änderung von

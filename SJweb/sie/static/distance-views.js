@@ -976,10 +976,10 @@ function gapChart(element, { r, list, values, limits }, maxN, gapMax) {
   const n = list.length;
   const option = baseOption("Rank (DGW)", "Gap to the one ahead [m]");
   option.title = fieldTitle(`Gap to the one ahead · ${r.tab}`);
-  option.grid = { left: 60, right: 16, top: 56, bottom: 40 };
-  // Legend in the title line: room above the chart for the ranks of the limits.
+  // legend below the title, then room for the ranks of the limits above the chart
+  option.grid = { left: 60, right: 16, top: 66, bottom: 40 };
   const names = FIELD_GAPS.map(([name], i) => (i === 2 ? `over ${gapMax} m` : name));
-  option.legend = { ...fieldLegend, top: 6, left: "auto", right: 60, data: names };
+  option.legend = { ...fieldLegend, data: names };
   Object.assign(option.xAxis, { min: 0.5, max: maxN + 0.5 });
   stepAxis(option.xAxis, 1, false);
   // The balls below the 0 line (short bars stay visible), x axis at the bottom.
