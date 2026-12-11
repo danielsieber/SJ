@@ -42,7 +42,7 @@ const J_RENDER = {
   "results.cup": (w) => renderCupPoints(w),
   "results.gain": (w) => renderRoundGain(w),
   "results.h2h": (w) => renderHeadToHead(w),
-  "speed.all": (w) => { jumperLegend(w, true, "Mean per event"); renderJumperChart(w, "Speed", "all"); },
+  "speed.all": (w) => renderJumperChart(w, "Speed", "all"),   // the legend: renderJumperChart
   "wind.luck": (w) => renderWindLuck(w),
   "wind.start": (w) => renderStartPosition(w),
   "distance.all": (w) => renderDistance(w, null),
@@ -50,15 +50,15 @@ const J_RENDER = {
   "dgw.training": (w) => renderTrainingComp(w),
   "dgw.consistency": (w) => renderConsistency(w),
   "dgw.seasons": (w) => renderSeasonBoxes(w),
-  "judges.all": (w) => { jumperLegend(w, true, "Median per event"); renderJumperChart(w, "Judges"); },
+  "judges.all": (w) => renderJumperChart(w, "Judges"),
   "judges.style": (w) => renderStyleBonus(w),
   equipment: (w) => renderEquipment(w),
 };
 for (const [view, ref] of Object.entries(J_REF)) {
-  J_RENDER[`speed.${view}`] = (w) => { jumperLegend(w, true, "Mean per event"); renderJumperChart(w, "Speed", ref); };
+  J_RENDER[`speed.${view}`] = (w) => renderJumperChart(w, "Speed", ref);
   J_RENDER[`distance.${view}`] = (w) => renderDistance(w, ref);
   J_RENDER[`dgw.${view}`] = (w) => renderDgwBehind(w, ref);
-  J_RENDER[`points.${view}`] = (w) => { jumperLegend(w, true, "Mean per event"); renderJumperChart(w, "Points", ref); };
+  J_RENDER[`points.${view}`] = (w) => renderJumperChart(w, "Points", ref);
   J_RENDER[`hills.${view}`] = (w) => {
     renderHillsTable(w, jumperName(), jumperJumps(), ref);
     // the reference is chosen in the bar «how»: the toggles of the table not needed
@@ -307,17 +307,46 @@ function renderDgwBehind(w, ref) {
 }
 
 // ---------- Judges: style bonus ----------
+// His judges points less the trend of the round at his distance (longer jumps
+// get higher marks), per judge (÷ 3). +: better marks than his distance gives.
+function styleBonus(x) {
+  const t = x.round.jpts_trend;
+  if (!t || x.jump.jpts === null || x.jump.jpts === undefined || x.jump.distance === null || x.jump.distance === undefined) return null;
+  return Math.round((x.jump.jpts - (t.a + t.b * x.jump.distance)) / 3 * 10) / 10;
+}
+
+// A fall is far below the others: the scale ends at −4, lower values as a
+// triangle at the bottom (the tooltip keeps the real value).
+const STYLE_MIN = -4;
+function clampLow(option, min) {
+  for (const series of option.series) {
+    if (series.type === "scatter") {
+      series.data.forEach((d) => {
+        if (d.value && d.value[1] < min) Object.assign(d, { value: [d.value[0], min], symbol: "triangle", symbolRotate: 180,
+                                                                     itemStyle: { color: "#c62828", borderColor: "#7a1414" } });
+      });
+    } else if (series.type === "line") {
+      series.data = series.data.map((d) => (Array.isArray(d) && d[1] < min ? [d[0], min] : d));
+    }
+  }
+  option.yAxis.min = (extent) => Math.max(min, Math.floor(extent.min));
+}
+
 function renderStyleBonus(w) {
-  jumperLegend(w, true, "Mean per event");
-  const element = jChart(w, "Style bonus", "judges points ÷ 3 less the median of the round ÷ 3 " +
-    "(+: the judges gave him more than to the middle of the field) · line: mean per event");
-  const option = timeOption("Jpts ÷ 3 vs median");
-  option.series = [];
-  const value = (x) => (x.jump.jpts === null || !x.round.median || x.round.median.jpts === null ? null
-    : Math.round((x.jump.jpts - x.round.median.jpts) / 3 * 10) / 10);
   const items = jumperJumps();
-  timeSeries(option, items, value, false, (v) => ["Style bonus (per judge)", signedText(v)]);
-  eventBands(option, [...new Set(items.filter((x) => value(x) !== null).map((x) => x.event))]);
+  if (!items.some((x) => styleBonus(x) !== null)) {
+    jPlaceholder(w, "No style bonus: no round with at least 10 judged jumps (or the server still runs the old version).");
+    return;
+  }
+  jumperLegend(w, true, "Mean per event");
+  const element = jChart(w, "Style bonus", "judges points less the trend of the round at his distance, ÷ 3 = per judge " +
+    "(trend: least squares of the judges points over the distance, at least 10 judged jumps; " +
+    "+: the judges gave him more than his distance gives) · line: mean per event · red ▼: below −4 (a fall), at the bottom");
+  const option = timeOption("Jpts ÷ 3 vs trend");
+  option.series = [];
+  timeSeries(option, items, styleBonus, false, (v) => ["Style bonus (per judge)", signedText(v)]);
+  clampLow(option, STYLE_MIN);
+  eventBands(option, [...new Set(items.filter((x) => styleBonus(x) !== null).map((x) => x.event))]);
   makeChart(element, option);
 }
 
@@ -334,9 +363,14 @@ function windLuck(x) {
 }
 
 function renderWindLuck(w) {
-  jumperLegend(w, true, "Mean per event");
   const items = jumperJumps();
   const values = items.map(windLuck).filter((v) => v !== null);
+  if (!values.length) {
+    jPlaceholder(w, "No wind luck: no round with wind, wind points and at least 10 jumps " +
+      "(or the server still runs the old version).");
+    return;
+  }
+  jumperLegend(w, true, "Mean per event");
   const mean = jMean(values);
   const element = jChart(w, "Wind luck", "estimate [m]: (his wind − median wind of the round) × metres per m/s of the round " +
     "(distance with the gate points as metres over the wind, least squares) + (his wind points − median) ÷ meter value · " +
@@ -349,9 +383,13 @@ function renderWindLuck(w) {
 }
 
 function renderStartPosition(w) {
-  jumperLegend(w, true, "Mean per 10 % of the start list");
   const items = jumperJumps().filter((x) => x.jump.start_order && x.round.median && x.round.median.count
                                        && x.jump.wind !== null && x.round.median.wind !== null);
+  if (!items.length) {
+    jPlaceholder(w, "No start positions with wind (or the server still runs the old version).");
+    return;
+  }
+  jumperLegend(w, true, "Mean per 10 % of the start list");
   const element = jChart(w, "Start position", "x: his place in the start list of the round (0 % first, 100 % last) · " +
     "y: his wind less the median wind of the round [m/s] (+: more headwind) · line: mean per 10 %");
   const option = baseOption("Start position [%]", "Wind vs median [m/s]");

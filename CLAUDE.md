@@ -77,7 +77,7 @@ Results: Spalten bis YoB fixiert (`freezeColumns`), Favoriten hellgelb, Hover ge
 Results: Cup-Punkte nach Total im letzten W-Durchgang (`cupOf`, nicht WM/Team).
 Später: mehrere Sets mit Namen.
 
-## Springerseite «Was × Wie» und Cup-Wertungen (2026-12-11, lokal, nicht committet)
+## Springerseite «Was × Wie» und Cup-Wertungen (2026-12-11, gepusht, nicht deployt)
 
 Umgesetzt (README Abschnitt Webseite, Tabelle der Ansichten):
 - `sie/static/jumper-views.js` (vor app.js geladen): Leiste Jumps · Results ┃
@@ -90,7 +90,11 @@ Umgesetzt (README Abschnitt Webseite, Tabelle der Ansichten):
 - `sie/standings.py`: Standings-PDFs (WC, STGP, STC) → `cup_standing*`
   (auch im Import; lokal 138 Saisons, erster Lauf ca. 10 Min.).
 - API Springer: `median`, `wind_slope` je Durchgang, `sanctions`, `cups`.
-Tests 112 OK, alle Ansichten im Browser ohne JS-Fehler (Sieber).
+Commit 7b5da83. Danach (Inputs): doppelte Legende bei Speed/Points/Judges weg;
+Hinweis statt leerer Grafik; Style bonus gegen die Trendlinie Jpts × Distanz
+des Durchgangs (`api.jpts_trend`), Skala bis −4, Sturz als rotes ▼ unten
+(`clampLow`). Tests 113 OK, im Browser ohne JS-Fehler. Gepusht, nicht deployt.
+Nach Python-Änderungen den Server (Port 8000) neu starten.
 Offen: Nationen-/Skiflug-/Tournee-Wertungen und Rubrik «Listen»; 50
 Namen der Standings ohne FIS-Code (Schreibweise).
 

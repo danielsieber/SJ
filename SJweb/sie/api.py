@@ -355,6 +355,7 @@ def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
                 round_["best"][f"{key}_30"] = ranked[29] if len(ranked) >= 30 else None
             round_["median"] = round_medians(jumps)
             round_["wind_slope"] = wind_slope(jumps, hill)
+            round_["jpts_trend"] = jpts_trend(jumps)
             comp["rounds"].append(round_)
         add_pdf_urls(connection, comp["name"], comp["rounds"])
         results = [(rank_after_cut(connection, rounds, round_id, fis_code) or value
@@ -396,6 +397,23 @@ def wind_slope(jumps: list[dict], hill: dict | None) -> float | None:
         return None
     slope = sum((x - mx) * (y - my) for x, y in points) / sxx
     return round(min(15.0, max(0.0, slope)), 2)
+
+
+def jpts_trend(jumps: list[dict]) -> dict | None:
+    """Judges points over the distance in the round: least squares
+    jpts = a + b × distance; None with fewer than 10 judged jumps or no
+    spread of the distance."""
+    points = [(j["distance"], j["jpts"]) for j in jumps if j["status"] not in NOT_JUMPED
+              and j.get("jpts") is not None and j.get("distance") is not None]
+    if len(points) < 10:
+        return None
+    mx = sum(x for x, _ in points) / len(points)
+    my = sum(y for _, y in points) / len(points)
+    sxx = sum((x - mx) ** 2 for x, _ in points)
+    if sxx / len(points) < 1:   # (almost) the same distance for all (σ under 1 m)
+        return None
+    b = sum((x - mx) * (y - my) for x, y in points) / sxx
+    return {"a": round(my - b * mx, 4), "b": round(b, 4)}
 
 
 def jumper_sanctions(connection: sqlite3.Connection, fis_code: int) -> list[dict]:

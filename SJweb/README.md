@@ -401,7 +401,7 @@ Die Seite liest die DB nur (read-only).
   | `dgw.training` | je Event Ø DGW Δ zum 10. in Training/Probe (x) und Wettkampf (y), Diagonale |
   | `dgw.consistency` | σ der DGW Δ zum 10. über die letzten 10 Wettkampfsprünge, σ je Saison |
   | `dgw.seasons` | Boxplot je Saison (Mai–April) DGW Δ zum 10. und 30. |
-  | `judges.all` / `judges.style` | Jpts ÷ 3 / Style-Bonus: (Jpts − Median des Durchgangs) ÷ 3 |
+  | `judges.all` / `judges.style` | Jpts ÷ 3 / Style-Bonus: (Jpts − Trend des Durchgangs bei seiner Distanz) ÷ 3; Trend `jpts_trend` = kleinste Quadrate Jpts über Distanz, mind. 10 benotete Sprünge; Skala bis −4, tiefer (Sturz) als rotes ▼ unten |
   | `points.top1` / `.top10` / `.top30` | Punkterückstand ÷ Meter Value |
   | `hills.top1` / `.top10` / `.top30` | Schanzentabelle (Referenz in der Leiste) |
   | `equipment` | Skimarken-Perioden, DSQ/NPS mit Grund, Sanktionen aus den EQCR |
@@ -410,8 +410,10 @@ Die Seite liest die DB nur (read-only).
   wie My charts, Server mit Login, sonst Browser); Bericht mit Edit (↑ ↓ ✕),
   «open» mit «‹ Back to My charts», «Open jumpers with» the last view / My
   charts / Jumps.
+- Ohne Daten (z. B. Server mit alter Version) zeigen Wind luck, Start
+  position und Style bonus einen Hinweis statt einer leeren Grafik.
 - API Springer zusätzlich: je Durchgang `median` (wind, wpts, jpts, gate_pts,
-  distance, count) und `wind_slope` (m pro m/s, kleinste Quadrate der Distanz
+  distance, count), `jpts_trend` (a, b) und `wind_slope` (m pro m/s, kleinste Quadrate der Distanz
   mit Gate-Punkten in m über den Wind, mind. 10 Sprünge, 0–15), `sanctions`
   (EQCR mit seinem FIS-Code), `cups` (Cup-Wertungen).
 - Cup-Wertungen (`py -m sie.standings`, auch im Import): pro Cup (WC, GP,

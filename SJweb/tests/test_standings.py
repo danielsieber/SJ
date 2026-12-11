@@ -56,6 +56,12 @@ class RoundStatsTests(unittest.TestCase):
         self.assertEqual(api.wind_slope(jumps, {"pts_per_m": 2.0}), 5.0)   # 0.5 m per 0.1 m/s
         self.assertIsNone(api.wind_slope(jumps[:5], {"pts_per_m": 2.0}))
 
+    def test_jpts_trend(self):
+        jumps = [{"status": None, "distance": 100.0 + i, "jpts": 45.0 + i / 2} for i in range(12)]
+        jumps.append({"status": "DSQ", "distance": None, "jpts": None})
+        self.assertEqual(api.jpts_trend(jumps), {"a": -5.0, "b": 0.5})
+        self.assertIsNone(api.jpts_trend(jumps[:9]))
+
 
 if __name__ == "__main__":
     unittest.main()
