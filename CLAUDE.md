@@ -66,6 +66,16 @@ Dann: Leisten 34 px ohne Farben, Auswahl weiss/fett/grüner Strich;
 «‹ Back to My charts» nach «open» (`state.myBack`); Speed < 50 km/h gilt als
 nicht gemessen (`api.drop_unmeasured_speed`, DB unverändert).
 Field «Gap to the one ahead»: Legende unter dem Titel (☆ in der Werkzeugleiste).
+Danach (gepusht): Jpts < 18 nicht gemessen; Leiste in Gruppen
+Overview·Results ┃ My charts·Speed…Points ┃ Field (DGW nach Distance); Tab Fair
+weg, Check-Zeile in Fairness; ☆ für jede Overview-Rubrik (`INFO_BLOCKS`);
+Results: Dreiecke, Infoboxen (title), DSQ/NPS rot, DNS blau, 2. Durchgang mit
+den Springern nur aus dem 1. (`roundTableRows`).
+Graue Zeilen nur Rk, Bib, Name, NSA, YoB, Total, Time, Status; Schlussrang der
+Springerseite nach dem Cut (`api.rank_after_cut`, Lahti Sieber 29.).
+Results: Spalten bis YoB fixiert (`freezeColumns`), Favoriten hellgelb, Hover gelb.
+Results: Cup-Punkte nach Total im letzten W-Durchgang (`cupOf`, nicht WM/Team).
+Offen: My jumper charts nach Umbau der Springerseite (Was × Wie).
 Später: mehrere Sets mit Namen; Jumper-Seite gleich umbauen.
 
 Offen / beim nächsten Mal:

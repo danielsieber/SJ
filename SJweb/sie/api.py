@@ -196,12 +196,15 @@ def load_round(connection: sqlite3.Connection, round_: dict, hill: dict | None) 
     add_coach_request(jumps, round_["gate_points"], hill)
     add_distance_points(jumps, hill)
     add_round_points(jumps)
+    drop_unmeasured_judges(jumps)   # after the round points: they keep the points of the list
     add_dgw(jumps, hill)
     add_median_deviation(jumps)
     add_ranks(jumps)
 
 
 MIN_SPEED = 50.0   # km/h: below it the speed was not measured (0.0 in some lists)
+MIN_JPTS = 18.0    # judges points: below it (a mean mark under 6) not judged (0 in some lists)
+JUDGE_COLUMNS = ("j_a", "j_b", "j_c", "j_d", "j_e")
 
 
 def drop_unmeasured_speed(jumps: list[dict]) -> None:
@@ -211,6 +214,16 @@ def drop_unmeasured_speed(jumps: list[dict]) -> None:
         if jump["speed"] is not None and jump["speed"] < MIN_SPEED:
             jump["speed"] = None
             jump["speed_rank"] = None
+
+
+def drop_unmeasured_judges(jumps: list[dict]) -> None:
+    """Judges points under 18 (a mean mark under 6) count as not judged: no
+    judges points, no marks (the DB keeps them; the round points stay)."""
+    for jump in jumps:
+        if jump["jpts"] is not None and jump["jpts"] < MIN_JPTS:
+            jump["jpts"] = None
+            for column in JUDGE_COLUMNS:
+                jump[column] = None
 
 
 def jumpers(connection: sqlite3.Connection) -> list[dict]:
@@ -342,12 +355,47 @@ def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
                 round_["best"][f"{key}_30"] = ranked[29] if len(ranked) >= 30 else None
             comp["rounds"].append(round_)
         add_pdf_urls(connection, comp["name"], comp["rounds"])
-        results = final_results(rounds, mine)
+        results = [(rank_after_cut(connection, rounds, round_id, fis_code) or value
+                    if isinstance(value, int) else value, round_id)
+                   for value, round_id in final_results(rounds, mine)]
         comp["results"] = [value for value, _ in results]
         comp["result_rounds"] = [round_id for _, round_id in results]   # the jump behind each result
         events.append(comp)
     events.sort(key=lambda c: (c["date"] or "", c["name"]), reverse=True)
     return {"jumper": person or {"fis_code": fis_code}, "events": events}
+
+
+def rank_after_cut(connection: sqlite3.Connection, rounds: list[dict], round_id: int, fis_code: int) -> int | None:
+    """Final rank as in the result list of a jumper whose result comes from an
+    earlier competition round (not in the final round of the codex): after
+    the ranked finalists, by his points among the others; a finalist with a
+    DSQ loses all, so the others move up (Lahti: 31st of round 1, 29th).
+    None: he is in the final round, or there is none."""
+    round_ = next((r for r in rounds if r["round_id"] == round_id), None)
+    if not round_ or round_["round_type"] != "W":
+        return None
+    codex_rounds = [r for r in rounds if r["round_type"] == "W" and r["codex"] == round_["codex"]]
+    last = codex_rounds[-1]["round_id"]
+    if last == round_id:
+        return None
+    finalists = {row["fis_code"] for row in connection.execute(
+        "SELECT fis_code FROM jump WHERE round_id = ?", (last,)).fetchall()}
+    if not finalists or fis_code in finalists:
+        return None
+    ranked = connection.execute(
+        "SELECT COUNT(*) AS n FROM jump WHERE round_id = ? AND rank IS NOT NULL "
+        "AND COALESCE(status, '') NOT IN ('DNS', 'NPS', 'DSQ')", (last,)).fetchone()["n"]
+    others: dict = {}   # the last earlier jump of each jumper not in the final round
+    for r in codex_rounds[:-1]:
+        for row in connection.execute("SELECT fis_code, status, COALESCE(total, rpts) AS points FROM jump "
+                                      "WHERE round_id = ?", (r["round_id"],)).fetchall():
+            if row["fis_code"] not in finalists:
+                others[row["fis_code"]] = row
+    valid = {fis: row["points"] for fis, row in others.items()
+             if row["status"] not in NOT_JUMPED and row["points"] is not None}
+    if fis_code not in valid:
+        return None
+    return ranked + 1 + sum(points > valid[fis_code] for points in valid.values())
 
 
 def hs95(hs: float | None) -> float | None:

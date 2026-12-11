@@ -91,10 +91,11 @@ Die Seite liest die DB nur (read-only).
   ganz rechts ☰: «Update DB» (siehe unten) und Alter der letzten
   Aktualisierung (12', 3h, 4d), Listen Hills und Jumpers, Logout.
 - Unter der Kopfzeile zwei Leisten (seit 2026-12-11, «Was × Wie»):
-  - Erste Leiste «Was»: ★ My charts, Overview (Info), Results, dann die
-    Grössen Speed · Gate · Wind · Distance · Judges · Points · DGW und Field,
-    Fair. Beide Leisten gleich hoch, ohne Farben; der gewählte Tab weiss,
-    fett, mit dickem grünem Strich unten, die anderen grau.
+  - Erste Leiste «Was» in drei Gruppen mit sichtbarer Lücke (dunkleres
+    Grau, Gruppen oben abgerundet): Overview · Results ┃ ★ My charts · Speed ·
+    Gate · Wind · Distance · DGW · Judges · Points ┃ Field. Beide Leisten
+    gleich hoch, ohne Farben; der gewählte Tab weiss, fett, mit dickem grünem
+    Strich unten, die anderen grau.
   - Zweite Leiste «Wie», je nach «Was»: Per round · Compare rounds · Jumpers ·
     Ranking · Groups (grau, wo es die Ansicht für die Grösse nicht gibt);
     bei Results die Durchgänge 01T, 02P … (Rangliste), bei Field All rounds /
@@ -112,13 +113,13 @@ Die Seite liest die DB nur (read-only).
     | `points.round` / `points.compare` | P2 / P1 |
     | `dgw.round` / `.compare` / `.jumpers` / `.ranking` / `.groups` | DGW2 / DGW3 + DGW1 / Springer / Rangliste (früher unter DGW3) / DGW4 |
     | `field.all` / `field.round` | F1 / F2 |
-    | `fair`, `info`, `results.01T` | Fair, Info, Durchgangs-Tab |
+    | `info`, `results.01T` | Info (auch der frühere Tab Fair), Durchgangs-Tab |
 
   Trial und Qualification ohne Nummer (nur eine pro Codex).
 - ★ My charts: die eigenen Lieblingsgrafiken als Bericht, für jeden Wettkampf.
   - Hinzufügen: ☆ in der Werkzeugleiste einer Grafik pro Durchgang (ID z. B.
     `wind.round.dg-wind`, `gate.round.speed`, `field.round.gap`), bei ganzen
-    Ansichten (Compare rounds, Jumpers, Ranking, Field All rounds, Fair) «☆ My charts» rechts in
+    Ansichten (Compare rounds, Jumpers, Ranking, Field All rounds) «☆ My charts» rechts in
     der oberen Leiste. Gelb ★ = schon drin, Klick entfernt.
   - Bericht: eine Seite zum Scrollen in der eigenen Reihenfolge; Grafiken
     pro Durchgang als Zeile von links nach rechts (gleiche Skala), ganze
@@ -186,6 +187,8 @@ Die Seite liest die DB nur (read-only).
     Wettkampf: Median des Durchgangs (`add_speed_deviation` in `sie/api.py`).
     Speed unter 50 km/h (in manchen Listen 0.0) gilt überall als nicht
     gemessen: kein Wert, kein Rang, nicht im Trend (`drop_unmeasured_speed`).
+    Ebenso Jurypunkte unter 18 (Mittel unter 6): keine Jpts, keine Noten
+    A–E, kein Rang; die Roundpoints bleiben (`drop_unmeasured_judges`).
     Label: Flagge bzw. Skimarke und Median (2 Stellen), sortiert nach dem
     Median im Durchgang. Unten «Speed: jumper over the rounds» (wie D2)
   - Wind: Wind × Startposition (mit Verbindungslinie, oben σ der Änderung von
@@ -267,7 +270,8 @@ Die Seite liest die DB nur (read-only).
       Reserve (−); gezeigt −20 bis +30 m, der Rest beim Herauszoomen
   - DGW2: je Durchgang DGW × Startposition und Wind × DGW (Trend als DGW über
     Wind, «DGW/Wind: m per m/s»; bei fairer Wind-Korrektur nahe 0)
-  - Fair: alle gezeigten Durchgänge, jeder Sprung gegen den Median-DGW des
+  - Fairness (Rubrik in Overview; der Tab Fair ist seit 2026-12-11 darin
+    aufgegangen): alle Durchgänge, jeder Sprung gegen den Median-DGW des
     gleichen Springers (mindestens 3 Sprünge). Wind × (D+G − Median) mit der
     Kompensation gestrichelt (Knick bei 0: Headwind- bzw. Tailwind-Punkte ÷
     Meter value) und der gemessenen Linie (ebenfalls mit Knick), dazwischen
@@ -298,15 +302,39 @@ Die Seite liest die DB nur (read-only).
   Headwind, Tailwind, Gate (punktierte Linie dazwischen): Name │ die gleiche
   Rechnung comp, real, diff mit Urteil, Folge und Satz mit n │ kleine Grafik (Headwind nur Wind ≥ 0, Tailwind ≤ 0, Gate; Doppelklick:
   gross, Headwind und Tailwind dann über den ganzen Wind mit Knick). Gross
-  (auch im Tab Fair) oben links die Legende: blau ausgezogen «real: measured»,
+  oben links die Legende: blau ausgezogen «real: measured»,
   grau gestrichelt «comp: what the points give back», orange/violett
-  «under-/over-compensated (real more/less than comp)». Unten
-  n und die Methode; Klick auf «Fairness» öffnet den Tab Fair
+  «under-/over-compensated (real more/less than comp)». Vierte Zeile
+  «Check»: DGW − Median × Wind, Steigung Head/Tail in m per m/s mit ±,
+  «flat: fair» (grün) wenn innerhalb ±, sonst «not flat» (orange). Unten
+  n und die Methode.
+- Overview: jede Rubrik (Timeline, Equipment control, Fairness, Hill data)
+  mit ☆ im Titel: als ganzer Block in My charts (`info.timeline` …,
+  `INFO_BLOCKS`); «Overview ›» in My charts springt zur Rubrik.
   - Jury (nur Durchgänge mit Jurypunkten): Jurypunkte × Startposition,
     Jurypunkte × Distanz (Trend, Punkte pro m), Jurypunkte × Wind (Trend,
     Punkte pro m/s)
   - P2: Roundpoints × Startposition (DSQ, NPS, DNS auf der untersten Linie)
-- Durchgangs-Tabs: Rangliste ohne DNS (Klick auf eine Spalte sortiert):
+- Durchgangs-Tabs (Results): Rangliste; jeder Spaltenkopf mit Dreieck
+  (aktiv dunkel ▲/▼, sonst blass) und Infobox beim Hover (Erklärung der
+  Spalte, z. B. ±Trend, Wind-Balken, Time interpoliert). Unten DSQ, NPS
+  (rot) und DNS (blau); «Not Qualified» wird nicht angezeigt. Im 2.
+  Wettkampf-Durchgang wie im PDF auch die Springer nur mit dem 1.
+  Durchgang (grau, wie im PDF nur Rk, Bib, Name, NSA, YoB, Total = Punkte
+  des 1. Durchgangs, Time, Status; der 1. Durchgang selbst zeigt den Rang
+  von RL1), nach den Finalisten
+  nach Punkten rangiert; ein DSQ im 2. Durchgang verliert auch den 1., die
+  anderen rücken vor (Lahti: Sieber 31. → 29.); DSQ/NPS/DNS beider
+  Durchgänge am Schluss mit «1st round» / «2nd round» im Status
+  (`roundTableRows`). Nach Total die Cup-Punkte des Schlussrangs (Spaltentitel
+  WC, GP, COC, ICOC, FC, OPA, AC; 100, 80, 60, 50, 45, 40, 36, 32, 29, 26 … 1
+  für Rang 1–30, gleicher Rang gleiche Punkte), nur im letzten
+  Wettkampf-Durchgang eines Codex; nicht bei WSC, WJC, OWG, YOG, EYOF, UVS,
+  JUN, CHI und Team (gemischt oder LAD/NAT/MIX) (`cupOf`). Spalten bis YoB fixiert (`freezeColumns`, beim
+  Seitwärtsscrollen sichtbar); Favoriten-NSA-Zeilen hellgelb, Zeile unter der
+  Maus gelb, Favorit unter der Maus kräftiger, gleich auf weissen und grauen
+  Zeilen. Der Schlussrang auf der Springerseite ebenso
+  (`api.rank_after_cut`, Lahti: 29.). Sortieren wirkt nur auf die Springer des Durchgangs:
   Rk, Bib, St. (Startreihenfolge), Name, NSA, YoB │ Speed, ±Trend, Rk │
   Dist., ±Med, Dpts, Rk │ Wind, Wpts, Rk │ Gate, Gpts │ A–E, Jpts, Rk │ Rpts, Rd Rk │ Total │ DGW, DGW Rk │ Time (hh:mm,
   falls vorhanden), Status. ±Trend: Abweichung zum Gate-Trend des Wettkampfs

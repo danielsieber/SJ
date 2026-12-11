@@ -80,6 +80,28 @@ class ApiTests(unittest.TestCase):
         api.drop_unmeasured_speed(jumps)
         self.assertEqual([(j["speed"], j["speed_rank"]) for j in jumps], [(None, None), (88.4, 1), (None, None)])
 
+    def test_judges_under_18_not_judged(self):
+        jumps = [{"jpts": 0.0, "j_a": 0.0, "j_b": 0.0, "j_c": 0.0, "j_d": 0.0, "j_e": 0.0},
+                 {"jpts": 21.0, "j_a": 7.0, "j_b": 7.0, "j_c": 7.0, "j_d": 7.0, "j_e": 7.0}]
+        api.drop_unmeasured_judges(jumps)
+        self.assertEqual([(j["jpts"], j["j_a"]) for j in jumps], [(None, None), (21.0, 7.0)])
+
+    def test_rank_after_cut(self):
+        """Round 1: A 1st, B 2nd, C 3rd, D 4th; round 2 only A, B: B DSQ -> C is 2nd, D 3rd."""
+        connection = db.connect(":memory:")
+        connection.execute("INSERT INTO competition(comp_id, name) VALUES (9, 'x')")
+        connection.executemany("INSERT INTO round(round_id, comp_id, jump_id, round_no, round_type, codex) "
+                               "VALUES (?, 9, ?, ?, 'W', 'C1')", [(91, "r1", 1), (92, "r2", 2)])
+        connection.executemany("INSERT INTO jump(round_id, fis_code, start_order, rank, total, status) VALUES (?,?,?,?,?,?)",
+                               [(91, 1, 1, 1, 130.0, None), (91, 2, 2, 2, 120.0, None), (91, 3, 3, 3, 110.0, "Not Qualified"),
+                                (91, 4, 4, 4, 100.0, "Not Qualified"), (91, 5, 5, None, None, "DSQ"),
+                                (92, 1, 1, 1, 260.0, None), (92, 2, 2, None, None, "DSQ")])
+        connection.row_factory = lambda cursor, row: {d[0]: v for d, v in zip(cursor.description, row)}
+        rounds = connection.execute("SELECT round_id, round_type, codex FROM round ORDER BY round_no").fetchall()
+        self.assertEqual([api.rank_after_cut(connection, rounds, 91, fis) for fis in (1, 3, 4, 5)], [None, 2, 3, None])
+        self.assertIsNone(api.rank_after_cut(connection, rounds, 92, 1))
+        connection.close()
+
     def test_short_name(self):
         self.assertEqual(api.short_name("PEIER", "Killian"), "KPE")
         self.assertEqual(api.short_name("DE LEEUW", "Marc"), "MDE")

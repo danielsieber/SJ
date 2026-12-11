@@ -238,13 +238,16 @@ svg.status-icon { display: inline-block; vertical-align: -2px; margin-right: 5px
   display: flex; flex: none; overflow-x: auto; height: 34px;
   background: #ececf0; border-bottom: 1px solid #d5d5da;
 }
+/* groups of the competition bar: a gap in the darker grey between them */
+#tabs:has(.tab-group) { gap: 24px; background: #c9c9d1; padding: 4px 8px 0; height: 38px; }
+#tabs .tab-group { display: flex; flex: none; background: #ececf0; border-radius: 6px 6px 0 0; overflow: hidden; }
+#tabs .tab-group button:last-child { border-right: 0; }
 #tabs button {
   flex: none; padding: 0 18px; border: 0; border-right: 1px solid #d5d5da;
   background: transparent; font-size: 14px; color: #666;
 }
 #tabs button:hover { background: #e0e0e6; color: var(--text); }
 #tabs button.active { background: #fff; color: #111; font-weight: 700; box-shadow: inset 0 -4px 0 #1d7a3e; }
-#tabs button.sep { margin-left: 10px; border-left: 1px solid #d5d5da; }
 
 /* the views of a measure (Per round, Compare rounds …), the rounds of Results */
 #subtabs {
@@ -304,6 +307,8 @@ svg.status-icon { display: inline-block; vertical-align: -2px; margin-right: 5px
 }
 .ranking-table th.up::after { content: " ▲"; font-size: 9px; }
 .ranking-table th.down::after { content: " ▼"; font-size: 9px; }
+/* the other columns: can be sorted (pale triangles) */
+.ranking-table th[data-column]:not(.up):not(.down)::after { content: " ▲▼"; font-size: 7px; letter-spacing: -1px; color: #c4c4cc; }
 .ranking-table td { padding: 2px 6px; border-bottom: 1px solid #eeeef2; white-space: nowrap; }
 .ranking-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 /* the row under the pointer: a yellow band (as in D2) */
@@ -311,12 +316,23 @@ svg.status-icon { display: inline-block; vertical-align: -2px; margin-right: 5px
 .ranking-table tbody tr:hover { outline: 1px solid rgba(220, 160, 0, 0.6); }
 .ranking-table td.rk { font-size: 11px; color: #8a8a92; }
 .ranking-table th small { font-size: 9px; font-weight: 400; color: #8a8a92; }
-.ranking-table tr.out td { color: #9a9aa2; }
+.ranking-table tr.out td, .ranking-table tr.prev td { color: #9a9aa2; }
+.ranking-table tr.out.red td { color: #c62828; }
+.ranking-table tr.out.dns td { color: #1f5fd6; }
 .ranking-table td.green { color: #138a36; }
 .ranking-table td.red { color: var(--favourite); }
 
+/* Results: the columns up to YoB frozen (freezeColumns), opaque */
+.ranking-table td.frozen { position: sticky; z-index: 2; background-color: #fff; }
+.ranking-table th.frozen { position: sticky; z-index: 6; }
+.ranking-table .frozen-last { box-shadow: inset -1px 0 0 #9a9aa6, 3px 0 4px -2px rgba(0, 0, 0, .18); }
 .ranking-table tbody tr:nth-child(even) td { background-color: #f4f4f6; }
 .ranking-table tr.favourite td { background-color: #d9d9de; font-weight: 700; }
+/* Results: favourite NSA light yellow, the row under the mouse yellow, the
+   favourite under the mouse stronger; the same on white and grey rows */
+.ranking-table.results-table tbody tr.favourite td { background-color: #fff4c8; }
+.ranking-table.results-table tbody tr:hover td { background-color: #ffeaa8; }
+.ranking-table.results-table tbody tr.favourite:hover td { background-color: #ffdc70; }
 .ranking-table td.bold { font-weight: 700; }
 .ranking-table th.group, .ranking-table td.group { border-right: 1px solid #9a9aa6; }
 
@@ -733,6 +749,12 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .fair-text { margin: 4px 0 0; color: #333; line-height: 1.35; }
 .fair-text i { font-style: normal; font-weight: 600; color: #444; }
 .fair-grid .muted { color: var(--muted); }
+.fair-ok { color: #138a36; font-weight: 600; }
+.fair-off { color: #c76a00; font-weight: 600; }
+/* ☆ of a block of Overview: into My charts */
+.info-star { margin-left: 6px; padding: 0 3px; border: 0; background: none; color: #888; font-size: 15px; line-height: 1; vertical-align: 1px; }
+.info-star:hover { color: #b07d00; }
+.info-star.on { color: #f2b400; }
 .fair-foot { margin-top: 4px; font-size: 12px; color: var(--muted); max-width: 1100px; }
 .fair-summary .dialog-note { max-width: 1100px; white-space: normal; }
 .fair-factor .fair-name { padding: 0 0 2px; }
