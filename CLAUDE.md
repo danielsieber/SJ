@@ -98,7 +98,7 @@ Nach Python-Änderungen den Server (Port 8000) neu starten.
 Offen: Nationen-/Skiflug-/Tournee-Wertungen; 50 Namen der Standings ohne
 FIS-Code (Schreibweise).
 
-## Seite «Lists» (2026-12-11, gepusht, nicht deployt; SJpdf-Korrekturen und Update short ebenfalls gepusht)
+## Seite «Lists» (2026-12-11, gepusht und deployt a00b4a0, mit SJpdf-Korrekturen und Update short)
 
 Neue Seite Lists (`ranking-views.js`, `sie/rankings.py`, `/api/ranking`), README
 Abschnitt Webseite: oben Men/Women, unten WRL · WC 45 (· WC 35) · COC/ICOC ·
@@ -124,7 +124,7 @@ statt der ganzen Saison.
 Offen: Nationen-Wertung (`…NCS.pdf`), Skiflug, Tournee.
 
 Offen / beim nächsten Mal:
-- Deploy auf sieberlab (Rückfrage). Nach dem Deploy
+- Deploy a00b4a0 auf sieberlab am 2026-12-11 (Mappen der 9 Ordner neu, Import OK). Nächster Deploy mit Rückfrage. Nach dem Deploy
   liest der nächste Import alle EQCR neu (Lahti 0388 prüfen).
 - Arbeitsmappen mit Skimarken (ab Nov. 2026) in SJpdf neu erstellen und importieren.
 - Nicht selbst getestet: Hover in D3 und P2; Tooltip mit mehreren Sprüngen im
