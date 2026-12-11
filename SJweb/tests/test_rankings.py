@@ -1,0 +1,105 @@
+import json
+import unittest
+
+from sie import db, rankings
+
+
+class PeriodTests(unittest.TestCase):
+    def test_period_of(self):
+        self.assertEqual(rankings.period_of("2026-08-15"), (2026, 1))
+        self.assertEqual(rankings.period_of("2026-09-13"), (2026, 1))
+        self.assertEqual(rankings.period_of("2026-09-14"), (2026, 2))
+        self.assertEqual(rankings.period_of("2026-12-09"), (2026, 3))
+        self.assertEqual(rankings.period_of("2026-12-27"), (2026, 4))
+        self.assertEqual(rankings.period_of("2027-01-10"), (2026, 4))
+        self.assertEqual(rankings.period_of("2027-01-11"), (2026, 5))
+        self.assertEqual(rankings.period_of("2027-02-21"), (2026, 6))
+        self.assertEqual(rankings.period_of("2027-03-20"), (2026, 7))
+
+    def test_period_dates(self):
+        self.assertEqual(rankings.period_dates(2026, 3), ("2026-10-26", "2026-12-20"))
+        self.assertEqual(rankings.period_dates(2026, 4), ("2026-12-21", "2027-01-10"))
+        self.assertEqual(rankings.period_dates(2026, 7), ("2027-02-22", "2027-04-30"))
+
+
+class CrlTests(unittest.TestCase):
+    def test_crl_window_rank_and_quota(self):
+        connection = db.connect(":memory:")
+        events = [("COC", "M", "2025/2026", 1, "A", "2025-12-13"),   # P3 2025/26: out of the window after P3 2026/27
+                  ("COC", "M", "2025/2026", 2, "B", "2026-03-14"),   # P7 2025/26
+                  ("COC", "M", "2026", 1, "C", "2026-09-20"),        # P2 2026/27 (summer)
+                  ("COC", "M", "2026/2027", 1, "E", "2026-12-09"),   # P3 2026/27 (nobody here has points)
+                  ("FC", "M", "2026/2027", 1, "D", "2026-12-12")]    # FC in P3
+        connection.executemany("INSERT INTO cup_standing_event(cup, gender, season, event_no, place, date) VALUES (?,?,?,?,?,?)", events)
+        rows = [("COC", "M", "2025/2026", "X One", "AUT", 1, json.dumps({"1": 100, "2": 50})),
+                ("COC", "M", "2026", "X One", "AUT", 1, json.dumps({"1": 80})),
+                ("COC", "M", "2026", "Y Two", "SUI", 2, json.dumps({"1": 130})),
+                ("FC", "M", "2026/2027", "Z Three", "FRA", 3, json.dumps({"1": 100}))]
+        connection.executemany("INSERT INTO cup_standing(cup, gender, season, name, nsa, fis_code, points) VALUES (?,?,?,?,?,?,?)", rows)
+        connection.row_factory = lambda cursor, row: {d[0]: v for d, v in zip(cursor.description, row)}
+        data = rankings.crl(connection, "M", 2026, 3, today="2026-12-20")
+        self.assertEqual([c["label"] for c in data["columns"]], ["IV", "V", "VI", "VII", "I", "II", "III"])
+        self.assertEqual([(r["name"], r["total"], r["rank"]) for r in data["rows"]], [("X One", 130, 1), ("Y Two", 130, 1)])
+        self.assertEqual(data["rows"][0]["points"], [0, 0, 0, 50, 0, 80, 0])
+        quota = {q["nsa"]: q for q in data["quota"]}
+        self.assertEqual((quota["AUT"]["crl"], quota["AUT"]["total"]), (1, 4))   # basic quota 4
+        self.assertEqual(quota["FRA"]["fc"], 1)
+        self.assertEqual([r.get("q") for r in data["rows"]], [1, 2])
+        self.assertEqual([e["future"] for e in data["columns"][-1]["list"]], [False])
+        self.assertEqual(data["rows"][0]["events"], {"COC|2025/2026|2": 50, "COC|2026|1": 80})
+        self.assertEqual([r["nsa_rank"] for r in data["rows"]], [1, 1])
+        period = rankings.period_list(connection, "COC", "M", 2026, 2, today="2026-12-20")
+        self.assertEqual([(r["name"], r["best"], r["place"]) for r in period["rows"]], [("Y Two", True, True), ("X One", True, True)])
+        self.assertEqual(period["progress"], {"done": 1, "of": 1})
+        # periods to choose: up to one year ahead (also without competitions)
+        self.assertEqual(data["available"][-1]["label"], "III 2027/28")
+
+    def test_newest_nation(self):
+        connection = db.connect(":memory:")
+        connection.execute("INSERT INTO cup_standing_event(cup, gender, season, event_no, place, date) VALUES ('COC','M','2025/2026',1,'A','2026-01-20')")
+        connection.execute("INSERT INTO cup_standing_event(cup, gender, season, event_no, place, date) VALUES ('COC','M','2026',1,'B','2026-09-20')")
+        connection.executemany("INSERT INTO cup_standing(cup, gender, season, name, nsa, fis_code, points) VALUES (?,?,?,?,?,?,?)",
+                               [("COC", "M", "2026", "K", "GER", 7, json.dumps({"1": 10})),
+                                ("COC", "M", "2025/2026", "K", "AUT", 7, json.dumps({"1": 20}))])
+        connection.row_factory = lambda cursor, row: {d[0]: v for d, v in zip(cursor.description, row)}
+        row = rankings.crl(connection, "M", 2026, 2, today="2026-10-20")["rows"][0]
+        self.assertEqual((row["nsa"], row["nsa_old"], row["total"]), ("GER", "AUT", 30))
+        connection.close()
+        connection.close()
+
+    def test_best_per_nation(self):
+        ranked = [{"nsa": "AUT", "points": 200}, {"nsa": "AUT", "points": 150},
+                  {"nsa": "FRA", "points": 100}, {"nsa": "GER", "points": 90}, {"nsa": "NOR", "points": 80}]
+        self.assertEqual([a["nsa"] for a in rankings._best_per_nation(ranked, 3)], ["AUT", "FRA", "GER"])
+
+    def test_period_ranking_ties_by_better_ranks(self):
+        events = {"s|1": {"period": (2026, 3)}, "s|2": {"period": (2026, 3)}}
+        jumpers = {"a": {"fis_code": 1, "name": "A", "nsa": "AUT", "events": {"s|1": 50, "s|2": 50}},
+                   "b": {"fis_code": 2, "name": "B", "nsa": "GER", "events": {"s|1": 100}}}
+        self.assertEqual([a["name"] for a in rankings._period_ranking(events, jumpers, (2026, 3))], ["B", "A"])
+
+
+    def test_wrl_allocation_moves_up(self):
+        connection = db.connect(":memory:")
+        connection.execute("INSERT INTO cup_standing_event(cup, gender, season, event_no, place, date) "
+                           "VALUES ('WC','M','2026/2027',1,'A','2026-12-01')")
+        rows = [("WC", "M", "2026/2027", f"AUT {i}", "AUT", 1000 + i, json.dumps({"1": 100 - i})) for i in range(7)]
+        rows += [("WC", "M", "2026/2027", "SUI 1", "SUI", 2000, json.dumps({"1": 50}))]
+        connection.executemany("INSERT INTO cup_standing(cup, gender, season, name, nsa, fis_code, points) VALUES (?,?,?,?,?,?,?)", rows)
+        connection.row_factory = lambda cursor, row: {d[0]: v for d, v in zip(cursor.description, row)}
+        data = rankings.wrl(connection, "M", 2026, 3, today="2026-12-20")
+        self.assertEqual([r.get("alloc") for r in data["rows"]], [1, 2, 3, 4, 5, None, None, 6])
+        self.assertTrue(data["rows"][5]["over"])
+        connection.close()
+
+    def test_wc_resolver(self):
+        resolve, dates = rankings._resolver({(2025, 5): ("2026-01-10", "2026-01-25"), (2025, 6): ("2026-01-30", "2026-03-01"),
+                                             (2025, 7): ("2026-03-06", "2026-03-29")})
+        self.assertEqual(resolve("2026-01-27"), (2025, 5))     # between two periods: the one before
+        self.assertEqual(resolve("2026-02-25"), (2025, 6))     # P6 to 1 March (not 21 Feb)
+        self.assertEqual(resolve("2024-02-25"), (2023, 7))     # season without FIS dates: the rules
+        self.assertEqual(dates(2025, 6), ("2026-01-30", "2026-03-01"))
+
+
+if __name__ == "__main__":
+    unittest.main()

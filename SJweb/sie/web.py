@@ -7,6 +7,7 @@ Serves the page (sie/static) and the JSON API:
     /api/competition/{id}      a competition with hill, rounds and jumps
     /api/jumpers               jumpers with jumps (jumper picker)
     /api/jumper/{fis_code}     a jumper with all his jumps per event
+    /api/ranking               Lists: ?list=crl|wrl|period|season|jwsc&gender=M&cup=COC&season=2026&period=3&top=45&year=2026
     /api/refresh               POST starts an update (sie/update.py; ?kind=short, season or
                                homologation), GET its progress
     /login                     login page; every other page and API needs a login
@@ -38,7 +39,7 @@ from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Re
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from . import api, auto_lists, lists, update, users
+from . import api, auto_lists, lists, rankings, update, users
 from .db import connect
 from .paths import find_db_path, pdf_archive_directory
 
@@ -129,6 +130,25 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
 
     def jumpers(request):
         return JSONResponse({"jumpers": read(api.jumpers)})
+
+    def ranking(request):
+        query = request.query_params
+        number = lambda key: int(query[key]) if query.get(key, "").isdigit() else None
+        gender = "W" if query.get("gender") == "W" else "M"
+        cup = query.get("cup", "")
+        kind = query.get("list", "crl")
+        if kind == "wrl":
+            data = read(rankings.wrl, gender, number("season"), number("period"), number("top") or 45)
+        elif kind == "period" and cup in ("COC", "ICOC", "FC"):
+            data = read(rankings.period_list, cup, gender, number("season"), number("period"))
+        elif kind == "season" and cup in ("FC", "AC"):
+            season = query.get("season") if re.fullmatch(r"\d{4}(/\d{4})?", query.get("season", "")) else None
+            data = read(rankings.season_list, cup, gender, season)
+        elif kind == "jwsc":
+            data = read(rankings.jwsc, gender, number("year"))
+        else:
+            data = read(rankings.crl, gender, number("season"), number("period"))
+        return JSONResponse(data)
 
     def hill_profiles(request):
         return JSONResponse({"hills": read(api.hill_profiles)})
@@ -314,6 +334,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         Route("/api/competitions", competitions),
         Route("/api/competition/{comp_id:int}", competition),
         Route("/api/jumpers", jumpers),
+        Route("/api/ranking", ranking),
         Route("/api/jumper/{fis_code:int}", jumper),
         Route("/api/hill-profiles", hill_profiles),
         Route("/api/refresh", refresh, methods=["GET", "POST"]),

@@ -17,7 +17,7 @@ from . import paths
 from .db import connect, get_meta, now, set_meta
 from .import_listen import import_listen
 from .equipment import import_reports
-from .standings import import_standings
+from .standings import import_standings, import_wc_periods
 from .import_daten import import_pdf_hill
 from .import_ranglisten import import_ranglisten, import_rows
 from .pdf_links import import_pdf_links
@@ -81,6 +81,7 @@ def main(argv: list[str] | None = None) -> int:
                           "(meter value, gate and wind factors)")
                     print(f"Equipment control: {import_reports(connection, archive)} reports read")
                     print(f"Cup standings: {import_standings(connection, archive)} read")
+                    print(f"World Cup periods: {import_wc_periods(connection, archive)} lists read")
                     print(f"FIS links: {import_pdf_links(connection, archive)} (pdf_links.csv)")
                 else:
                     result = import_ranglisten(connection, path)

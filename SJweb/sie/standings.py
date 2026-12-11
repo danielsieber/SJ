@@ -225,6 +225,71 @@ def import_standings(connection: sqlite3.Connection, archive: Path, log=print) -
     return count
 
 
+EN_MONTHS = {m: i for i, m in enumerate(("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT",
+                                         "NOV", "DEC"), start=1)}
+PERIOD_LINE = re.compile(r"(\d)\.\s*Period\s+(\d{1,2})\s+([A-Z]{3})\s+(\d{4})\s*-\s*(\d{1,2})\s+([A-Z]{3})\s+(\d{4})")
+
+PERIOD_DOTS = re.compile(r"(\d)\.\s*Period[^(\n]*\((\d{2})\.(\d{2})\.(\d{4})\s*-\s*(\d{2})\.(\d{2})\.(\d{4})\)")
+
+
+def read_wc_periods(path: Path) -> list[tuple]:
+    """The World Cup periods in the head of a World Ranking / Allocation
+    List: (period, start, end) as ISO dates."""
+    import pdfplumber
+    with pdfplumber.open(path) as document:
+        text = document.pages[0].extract_text() or ""
+    out = []
+    for m in PERIOD_LINE.finditer(text):
+        if m.group(3) in EN_MONTHS and m.group(6) in EN_MONTHS:
+            start = f"{m.group(4)}-{EN_MONTHS[m.group(3)]:02d}-{int(m.group(2)):02d}"
+            end = f"{m.group(7)}-{EN_MONTHS[m.group(6)]:02d}-{int(m.group(5)):02d}"
+            out.append((int(m.group(1)), start, end))
+    for m in PERIOD_DOTS.finditer(text):   # older: «1. Period 2023/2024 (29.07.2023 - 06.08.2023)»
+        out.append((int(m.group(1)), f"{m.group(4)}-{m.group(3)}-{m.group(2)}", f"{m.group(7)}-{m.group(6)}-{m.group(5)}"))
+    return out
+
+
+def import_wc_periods(connection: sqlite3.Connection, archive: Path, log=print) -> int:
+    """The World Cup periods of each season from the newest World Ranking
+    List (…WCSL.pdf) or Allocation List (…WCAL.pdf) per gender and season of
+    the archive; each lists the 7 periods it counts (the summer periods 1, 2
+    in the season of their year)."""
+    files: dict[tuple, list] = {}
+    for path in list(archive.glob("*/*WCAL.pdf")) + list(archive.glob("*/*WCSL.pdf")):
+        parts = path.parent.name.split(" ")
+        if len(parts) < 2 or parts[1] not in ("M", "W") or not re.match(r"\d{4}-\d{2}-\d{2}$", parts[0]):
+            continue
+        year, month = int(parts[0][:4]), int(parts[0][5:7])
+        season = year if month >= 5 else year - 1
+        files.setdefault((parts[1], season), []).append((parts[0], path.name, path))
+    try:
+        known = {r[0] for r in connection.execute("SELECT DISTINCT file FROM ranking_period")}
+    except sqlite3.OperationalError:
+        return 0
+    count = 0
+    for (gender, _), paths_ in sorted(files.items()):
+        for _, _, path in sorted(paths_, reverse=True)[:3]:
+            file = f"{path.parent.name}/{path.name}"
+            if file in known:
+                break
+            try:
+                periods = read_wc_periods(path)
+            except Exception as error:   # a broken PDF must not stop the import
+                log(f"  {file}: {error}")
+                continue
+            if len(periods) < 5:
+                continue
+            with connection:
+                for period, start, end in periods:
+                    year, month = int(start[:4]), int(start[5:7])
+                    season = year if month >= 5 else year - 1
+                    connection.execute("INSERT OR REPLACE INTO ranking_period(cup, gender, season, period, start, "
+                                       "end, file) VALUES ('WC',?,?,?,?,?,?)", (gender, season, period, start, end, file))
+            count += 1
+            break
+    return count
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Cup standings of the PDF archive into the database")
     parser.add_argument("--db", type=Path, help=f"database (default: {paths.find_db_path()})")
@@ -233,6 +298,7 @@ def main() -> int:
     connection = db.connect(args.db or paths.find_db_path())
     try:
         count = import_standings(connection, args.archive or paths.pdf_archive_directory())
+        print(f"World Cup periods: {import_wc_periods(connection, args.archive or paths.pdf_archive_directory())} lists read")
         total = connection.execute("SELECT COUNT(*) FROM cup_standing_file").fetchone()[0]
         print(f"Cup standings: {count} read, {total} in the database")
     finally:

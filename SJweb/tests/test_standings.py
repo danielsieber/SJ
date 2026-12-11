@@ -65,3 +65,14 @@ class RoundStatsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WcPeriodTests(unittest.TestCase):
+    def test_period_lines(self):
+        from sie import standings
+        text = "1 3. Period 21 NOV 2025 - 21 DEC 2025 5 7. Period 06 MAR 2026 - 29 MAR 2026"
+        found = [(int(m.group(1)), m.group(2), m.group(3)) for m in standings.PERIOD_LINE.finditer(text)]
+        self.assertEqual(found, [(3, "21", "NOV"), (7, "06", "MAR")])
+        older = "1 1. Period 2023/2024 (29.07.2023 - 06.08.2023) 5 5. Period 2023/2024 (13.01.2024 - 21.01.2024)"
+        self.assertEqual([m.group(1) + m.group(4) for m in standings.PERIOD_DOTS.finditer(older)], ["12023", "52024"])
+

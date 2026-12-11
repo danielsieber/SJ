@@ -429,6 +429,51 @@ Die Seite liest die DB nur (read-only).
   auch in Jumps. Hintergrund pro Event und Event-Balken in der Farbe der
   Stufe (WM hellblau, WC hellrot, COC hellbraun, FC hellorange, AC
   hellgrün), Schanze senkrecht oberhalb der Zeitgrafiken.
+- Seite «Lists» (`#page=rankings`, `sie/static/ranking-views.js`, vor app.js
+  geladen; `sie/rankings.py`, `GET /api/ranking?list=crl|wrl|period|season|jwsc&gender=M…`):
+  Ranglisten der FIS. Oben Men · Women, darunter
+  Men: WRL · WC 45 · COC · COC Quota · FC · FC Quota · AC · JWSC,
+  Women: WRL · WC 45 · WC 35 · ICOC · ICOC Quota · FC · AC · JWSC.
+  Hinter der NSA der Rang innerhalb der Nation; Klick auf einen Spaltenkopf sortiert;
+  «+» vor einer Periode blendet ihre Wettkämpfe davor ein (auch künftige, grau);
+  laufende Periode: «after 2 of 6 competitions». Kopf: Titel, ‹ Periode › (Pfeile und
+  Tasten ← →, Auswahl bis ein Jahr voraus: Vorschau mit leeren Punkten), Daten der
+  Periode, Stand in Braun; der übrige Text rechts im Block «Rules» (Reglement mit
+  Artikel) und «Info» (Lesen und Bedienen). Punkte der Perioden und Wettkämpfe
+  zentriert, Summe rechtsbündig; Namen schwarz, Favoriten-Nation auch rechts gelb.
+  Drei Spalten: Liste · Tabellen · Rules/Info (einklappbar; unter 1600 px unter den
+  Tabellen; die rechte Spalte bleibt stehen und scrollt für sich). Der Stand steht über
+  der Tabelle, zu der er gehört (läuft: braun fett, fertig: «complete»); ohne Wettkämpfe
+  in der Periode ein Hinweis statt Quotenplätzen. Ein Grün für «qualifiziert»; Favorit
+  und qualifiziert: grün mit gelbem Balken links. Nationenwechsel: die neueste NSA
+  (Springerliste, sonst neueste Wertung), nur diese. FIS-Cup-Block immer
+  die ersten 6 Nationen.
+  - WRL: WC- und GP-Punkte der letzten 7 Perioden (WC-Reglement Art. 4.2.1). Die
+    WC-Perioden wechseln jede Saison: aus dem Kopf der FIS-Listen `…WCSL.pdf` /
+    `…WCAL.pdf` (`standings.import_wc_periods`, Tabelle `ranking_period`), noch
+    fehlende Perioden mit den Daten des Reglements. Geprüft mit der FIS-Liste nach P2 2026/27.
+  - WC 45 / WC 35: Allocation List (Art. 4.2.2): Platz für Platz von oben, höchstens 5
+    pro Nation, der Nächste rückt nach bis 45 (Damen gemeinsam: 35), Gleichstand auf
+    dem letzten Platz alle; Rk = Platz, WRL = Rang der WRL, «(6+)» grau, Qualifizierte
+    grün, dicker Strich nach dem letzten. Rechts die Zusatzplätze: Beste der ersten 3
+    Nationen der COC-/ICOC-Periode und des JWSC-Einzels.
+  - COC (CRL) / ICOC (ICRL): COC-Punkte der letzten 7 Perioden (COC-Reglement Art.
+    2.3–2.5), dicker Strich nach Rang 50. Herren: grau, wer nicht zählt (Rang > 50 oder
+    über 6 pro Nation, kein Nachrücken), Quote pro Nation (+1 je Nation der
+    FIS-Cup-Top-3, eine pro Nation; 4 bis 7); FIS-Cup-Block mit den Nationen 4–6 grau. Geprüft mit der Quotenliste P3 2026/27.
+    Damen: Quote fest 8 pro Nation (I-COC Art. 2.2); ältere Damen-Saisons als COC W.
+    Perioden P1 bis 13.09., P2 bis 25.10., P3 bis 20.12., P4 bis 10.01., P5 bis 31.01.,
+    P6 bis 21.02., P7 bis Saisonende (auch für ältere Saisons).
+  - COC / ICOC / FC Quota: eine Periode mit ihren Wettkämpfen und der Summe, Gleichstand
+    nach Siegen, dann Rängen; fett die Beste jeder Nation, grün die ersten 3 davon; Spalte
+    Diff: die 3 mit Vorsprung auf die Beste der 4. Nation, die anderen mit Rückstand auf
+    den 3. Platz; grau: die weiteren einer Nation mit Rückstand auf deren Beste. Rechts
+    «World Cup Quota» (die Besten der ersten 6 Nationen; WC-Reglement Art. 4.1) bzw.
+    «COC quota +1» (FC).
+  - FC, AC: Wertung einer Saison (FIS-Liste) mit allen Wettkämpfen.
+  - JWSC: Einzel der Junioren-WM aus der DB (Kategorie WJC, Codex mit den meisten
+    Springern), fett/grün die Besten der ersten 3 Nationen (Quote der Nation bis zur
+    nächsten JWSC); fehlt eine neuere JWSC, ein Hinweis.
 - Die Einstellungen bleiben im Browser gespeichert; die Adresse
   (`#comp=969&tab=Gate`, `#jumper=8072`) zeigt direkt einen Wettkampf bzw.
   Springer.

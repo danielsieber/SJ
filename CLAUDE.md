@@ -95,8 +95,24 @@ Hinweis statt leerer Grafik; Style bonus gegen die Trendlinie Jpts × Distanz
 des Durchgangs (`api.jpts_trend`), Skala bis −4, Sturz als rotes ▼ unten
 (`clampLow`). Tests 113 OK, im Browser ohne JS-Fehler. Gepusht, nicht deployt.
 Nach Python-Änderungen den Server (Port 8000) neu starten.
-Offen: Nationen-/Skiflug-/Tournee-Wertungen und Rubrik «Listen»; 50
-Namen der Standings ohne FIS-Code (Schreibweise).
+Offen: Nationen-/Skiflug-/Tournee-Wertungen; 50 Namen der Standings ohne
+FIS-Code (Schreibweise).
+
+## Seite «Lists» (2026-12-11, gepusht, nicht deployt)
+
+Neue Seite Lists (`ranking-views.js`, `sie/rankings.py`, `/api/ranking`), README
+Abschnitt Webseite: oben Men/Women, unten WRL · WC 45 (· WC 35) · COC/ICOC ·
+… Quota · FC (· FC Quota) · AC · JWSC. CRL stimmt mit der FIS-Quotenliste P3,
+WRL und Allocation List mit der FIS-Liste nach P2 2026/27 überein (WC-Perioden
+aus den WCSL/WCAL-PDFs, Tabelle `ranking_period`). Lahti 0389STC von Hand ins
+Archiv geladen (SJpdf hatte den Ordner vor dem 2. Wettkampf geholt). Danach:
+Kopf mit ‹ Periode › (Tasten ← →, bis 1 Jahr voraus), Text in Block Rules/Info,
+Spalte Q weg, Diff in COC Quota, Punkte zentriert, FC-Block mit Nationen 4–6.
+Dann: 3. Spalte Rules/Info, Stand über den Tabellen, Hinweis ohne Wettkämpfe,
+ein Grün mit gelbem Favoriten-Balken, nur neueste NSA (Kahofer GER), Diff der
+weiteren einer Nation auf deren Besten, Favoriten nicht fett. Tests 122 OK.
+Offen: JWSC Herren 2025 und 2026 (Einzel) fehlen in der DB (neuste 2024);
+Nationen-Wertung (`…NCS.pdf`), Skiflug, Tournee.
 
 Offen / beim nächsten Mal:
 - Deploy auf sieberlab (Rückfrage). Nach dem Deploy

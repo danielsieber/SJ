@@ -775,3 +775,86 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .equipment-page table { max-width: 1100px; }
 .h2h-input { margin: 0 8px; padding: 2px 6px; font-size: 13px; min-width: 260px; }
 .cup-season { margin-left: 10px; font-size: 13px; }
+
+/* Lists: Continental Ranking List */
+.crl-layout { display: flex; gap: 28px; align-items: flex-start; }
+.crl-table { width: auto; }
+.crl-table th small { display: block; font-weight: 400; font-size: 10px; color: var(--muted); }
+.crl-table th.sortable { cursor: pointer; }
+.crl-table th.sortable:hover { background: #ececf0; }
+.crl-table th.current { color: #1d7a3e; }
+.crl-table th.down { box-shadow: inset 0 -3px 0 #1d7a3e; }
+.crl-table td.sorted { font-weight: 700; }
+.crl-table td.total { font-weight: 700; }
+.crl-table td.q { color: #1d7a3e; }
+.crl-table td.q span { color: #999; font-size: 11px; }
+.crl-table tr.q-last td { border-bottom: 3px solid #333; }
+.crl-table th.opened, .crl-table td.opened { border-left: 2px solid #c9c9d1; }
+.crl-table th.event, .crl-table td.event { background-color: #f7f9fc; font-size: 12px; }
+.crl-table th.event { font-weight: 600; }
+.crl-table th.event.future { color: #aaa; }
+.crl-toggle { margin-right: 3px; padding: 0 4px; font-size: 11px; line-height: 14px; border: 1px solid #bbb;
+  border-radius: 3px; background: #fff; cursor: pointer; vertical-align: 1px; }
+.crl-table td.name.best { font-weight: 700; }
+.crl-table .nsa-rank { margin-left: 5px; font-size: 11px; color: var(--muted); }
+.crl-table td.wrl-rank { color: var(--muted); font-size: 12px; }
+.crl-table th.period { white-space: nowrap; }
+.crl-note { font-size: 12px; color: var(--muted); margin: 0 0 6px; max-width: 300px; }
+.crl-table a { color: inherit; text-decoration: none; }
+.crl-table a:hover { text-decoration: underline; color: var(--accent); }
+.crl-flag { width: 16px; height: 12px; margin-right: 5px; vertical-align: -1px; border: 1px solid #ddd; }
+.crl-side h4 { margin: 0 0 6px; font-size: 14px; }
+.crl-fc { margin-top: 12px; font-size: 13px; line-height: 1.6; }
+.crl-period { margin-left: 10px; font-size: 13px; }
+.crl-virtual { color: #b25d00; }
+/* Lists: head with ‹ period ›, Rules / Info, centred points */
+.rk-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; margin: 6px 0 10px; }
+.rk-head h3 { margin: 0; font-size: 18px; }
+.rk-period { display: flex; align-items: center; gap: 4px; }
+.rk-period select { font-size: 15px; font-weight: 600; padding: 3px 6px; }
+.rk-period small { margin-left: 8px; color: var(--muted); font-size: 13px; }
+.rk-step { width: 30px; height: 30px; font-size: 20px; line-height: 1; border: 1px solid #bbb; border-radius: 4px;
+  background: #fff; cursor: pointer; }
+.rk-step:hover:not(:disabled) { background: #e8f3ec; border-color: #1d7a3e; }
+.rk-step:disabled { color: #ccc; cursor: default; }
+.rk-head .crl-virtual { font-size: 14px; }
+.rk-note { color: var(--muted); font-size: 13px; }
+.rk-info { font-size: 12.5px; color: #444; border-top: 1px solid #ddd; padding-top: 8px; }
+.rk-info h4 { margin: 8px 0 4px; font-size: 13px; }
+.rk-info ul { margin: 0; padding-left: 16px; line-height: 1.45; }
+.rk-info li { margin-bottom: 3px; }
+.crl-table th.pts, .crl-table td.pts { text-align: center; }
+.crl-table td.diff { color: #1d6b35; font-size: 12.5px; }
+.crl-table td.diff .muted { color: #aaa; }
+.crl-table td .over { color: #999; font-size: 11px; }
+.crl-side .ranking-table tbody tr.later td { color: #999; }
+.crl-side .ranking-table tbody tr.favourite td { background-color: #fff4c8; }
+.crl-table tr.qualified td.name.best, .crl-table td.name a { color: inherit; }
+
+/* Lists: one green for «qualified»; a favourite nation that qualifies: green with a yellow bar on the left */
+.crl-page { --qualified: #d8efdd; --favourite: #fff4c8; }
+.crl-page .ranking-table tbody tr.qualified td, .crl-page .ranking-table tbody tr.wc-place td,
+.crl-page .ranking-table.results-table tbody tr.qualified.favourite td { background-color: var(--qualified); }
+.crl-page .ranking-table tbody tr.wc-place td { font-weight: 700; }
+.crl-page .ranking-table tbody tr.qualified.favourite td:first-child,
+.crl-page .ranking-table tbody tr.wc-place.favourite td:first-child { box-shadow: inset 7px 0 0 var(--favourite); }
+/* list | tables | Rules/Info; narrow window: Rules/Info under the tables */
+.crl-right { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; display: flex;
+  gap: 24px; align-items: flex-start; }
+.crl-side { display: flex; flex-direction: column; gap: 22px; min-width: 260px; }
+.crl-right .rk-info { width: 320px; border-top: none; padding-top: 0; }
+@media (max-width: 1600px) {
+  .crl-right { flex-direction: column; }
+  .crl-right .rk-info { width: auto; max-width: 420px; border-top: 1px solid #ddd; padding-top: 8px; }
+}
+.rk-info details + details { margin-top: 8px; }
+.rk-info summary { font-weight: 700; font-size: 13px; cursor: pointer; margin-bottom: 4px; }
+.rk-state { margin: 0 0 6px; font-size: 13px; }
+.rk-state.running { color: #b25d00; font-weight: 700; }
+.rk-empty { margin: 4px 0; font-size: 13px; color: #555; font-style: italic; max-width: 320px; }
+.crl-side h4 { margin: 0 0 6px; }
+.crl-table .nsa-old { margin-right: 4px; font-size: 11px; color: var(--muted); }
+/* Lists: favourite rows not bold (only the best of a nation, the sum) */
+.crl-page .ranking-table tbody tr.favourite td { font-weight: 400; }
+.crl-page .ranking-table tbody tr td.name.best, .crl-page .ranking-table tbody tr td.total,
+.crl-page .ranking-table tbody tr.wc-place td { font-weight: 700; }

@@ -352,3 +352,16 @@ CREATE TABLE IF NOT EXISTS change_log (
     before  TEXT,
     after   TEXT
 );
+
+-- World Cup periods as the FIS lists (World Ranking / Allocation List) give
+-- them: they change every season (sie.standings.import_wc_periods)
+CREATE TABLE IF NOT EXISTS ranking_period (
+    cup     TEXT NOT NULL,              -- WC (the World Cup periods, also SGP)
+    gender  TEXT NOT NULL,
+    season  INTEGER NOT NULL,           -- first year of the season
+    period  INTEGER NOT NULL,           -- 1 ... 7
+    start   TEXT NOT NULL,
+    end     TEXT NOT NULL,
+    file    TEXT,
+    PRIMARY KEY (cup, gender, season, period)
+);

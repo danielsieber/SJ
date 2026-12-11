@@ -80,6 +80,12 @@ const state = {
   jumper: null,              // the jumper shown: {jumper, events}
   jumperTab: "jumps",        // view of the jumper page («speed.top10», jumper-views.js)
   jumperLast: {},            // jumper page: per section the view last shown
+  rankingGender: "M",        // page Lists (rankings, ranking-views.js): Men / Women
+  rankingList: "coc",        // the list shown (RANKING_TABS)
+  rankingSel: {},            // per "M.coc": the period ("2026|3") or season chosen, else the newest
+  rankingSort: {},           // per "M.coc": "total", a period column (index) or a competition ("e:<key>")
+  crlOpen: new Set(),        // periods shown with their competitions ("2026|3")
+  rankingData: null,
   listKind: "jumpers",       // lists page: jumpers / hills
   lists: {},                 // loaded lists {jumpers: [...], hills: [...]}
   listSearch: "",
@@ -394,7 +400,14 @@ async function selectCompetition(id) {
 async function setPage(page) {
   state.page = page;
   document.querySelectorAll("#pages button").forEach((b) => b.classList.toggle("active", b.dataset.page === page));
-  $("#picker").hidden = page === "lists" || page === "compare" || page === "admin";
+  $("#picker").hidden = page === "lists" || page === "compare" || page === "admin" || page === "rankings";
+  if (page === "rankings") {
+    renderTabs();
+    history.replaceState(null, "", "#page=rankings");
+    saveSettings();
+    renderWorkspace();
+    return;
+  }
   if (page === "admin") {
     renderTabs();
     history.replaceState(null, "", "#page=admin");
@@ -470,6 +483,7 @@ async function selectJumper(fisCode) {
 
 function renderTabs() {
   if (state.page === "jumper") { renderJumperTabs(); return; }
+  if (state.page === "rankings") { renderRankingTabs(); return; }
   if (state.page === "lists") { $("#subtabs").hidden = true; renderListTabs(); return; }
   if (state.page === "compare" || state.page === "admin") {
     $("#tabs").replaceChildren();
@@ -619,6 +633,10 @@ function renderWorkspace() {
   document.querySelectorAll("#groups .toggle").forEach((b) => b.setAttribute("aria-pressed", !state.hiddenGroups.has(b.dataset.group)));
   if (state.page === "jumper") {
     renderJumperPage(workspace);
+    return;
+  }
+  if (state.page === "rankings") {
+    renderRankingsPage(workspace);
     return;
   }
   if (state.page === "lists") {
@@ -5195,6 +5213,7 @@ async function start() {
     await setPage("jumper");
   }
   if (hash.get("page") === "compare") await setPage("compare");
+  if (hash.get("page") === "rankings") await setPage("rankings");
   if (hash.get("page") === "admin" && isAdmin()) await setPage("admin");
   if (LIST_KINDS[hash.get("list")]) {
     state.listKind = hash.get("list");
