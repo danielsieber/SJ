@@ -103,3 +103,41 @@ class UserTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PrefsTests(unittest.TestCase):
+    """My charts: the settings of a user on the server."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.path = Path(self.directory.name) / "sie.db"
+        self.connection = db.connect(self.path)
+        users.add_user(self.connection, "daniel", "geheim12345", "admin")
+        users.add_user(self.connection, "marius", "geheim67890", "user")
+        self.app = web.create_app(self.path, Path(self.directory.name))
+
+    def tearDown(self):
+        self.connection.close()
+        self.directory.cleanup()
+
+    def test_each_user_his_own_prefs(self):
+        _, _, daniel = request(self.app, "POST", "/api/login", {"name": "daniel", "password": "geheim12345"})
+        _, _, marius = request(self.app, "POST", "/api/login", {"name": "marius", "password": "geheim67890"})
+        charts = {"items": ["dgw.compare", "wind.round.dg-wind"], "rounds": "comp"}
+        status, _, _ = request(self.app, "POST", "/api/prefs", {"key": "mycharts", "value": charts}, daniel)
+        self.assertEqual(status, 200)
+        self.assertEqual(request(self.app, "GET", "/api/prefs", cookie=daniel)[1]["prefs"], {"mycharts": charts})
+        self.assertEqual(request(self.app, "GET", "/api/prefs", cookie=marius)[1]["prefs"], {})
+        # unknown key, deleting, a deleted user takes his settings along
+        self.assertEqual(request(self.app, "POST", "/api/prefs", {"key": "x", "value": 1}, daniel)[0], 400)
+        users.set_pref(self.connection, "marius", "mycharts", {"items": []})
+        users.delete_user(self.connection, "marius")
+        self.assertEqual(self.connection.execute("SELECT COUNT(*) FROM user_prefs WHERE name = 'marius'").fetchone()[0], 0)
+        request(self.app, "POST", "/api/prefs", {"key": "mycharts", "value": None}, daniel)
+        self.assertEqual(request(self.app, "GET", "/api/prefs", cookie=daniel)[1]["prefs"], {})
+
+    def test_without_login_the_browser_keeps_them(self):
+        app = web.create_app(self.path, Path(self.directory.name), require_login=False)
+        self.assertEqual(request(app, "GET", "/api/prefs")[1], {"prefs": None})
+        self.assertEqual(request(app, "POST", "/api/prefs", {"key": "mycharts", "value": {}})[0], 401)
+

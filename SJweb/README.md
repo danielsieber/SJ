@@ -90,13 +90,57 @@ Die Seite liest die DB nur (read-only).
   «Rounds 7/7» (Liste 01T, 02P …: Durchgänge ab-/anwählen; All, None, Comp),
   ganz rechts ☰: «Update DB» (siehe unten) und Alter der letzten
   Aktualisierung (12', 3h, 4d), Listen Hills und Jumpers, Logout.
-- Unten: Tabs Info (folgt), F1, F2, Gate, Speed, Wind, Distance, D1, D2, D3,
-  DGW1, DGW2, DGW3, DGW4, Judges, P1, P2 und je Durchgang ein Tab (01T, 02P, 03W …), Tabs
-  einer Art in derselben Pastellfarbe. Trial und
-  Qualification ohne Nummer (nur eine pro Codex).
-- Diagramme: Grösse aus dem Fenster (3 pro Zeile, 3 Zeilen pro Bildschirm,
-  mindestens 470 × 220 px), ein Durchgang pro Zeile, alle Diagramme eines
-  Durchgangs nebeneinander (sonst seitwärts scrollen), über dem 2. und 3.
+- Unter der Kopfzeile zwei Leisten (seit 2026-12-11, «Was × Wie»):
+  - Erste Leiste «Was»: ★ My charts, Overview (Info), Results, dann die
+    Grössen Speed · Gate · Wind · Distance · Judges · Points · DGW (Pastellfarben)
+    und Field, Fair.
+  - Zweite Leiste «Wie», je nach «Was»: Per round · Compare rounds · Jumpers ·
+    Ranking · Groups (grau, wo es die Ansicht für die Grösse nicht gibt);
+    bei Results die Durchgänge 01T, 02P … (Rangliste), bei Field All rounds /
+    Per round. Jede Grösse merkt sich die zuletzt gewählte Ansicht.
+  - Ansichten (Schlüssel `grösse.ansicht`, URL `#comp=…&tab=dgw.compare`;
+    alte Links wie `tab=DGW3` oder `tab=01T` werden umgeleitet):
+
+    | Ansicht | früher |
+    |---|---|
+    | `speed.round` / `speed.groups` / `speed.jumpers` | Speed (Speed × Wind, × Distance, TAS × Wind / NSA, Ski / Springer) |
+    | `gate.round` | Gate |
+    | `wind.round` | Wind |
+    | `distance.round` / `.compare` / `.jumpers` / `.ranking` / `.groups` | Distance (Startpos., Punkte-Linien) / D1 / D2 / D3 / Distance NSA, Jahrgang |
+    | `judges.round` / `judges.jumpers` | Judges |
+    | `points.round` / `points.compare` | P2 / P1 |
+    | `dgw.round` / `.compare` / `.jumpers` / `.ranking` / `.groups` | DGW2 / DGW3 + DGW1 / Springer / Rangliste (früher unter DGW3) / DGW4 |
+    | `field.all` / `field.round` | F1 / F2 |
+    | `fair`, `info`, `results.01T` | Fair, Info, Durchgangs-Tab |
+
+  Trial und Qualification ohne Nummer (nur eine pro Codex).
+- ★ My charts: die eigenen Lieblingsgrafiken als Bericht, für jeden Wettkampf.
+  - Hinzufügen: ☆ in der Werkzeugleiste einer Grafik pro Durchgang (ID z. B.
+    `wind.round.dg-wind`, `gate.round.speed`, `field.round.gap`), bei ganzen
+    Ansichten (Compare rounds, Jumpers, Ranking, Field All rounds, Fair) «☆ My charts» rechts in
+    der oberen Leiste. Gelb ★ = schon drin, Klick entfernt.
+  - Bericht: eine Seite zum Scrollen in der eigenen Reihenfolge; Grafiken
+    pro Durchgang als Zeile von links nach rechts (gleiche Skala), ganze
+    Ansichten in voller Breite; gezeichnet erst beim Hineinscrollen.
+    «Gate × Speed ›» öffnet die Ansicht.
+  - «All rounds · n …» vor 01T, wo ein Zusammenzug Sinn macht ((D+G)/DGW ×
+    Wind, Speed × Wind, TAS × Wind, Judges × Distanz/Wind, Groups, Gate ×
+    Speed; nicht bei × Startposition, den Punkte-Linien und Field): gleich
+    gross wie die anderen, Hintergrund leicht blau, Titel fett mit den Farben der Durchgänge,
+    Trennlinie vor 01T; Punkte in Durchgangsfarbe, ein Trend über alle.
+  - Leiste: Edit (Ziehen oder ↑ ↓, ✕ entfernt), Rounds all / competition
+    only (gilt beim Öffnen von My charts), «Open competitions with» the last
+    view / My charts / Overview.
+  - Gespeichert pro Login auf dem Server (Tabelle `user_prefs`,
+    `GET/POST /api/prefs` mit `{key: "mycharts", value}`), ohne Login
+    (`SIE_OPEN=1`) im Browser (localStorage `sie.mycharts`).
+- Diagramme: 16:10, Breite aus dem Fenster: 2 pro Zeile (ab 1800 px 3) und
+  ein Drittel des nächsten, damit man sieht, dass rechts noch eines folgt
+  (mindestens 420 px breit); hat eine Ansicht weniger Diagramme pro Zeile,
+  teilen sie sich die Breite. Ein Durchgang pro Zeile, alle Diagramme eines
+  Durchgangs nebeneinander (sonst seitwärts scrollen), der Titel des
+  Durchgangs in der Farbe der Timeline (Competition dunkelgrün,
+  Qualification hellgrün, Trial grau, Training hellgrau), über dem 2. und 3.
   Diagramm das Kürzel des Durchgangs; Zoom mit Mausrad oder Touchpad (fein,
   nach Weg der Bewegung): zuerst wird leerer Rand weggeschnitten, bis die
   Punkte eine Achse füllen, dann die andere, erst dann in beide Richtungen um

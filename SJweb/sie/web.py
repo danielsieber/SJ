@@ -203,6 +203,22 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         request.session["version"] = version
         return JSONResponse({"ok": True})
 
+    # ---------- settings of the user (My charts) ----------
+    async def prefs(request):
+        """GET: the settings of the logged-in user ({"prefs": null} without a
+        login: the page keeps them in the browser). POST {key, value}: store one."""
+        user = current_user(request)
+        if request.method == "GET":
+            return JSONResponse({"prefs": write(users.get_prefs, user["name"]) if user else None})
+        if not user:
+            return JSONResponse({"error": "Please log in."}, status_code=401)
+        data = await request.json()
+        try:
+            write(users.set_pref, user["name"], str(data.get("key") or ""), data.get("value"))
+        except users.UserError as error:
+            return JSONResponse({"error": str(error)}, status_code=400)
+        return JSONResponse({"ok": True})
+
     # ---------- users (admins) ----------
     def admin_only(request):
         user = current_user(request)
@@ -305,6 +321,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         Route("/api/login", login, methods=["POST"]),
         Route("/api/logout", logout, methods=["POST"]),
         Route("/api/password", password, methods=["POST"]),
+        Route("/api/prefs", prefs, methods=["GET", "POST"]),
         Route("/api/users", user_items),
         Route("/api/users", user_change, methods=["POST"]),
         Route("/api/users/{name}", user_change, methods=["POST", "DELETE"]),

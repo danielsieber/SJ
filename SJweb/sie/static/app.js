@@ -1,8 +1,22 @@
 "use strict";
 // SIE competition page: top bar, competition picker, tabs and the Gate tab.
 
-const FIXED_TABS = ["Info", "F1", "F2", "Gate", "Speed", "Wind", "Distance", "D1", "D2", "D3", "DGW1", "DGW2", "DGW3", "DGW4", "Fair", "Judges", "P1", "P2"];
-const CHART_TABS = FIXED_TABS.filter((tab) => tab !== "Info");
+// Navigation (renderTabs): below «what» (a measure, or My charts, Overview,
+// Results, Field, Fair), above it «how» (the views of the measure, the rounds
+// of Results). A view is a key «measure.view» («dgw.compare»), see VIEWS.
+const MEASURES = [["speed", "Speed"], ["gate", "Gate"], ["wind", "Wind"], ["distance", "Distance"],
+                  ["judges", "Judges"], ["points", "Points"], ["dgw", "DGW"]];
+const MEASURE_KEYS = new Set(MEASURES.map(([key]) => key));
+const VIEW_NAMES = [["round", "Per round"], ["compare", "Compare rounds"], ["jumpers", "Jumpers"],
+                    ["ranking", "Ranking"], ["groups", "Groups"]];
+const SECTIONS = [["mycharts", "\u2605 My charts"], ["info", "Overview"], ["results", "Results"],
+                  ...MEASURES, ["field", "Field"], ["fair", "Fair"]];
+const FIELD_VIEWS = [["field.all", "All rounds"], ["field.round", "Per round"]];
+// Old tab names (saved settings, links) and the view they are now.
+const OLD_TABS = { Info: "info", F1: "field.all", F2: "field.round", Gate: "gate.round", Speed: "speed.round",
+                   Wind: "wind.round", Distance: "distance.round", D1: "distance.compare", D2: "distance.jumpers",
+                   D3: "distance.ranking", DGW1: "dgw.compare", DGW2: "dgw.round", DGW3: "dgw.compare",
+                   DGW4: "dgw.groups", Fair: "fair", Judges: "judges.round", P1: "points.compare", P2: "points.round" };
 // One colour per kind of value, everywhere: [strong for bars and graphics,
 // light for tabs]. Also set as CSS variables (--c-wind, --c-wind-light …).
 const CATEGORY = {
@@ -22,6 +36,8 @@ for (const [key, [strong, light]] of Object.entries(CATEGORY)) {
 }
 // Tabs of one kind in the same pastel colour (app.css, #tabs button[data-group]).
 const TAB_GROUPS = { Gate: "gate", Speed: "speed", Wind: "wind", DGW: "dgw",
+                     gate: "gate", speed: "speed", wind: "wind", distance: "distance", judges: "judges",
+                     points: "points", dgw: "dgw", field: "field", fair: "dgw",
                      Distance: "distance", D1: "distance", D2: "distance", D3: "distance",
                      DGW1: "dgw", DGW2: "dgw", DGW3: "dgw", DGW4: "dgw", Fair: "dgw", Judges: "judges", P1: "points", P2: "points", Points: "points",
                      F1: "field", F2: "field" };
@@ -74,7 +90,11 @@ const state = {
   dgwParts: new Set(["distance", "gate", "sync", "wind", "judges"]),   // jumper DGW: parts shown
   speedRef: "all",           // Speed: ± gate trend ("all") or behind the 1st / 10th / 30th fastest
   hillsOpen: new Set(),      // Hills: rows opened (hill, hill|year, hill|year|event)
-  tab: "Gate",
+  tab: "gate.round",          // the view shown (VIEWS key, «results.01T», «info», «mycharts»)
+  lastView: {},              // per section the view last shown (dgw: "dgw.compare")
+  myCharts: { items: [], rounds: "all", start: "last" },   // My charts (server or browser)
+  myStored: "browser",       // where My charts are kept: server (logged in) or browser
+  myEdit: false,             // My charts: edit mode (order, remove)
   genders: new Set(["M", "W", "A"]),
   favNsas: new Set(),        // favourite NSAs (star in the title bar), none by default
   hiddenRounds: new Set(),   // round tabs ('03W') not shown in the chart tabs
@@ -92,7 +112,8 @@ function loadSettings() {
     if (Array.isArray(saved.genders)) state.genders = new Set(saved.genders);
     if (Array.isArray(saved.favNsas)) state.favNsas = new Set(saved.favNsas);
     else if (saved.favNsa) state.favNsas = new Set([saved.favNsa.toUpperCase()]);   // older setting
-    if (saved.tab) state.tab = saved.tab;
+    if (saved.tab) state.tab = saved.tab;   // normalised in selectCompetition (old names)
+    if (saved.lastView && typeof saved.lastView === "object") state.lastView = saved.lastView;
     if (saved.page === "jumper") state.page = "jumper";
     state.lastJumperId = saved.jumperId || null;   // shown again when switching to the jumper page
     return saved;
@@ -103,7 +124,7 @@ function loadSettings() {
 
 function saveSettings() {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-    genders: [...state.genders], favNsas: [...state.favNsas], tab: state.tab,
+    genders: [...state.genders], favNsas: [...state.favNsas], tab: state.tab, lastView: state.lastView,
     compId: state.comp ? state.comp.comp_id : null, page: state.page,
     jumperId: state.jumper ? state.jumper.jumper.fis_code : state.lastJumperId || null,
   }));
@@ -349,8 +370,13 @@ async function selectCompetition(id) {
   state.hiddenRounds.clear();
   $("#picker-label").textContent = state.comp.name;
   renderFavourites();
-  const tabs = new Set([...FIXED_TABS, ...state.comp.rounds.map((r) => r.tab)]);
-  if (!tabs.has(state.tab)) state.tab = "Gate";
+  // a new competition: what My charts says to open with (a link keeps its view)
+  const start = state.myCharts.start;
+  if (!state.keepTab && start === "mycharts" && state.myCharts.items.length) state.tab = "mycharts";
+  else if (!state.keepTab && start === "info") state.tab = "info";
+  state.keepTab = false;
+  state.tab = normalTab(state.tab);
+  if (state.tab === "mycharts") applyMyRounds();
   history.replaceState(null, "", `#comp=${id}&tab=${state.tab}`);
   saveSettings();
   renderTabs();
@@ -449,30 +475,107 @@ function renderJumperTabs() {
 }
 
 function renderTabs() {
-  if (state.page === "jumper") { renderJumperTabs(); return; }
-  if (state.page === "lists") { renderListTabs(); return; }
-  if (state.page === "compare" || state.page === "admin") { $("#tabs").replaceChildren(); return; }
+  if (state.page === "jumper") { $("#subtabs").hidden = true; renderJumperTabs(); return; }
+  if (state.page === "lists") { $("#subtabs").hidden = true; renderListTabs(); return; }
+  if (state.page === "compare" || state.page === "admin") {
+    $("#tabs").replaceChildren();
+    $("#subtabs").hidden = true;
+    return;
+  }
   const nav = $("#tabs");
   nav.replaceChildren();
-  const rounds = state.comp ? state.comp.rounds : [];
-  const add = (name, extraClass, title) => {
+  const section = sectionOf(state.tab);
+  for (const [key, name] of SECTIONS) {
     const button = document.createElement("button");
     button.textContent = name;
-    if (TAB_GROUPS[name]) button.dataset.group = TAB_GROUPS[name];   // pastel colour, app.css
-    if (title) button.title = title;
-    if (extraClass) button.classList.add(extraClass);
-    if (name === state.tab) button.classList.add("active");
-    button.addEventListener("click", () => {
-      state.tab = name;
-      if (state.comp) history.replaceState(null, "", `#comp=${state.comp.comp_id}&tab=${name}`);
-      saveSettings();
-      renderTabs();
-      renderWorkspace();
-    });
+    if (TAB_GROUPS[key]) button.dataset.group = TAB_GROUPS[key];   // pastel colour, app.css
+    if (key === "speed" || key === "field") button.classList.add("sep");   // a gap before the measures, after them
+    if (key === section) button.classList.add("active");
+    button.addEventListener("click", () => goTo(sectionStart(key)));
     nav.append(button);
-  };
-  FIXED_TABS.forEach((name) => add(name));
-  rounds.forEach((r) => add(r.tab, "round-tab", `${r.label} · ${r.date || ""}`));
+  }
+  renderSubtabs();
+}
+
+const sectionOf = (tab) => String(tab || "").split(".")[0];
+
+// The view of a section when it is clicked: the last one shown there, else the first.
+function sectionStart(key) {
+  const last = state.lastView[key];
+  if (last && normalTab(last) === last && sectionOf(last) === key) return last;
+  if (key === "results") return state.comp && state.comp.rounds.length ? `results.${state.comp.rounds[0].tab}` : "info";
+  if (key === "field") return "field.all";
+  if (MEASURE_KEYS.has(key)) return `${key}.${VIEW_NAMES.find(([v]) => VIEWS[`${key}.${v}`])[0]}`;
+  return key;
+}
+
+// A valid view: old tab names and round tabs («01T») mapped, unknown ones to Gate.
+function normalTab(tab) {
+  const rounds = state.comp ? state.comp.rounds.map((r) => r.tab) : [];
+  if (!tab) return "gate.round";
+  if (OLD_TABS[tab]) return OLD_TABS[tab];
+  if (rounds.includes(tab)) return `results.${tab}`;
+  if (tab.startsWith("results.")) return rounds.includes(tab.slice(8)) ? tab : rounds.length ? `results.${rounds[0]}` : "info";
+  if (VIEWS[tab]) return tab;
+  if (MEASURE_KEYS.has(tab) || tab === "results" || tab === "field") return sectionStart(tab);
+  return "gate.round";
+}
+
+function goTo(tab) {
+  state.tab = normalTab(tab);
+  state.lastView[sectionOf(state.tab)] = state.tab;
+  state.myEdit = false;
+  if (state.tab === "mycharts") applyMyRounds();
+  if (state.comp) history.replaceState(null, "", `#comp=${state.comp.comp_id}&tab=${state.tab}`);
+  saveSettings();
+  renderTabs();
+  renderWorkspace();
+}
+
+// The row above the measures: the views of the measure (grey: none for it),
+// the rounds of Results, Field all / per round; on the right the star of a
+// whole view (My charts) or the controls of My charts.
+function renderSubtabs() {
+  const bar = $("#subtabs");
+  bar.replaceChildren();
+  const section = sectionOf(state.tab);
+  const rounds = state.comp ? state.comp.rounds : [];
+  let items = [];
+  if (MEASURE_KEYS.has(section)) {
+    items = VIEW_NAMES.map(([v, name]) => [`${section}.${v}`, name, !VIEWS[`${section}.${v}`]]);
+  } else if (section === "field") {
+    items = FIELD_VIEWS.map(([key, name]) => [key, name, false]);
+  } else if (section === "results") {
+    items = rounds.map((r) => [`results.${r.tab}`, r.tab, false, `${r.label} · ${r.date || ""}`]);
+  }
+  for (const [key, name, off, title] of items) {
+    const button = document.createElement("button");
+    button.textContent = name;
+    if (title) button.title = title;
+    if (off) {
+      button.disabled = true;
+      button.title = `${name}: not for ${SECTIONS.find(([k]) => k === section)[1]}`;
+    }
+    if (key === state.tab) button.classList.add("active");
+    button.addEventListener("click", () => goTo(key));
+    bar.append(button);
+  }
+  const right = document.createElement("div");
+  right.className = "subtabs-right";
+  if (section === "mycharts") myChartsControls(right);
+  else if (WHOLE_VIEWS.has(state.tab)) {
+    const on = state.myCharts.items.includes(state.tab);
+    const star = document.createElement("button");
+    star.className = `my-star${on ? " on" : ""}`;
+    star.textContent = on ? "★ In My charts" : "☆ My charts";
+    star.title = on ? "Remove this view from My charts" : "Add this view to My charts";
+    star.addEventListener("click", () => toggleMyChart(state.tab));
+    right.append(star);
+  } else if (PER_ROUND_VIEWS.has(state.tab)) {
+    right.innerHTML = '<span class="hint">☆ in a chart: add it to My charts</span>';
+  }
+  if (right.children.length) bar.append(right);
+  bar.hidden = !bar.children.length;
 }
 
 // ---------- workspace ----------
@@ -487,7 +590,10 @@ function renderWorkspace() {
   const workspace = $("#workspace");
   workspace.replaceChildren();
   renderRoundChips();
-  chartSize();
+  // charts in a row of this view: fewer than fit share the width
+  const perRow = state.page !== "competition" ? null : TAB_CHARTS[state.tab] ? TAB_CHARTS[state.tab].length
+    : state.tab === "gate.round" ? GATE_CHARTS.length : state.tab === "field.round" ? FIELD2_CHARTS.length : null;
+  chartSize(perRow);
   const jumperShown = state.page === "jumper" && Boolean(state.jumper);
   $("#types").hidden = !(jumperShown && state.jumperTab !== "Results");
   $("#groups").hidden = !jumperShown;
@@ -513,32 +619,49 @@ function renderWorkspace() {
     workspace.innerHTML = '<p class="placeholder">Choose a competition.</p>';
     return;
   }
-  const round = state.comp.rounds.find((r) => r.tab === state.tab);
-  if (state.tab === "Info") {
-    renderInfoTab(workspace);
-  } else if (state.tab === "Gate") {
-    renderGateTab(workspace);
-  } else if (state.tab === "DGW3") {
-    renderDgw3(workspace);
-  } else if (state.tab === "Fair") {
-    renderFair(workspace);
-  } else if (typeof DISTANCE_VIEWS !== "undefined" && DISTANCE_VIEWS[state.tab]) {
-    DISTANCE_VIEWS[state.tab](workspace);   // experiment: distance-views.js
-  } else if (TAB_CHARTS[state.tab]) {
-    renderChartTab(workspace, state.tab);
-  } else if (round) {
-    renderRoundTab(workspace, round);
-  } else {
-    const p = document.createElement("p");
-    p.className = "placeholder";
-    p.textContent = `${state.tab}: coming soon.`;
-    workspace.append(p);
-  }
+  const round = state.tab.startsWith("results.") && state.comp.rounds.find((r) => r.tab === state.tab.slice(8));
+  if (round) renderRoundTab(workspace, round);
+  else if (VIEWS[state.tab]) VIEWS[state.tab](workspace);
+  else workspace.innerHTML = `<p class="placeholder">${escapeHtml(state.tab)}: not found.</p>`;
 }
+
+// The views: «measure.view» and the sections without views.
+const VIEWS = {
+  "speed.round": (w) => renderChartTab(w, "speed.round"),
+  "speed.jumpers": (w) => renderJumperRounds(w, JUMPER_ROUNDS.Speed, true),
+  "speed.groups": (w) => renderChartTab(w, "speed.groups"),
+  "gate.round": (w) => renderGateTab(w),
+  "wind.round": (w) => renderChartTab(w, "wind.round"),
+  "distance.round": (w) => renderChartTab(w, "distance.round"),
+  "distance.compare": (w) => renderDistanceV1(w),
+  "distance.jumpers": (w) => renderDistanceV2(w),
+  "distance.ranking": (w) => renderDistanceV3(w),
+  "distance.groups": (w) => renderChartTab(w, "distance.groups"),
+  "judges.round": (w) => renderChartTab(w, "judges.round"),
+  "judges.jumpers": (w) => renderJumperRounds(w, JUMPER_ROUNDS.Judges, true),
+  "points.round": (w) => renderChartTab(w, "points.round"),
+  "points.compare": (w) => renderPointsCompared(w),
+  "dgw.round": (w) => renderChartTab(w, "dgw.round"),
+  "dgw.compare": (w) => { renderDgw3(w); renderDgwCompared(w); },
+  "dgw.jumpers": (w) => renderJumperRounds(w, JUMPER_ROUNDS.DGW, true),
+  "dgw.ranking": (w) => renderRanking(w, RANKINGS.DGW, true),
+  "dgw.groups": (w) => renderChartTab(w, "dgw.groups"),
+  "field.all": (w) => renderField1(w),
+  "field.round": (w) => renderField2(w),
+  fair: (w) => renderFair(w),
+  info: (w) => renderInfoTab(w),
+  mycharts: (w) => renderMyCharts(w),
+};
+// Views with charts per round (a star in each chart) and whole views (a star in the bar).
+const PER_ROUND_VIEWS = new Set(["gate.round", "speed.round", "speed.groups", "wind.round", "distance.round",
+  "distance.groups", "judges.round", "points.round", "dgw.round", "dgw.groups", "field.round"]);
+const WHOLE_VIEWS = new Set(Object.keys(VIEWS).filter((key) => !PER_ROUND_VIEWS.has(key)
+  && !["info", "mycharts"].includes(key)));
 
 // «Rounds 7/7» in the title bar (chart tabs only): a list to show or hide rounds.
 function renderRoundChips() {
-  const shown = state.page === "competition" && Boolean(state.comp) && CHART_TABS.includes(state.tab);
+  const shown = state.page === "competition" && Boolean(state.comp) && !state.tab.startsWith("results.")
+    && state.tab !== "info";
   $("#rounds").hidden = !shown;
   if (!shown) { $("#rounds-panel").hidden = true; return; }
   const rounds = state.comp.rounds;
@@ -647,8 +770,12 @@ function shownGate(jump) {
   return jump.gate ?? jump.gate_now;
 }
 
+// My charts «All rounds»: the colour and the round of each jump (else gate colour).
+let POINT_OVERRIDE = null;
+
 function point(jump, round, value) {
-  const color = gateColor(shownGate(jump));
+  if (POINT_OVERRIDE) round = POINT_OVERRIDE.roundOf.get(jump) || round;
+  const color = POINT_OVERRIDE ? POINT_OVERRIDE.colorOf.get(jump) || "#999" : gateColor(shownGate(jump));
   const item = { value, jump, round, symbol: "circle", symbolSize: 12,
                  itemStyle: { color: sphere(color), borderColor: "#333", borderWidth: 0.6 } };
   if (STATUS_MARK[jump.status]) {
@@ -672,12 +799,15 @@ function point(jump, round, value) {
 
 // Behind a flag: a ring in the gate colour.
 function flagRing(jump, round, value) {
+  if (POINT_OVERRIDE) round = POINT_OVERRIDE.roundOf.get(jump) || round;
+  const color = POINT_OVERRIDE ? POINT_OVERRIDE.colorOf.get(jump) || "#999" : gateColor(shownGate(jump));
   return { value, jump, round, symbol: "circle", symbolSize: 18,
-           itemStyle: { color: sphere(gateColor(shownGate(jump))), borderColor: "#333", borderWidth: 0.6 } };
+           itemStyle: { color: sphere(color), borderColor: "#333", borderWidth: 0.6 } };
 }
 
 // Coach request: dotted circle, green successful (>= HS 95 %), red not, grey unknown.
 function coachCircle(jump, round, value) {
+  if (POINT_OVERRIDE) round = POINT_OVERRIDE.roundOf.get(jump) || round;
   const success = jump.coach_success === undefined ? null : jump.coach_success;
   return { value, jump, round, symbol: "circle", symbolSize: hasFlag(jump) ? 25 : 21,
            itemStyle: { color: "rgba(0,0,0,0)", borderColor: COACH_COLORS[success],
@@ -776,23 +906,26 @@ const QUANTITIES = {
 // Charts of the tabs: [x, y, options] per chart of a round.
 // trend: trend line, slope / unit: its slope written in the chart (y per x);
 // sigma: σ of the change from jump to jump (unit); median: per category.
+// The charts of the views per round: [x, y, options]; all: an aggregate of all
+// rounds makes sense (My charts: «All rounds» before 01T).
 const TAB_CHARTS = {
-  Speed: [["speed", "wind"],
-          ["speed", "distance", { trend: true, slope: "Distance/Speed", unit: "m per km/h" }],
-          ["tas", "wind", { trend: true, slope: "Wind/TAS", unit: "m/s per km/h" }],
-          ["group", "nsa"], ["group", "ski"]],
-  Wind: [["order", "wind", { connect: true, sigma: "m/s" }],
-         ["distance", "wind", { trend: true, inverse: true, slope: "Distance/Wind", unit: "m per m/s" }],
-         ["dg", "wind", { trend: true, inverse: true, slope: "(D+G)/Wind", unit: "m per m/s" }]],
-  Distance: [["order", "distance", { connect: true }], ["points", "lines"], ["distance", "nsa", { median: true }],
-             ["distance", "year", { median: true }]],
-  DGW2: [["order", "dgw"], ["dgw", "wind", { trend: true, inverse: true, slope: "DGW/Wind", unit: "m per m/s" }]],
-  DGW4: [["dgw", "nsa", { median: true, bands: "x" }],
-         ["dgw", "year", { trend: true, slope: "DGW/Age", unit: "m per year older", bands: "x" }],
-         ["dgw", "ski", { median: true, bands: "x" }]],
-  P2: [["order", "rpts"]],
-  Judges: [["order", "jpts"], ["distance", "jpts", { trend: true, slope: "Judges/Distance", unit: "points per m" }],
-           ["wind", "jpts", { trend: true, slope: "Judges/Wind", unit: "points per m/s" }]],
+  "speed.round": [["speed", "wind", { all: true }],
+                  ["speed", "distance", { trend: true, slope: "Distance/Speed", unit: "m per km/h" }],
+                  ["tas", "wind", { trend: true, slope: "Wind/TAS", unit: "m/s per km/h", all: true }]],
+  "speed.groups": [["group", "nsa", { all: true }], ["group", "ski", { all: true }]],
+  "wind.round": [["order", "wind", { connect: true, sigma: "m/s" }],
+                 ["distance", "wind", { trend: true, inverse: true, slope: "Distance/Wind", unit: "m per m/s" }],
+                 ["dg", "wind", { trend: true, inverse: true, slope: "(D+G)/Wind", unit: "m per m/s", all: true }]],
+  "distance.round": [["order", "distance", { connect: true }], ["points", "lines"]],
+  "distance.groups": [["distance", "nsa", { median: true }], ["distance", "year", { median: true }]],
+  "dgw.round": [["order", "dgw"], ["dgw", "wind", { trend: true, inverse: true, slope: "DGW/Wind", unit: "m per m/s", all: true }]],
+  "dgw.groups": [["dgw", "nsa", { median: true, bands: "x", all: true }],
+                 ["dgw", "year", { trend: true, slope: "DGW/Age", unit: "m per year older", bands: "x", all: true }],
+                 ["dgw", "ski", { median: true, bands: "x", all: true }]],
+  "points.round": [["order", "rpts"]],
+  "judges.round": [["order", "jpts"],
+                   ["distance", "jpts", { trend: true, slope: "Judges/Distance", unit: "points per m", all: true }],
+                   ["wind", "jpts", { trend: true, slope: "Judges/Wind", unit: "points per m/s", all: true }]],
 };
 
 const TITLE_HEIGHT = 30;   // round title above a row of charts
@@ -800,15 +933,18 @@ const ROW_GAP = 14;
 
 // 3 x 3 charts per screen on a large screen, 2 x 2 on a laptop (14" at 175 %:
 // about 1650 x 1030 CSS pixels); the third chart of a row: scroll sideways.
-function chartSize() {
+// Charts in 16:10; per row 2 (laptop) or 3 (large screen) plus a third of
+// the next one, so a chart further right is seen. A row with fewer charts
+// than that: the charts share the width (perRow, at most 16:10 in the height).
+function chartSize(perRow) {
   const workspace = $("#workspace");
-  const columns = workspace.clientWidth >= 1800 ? 3 : 2;
-  const rows = workspace.clientHeight >= 1000 ? 3 : 2;
-  const width = Math.max(470, Math.floor((workspace.clientWidth - 32 - (columns - 1) * 10) / columns));
-  const legendHeight = 34;
-  const height = Math.max(220, Math.floor((workspace.clientHeight - legendHeight - rows * (TITLE_HEIGHT + ROW_GAP) - 10) / rows));
+  const free = workspace.clientWidth - 32;
+  const columns = (free >= 1800 ? 3 : 2) + 0.35;
+  let width = Math.max(420, Math.floor((free - Math.floor(columns) * 10) / columns));
+  if (perRow && perRow <= columns) width = Math.max(420, Math.floor((free - (perRow - 1) * 10) / perRow));
+  const height = Math.round(width / 1.6);
   workspace.style.setProperty("--chart-width", `${width}px`);
-  workspace.style.setProperty("--chart-height", `${height}px`);
+  workspace.style.setProperty("--chart-height", `${Math.min(height, Math.max(260, workspace.clientHeight - 90))}px`);
 }
 
 // A label only on whole steps (16.296 or 90.417 at the edge of a zoom: none).
@@ -1120,6 +1256,8 @@ function makeChart(element, option) {
                      textStyle: { fontSize: 12, fontWeight: 600, color: "#333",
                                   rich: { s: { fontSize: 11, fontWeight: 400, color: "#444" } } } };
   }
+  const chartId = element.dataset.chartId;
+  if (chartId && option.toolbox) option.toolbox.feature = { myStar: starFeature(chartId), ...option.toolbox.feature };
   const zoomAxes = ownWheelZoom(option);
   tooltipInWindow(option, element);
   const chart = echarts.init(element);
@@ -1148,7 +1286,10 @@ function fitAxisName(chart, option) {
   let left = Infinity;
   let nameHeight = 14;
   chart.getZr().storage.getDisplayList(true).forEach((element) => {
-    if (!element.style || typeof element.style.text !== "string" || element.style.text === "") return;
+    // labels: texts and the flags in them (images of rich text)
+    if (!element.style) return;
+    const isText = typeof element.style.text === "string" && element.style.text !== "";
+    if (!isText && !element.style.image) return;
     const rect = element.getBoundingRect().clone();
     const matrix = element.getComputedTransform();
     if (matrix) rect.applyTransform(matrix);
@@ -1215,12 +1356,17 @@ function roundRow(workspace, round, count, charts) {
   const row = document.createElement("section");
   row.className = "round-row";
   row.dataset.round = round.tab;
-  row.innerHTML = `<div class="round-title">${round.tab} ${round.label}` +
+  row.innerHTML = `<div class="round-title"><b style="color:${roundTitleColor(round)}">${round.tab} ${round.label}</b>` +
     `<span>${round.date || ""} · ${count} jumps</span></div>` +
     `<div class="charts">${'<div class="chart"></div>'.repeat(charts)}</div>`;
   workspace.append(row);
   return [...row.querySelectorAll(".chart")];
 }
+
+// The colour of a round title, as the bars of the timeline (Overview):
+// competition dark green, qualification lighter green, trial grey, training light grey.
+const ROUND_TITLE_COLORS = { W: "#2e8b3d", Q: "#6cae77", P: "#8a8a8e", T: "#a9a9ad" };
+const roundTitleColor = (round) => ROUND_TITLE_COLORS[round.round_type] || "#8a8a8e";
 
 const jumpedOf = (round) => round.jumps.filter((j) => j.order !== null && !NOT_JUMPED.includes(j.status));
 
@@ -1262,9 +1408,27 @@ function renderGateTab(workspace) {
       divs.forEach((d) => { d.innerHTML = '<p class="placeholder">No gate data.</p>'; });
       continue;
     }
-    gateByStartOrder(divs[0], round, jumps, gateMin, gateMax, maxStart, dnsJumps(round).filter((j) => j.gate_now !== null));
-    gateByValue(divs[1], round, jumps, gateMin, gateMax, "speed");
-    gateByValue(divs[2], round, jumps, gateMin, gateMax, "distance", distanceRange);
+    GATE_CHARTS.forEach(([which], i) => {
+      divs[i].dataset.chartId = `gate.round.${which}`;
+      drawGateChart(divs[i], round, which, { gateMin, gateMax, maxStart, distanceRange });
+    });
+  }
+}
+
+const GATE_CHARTS = [["order", "Gate × Start order"], ["speed", "Gate × Speed"], ["distance", "Gate × Distance"]];
+function gateContext() {
+  const gates = competitionGates();
+  return { gateMin: gates.length ? gates[0] - 1 : 0, gateMax: gates.length ? gates[gates.length - 1] + 1 : 1,
+           maxStart: Math.max(1, ...state.comp.rounds.flatMap((r) => r.jumps.map((j) => j.order || 0))),
+           distanceRange: axisSpec("distance", state.comp.rounds.flatMap(jumpedOf), true).range };
+}
+function drawGateChart(element, round, which, ctx) {
+  const jumps = round.jumps.filter((j) => j.order !== null && shownGate(j) !== null);
+  if (!jumps.length) { element.innerHTML = '<p class="placeholder">No gate data.</p>'; return; }
+  if (which === "order") {
+    gateByStartOrder(element, round, jumps, ctx.gateMin, ctx.gateMax, ctx.maxStart, dnsJumps(round).filter((j) => j.gate_now !== null));
+  } else {
+    gateByValue(element, round, jumps, ctx.gateMin, ctx.gateMax, which, which === "distance" ? ctx.distanceRange : undefined);
   }
 }
 
@@ -1349,16 +1513,20 @@ function renderChartTab(workspace, tab) {
   for (const round of state.comp.rounds) {
     if (state.hiddenRounds.has(round.tab)) continue;
     const jumps = jumpedOf(round);
-    if (tab === "Judges" && !jumps.some((j) => j.jpts !== null)) continue;   // training: no judges
+    if (tab.startsWith("judges") && !jumps.some((j) => j.jpts !== null)) continue;   // training: no judges
     const used = specs.filter(([, y]) => y !== "ski" || all.some((j) => j.ski_brand));
     const elements = roundRow(workspace, round, jumps.length, used.length);
-    used.forEach(([x, y, options], i) => (x === "group" ? groupSpeedChart(elements[i], round, jumps, all, y)
-      : x === "points" ? p2Chart(elements[i], round, jumps, lines.xRange, lines.y)
-        : scatterChart(elements[i], round, jumps, all, x, y, options || {})));
+    used.forEach(([x, y, options], i) => {
+      elements[i].dataset.chartId = `${tab}.${x}-${y}`;   // the star: My charts
+      drawRoundChart(elements[i], round, jumps, all, x, y, options || {}, lines);
+    });
   }
-  // Below: the jumpers over the rounds (as D2) with the judges points / speed.
-  if (tab === "Judges") renderJumperRounds(workspace, JUMPER_ROUNDS.Judges);
-  if (tab === "Speed") renderJumperRounds(workspace, JUMPER_ROUNDS.Speed);
+}
+
+function drawRoundChart(element, round, jumps, all, x, y, options, lines) {
+  if (x === "group") groupSpeedChart(element, round, jumps, all, y);
+  else if (x === "points") p2Chart(element, round, jumps, lines.xRange, lines.y);
+  else scatterChart(element, round, jumps, all, x, y, options);
 }
 
 // Category axes: NSA, year of birth, ski brand.
@@ -2398,9 +2566,6 @@ function renderDgw3(workspace) {
   const update = () => { if (!chart.isDisposed()) dgw3Names(chart, favourites); };
   update();
   new ResizeObserver(() => requestAnimationFrame(update)).observe(element);
-  // Below: the jumpers over the rounds and the ranking per round, with the DGW.
-  renderJumperRounds(workspace, JUMPER_ROUNDS.DGW);
-  renderRanking(workspace, RANKINGS.DGW);
 }
 
 // Short names left of the first column, each at the height of the first ball
@@ -2554,7 +2719,7 @@ function renderRoundTab(workspace, round) {
     .filter(([, , , source]) => source)
     .map(([kind, text, what, source, url]) => `<a class="pdf-button" href="${escapeHtml(url || `/pdf/${round.round_id}/${kind}`)}" target="_blank" ` +
       `rel="noopener" title="FIS ${what} ${escapeHtml(source)}">PDF ${text}</a>`).join("");
-  section.innerHTML = `<div class="round-title">${round.tab} ${round.label}${pdfs}<span>${round.date || ""} · ` +
+  section.innerHTML = `<div class="round-title"><b style="color:${roundTitleColor(round)}">${round.tab} ${round.label}</b>${pdfs}<span>${round.date || ""} · ` +
     `${jumpedOf(round).length} jumps · Speed ±Trend: difference to the gate trend of the competition · Dist. ±Med: to the median of the same gate · ` +
     `bars: full = best of the round, empty = 30 m (Dist., DGW), 60 (Rpts), 120 points (Total) behind</span></div>` +
     `<table class="ranking-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
@@ -4005,6 +4170,277 @@ function renderFairness(page) {
   section.querySelectorAll(".fair-chart").forEach((el, i) => rows[i].chart(el, colorOf));
 }
 
+// ---------- My charts: the favourite charts as a report ----------
+// Items: ids of charts per round («wind.round.dg-wind», «gate.round.speed»)
+// or of whole views («dgw.compare»). Kept on the server per login
+// (/api/prefs «mycharts»), without a login in the browser.
+const MY_KEY = "sie.mycharts";
+const STAR_PATH = "path://M12,2 L14.9,8.6 L22,9.3 L16.6,14 L18.2,21 L12,17.3 L5.8,21 L7.4,14 L2,9.3 L9.1,8.6 Z";
+const KEY_NAMES = { order: "Start order", wind: "Wind", distance: "Distance", dg: "D+G", dgw: "DGW", speed: "Speed",
+                    tas: "TAS", jpts: "Judges", rpts: "Round points", nsa: "NSA", year: "Year of birth", ski: "Ski brand" };
+
+async function loadMyCharts() {
+  let prefs = null;
+  try { prefs = (await getJson("/api/prefs")).prefs; } catch { prefs = null; }
+  state.myStored = prefs ? "server" : "browser";
+  let saved = prefs ? prefs.mycharts : null;
+  if (!prefs) {
+    try { saved = JSON.parse(localStorage.getItem(MY_KEY) || "null"); } catch { saved = null; }
+  }
+  if (saved && Array.isArray(saved.items)) {
+    state.myCharts = { items: saved.items.filter((id) => typeof id === "string"), rounds: saved.rounds || "all",
+                       start: saved.start || "last" };
+  }
+}
+
+async function saveMyCharts() {
+  if (state.myStored === "server") {
+    try {
+      await getJson("/api/prefs", { method: "POST", headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ key: "mycharts", value: state.myCharts }) });
+      return;
+    } catch (error) {
+      toast(`My charts could not be saved on the server: ${error.message}`);
+    }
+  }
+  localStorage.setItem(MY_KEY, JSON.stringify(state.myCharts));
+}
+
+function toggleMyChart(id) {
+  const items = state.myCharts.items;
+  const at = items.indexOf(id);
+  if (at >= 0) items.splice(at, 1); else items.push(id);
+  saveMyCharts();
+  toast(at >= 0 ? "Removed from My charts" : "Added to My charts");
+  // the stars of the charts with this id, the bar
+  document.querySelectorAll(`[data-chart-id="${CSS.escape(id)}"]`).forEach((element) => {
+    const chart = echarts.getInstanceByDom(element);
+    if (chart) chart.setOption({ toolbox: { feature: { myStar: starFeature(id) } } });
+  });
+  renderSubtabs();
+}
+
+function starFeature(id) {
+  const on = state.myCharts.items.includes(id);
+  return { show: true, title: on ? "In My charts (click: remove)" : "Add to My charts", icon: STAR_PATH,
+           iconStyle: { color: on ? "#f2b400" : "rgba(0,0,0,0)", borderColor: on ? "#b07d00" : "#666" },
+           onclick: () => toggleMyChart(id) };
+}
+
+// The rounds of My charts: all, or the competition rounds only (also for a new competition).
+function applyMyRounds() {
+  if (!state.comp) return;
+  if (state.myCharts.rounds === "comp") setRoundsQuiet("comp");
+  else if (state.myCharts.rounds === "all") state.hiddenRounds.clear();
+}
+function setRoundsQuiet(which) {
+  state.hiddenRounds = new Set(state.comp.rounds
+    .filter((r) => (which === "none") || (which === "comp" && r.round_type !== "W"))
+    .map((r) => r.tab));
+}
+
+// What an item is: { kind: "round", view, x, y, options, title } (a chart per
+// round) or { kind: "view", view, title } (a whole view); null: unknown id.
+function myItem(id) {
+  if (WHOLE_VIEWS.has(id)) {
+    const section = sectionOf(id);
+    const what = (SECTIONS.find(([k]) => k === section) || [, section])[1];
+    const how = id.includes(".") ? ((VIEW_NAMES.find(([v]) => `${section}.${v}` === id)
+      || FIELD_VIEWS.find(([k]) => k === id) || [, ""])[1]) : "";
+    return { kind: "view", view: id, title: how ? `${what} · ${how}` : what };
+  }
+  const gate = GATE_CHARTS.find(([which]) => `gate.round.${which}` === id);
+  if (gate) return { kind: "gate", view: "gate.round", which: gate[0], title: gate[1], options: { all: gate[0] === "speed" } };
+  const field = FIELD2_CHARTS.find(([which]) => `field.round.${which}` === id);
+  if (field) return { kind: "field", view: "field.round", which: field[0], title: field[1], options: {} };
+  for (const [view, specs] of Object.entries(TAB_CHARTS)) {
+    for (const [x, y, options = {}] of specs) {
+      if (`${view}.${x}-${y}` !== id) continue;
+      const title = x === "group" ? `Speed ± trend × ${KEY_NAMES[y]}` : x === "points" ? "Wind × Distance (points lines)"
+        : `${KEY_NAMES[x] || x} × ${KEY_NAMES[y] || y}`;
+      return { kind: "round", view, x, y, options, title };
+    }
+  }
+  return null;
+}
+
+function renderMyCharts(workspace) {
+  if (state.myObserver) state.myObserver.disconnect();
+  const items = state.myCharts.items.map((id) => [id, myItem(id)]).filter(([, item]) => item);
+  if (state.myEdit) { renderMyEdit(workspace, items); return; }
+  if (!items.length) {
+    workspace.innerHTML = '<p class="placeholder">No charts yet. Choose a view and click ☆ in a chart ' +
+      '(charts per round) or ☆ My charts in the bar above (whole views); they come here in that order, ' +
+      'for every competition.</p>';
+    return;
+  }
+  if (items.some(([, item]) => item.kind !== "view")) legend(workspace, competitionGates(), "trend");
+  chartSize();
+  const rounds = state.comp.rounds.filter((r) => !state.hiddenRounds.has(r.tab));
+  const all = state.comp.rounds.flatMap(jumpedOf);
+  let lines = null;
+  let gateCtx = null;
+  // drawn when scrolled into view (a report has many charts)
+  state.myObserver = new IntersectionObserver((entries) => entries.forEach((entry) => {
+    if (!entry.isIntersecting || entry.target.dataset.drawn) return;
+    entry.target.dataset.drawn = "1";
+    state.myObserver.unobserve(entry.target);
+    entry.target.draw();
+  }), { rootMargin: "400px 0px" });
+  items.forEach(([id, item], index) => {
+    const block = document.createElement("section");
+    block.className = "my-item";
+    block.innerHTML = `<div class="my-title"><b>${index + 1}. ${escapeHtml(item.title)}</b>` +
+      `<a href="#" class="my-open" title="Open the view">${item.kind === "view" ? "open" : escapeHtml(myViewName(item.view))} ›</a></div>` +
+      '<div class="my-body"></div>';
+    block.querySelector(".my-open").addEventListener("click", (event) => { event.preventDefault(); goTo(item.view); });
+    const body = block.querySelector(".my-body");
+    block.draw = () => {
+      if (item.kind === "view") { VIEWS[item.view](body); return; }
+      if (item.kind === "round" && item.x === "points" && !lines) lines = pointsLines(all);
+      if (item.kind === "gate" && !gateCtx) gateCtx = gateContext();
+      body.classList.add("my-row");
+      let shown = rounds;
+      if (item.view.startsWith("judges")) shown = shown.filter((r) => jumpedOf(r).some((j) => j.jpts !== null));
+      let fieldCtx = null;
+      if (item.kind === "field") {
+        shown = shown.filter((r) => jumpedOf(r).some(hasDgw));
+        if (shown.length) fieldCtx = field2Context(shown);
+      }
+      if (item.options.all && shown.length > 1) {
+        const cell = myCell(body, `All rounds · n ${shown.flatMap(jumpedOf).length}`, true, id);
+        const withValue = state.comp.rounds.filter((r) => jumpedOf(r).length);
+        cell.previousElementSibling.insertAdjacentHTML("beforeend", '<span class="my-keys">' + shown.map((r) =>
+          `<i style="background:${ROUND_COLORS[withValue.indexOf(r) % ROUND_COLORS.length]}"></i>${escapeHtml(r.tab)}`).join(" ") +
+          "</span>");
+        drawAllRounds(cell, shown, all, item);
+        body.insertAdjacentHTML("beforeend", '<div class="my-sep"></div>');
+      }
+      for (const round of shown) {
+        const cell = myCell(body, `${round.tab} ${round.label}`, false, id, round);
+        if (item.kind === "gate") drawGateChart(cell, round, item.which, gateCtx);
+        else if (item.kind === "field") drawField2(cell, fieldCtx.data.find((d) => d.r === round), item.which, fieldCtx);
+        else drawRoundChart(cell, round, jumpedOf(round), all, item.x, item.y, item.options, lines);
+      }
+      if (!shown.length) body.innerHTML = '<p class="placeholder">No rounds shown.</p>';
+    };
+    workspace.append(block);
+    state.myObserver.observe(block);
+  });
+}
+
+function myViewName(view) {
+  const section = sectionOf(view);
+  const what = (SECTIONS.find(([k]) => k === section) || [, view])[1];
+  const how = (VIEW_NAMES.find(([v]) => `${section}.${v}` === view) || FIELD_VIEWS.find(([k]) => k === view) || [, ""])[1];
+  return how ? `${what} · ${how}` : what;
+}
+
+// A chart of a row of My charts: the round above it; «All rounds» wider and tinted.
+function myCell(body, title, aggregate, id, round) {
+  const cell = document.createElement("div");
+  cell.className = `my-cell${aggregate ? " all" : ""}`;
+  const color = round ? ` style="color:${roundTitleColor(round)}"` : "";
+  cell.innerHTML = `<div class="my-round"${color}>${escapeHtml(title)}</div><div class="chart"></div>`;
+  body.append(cell);
+  const chart = cell.querySelector(".chart");
+  chart.dataset.chartId = id;
+  return chart;
+}
+
+// All rounds in one chart: the dots in the colour of their round, one trend over all.
+function drawAllRounds(element, rounds, all, item) {
+  const withValue = state.comp.rounds.filter((r) => jumpedOf(r).length);
+  const colorOf = new Map();
+  const roundOf = new Map();
+  const jumps = rounds.flatMap((r) => jumpedOf(r).map((j) => {
+    colorOf.set(j, ROUND_COLORS[withValue.indexOf(r) % ROUND_COLORS.length]);
+    roundOf.set(j, r);
+    return j;
+  }));
+  const pseudo = { tab: "All", label: "All rounds", jumps, round_type: "W" };
+  POINT_OVERRIDE = { colorOf, roundOf };
+  try {
+    if (item.kind === "gate") drawGateChart(element, pseudo, item.which, gateContext());
+    else drawRoundChart(element, pseudo, jumps, all, item.x, item.y, item.options, null);
+  } finally {
+    POINT_OVERRIDE = null;
+  }
+}
+
+// The controls of My charts in the bar: edit, the rounds, what a competition opens with.
+function myChartsControls(right) {
+  const edit = document.createElement("button");
+  edit.textContent = state.myEdit ? "Done" : "Edit";
+  edit.title = state.myEdit ? "Back to the report" : "Order and remove the charts";
+  edit.addEventListener("click", () => { state.myEdit = !state.myEdit; renderSubtabs(); renderWorkspace(); });
+  const rounds = document.createElement("label");
+  rounds.innerHTML = 'Rounds <select><option value="all">all</option><option value="comp">competition only</option></select>';
+  const roundsSelect = rounds.querySelector("select");
+  roundsSelect.value = state.myCharts.rounds;
+  roundsSelect.addEventListener("change", () => {
+    state.myCharts.rounds = roundsSelect.value;
+    saveMyCharts();
+    applyMyRounds();
+    renderWorkspace();
+  });
+  const start = document.createElement("label");
+  start.innerHTML = 'Open competitions with <select><option value="last">the last view</option>' +
+    '<option value="mycharts">My charts</option><option value="info">Overview</option></select>';
+  const startSelect = start.querySelector("select");
+  startSelect.value = state.myCharts.start;
+  startSelect.addEventListener("change", () => { state.myCharts.start = startSelect.value; saveMyCharts(); });
+  const where = document.createElement("span");
+  where.className = "hint";
+  where.textContent = state.myStored === "server" ? "saved for your login" : "saved in this browser";
+  right.append(edit, rounds, start, where);
+}
+
+// Edit: drag to order (or ↑ ↓), ✕ removes.
+function renderMyEdit(workspace, items) {
+  const list = document.createElement("ol");
+  list.className = "my-edit";
+  if (!items.length) list.innerHTML = '<li class="empty">No charts yet.</li>';
+  items.forEach(([id, item], index) => {
+    const li = document.createElement("li");
+    li.draggable = true;
+    li.dataset.index = index;
+    li.innerHTML = `<span class="grip" title="Drag">≡</span><span class="name">${escapeHtml(item.title)}` +
+      ` <small>${item.kind === "view" ? "whole view" : escapeHtml(myViewName(item.view))}</small></span>` +
+      '<button data-move="-1" title="Up">↑</button><button data-move="1" title="Down">↓</button>' +
+      '<button data-remove title="Remove">✕</button>';
+    li.addEventListener("click", (event) => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      const list = state.myCharts.items;
+      const at = list.indexOf(id);
+      if (button.dataset.remove !== undefined) list.splice(at, 1);
+      else moveItem(list, at, at + Number(button.dataset.move));
+      saveMyCharts();
+      renderWorkspace();
+    });
+    li.addEventListener("dragstart", (event) => { event.dataTransfer.setData("text/plain", id); li.classList.add("dragging"); });
+    li.addEventListener("dragend", () => li.classList.remove("dragging"));
+    li.addEventListener("dragover", (event) => { event.preventDefault(); li.classList.add("over"); });
+    li.addEventListener("dragleave", () => li.classList.remove("over"));
+    li.addEventListener("drop", (event) => {
+      event.preventDefault();
+      const list = state.myCharts.items;
+      moveItem(list, list.indexOf(event.dataTransfer.getData("text/plain")), list.indexOf(id));
+      saveMyCharts();
+      renderWorkspace();
+    });
+    list.append(li);
+  });
+  workspace.append(list);
+}
+
+function moveItem(list, from, to) {
+  if (from < 0 || to < 0 || to >= list.length || from === to) return;
+  const [item] = list.splice(from, 1);
+  list.splice(to, 0, item);
+}
+
 // A block of the Info tab: the title (same width everywhere), then each
 // column as a table of its own (rows padded to the same number, a line
 // between the columns). columns: lists of rows of cells [html, class, colspan].
@@ -4054,7 +4490,7 @@ async function loadRegulations() {
     state.regulations = { articles: {}, decisions: {} };
     return;
   }
-  if (state.page === "competition" && state.tab === "Info") renderWorkspace();
+  if (state.page === "competition" && state.tab === "info") renderWorkspace();
 }
 
 // Tooltip of a sanction: the article of part C of the specifications
@@ -4603,6 +5039,7 @@ async function start() {
     showUser();
     if (me.must_change) { openPassword(true); return; }
   } catch (error) { /* the competitions below report the problem */ }
+  await loadMyCharts();   // My charts: from the server (login) or the browser
   try {
     const data = await getJson("/api/competitions");
     state.competitions = data.competitions;
@@ -4615,7 +5052,7 @@ async function start() {
     return;
   }
   const hash = new URLSearchParams(location.hash.slice(1));
-  if (hash.get("tab")) state.tab = hash.get("tab");
+  if (hash.get("tab")) { state.tab = hash.get("tab"); state.keepTab = true; }
   if (hash.get("comp")) state.page = "competition";
   if (hash.get("jumper") || hash.get("page") === "jumper") state.page = "jumper";
   const page = state.page;

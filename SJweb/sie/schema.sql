@@ -288,6 +288,15 @@ CREATE TABLE IF NOT EXISTS user (
     session_version INTEGER NOT NULL DEFAULT 1      -- +1 on a new password: logs out everywhere
 );
 
+-- Settings of a user (JSON per key), e.g. «mycharts»: the favourite charts.
+CREATE TABLE IF NOT EXISTS user_prefs (
+    name    TEXT NOT NULL REFERENCES user(name) ON DELETE CASCADE ON UPDATE CASCADE,
+    key     TEXT NOT NULL,
+    value   TEXT NOT NULL,
+    updated TEXT,
+    PRIMARY KEY (name, key)
+);
+
 -- Logins (ok or failed): failed ones lock name and address for a while.
 CREATE TABLE IF NOT EXISTS login_attempt (
     time  TEXT NOT NULL,

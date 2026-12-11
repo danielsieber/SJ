@@ -42,29 +42,27 @@ P2 nur noch Roundpoints × Startorder); Ranglisten: Spalte St., Rang-Spalten je
 Section, gelber Zeilen-Hover; Equipment control ohne EQCR: DNS nicht mehr
 gelistet.
 
-## In Arbeit (ab 2026-12-11): neue Struktur der Homepage und «My charts»
+## Neue Struktur und «My charts» (2026-12-11, gepusht, noch nicht deployt)
 
-Stand vor dem Umbau: Commit «Fairness: n on its own line» (gepusht), dorthin
-kann man zurück. Plan:
-1. Umbau A, Was × Wie statt 18 Tabs: Leiste «Was» Speed · Gate · Wind ·
-   Distance · Judges · Points · DGW; Leiste «Wie» Per round · Compare rounds
-   (heute D1/P1/DGW1) · Jumpers (D2) · Ranking (D3) · Groups; dazu Overview
-   (Info), Results (Ranglisten mit Durchgangsauswahl), Analysis (Field, Fair,
-   Gate). Jede Grafik mit fester ID (z. B. `distance.round.wind`); URL
-   `#comp=…&m=…&v=…`; «Rounds» gilt weiter überall.
-2. «My charts» als Bericht: Stern ☆/★ in jeder Grafik; eine Seite zum
-   Scrollen in der eigenen Reihenfolge; Grafiken über alle Durchgänge in
-   voller Breite, Grafiken pro Durchgang als Zeile von links nach rechts
-   (gleiche Skala), erst beim Hineinscrollen gezeichnet. Davor eine
-   Aggregat-Grafik «All rounds · n …» (1.5-fach breit, Hintergrund leicht
-   getönt, Titel fett, Abstand und Trennlinie vor 01T), Punkte in
-   Durchgangsfarbe, Trend über alle; nur wo sinnvoll (Zusammenhänge wie
-   (D+G)/DGW × Wind, Speed × Wind, Judges × Distanz/Wind, Groups, Gate ×
-   Speed), nicht bei × Startposition und den Punkte-Linien.
-   Speicher pro Login auf dem Server (`user_prefs`, `GET/PUT /api/prefs`),
-   lokal ohne Login im Browser; mit der Rounds-Regel.
-3. «Edit» in My charts (Ziehen, Entfernen), Einstellung «Open competitions
-   with: My charts / Info / last tab». Später mehrere Sets mit Namen.
+Rückkehrpunkt: Commit fe32bf4 «Fairness: n on its own line» (gepusht).
+Umgesetzt (README Abschnitt Webseite):
+- Zwei Leisten «Was × Wie»: unten My charts · Overview · Results · Speed ·
+  Gate · Wind · Distance · Judges · Points · DGW · Field · Fair; darüber
+  Per round · Compare rounds · Jumpers · Ranking · Groups (grau wo nicht
+  vorhanden), bei Results die Durchgänge. `VIEWS` in app.js, Schlüssel
+  `grösse.ansicht`; alte Tabs (`OLD_TABS`) und Durchgangs-Tabs umgeleitet.
+- My charts: ☆ in jeder Grafik pro Durchgang (`data-chart-id`,
+  `starFeature`), ganze Ansichten mit ☆ in der oberen Leiste; Bericht mit
+  IntersectionObserver; «All rounds» (`options.all`, `drawAllRounds`,
+  `POINT_OVERRIDE` für Durchgangsfarben); Edit; Rounds all/comp; «Open
+  competitions with». Speicher: `user_prefs` + `/api/prefs` (Server, Login),
+  sonst localStorage. Tests 105 OK, alle Ansichten im Browser ohne Fehler.
+Danach (Inputs): Leisten oben (Was, darunter Wie); Field · Per round pro
+Grafik in My charts (`FIELD2_CHARTS`, `field2Context`, `drawField2`);
+Durchgangs-Titel in Timeline-Farben (`roundTitleColor`); Grafiken 16:10,
+2 (ab 1800 px 3) + ein Drittel sichtbar (`chartSize(perRow)`); Aggregat gleich
+gross; Flaggen an NSA-Achsen (`fitAxisName` misst auch Bilder).
+Später: mehrere Sets mit Namen; Jumper-Seite gleich umbauen.
 
 Offen / beim nächsten Mal:
 - Deploy auf sieberlab (Rückfrage). Nach dem Deploy

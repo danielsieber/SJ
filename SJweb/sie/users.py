@@ -18,6 +18,7 @@ import argparse
 import getpass
 import hashlib
 import hmac
+import json
 import secrets
 import re
 import sqlite3
@@ -268,3 +269,37 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+# ---------- settings of a user (My charts …) ----------
+PREF_KEYS = ("mycharts", "settings")
+PREF_MAX = 64 * 1024   # bytes of JSON per key
+
+
+def get_prefs(connection: sqlite3.Connection, name: str) -> dict:
+    """The settings of a user: {key: value} (values as stored JSON, parsed)."""
+    rows = connection.execute("SELECT key, value FROM user_prefs WHERE name = ?", (name,)).fetchall()
+    out = {}
+    for key, value in rows:
+        try:
+            out[key] = json.loads(value)
+        except ValueError:
+            continue
+    return out
+
+
+def set_pref(connection: sqlite3.Connection, name: str, key: str, value) -> None:
+    """Store one setting (None: delete it)."""
+    if key not in PREF_KEYS:
+        raise UserError(f"Unknown setting {key}.")
+    with connection:
+        if value is None:
+            connection.execute("DELETE FROM user_prefs WHERE name = ? AND key = ?", (name, key))
+            return
+        text = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+        if len(text.encode("utf-8")) > PREF_MAX:
+            raise UserError("The setting is too large.")
+        connection.execute(
+            "INSERT INTO user_prefs(name, key, value, updated) VALUES (?,?,?,?) "
+            "ON CONFLICT(name, key) DO UPDATE SET value = excluded.value, updated = excluded.updated",
+            (name, key, text, now()))

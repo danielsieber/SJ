@@ -821,6 +821,34 @@ const FIELD_LIMITS = [["Podium", 3, "#f2b84b"], ["Top 10", 10, "#3f9a6b"], ["Top
 function renderField2(workspace) {
   const rounds = fieldRounds(workspace);
   if (!rounds.length) return;
+  const ctx = field2Context(rounds);
+  const head = document.createElement("section");
+  head.className = "round-row";
+  head.innerHTML = '<div class="round-title">Field per round<span>DGW (distance corrected for gate and wind) · ' +
+    "distribution, gap to the one ahead, places for a few metres, metres to the limit</span></div>";
+  workspace.append(head);
+  ctx.data.forEach((d) => {   // charts as large as in Gate
+    const elements = roundRow(workspace, d.r, d.list.length, FIELD2_CHARTS.length);
+    FIELD2_CHARTS.forEach(([which], i) => {
+      elements[i].dataset.chartId = `field.round.${which}`;   // the star: My charts
+      drawField2(elements[i], d, which, ctx);
+    });
+  });
+}
+
+// The charts of Field per round (id field.round.<which>), the title in My charts.
+const FIELD2_CHARTS = [["distribution", "DGW distribution"], ["gap", "Gap to the one ahead"],
+                       ["places", "Places for a few metres"], ["limit", "Metres to the limit"]];
+
+function drawField2(element, d, which, ctx) {
+  if (which === "distribution") distributionChart(element, d, ctx.dgwRange, ctx.curves[ctx.data.indexOf(d)], ctx.peak);
+  else if (which === "gap") gapChart(element, d, ctx.maxN, ctx.gapMax);
+  else if (which === "places") placesChart(element, d, ctx.maxN, ctx.top, ctx.bottom);
+  else limitChart(element, d, ctx.maxN, ctx.needRange);
+}
+
+// Data and common scales of Field per round for the rounds given.
+function field2Context(rounds) {
   // Names: the cut of the 1st competition round of a codex, qualified in the qualification.
   const nameOf = (r, name, rank) => {
     const all = state.comp.rounds;
@@ -858,20 +886,7 @@ function renderField2(workspace) {
   const dgwRange = [Math.floor(lo / xStep) * xStep, 5, xStep];
   const curves = data.map((d) => densityCurve(d.behind, dgwRange));
   const peak = Math.max(...curves.flat().map((p) => p[1]));
-
-  const head = document.createElement("section");
-  head.className = "round-row";
-  head.innerHTML = '<div class="round-title">Field per round<span>DGW (distance corrected for gate and wind) · ' +
-    "distribution, gap to the one ahead, places for a few metres, metres to the limit</span></div>";
-  workspace.append(head);
-  const gapMax = gapScale();
-  data.forEach((d, i) => {   // charts as large as in Gate
-    const elements = roundRow(workspace, d.r, d.list.length, 4);
-    distributionChart(elements[0], d, dgwRange, curves[i], peak);
-    gapChart(elements[1], d, maxN, gapMax);
-    placesChart(elements[2], d, maxN, top, bottom);
-    limitChart(elements[3], d, maxN, needRange);
-  });
+  return { data, maxN, top, bottom, needRange, dgwRange, curves, peak, gapMax: gapScale() };
 }
 
 // Metres the jumper on rank k + 1 needs to the DGW of rank «rank» (+: missing,
