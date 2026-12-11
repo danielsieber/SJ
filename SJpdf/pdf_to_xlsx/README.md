@@ -88,7 +88,10 @@ text (scan) is left out of `Daten` as well.
 For a competition (`...RL.pdf`), the intermediate results after the first
 round (`...RL1.pdf`, same folder) are read as well (some events name the
 final results `...RL2.pdf` and have no RL, e.g. Lake Placid 2025, Wisla 2015:
-then RL2 is read as the RL); they get their own sheet
+then RL2 is read as the RL; an RL2 without a distance column is no ski
+jumping list, e.g. the Nordic mixed team of the YOG 2020 with its
+cross-country relay: then RL1 alone is the competition, one round with its
+SLR1); they get their own sheet
 and a column in `Daten`, both directly before the RL. The start lists of the
 first round (`...SLR1.pdf`) and of the final round (`...SLRF.pdf`, else
 `...SLR2.pdf`) get a sheet with start order, bib and name (sheet order SLR1,

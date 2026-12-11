@@ -358,6 +358,28 @@ class WorkbookTests(unittest.TestCase):
                              ["2025JP3053RL2.pdf", "2027JP0372RL.pdf"])
             self.assertEqual(_first_round_path(pdf_directory / "2025JP3053RL2.pdf").name, "2025JP3053RL1.pdf")
 
+    def test_rl2_without_jumps_leaves_rl1_alone(self):
+        # YOG Les Tuffes 2020, Nordic mixed team: RL2 is the cross-country result,
+        # the ski jumping round is RL1 alone.
+        import pymupdf
+        from pdf_to_xlsx.pdf2xlsx import _alone_first_round
+
+        def pdf(path, text):
+            document = pymupdf.open()
+            document.new_page().insert_text((50, 50), text)
+            document.save(path)
+            document.close()
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            pdf_directory = Path(temporary_directory)
+            pdf(pdf_directory / "2020JP3285RL1.pdf", "Ski Jumping Competition Round DISTANCE")
+            pdf(pdf_directory / "2020JP3285RL2.pdf", "Cross-Country Team Time Behind")
+            self.assertEqual([path.name for path in find_result_pdfs(pdf_directory)], ["2020JP3285RL1.pdf"])
+            self.assertTrue(_alone_first_round(pdf_directory / "2020JP3285RL1.pdf"))
+            pdf(pdf_directory / "2020JP3285RL2.pdf", "Official Results DISTANCE")
+            self.assertEqual([path.name for path in find_result_pdfs(pdf_directory)], ["2020JP3285RL2.pdf"])
+            self.assertFalse(_alone_first_round(pdf_directory / "2020JP3285RL1.pdf"))
+
     def test_only_supported_pdfs_in_input_folder_are_found(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             pdf_directory = Path(temporary_directory)

@@ -116,8 +116,10 @@ JWSC Herren 2025/2026 ergänzt (SJpdf): RL2 ohne RL gilt als Schlussrangliste
 DSQ-Liste über den Seitenumbruch; nicht qualifiziert und später DSQ
 (Potancok, Lillehammer 2026). 6 Mappen neu erstellt, lokal importiert
 (Ordner M WJC Lake Placid heisst jetzt 2025-02-14; alte Mappen und DB-Kopie
-in `db\backups\sie-before-rl2-2026-12-11.db`). Les Tuffes YOG 2020: RL2 nicht
-lesbar (anderes Layout), offen. Server-Archiv: Mappen dort neu erstellen.
+in `db\backups\sie-before-rl2-2026-12-11.db`). Les Tuffes YOG 2020 (Nordic
+Mixed Team 3285): RL2 ist das Langlauf-Resultat, RL1 allein ist der Sprung-
+durchgang (Ordner jetzt 2020-01-22, lokal importiert; 3 Kombinierer ohne
+FIS-Code in SJ-Listen: Reponen, Kersting, Baud). Auf dem Server noch nicht.
 Update short (2026-12-11): heute ±3 Tage (fehlte eine Nacht: ab dem letzten
 Update), Mappen nur der Event-Ordner im Fenster (`archive_xlsx.py --start/--end`)
 statt der ganzen Saison.

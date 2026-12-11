@@ -10,6 +10,7 @@ import re
 import sys
 from pathlib import Path
 from typing import Any, Sequence
+import pymupdf
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -124,17 +125,41 @@ def find_result_pdfs(pdf_directory: Path) -> list[Path]:
     if not pdf_directory.exists():
         return []
     files = [path for path in pdf_directory.iterdir() if path.is_file() and path.suffix.casefold() == ".pdf"]
-    names = {path.name.casefold() for path in files}
-    return sorted(
-        (
-            path for path in files
-            if PDF_NAME_PATTERN.fullmatch(path.name)
-            # Some events name the final results RL2 and have no RL (Lake Placid 2025, Wisla 2015)
-            or (FINAL_RL2_PATTERN.fullmatch(path.name)
-                and f"{path.name[:-7]}rl.pdf".casefold() not in names)
-        ),
-        key=lambda path: path.name.casefold(),
-    )
+    names = {path.name.casefold(): path for path in files}
+    chosen = [path for path in files if PDF_NAME_PATTERN.fullmatch(path.name)]
+    for path in files:
+        # Some events name the final results RL2 and have no RL (Lake Placid 2025, Wisla 2015)
+        if FINAL_RL2_PATTERN.fullmatch(path.name) and f"{path.name[:-7]}rl.pdf".casefold() not in names:
+            first = names.get(f"{path.name[:-7]}rl1.pdf".casefold())
+            if _jumping_list(path) or first is None:
+                chosen.append(path)
+            else:
+                # Nordic mixed team (YOG Les Tuffes 2020): RL2 is the result with the
+                # cross-country relay; the ski jumping round is RL1 alone.
+                chosen.append(first)
+    return sorted(chosen, key=lambda path: path.name.casefold())
+
+
+def _alone_first_round(pdf_path: Path) -> bool:
+    """RL1 read as the competition itself: no RL, and the RL2 is not a ski
+    jumping list (Nordic mixed team: the cross-country relay)."""
+    if not re.search(r"\dRL1$", pdf_path.stem, re.I):
+        return False
+    base = pdf_path.stem[:-1]
+    if pdf_path.with_name(f"{base}{pdf_path.suffix}").exists():
+        return False
+    second = pdf_path.with_name(f"{base}2{pdf_path.suffix}")
+    return second.exists() and not _jumping_list(second)
+
+
+def _jumping_list(pdf_path: Path) -> bool:
+    """A ski jumping result: a distance column on the first page."""
+    try:
+        with pymupdf.open(pdf_path) as document:
+            text = document[0].get_text() if len(document) else ""
+    except (pymupdf.FileDataError, pymupdf.EmptyFileError, OSError):
+        return True   # unreadable: let the reader report it
+    return re.search(r"\bDIST", text, re.I) is not None
 
 
 def _cleared_workbook(output_file: Path) -> Workbook:
@@ -247,9 +272,12 @@ def _add_result_sheets(
     pdf_results: list[PdfResults] = []
     failed: list[str] = []
     for pdf_path, _values in extracted:
-        if re.search(r"\dRL1$", pdf_path.stem, re.I):
+        alone = _alone_first_round(pdf_path)
+        if re.search(r"\dRL1$", pdf_path.stem, re.I) and not alone:
             continue  # read together with its RL PDF
         first_list, final_list = start_list_paths(pdf_path)
+        if alone:   # one round: its start list SLR1
+            first_list, final_list = start_list_paths(pdf_path.with_name(f"{pdf_path.stem[:-1]}.pdf"))[0], None
         round_lists: dict[int, tuple[str, list]] = {}
         for number, list_path in round_start_list_paths(pdf_path).items():
             if list_path.stem in workbook.sheetnames:  # RLT and RLT1 with the same SLT
