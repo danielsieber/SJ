@@ -246,7 +246,10 @@ def _competition_rounds(
         if status not in STATUS_CODES or row.get("Distance 2") is not None:
             continue
         rl1_row = rl1_by_bib[row["Bib"]]
-        if FIRST_ROUND_REMARK.search(row.get("Remarks") or "") or rl1_row.get("Distance 1") is None:
+        # Not qualified after round 1 and disqualified later (Lillehammer JWSC 2026:
+        # fluor wax): the DSQ belongs to round 1, he did not start in round 2.
+        if (FIRST_ROUND_REMARK.search(row.get("Remarks") or "") or rl1_row.get("Distance 1") is None
+                or rl1_row.get("Status") == NOT_QUALIFIED):
             first_round_status[row["Bib"]] = status
         else:
             second_round_status[row["Bib"]] = row
@@ -260,6 +263,8 @@ def _competition_rounds(
         if values["Round Rank"] is None:
             values["Round Rank"] = rl1_row.get("Rank")
         bib = rl1_row["Bib"]
+        if values["Status"] == NOT_QUALIFIED and bib in first_round_status:
+            values["Status"] = first_round_status[bib]
         if values["Status"] is None:
             if bib in first_round_status:
                 values["Status"] = first_round_status[bib]

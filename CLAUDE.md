@@ -98,7 +98,7 @@ Nach Python-Änderungen den Server (Port 8000) neu starten.
 Offen: Nationen-/Skiflug-/Tournee-Wertungen; 50 Namen der Standings ohne
 FIS-Code (Schreibweise).
 
-## Seite «Lists» (2026-12-11, gepusht, nicht deployt)
+## Seite «Lists» (2026-12-11, gepusht, nicht deployt; SJpdf-Korrekturen und Update short ebenfalls gepusht)
 
 Neue Seite Lists (`ranking-views.js`, `sie/rankings.py`, `/api/ranking`), README
 Abschnitt Webseite: oben Men/Women, unten WRL · WC 45 (· WC 35) · COC/ICOC ·
@@ -111,8 +111,17 @@ Spalte Q weg, Diff in COC Quota, Punkte zentriert, FC-Block mit Nationen 4–6.
 Dann: 3. Spalte Rules/Info, Stand über den Tabellen, Hinweis ohne Wettkämpfe,
 ein Grün mit gelbem Favoriten-Balken, nur neueste NSA (Kahofer GER), Diff der
 weiteren einer Nation auf deren Besten, Favoriten nicht fett. Tests 122 OK.
-Offen: JWSC Herren 2025 und 2026 (Einzel) fehlen in der DB (neuste 2024);
-Nationen-Wertung (`…NCS.pdf`), Skiflug, Tournee.
+JWSC Herren 2025/2026 ergänzt (SJpdf): RL2 ohne RL gilt als Schlussrangliste
+(Lake Placid 2025, Wisla 2015, Nizhny Tagil 2015, WC W Lake Placid 2025);
+DSQ-Liste über den Seitenumbruch; nicht qualifiziert und später DSQ
+(Potancok, Lillehammer 2026). 6 Mappen neu erstellt, lokal importiert
+(Ordner M WJC Lake Placid heisst jetzt 2025-02-14; alte Mappen und DB-Kopie
+in `db\backups\sie-before-rl2-2026-12-11.db`). Les Tuffes YOG 2020: RL2 nicht
+lesbar (anderes Layout), offen. Server-Archiv: Mappen dort neu erstellen.
+Update short (2026-12-11): heute ±3 Tage (fehlte eine Nacht: ab dem letzten
+Update), Mappen nur der Event-Ordner im Fenster (`archive_xlsx.py --start/--end`)
+statt der ganzen Saison.
+Offen: Nationen-Wertung (`…NCS.pdf`), Skiflug, Tournee.
 
 Offen / beim nächsten Mal:
 - Deploy auf sieberlab (Rückfrage). Nach dem Deploy

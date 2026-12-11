@@ -49,7 +49,7 @@ class StartListError(PdfParseError):
 def start_list_paths(result_path: Path) -> tuple[Path | None, Path | None]:
     """Return the SLR1 and SLRF PDFs next to a competition PDF (...RL.pdf);
     the start list of the 2nd round (SLR2) when there is no SLRF."""
-    match = re.fullmatch(r"(.*\d)RL", result_path.stem, re.I)
+    match = re.fullmatch(r"(.*\d)RL2?", result_path.stem, re.I)   # RL2: final results without RL
     if match is None:
         return None, None
     paths = [

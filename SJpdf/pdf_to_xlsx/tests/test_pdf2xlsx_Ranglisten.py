@@ -247,6 +247,15 @@ class BuildTests(unittest.TestCase):
         with self.assertRaises(RanglistenError):
             build_ranglisten([pdf], EVENT)
 
+    def test_not_qualified_then_disqualified(self):
+        # Lillehammer JWSC 2026: not qualified after round 1 (RL1), in the RL disqualified (fluor wax).
+        pdf = self.competition()
+        pdf.first_round_rows[3]["Status"] = "Not Qualified"
+        pdf.rows[2] = athlete(4, Status="DSQ", Remarks="ICR 441.5.4 - Fluor wax violation")
+        rows, _warnings = build_ranglisten([pdf], EVENT)
+        self.assertEqual([(r["JumpID"][-3:], r["Status"], r["Distance"]) for r in rows if r["Bib"] == 4],
+                         [("01W", "DSQ", 100.0)])
+
     def test_missing_rl1_falls_back_with_warning(self):
         pdf = self.competition()
         pdf.first_round_rows = None

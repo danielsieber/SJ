@@ -97,6 +97,7 @@ PDF_NAME_PATTERN = re.compile(
     r"^\d{4}JP\d{4}(?:RLT\d?|RLQ|RTRIA|RL)\.pdf$",
     re.IGNORECASE,
 )
+FINAL_RL2_PATTERN = re.compile(r"^\d{4}JP\d{4}RL2\.pdf$", re.IGNORECASE)  # final results without RL
 UNAVAILABLE_FIELD_FILL = PatternFill(
     fill_type="solid",
     fgColor="FFFFC7CE",
@@ -122,12 +123,15 @@ def find_result_pdfs(pdf_directory: Path) -> list[Path]:
     """Return supported PDFs directly in the input folder, in stable order."""
     if not pdf_directory.exists():
         return []
+    files = [path for path in pdf_directory.iterdir() if path.is_file() and path.suffix.casefold() == ".pdf"]
+    names = {path.name.casefold() for path in files}
     return sorted(
         (
-            path for path in pdf_directory.iterdir()
-            if path.is_file()
-            and path.suffix.casefold() == ".pdf"
-            and PDF_NAME_PATTERN.fullmatch(path.name)
+            path for path in files
+            if PDF_NAME_PATTERN.fullmatch(path.name)
+            # Some events name the final results RL2 and have no RL (Lake Placid 2025, Wisla 2015)
+            or (FINAL_RL2_PATTERN.fullmatch(path.name)
+                and f"{path.name[:-7]}rl.pdf".casefold() not in names)
         ),
         key=lambda path: path.name.casefold(),
     )
@@ -193,9 +197,10 @@ def _read_results(pdf_path: Path, workbook: Workbook, warnings: list[str]) -> li
 
 def _first_round_path(pdf_path: Path) -> Path | None:
     """Return the RL1 PDF (intermediate results) next to an RL PDF, if any."""
-    if not re.search(r"\dRL$", pdf_path.stem, re.I):
+    match = re.fullmatch(r"(.*\dRL)2?", pdf_path.stem, re.I)   # RL2: final results without RL
+    if match is None:
         return None
-    first_round_path = pdf_path.with_name(f"{pdf_path.stem}1{pdf_path.suffix}")
+    first_round_path = pdf_path.with_name(f"{match.group(1)}1{pdf_path.suffix}")
     return first_round_path if first_round_path.exists() else None
 
 

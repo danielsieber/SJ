@@ -99,7 +99,10 @@ class UpdateTests(unittest.TestCase):
         # no last update yet: the whole season
         self.assertIsNone(update.short_window(self.path, date(2026, 12, 4)))
         self.set_last_update("2026-12-01T20:35:10")
-        self.assertEqual(update.short_window(self.path, date(2026, 12, 4)), (date(2026, 11, 24), date(2026, 12, 7)))
+        # last update 3 days ago: from it on (a missed night is not lost)
+        self.assertEqual(update.short_window(self.path, date(2026, 12, 4)), (date(2026, 12, 1), date(2026, 12, 7)))
+        # nightly: today ± 3 days
+        self.assertEqual(update.short_window(self.path, date(2026, 12, 2)), (date(2026, 11, 29), date(2026, 12, 5)))
         # the window would reach into the season before (new season in July): the whole season
         connection = db.connect(self.path)
         db.set_meta(connection, "last_update", "2026-06-29T10:00:00")
@@ -113,11 +116,13 @@ class UpdateTests(unittest.TestCase):
         with mock.patch.object(update, "date", wraps=date) as today:
             today.today.return_value = date(2026, 12, 4)
             job = update.UpdateJob(self.path, Path("/a"), "daniel", 2027, kind="short")
-        self.assertEqual(job.window, (date(2026, 11, 24), date(2026, 12, 7)))
-        self.assertEqual([s["label"] for s in job.steps], ["FIS PDFs 24.11. – 07.12.", "Workbooks", "Import"])
+        self.assertEqual(job.window, (date(2026, 12, 1), date(2026, 12, 7)))
+        self.assertEqual([s["label"] for s in job.steps], ["FIS PDFs 01.12. – 07.12.", "Workbooks", "Import"])
         self.assertIn("--start", job.steps[0]["argv"])
+        # the workbooks only of the event folders in the window, not of the whole season
+        self.assertEqual(job.steps[1]["argv"][-4:], ["--start", "2026-12-01", "--end", "2026-12-07"])
         self.assertEqual(job.steps[2]["argv"][-2:], ["--changed-since", job.started])
-        self.assertEqual(job.status()["window"], ["2026-11-24", "2026-12-07"])
+        self.assertEqual(job.status()["window"], ["2026-12-01", "2026-12-07"])
         # «Update DB» of an older page: the season
         self.assertEqual(update.UpdateJob(self.path, Path("/a"), kind="db").kind, "season")
 

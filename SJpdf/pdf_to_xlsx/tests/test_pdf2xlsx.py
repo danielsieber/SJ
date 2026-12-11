@@ -10,6 +10,7 @@ from openpyxl import Workbook, load_workbook
 from pdf_to_xlsx.pdf2xlsx import (
     create_workbook,
     default_pdf_directory,
+    _first_round_path,
     find_result_pdfs,
     main,
 )
@@ -346,6 +347,16 @@ class WorkbookTests(unittest.TestCase):
                     "2027JP0372RTRIA.pdf",
                 ],
             )
+
+    def test_rl2_without_rl_is_the_final_result(self):
+        # Lake Placid 2025, Wisla 2015: the final results are named RL2, there is no RL.
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            pdf_directory = Path(temporary_directory)
+            for name in ("2025JP3053RL1.pdf", "2025JP3053RL2.pdf", "2027JP0372RL.pdf", "2027JP0372RL2.pdf"):
+                (pdf_directory / name).touch()
+            self.assertEqual([path.name for path in find_result_pdfs(pdf_directory)],
+                             ["2025JP3053RL2.pdf", "2027JP0372RL.pdf"])
+            self.assertEqual(_first_round_path(pdf_directory / "2025JP3053RL2.pdf").name, "2025JP3053RL1.pdf")
 
     def test_only_supported_pdfs_in_input_folder_are_found(self):
         with tempfile.TemporaryDirectory() as temporary_directory:

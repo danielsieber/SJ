@@ -277,20 +277,27 @@ def build_archive(
     listen_file: Path | None = SJ_LISTEN_FILE,
     force: bool = False,
     log: Callable[[str], None] = print,
+    window: tuple[str, str] | None = None,
 ) -> list[FolderResult]:
-    """Workbooks of all folders (of the given seasons) of the archive."""
+    """Workbooks of all folders (of the given seasons) of the archive;
+    ``window`` (first, last ISO date): only the folders whose date (start of
+    the name) lies in it (SJweb Update short)."""
     season_of = folder_seasons(archive_directory)
     wanted = set(seasons) if seasons else None
+
+    def chosen(name: str) -> bool:
+        return (wanted is None or season_of.get(name) in wanted) and (
+            window is None or (re.match(r"\d{4}-\d{2}-\d{2}", name) is not None
+                               and window[0] <= name[:10] <= window[1]))
+
     # One folder per hill size when the codexes of an event differ (split_hills.py).
     for folder in sorted(archive_directory.iterdir()):
-        if folder.is_dir() and (
-            wanted is None or season_of.get(folder.name) in wanted
-        ):
+        if folder.is_dir() and chosen(folder.name):
             for split in split_by_hill_size(folder, log):
                 season_of.setdefault(split.name, season_of.get(folder.name))
     folders = sorted(
         path for path in archive_directory.iterdir()
-        if path.is_dir() and (wanted is None or season_of.get(path.name) in wanted)
+        if path.is_dir() and chosen(path.name)
     )
     listen = read_sj_listen(listen_file) if listen_file is not None else None
     listen_time = lists_changed(listen_file)
@@ -327,9 +334,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--archive", type=Path, default=OUTPUT_DIRECTORY)
     parser.add_argument("--listen", type=Path, default=SJ_LISTEN_FILE)
     parser.add_argument("--force", action="store_true", help="auch aktuelle xlsx neu schreiben")
+    parser.add_argument("--start", help="nur Ordner ab diesem Datum (JJJJ-MM-TT, Datum am Anfang des Namens)")
+    parser.add_argument("--end", help="nur Ordner bis zu diesem Datum (JJJJ-MM-TT)")
     args = parser.parse_args(argv)
     seasons = parse_seasons(args.season) if args.season else None
-    build_archive(args.archive, seasons, args.listen, args.force)
+    window = (args.start or "0000-00-00", args.end or "9999-99-99") if args.start or args.end else None
+    build_archive(args.archive, seasons, args.listen, args.force, window=window)
     return 0
 
 

@@ -9,10 +9,11 @@ background job (one at a time, started on the page).
 3. Workbooks   pdf_archive/archive_xlsx.py           -> pdf2xlsx xlsx per event folder
 4. Import      python -m sie.importer --archive      -> jumps into the DB
 
-«Update short» (kind 'short') only the events with a competition from the
-last update less 7 days up to today plus 3 days (and events new in the FIS
-calendar): no calendar step, the PDFs of these events, the workbooks that
-changed, and only these are imported. Corrections older than the window
+«Update short» (kind 'short') only the events with a competition from
+today less 3 days up to today plus 3 days (earlier when the last update is
+older: from its day on; and events new in the FIS calendar): no calendar
+step, the PDFs of these events, the workbooks of the event folders in this
+window, and only those that changed are imported. Corrections older than the window
 and changes of the calendar come with «Update season».
 
 Each step runs as its own Python process; its output is kept for the
@@ -88,8 +89,8 @@ def lists_in_database(db_path: Path) -> bool:
 
 
 KINDS = {"short": "Update short", "season": "Update season", "homologation": "Update homologations"}
-SHORT_BEFORE = timedelta(days=7)   # Update short: from the last update less 7 days …
-SHORT_AFTER = timedelta(days=3)    # … to today plus 3 days
+SHORT_BEFORE = timedelta(days=3)   # Update short: from today less 3 days (or the last update) …
+SHORT_AFTER = timedelta(days=3)    # … to today plus 3 days (an update every night)
 
 
 def short_window(db_path: Path, today: date | None = None) -> tuple[date, date] | None:
@@ -108,7 +109,8 @@ def short_window(db_path: Path, today: date | None = None) -> tuple[date, date] 
         return None
     if not row or not row[0] or not calendar:
         return None
-    start = datetime.fromisoformat(row[0]).date() - SHORT_BEFORE
+    # nightly: today less 3 days; a missed night: from the day of the last update on
+    start = min(today - SHORT_BEFORE, datetime.fromisoformat(row[0]).date())
     if current_season(start) != current_season(today):
         return None
     return start, today + SHORT_AFTER
@@ -130,7 +132,8 @@ def steps(db_path: Path, archive: Path, season: int, kind: str = "season", windo
                 "--start", start.isoformat(), "--end", end.isoformat(), "--db", str(db_path)]},
             {"label": "Workbooks", "cwd": sjpdf, "argv": [
                 py, "-u", str(sjpdf / "pdf_archive" / "archive_xlsx.py"),
-                "--season", str(season), "--archive", str(archive)]},
+                "--season", str(season), "--archive", str(archive),
+                "--start", start.isoformat(), "--end", end.isoformat()]},
             {"label": "Import", "cwd": SJWEB_DIRECTORY, "argv": [
                 py, "-u", "-m", "sie.importer", "--db", str(db_path), "--archive", str(archive),
                 "--skip-listen", "--changed-since", since]},

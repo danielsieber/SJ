@@ -537,7 +537,10 @@ die Units des laufenden Stands neu.
   bewusst in der Lock-Datei ändern.
 - Nächtliches Update: `sie-update.timer` startet `py -m sie.update --nightly`
   jede Nacht zu einer zufälligen Zeit zwischen 01:13 und 06:54: «Update
-  short», freitags «Update season». Nur ein Update aufs Mal (Sperrdatei
+  short», freitags «Update season». «Update short»: die Events von heute
+  −3 bis +3 Tage (fehlte eine Nacht: ab dem Tag des letzten Updates), auch die
+  Mappen nur dieser Event-Ordner (`archive_xlsx.py --start/--end`), nicht
+  der ganzen Saison. Nur ein Update aufs Mal (Sperrdatei
   `update.lock` neben der DB), auch zwischen Seite und Timer. Protokoll:
   `journalctl --user -u sie-update.service`.
 - Neue Springer und Schanzen eines Updates kommen von selbst in die Listen

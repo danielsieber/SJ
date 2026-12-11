@@ -279,6 +279,7 @@ class _State:
     class_group: str | None = None  # class heading above the rows ('U15 GIRLS'), continued on the next page
     dense_ranks: bool = False  # WinSpringen training: equal values share a rank, no gap
     rank_groups: dict[str, list[dict[str, Any]]] = field(default_factory=dict)  # ranked apart
+    open_section: str | None = None  # DSQ/DNS list cut by the page end: continued on the next page
 
 
 def _fail(state: _State, page: int, message: str) -> ResultsParseError:
@@ -1321,9 +1322,28 @@ def _parse_page(page: pymupdf.Page, page_number: int, state: _State) -> None:
         if lost:
             raise _fail(state, page_number, f"values outside athlete rows: {lost[:8]}.")
 
-    for y, status in headings:
+    footer_marks = {s.y for s in spans if FOOTER_PATTERN.match(s.text)}
+    sections = list(headings)
+    if state.open_section and not tables:
+        # Lillehammer JWSC 2026: the DSQ list goes on below the page header without a heading.
+        top = min([y for y, _ in headings], default=page.rect.height)
+        first = next((line for line in _lines([s for s in spans if s.y < top and s.y not in footer_marks])
+                      if _continued_section_line(sorted(line, key=lambda s: s.x0))), None)
+        if first is not None:
+            sections.insert(0, (min(s.y for s in first) - 2, state.open_section))   # rows start below y + 1
+    state.open_section = None
+    for y, status in sections:
         end = min((mark for mark in end_marks if mark > y + 1), default=page.rect.height)
         state.section_rows.extend(_section_rows(spans, y + 1, end, status, state, page_number))
+        # cut by the page footer (or the page end), not by a heading: may go on on the next page
+        state.open_section = status if end in footer_marks or end == page.rect.height else None
+
+
+def _continued_section_line(line: list[Span]) -> bool:
+    """A row of a DSQ/DNS list: bib, athlete name, nation."""
+    texts = [s.text for s in line]
+    return (len(texts) >= 3 and re.fullmatch(r"\d{1,3}", texts[0]) is not None
+            and looks_like_athlete(texts[1]) and NSA_PATTERN.match(texts[2]) is not None)
 
 
 def _hill_values(text: str) -> tuple[float | None, float | None]:

@@ -283,3 +283,16 @@ class HillAndLabelTests(unittest.TestCase):
         state.rows[0]["Round Total 1"] = state.rows[0]["Total"] = 114.0  # not a gate compensation
         with self.assertRaises(ResultsParseError):
             _validate(state, text)
+
+
+class ContinuedSectionTests(unittest.TestCase):
+    def test_dsq_row_below_the_page_header(self):
+        # Lillehammer JWSC 2026: the DSQ list goes on on the next page without a heading.
+        from pdf_to_xlsx.pdf2xlsx_Resultate import Span, _continued_section_line
+
+        def line(*texts):
+            return [Span(text, 10 * i, 10 * i + 8, 130, 136, False) for i, text in enumerate(texts)]
+
+        self.assertTrue(_continued_section_line(line("23", "KAPP Andero", "EST", "SCE C 4.7")))
+        self.assertFalse(_continued_section_line(line("Ski Jumping", "THU 5 MAR 2026")))
+        self.assertFalse(_continued_section_line(line("Results")))

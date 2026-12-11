@@ -83,5 +83,17 @@ class FolderTests(unittest.TestCase):
             self.assertIn("keine Resultate", (archive / "xlsx_log.csv").read_text(encoding="utf-8-sig"))
 
 
+    def test_only_folders_in_the_date_window(self):
+        # SJweb Update short: only the event folders of the last and next days
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory)
+            for name in ("2026-12-05 M WC Wisla HS134", "2026-12-09 M COC Lahti HS100", "2026-12-14 M WC Engelberg HS140"):
+                (archive / name).mkdir()
+                (archive / name / "2027JP0001NCS.pdf").write_bytes(b"%PDF")
+            results = archive_xlsx.build_archive(archive, None, listen_file=None, log=lambda m: None,
+                                                 window=("2026-12-08", "2026-12-14"))
+            self.assertEqual([r.folder.name for r in results],
+                             ["2026-12-09 M COC Lahti HS100", "2026-12-14 M WC Engelberg HS140"])
+
 if __name__ == "__main__":
     unittest.main()

@@ -86,7 +86,9 @@ list the rounds are ordered as described below), and `Notes` shows below
 text (scan) is left out of `Daten` as well.
 
 For a competition (`...RL.pdf`), the intermediate results after the first
-round (`...RL1.pdf`, same folder) are read as well; they get their own sheet
+round (`...RL1.pdf`, same folder) are read as well (some events name the
+final results `...RL2.pdf` and have no RL, e.g. Lake Placid 2025, Wisla 2015:
+then RL2 is read as the RL); they get their own sheet
 and a column in `Daten`, both directly before the RL. The start lists of the
 first round (`...SLR1.pdf`) and of the final round (`...SLRF.pdf`, else
 `...SLR2.pdf`) get a sheet with start order, bib and name (sheet order SLR1,
@@ -141,6 +143,9 @@ the order is estimated), AJ `Source_RL` (result PDF of the row), AK
   round from RL. Only athletes who started are listed in a second round.
 - Status: `DSQ`, `DNS`, `NPS` for the round concerned; `Not Qualified` when
   the athlete may not start in the next round.
+  Not qualified in RL1 and disqualified in the RL (Lillehammer JWSC 2026,
+  fluor wax): `DSQ` in the first round. A DSQ/DNS list cut by the page end
+  goes on below the header of the next page without a heading.
 - If RL1 is missing, the first round is taken from RL and a warning is shown.
 - Rounds 3 and 4 (ski flying championships): reverse order of the standings
   after the round before, with a warning (there is no start list).
