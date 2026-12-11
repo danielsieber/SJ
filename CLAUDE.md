@@ -118,8 +118,8 @@ DSQ-Liste über den Seitenumbruch; nicht qualifiziert und später DSQ
 (Ordner M WJC Lake Placid heisst jetzt 2025-02-14; alte Mappen und DB-Kopie
 in `db\backups\sie-before-rl2-2026-12-11.db`). Les Tuffes YOG 2020 (Nordic
 Mixed Team 3285): RL2 ist das Langlauf-Resultat, RL1 allein ist der Sprung-
-durchgang (Ordner jetzt 2020-01-22, lokal importiert; 3 Kombinierer ohne
-FIS-Code in SJ-Listen: Reponen, Kersting, Baud). Auf dem Server deployt (17ecc92).
+durchgang (Ordner jetzt 2020-01-22; 3 Kombinierer am 2026-12-11 in die Liste: Baud 7151 JP,
+Reponen 100588 und Kersting 100703 NK, ohne JP-Code; 40 Sprünge). Auf dem Server und lokal.
 Update short (2026-12-11): heute ±3 Tage (fehlte eine Nacht: ab dem letzten
 Update), Mappen nur der Event-Ordner im Fenster (`archive_xlsx.py --start/--end`)
 statt der ganzen Saison.
