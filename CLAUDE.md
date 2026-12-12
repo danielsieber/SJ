@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-12
+Zuletzt aktualisiert: 2026-12-13
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -146,7 +146,7 @@ Lists: Linie nach jeder Periodensumme (aufgeklappt), Quoten-Titel «WC quota per
 Quota-Tabs mit Periode im Titel; «Check: DGW over wind» in Wind · Compare rounds und DGW ·
 Compare rounds; Places for a few metres nach Grösse sortiert.
 
-## Elo-Rating (2026-12-12/13, lokal, Tests SJweb 128 / SJpdf 139 OK, im Browser geprüft, nicht gepusht)
+## Elo-Rating (2026-12-12/13, gepusht 09339d8, nicht deployt; Tests SJweb 128 / SJpdf 139 OK)
 
 Lists › Elo (Tab hiess Tournament; `sie/tournament.py`): Gesamtrangliste aus Paarvergleichen aller Durchgänge,
 Bradley-Terry auf weichen Siegen, Halbwertszeit einstellbar (Standard 90 Tage), Elo (Schachskala),
