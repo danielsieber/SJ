@@ -123,6 +123,7 @@ function renderJumperTabs() {
   }
   const right = document.createElement("div");
   right.className = "subtabs-right";
+  teamButtons(right, "jumper");
   if (state.jumperBack && state.jumperBack.view === state.jumperTab) {
     const back = document.createElement("button");
     back.className = "my-back";

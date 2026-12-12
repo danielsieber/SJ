@@ -948,10 +948,13 @@ function placesChart(element, { r, list, moves }, maxN, top, bottom) {
   stepAxis(option.xAxis, 1, false);
   Object.assign(option.yAxis, { min: -bottom, max: top, minInterval: 1 });
   option.series = [];
-  FIELD_METRES.forEach(([m, green, red], mi) => {
+  // legend by size: +10, +5, +2, −2, −5, −10
+  [...FIELD_METRES.map((f, mi) => [f, mi])].reverse().forEach(([[m, green], mi]) => {
     option.series.push({ name: `+${m} m`, type: "line", step: "middle", symbol: "none", z: 2,
       lineStyle: { color: green, width: 1.8 }, itemStyle: { color: green },
       data: moves.map((mv, k) => [k + 1, mv[mi].won]) });
+  });
+  FIELD_METRES.forEach(([m, , red], mi) => {
     option.series.push({ name: `−${m} m`, type: "line", step: "middle", symbol: "none", z: 2,
       lineStyle: { color: red, width: 1.8 }, itemStyle: { color: red },
       data: moves.map((mv, k) => [k + 1, -mv[mi].lost]) });
@@ -960,7 +963,7 @@ function placesChart(element, { r, list, moves }, maxN, top, bottom) {
   // Tooltip: the jumper and whom he would have reached or fallen behind.
   const tipOf = (k) => {
     const j = list[k];
-    const rows = moves[k].map(({ m, up, won }) => (won
+    const rows = [...moves[k]].reverse().map(({ m, up, won }) => (won
       ? `+${m} m: ${up}. (+${won}) · reaches ${fieldWho(list[up - 1])}` : `+${m} m: no place won`));
     const down = moves[k].map(({ m, down: d, lost }) => (lost
       ? `−${m} m: ${d}. (−${lost}) · behind ${fieldWho(list[d - 1])}` : `−${m} m: no place lost`));

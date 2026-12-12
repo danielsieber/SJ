@@ -91,6 +91,7 @@ const state = {
   listSearch: "",
   user: null,                // logged in (may edit the lists)
   hiddenTypes: new Set(),    // round types (T, P, Q, W) hidden on the jumper page
+  teamHighlight: new Set(),  // competition page: jumpers of the favourite NSA picked with the quick buttons
   hiddenGroups: new Set(),   // competition levels (AC, FC, COC, WC, WM) and SF (ski flying, HS 185+) hidden on the jumper page
   formLast: 30,              // Form: the last 10 / 30 / 50 / 100 competitions
   formDgwRef: "",            // Form: DGW Δ to the 1st (""), 10th ("_10") or 30th ("_30") of the round
@@ -381,6 +382,7 @@ async function selectCompetition(id) {
     return;
   }
   state.hiddenRounds.clear();
+  state.teamHighlight.clear();
   $("#picker-label").textContent = state.comp.name;
   renderFavourites();
   // a new competition: what My charts says to open with (a link keeps its view)
@@ -459,9 +461,37 @@ async function setPage(page) {
   renderWorkspace();
 }
 
+// The jumper pages loaded (and those of the quick buttons, loaded ahead in
+// the background): fis_code -> promise of the data; the newest 24 kept.
+const JUMPER_CACHE = new Map();
+function jumperData(fisCode) {
+  if (!JUMPER_CACHE.has(fisCode)) {
+    const promise = getJson(`/api/jumper/${fisCode}`);
+    promise.catch(() => JUMPER_CACHE.delete(fisCode));
+    JUMPER_CACHE.set(fisCode, promise);
+    while (JUMPER_CACHE.size > 24) JUMPER_CACHE.delete(JUMPER_CACHE.keys().next().value);
+  }
+  return JUMPER_CACHE.get(fisCode);
+}
+
+// The jumpers of the quick buttons ahead, one after the other.
+let prefetching = false;
+async function prefetchJumpers(codes) {
+  if (prefetching) return;
+  prefetching = true;
+  try {
+    for (const code of codes) {
+      if (!JUMPER_CACHE.has(code)) await jumperData(code).catch(() => null);
+    }
+  } finally {
+    prefetching = false;
+  }
+}
+
 async function selectJumper(fisCode) {
   try {
-    state.jumper = await getJson(`/api/jumper/${fisCode}`);
+    // a copy: the page adds to the data (round of each jump …)
+    state.jumper = structuredClone(await jumperData(fisCode));
   } catch (error) {
     toast(`Jumper could not be loaded: ${error.message}`);
     return;
@@ -574,6 +604,7 @@ function renderSubtabs() {
   }
   const right = document.createElement("div");
   right.className = "subtabs-right";
+  teamButtons(right, "competition");
   if (state.myBack && state.myBack.view === state.tab) {
     const back = document.createElement("button");
     back.className = "my-back";
@@ -608,6 +639,84 @@ function renderSubtabs() {
   }
   if (right.children.length) bar.append(right);
   bar.hidden = !bar.children.length;
+}
+
+// ---------- quick buttons: the jumpers of the favourite NSA ----------
+// The jumpers of the favourite NSA in the competition chosen (any round, a
+// training too), grouped by NSA, oldest first; each a small ball in the
+// colour of his line (DGW, Compare rounds) with his short name.
+// Jumper page: a click opens him (same view). Competition page: a click
+// picks him out (others pale) and again puts him back.
+function teamOf() {
+  if (!state.comp) return [];
+  const rounds = state.comp.rounds || [];
+  const colors = favouriteColors(rounds);
+  const nsaOf = new Map();
+  rounds.forEach((r) => (r.jumps || []).filter(isFavourite).forEach((j) => nsaOf.set(j.fis_code, j.country)));
+  const nsas = [...state.favNsas];
+  return [...colors.entries()].map(([fis, fav]) => ({ fis, ...fav, nsa: nsaOf.get(fis) }))
+    .sort((a, b) => nsas.indexOf(a.nsa) - nsas.indexOf(b.nsa) || (a.birth ?? 9999) - (b.birth ?? 9999)
+                    || a.name.localeCompare(b.name));
+}
+
+function teamButtons(container, page) {
+  const team = teamOf();
+  if (!team.length) return;
+  const box = document.createElement("div");
+  box.className = "team-buttons";
+  const current = page === "jumper" ? state.jumper && state.jumper.jumper.fis_code : null;
+  let lastNsa = null;
+  for (const fav of team) {
+    if (lastNsa !== null && fav.nsa !== lastNsa) box.insertAdjacentHTML("beforeend", '<i class="team-gap"></i>');
+    lastNsa = fav.nsa;
+    const on = page === "jumper" ? fav.fis === current : state.teamHighlight.has(fav.fis);
+    const button = document.createElement("button");
+    button.className = `team-ball${on ? " on" : ""}`;
+    button.style.setProperty("--c", fav.color);
+    button.textContent = fav.short || "";
+    button.setAttribute("aria-label", fav.name);
+    // hover: «Marius SIEBER», the letters of the short name bold (teamTip)
+    const hint = page === "jumper" ? "" : on ? "click: show all again" : "click: pick out";
+    button.addEventListener("mouseenter", () => teamTip(button, fav, hint));
+    button.addEventListener("mouseleave", () => teamTip(null));
+    button.addEventListener("click", () => {
+      teamTip(null);
+      if (page === "jumper") {
+        if (fav.fis !== current) selectJumper(fav.fis);
+        return;
+      }
+      if (state.teamHighlight.has(fav.fis)) state.teamHighlight.delete(fav.fis);
+      else state.teamHighlight.add(fav.fis);
+      renderSubtabs();
+      renderWorkspace();
+    });
+    box.append(button);
+  }
+  container.prepend(box);
+  if (page === "jumper") setTimeout(() => prefetchJumpers(team.map((fav) => fav.fis)), 300);
+}
+
+// The hover of a quick button: first name and SURNAME, the letters of the
+// short name bold (first letter of the first name, first two of the surname).
+function teamTip(button, fav, hint) {
+  let tip = document.querySelector(".team-tip");
+  if (!button) { if (tip) tip.hidden = true; return; }
+  if (!tip) {
+    tip = document.createElement("div");
+    tip.className = "team-tip";
+    document.body.append(tip);
+  }
+  const words = String(fav.name || "").split(/\s+/).filter(Boolean);
+  const upper = words.filter((w) => w === w.toUpperCase() && /\p{Lu}/u.test(w));
+  const first = words.filter((w) => !upper.includes(w)).join(" ");
+  const surname = upper.join(" ");
+  const bold = (text, n) => `<b>${escapeHtml(text.slice(0, n))}</b>${escapeHtml(text.slice(n))}`;
+  tip.innerHTML = `${first ? `${bold(first, 1)} ` : ""}${bold(surname, 2)}` +
+    `${fav.nsa ? ` <small>· ${escapeHtml(fav.nsa)}</small>` : ""}${hint ? `<div class="hint">${hint}</div>` : ""}`;
+  tip.hidden = false;
+  const box = button.getBoundingClientRect();
+  tip.style.top = `${box.bottom + 6}px`;
+  tip.style.left = `${Math.max(6, Math.min(box.left + box.width / 2 - tip.offsetWidth / 2, window.innerWidth - tip.offsetWidth - 6))}px`;
 }
 
 // ---------- workspace ----------
@@ -668,6 +777,7 @@ const VIEWS = {
   "speed.groups": (w) => renderChartTab(w, "speed.groups"),
   "gate.round": (w) => renderGateTab(w),
   "wind.round": (w) => renderChartTab(w, "wind.round"),
+  "wind.compare": (w) => renderFairCheckSection(w),
   "distance.round": (w) => renderChartTab(w, "distance.round"),
   "distance.compare": (w) => renderDistanceV1(w),
   "distance.jumpers": (w) => renderDistanceV2(w),
@@ -678,7 +788,7 @@ const VIEWS = {
   "points.round": (w) => renderChartTab(w, "points.round"),
   "points.compare": (w) => renderPointsCompared(w),
   "dgw.round": (w) => renderChartTab(w, "dgw.round"),
-  "dgw.compare": (w) => { renderDgw3(w); renderDgwCompared(w); },
+  "dgw.compare": (w) => { renderDgw3(w); renderDgwCompared(w); renderFairCheckSection(w); },
   "dgw.jumpers": (w) => renderJumperRounds(w, JUMPER_ROUNDS.DGW, true),
   "dgw.ranking": (w) => renderRanking(w, RANKINGS.DGW, true),
   "dgw.groups": (w) => renderChartTab(w, "dgw.groups"),
@@ -829,6 +939,20 @@ function point(jump, round, value) {
     item.label = { show: true, formatter: jump.short, position: "top", rotate: 90, align: "left",
                    verticalAlign: "middle", distance: 7, color: FAVOURITE, fontSize: 11 };
   }
+  return teamStyle(item, jump);
+}
+
+// Quick buttons (competition page): the jumpers picked stand out, all others pale.
+function teamStyle(item, jump) {
+  if (!state.teamHighlight.size || state.page !== "competition") return item;
+  if (state.teamHighlight.has(jump.fis_code)) {
+    item.symbolSize = (item.symbolSize || 12) + 4;
+    item.z = 10;
+    if (item.label) item.label = { ...item.label, fontWeight: 700, fontSize: 12 };
+  } else {
+    item.itemStyle = { ...item.itemStyle, opacity: 0.18 };
+    if (item.label) item.label = { ...item.label, show: false };
+  }
   return item;
 }
 
@@ -836,17 +960,17 @@ function point(jump, round, value) {
 function flagRing(jump, round, value) {
   if (POINT_OVERRIDE) round = POINT_OVERRIDE.roundOf.get(jump) || round;
   const color = POINT_OVERRIDE ? POINT_OVERRIDE.colorOf.get(jump) || "#999" : gateColor(shownGate(jump));
-  return { value, jump, round, symbol: "circle", symbolSize: 18,
-           itemStyle: { color: sphere(color), borderColor: "#333", borderWidth: 0.6 } };
+  return teamStyle({ value, jump, round, symbol: "circle", symbolSize: 18,
+                     itemStyle: { color: sphere(color), borderColor: "#333", borderWidth: 0.6 } }, jump);
 }
 
 // Coach request: dotted circle, green successful (>= HS 95 %), red not, grey unknown.
 function coachCircle(jump, round, value) {
   if (POINT_OVERRIDE) round = POINT_OVERRIDE.roundOf.get(jump) || round;
   const success = jump.coach_success === undefined ? null : jump.coach_success;
-  return { value, jump, round, symbol: "circle", symbolSize: hasFlag(jump) ? 25 : 21,
-           itemStyle: { color: "rgba(0,0,0,0)", borderColor: COACH_COLORS[success],
-                        borderWidth: 2, borderType: "dotted" } };
+  return teamStyle({ value, jump, round, symbol: "circle", symbolSize: hasFlag(jump) ? 25 : 21,
+                     itemStyle: { color: "rgba(0,0,0,0)", borderColor: COACH_COLORS[success],
+                                  borderWidth: 2, borderType: "dotted" } }, jump);
 }
 
 function scatterSeries(items, round, valueOf) {
@@ -866,7 +990,14 @@ function fmt(value, digits = 1) {
 
 function rankText(rank, of) {
   if (rank === null || rank === undefined) return "";
-  return of ? `${rank}/${of}` : `${rank}.`;
+  return of ? `${escapeHtml(rank)}<span class="of">/${escapeHtml(of)}</span>` : `${escapeHtml(rank)}.`;
+}
+
+// «8/48» as HTML: the rank (bold in a competition round), «/48» normal and smaller
+function rankHtml(text, bold = false) {
+  const [rank, of] = String(text).split("/");
+  const number = bold ? `<b>${escapeHtml(rank)}</b>` : escapeHtml(rank);
+  return of === undefined ? number : `${number}<span class="of">/${escapeHtml(of)}</span>`;
 }
 
 function nsaText(jump) {
@@ -1079,11 +1210,20 @@ function itemsAt(chart, params) {
     (series.data || []).forEach((item) => {
       if (!item || !(item.jump || item.tip) || !Array.isArray(item.value)) return;
       const px = chart.convertToPixel({ seriesIndex: index }, item.value);
+      // the same jump only once (the favourite marker lies on its ball; getOption gives copies)
+      const key = jumpKey(item);
       if (px && Math.abs(px[0] - at[0]) <= 3 && Math.abs(px[1] - at[1]) <= 3
-          && !found.some((f) => f.jump && f.jump === item.jump && f.round === item.round)) found.push(item);
+          && !found.some((f) => f === item || (key && jumpKey(f) === key))) found.push(item);
     });
   });
   return found.length ? found : [params.data];
+}
+
+function jumpKey(item) {
+  const j = item && item.jump;
+  if (!j) return null;
+  const r = item.round || {};
+  return `${r.round_id ?? r.tab ?? r.label ?? ""}|${j.fis_code ?? j.name ?? ""}|${j.bib ?? ""}`;
 }
 
 function multiTip(items, one) {
@@ -2701,8 +2841,10 @@ function tableCell(j, [, get, kind, options = {}], best) {
     return `<td class="${classes.join(" ")} pdf"><a href="${escapeHtml(href)}" target="_blank" rel="noopener" ` +
       `title="FIS result list ${escapeHtml(j.round.source_rl)}">PDF</a></td>`;
   }
-  if (kind === "rank") return `<td class="${classes.join(" ")} num">${escapeHtml(v)}</td>`;
-  if (kind === "rk") return `<td class="${classes.join(" ")} num rk">${escapeHtml(v)}</td>`;   // small, grey
+  // «8/48»: the rank bold only in a competition round (compBold), «/48» smaller
+  const compRound = options.compBold && j.round && j.round.round_type === "W";
+  if (kind === "rank") return `<td class="${classes.join(" ")} num">${rankHtml(v, compRound)}</td>`;
+  if (kind === "rk") return `<td class="${classes.join(" ")} num rk">${rankHtml(v)}</td>`;   // small, grey
   if (kind === "dev") {
     classes.push("num", v > 0 ? "green" : v < 0 ? "red" : "");
     return `<td class="${classes.join(" ")}">${v > 0 ? "+" : ""}${fmt(v)}</td>`;
@@ -2840,7 +2982,7 @@ const BEST_OF = { "Dist.": "distance", DGW: "dgw", Rpts: "rpts", Total: "total" 
 const JUMPER_COLUMNS = [
   ["PDF", (j) => (j.round.source_rl ? j.round.round_id : null), "pdf"],   // FIS result list
   ["Round", (j) => `${j.round.tab} ${j.round.label}`, "text"],
-  ["Rk", (j) => ofText(j.rank ?? j.round_rank, j.round.rank_of), "rank", { bold: true }],
+  ["Rk", (j) => ofText(j.rank ?? j.round_rank, j.round.rank_of), "rank", { compBold: true }],
   ["Bib", (j) => j.bib, "num", { group: true }],
   // Time and Status before the DGW; at the end the parts of the DGW (bars)
   ...(() => {
@@ -2849,6 +2991,10 @@ const JUMPER_COLUMNS = [
       if (column[0] === "DGW Rk") return ["DGW Rk", (j) => ofText(j.dgw_rank, j.dgw_rank_of), "rank", { group: true }];
       return column;
     });
+    // after Total: the final rank of the competition, in the row of the jump it comes from
+    const total = columns.findIndex(([name]) => name === "Total");
+    columns.splice(total + 1, 0, ["Rank", (j) => j.final_rank ?? null, "rank",
+      { compBold: true, title: "Final rank of the competition (rank / ranked jumpers)" }]);
     const late = columns.filter(([name]) => ["Time", "Status"].includes(name))
       .map((c) => (c[0] === "Status" ? [c[0], c[1], c[2], { group: true }] : c));
     const rest = columns.filter(([name]) => !["Time", "Status"].includes(name));
@@ -2873,6 +3019,21 @@ function eventSummary(event) {
           judges !== null ? `Jpts ${fmt(judges / 3, 1)}` : null,
           behind !== null ? `Dist ${sign(behind)}${fmt(behind, 1)}m` : null]
     .filter(Boolean).map((text) => ` · ${text}`).join("");
+}
+
+// The final rank of each competition on the jump it comes from: «11/30»
+// (of: the ranked jumpers of the first competition round of the codex); DSQ, DNQ as text.
+function finalRanks(events) {
+  events.forEach(({ event }) => {
+    event.rounds.forEach((r) => { r.jump.final_rank = null; });
+    (event.result_rounds || []).forEach((roundId, i) => {
+      const round = event.rounds.find((r) => r.round_id === roundId);
+      const value = (event.results || [])[i];
+      if (!round || value === null || value === undefined) return;
+      const first = event.rounds.find((r) => r.round_type === "W" && r.codex === round.codex) || round;
+      round.jump.final_rank = typeof value === "number" ? ofText(value, first.rank_of) : String(value);
+    });
+  });
 }
 
 // Points of the round behind the best of the round, in metres (÷ meter value).
@@ -2922,6 +3083,7 @@ function renderJumpsTable(workspace) {
     .map((event) => ({ event, rounds: event.rounds.filter((r) => !state.hiddenTypes.has(r.round_type)) }))
     .filter((e) => e.rounds.length);
   const jumps = events.flatMap((e) => e.rounds.map((r) => Object.assign(r.jump, { round: r })));
+  finalRanks(events);
   dgwCells(events);
   const columns = JUMPER_COLUMNS.filter(([name, value]) => name !== "Time" || jumps.some((j) => value(j)));
   const head = columns.map(([name, , , options = {}]) => `<th class="${options.group ? "group" : ""}">${name}</th>`).join("");
@@ -2970,7 +3132,7 @@ function jumpTip({ event, round, jump }, value = null) {
   const rank = ofText(jump.rank ?? jump.round_rank, round.rank_of);
   const head = `<tr class="head"><td colspan="3"><b>${escapeHtml(event.name)}</b></td></tr>` +
     `<tr><td colspan="3">${round.tab} ${round.label} · ${round.date || event.date}` +
-    `${rank ? ` · Rk ${rank}` : ""} · Bib ${escapeHtml(jump.bib ?? "–")}${jump.ski_brand ? ` · ${escapeHtml(jump.ski_brand)}` : ""}</td></tr>` +
+    `${rank ? ` · Rk ${rankHtml(rank, round.round_type === "W")}` : ""} · Bib ${escapeHtml(jump.bib ?? "–")}${jump.ski_brand ? ` · ${escapeHtml(jump.ski_brand)}` : ""}</td></tr>` +
     (value ? `<tr class="bold chart-value"><td>${value[0]}</td><td class="pts">${value[1]}</td><td></td></tr>` : "");
   return tooltip(jump, round, event.hill, head);
 }
@@ -4289,6 +4451,33 @@ function renderFairness(page) {
     'blue: measured</div></div>';
   const colorOf = fairColors(comp);
   section.querySelectorAll(".fair-chart").forEach((el, i) => rows[i].chart(el, colorOf));
+}
+
+// The check of Fairness as a chart of its own (Wind and DGW · Compare rounds):
+// the DGW of each jump against the median DGW of the same jumper over the
+// wind, all rounds; flat = fair. Not per round: it needs 3 jumps per jumper.
+function renderFairCheckSection(workspace) {
+  const comp = state.comp;
+  const rounds = comp.rounds.filter((r) => !state.hiddenRounds.has(r.tab));
+  const data = fairData(comp, rounds);
+  const section = document.createElement("section");
+  section.className = "round-row";
+  section.innerHTML = '<div class="round-title">Check: DGW over wind<span>fair: flat · each jump against the median ' +
+    "DGW of the same jumper (at least 3 jumps), all rounds shown · colour: round</span></div>";
+  workspace.append(section);
+  if (data.error) {
+    section.insertAdjacentHTML("beforeend", `<p class="placeholder">${escapeHtml(data.error)}.</p>`);
+    return;
+  }
+  section.insertAdjacentHTML("beforeend", `<div class="fair-check-row"><div class="fair-check-text">${fairCheck(data)}` +
+    `<p class="muted">${data.list.length} jumps of ${data.jumpers} jumpers, ${data.used.length} rounds</p></div>` +
+    '<div class="chart fair-check-chart"></div></div>');
+  const element = section.querySelector(".fair-check-chart");
+  element.style.width = `${Math.min(1000, Math.max(480, workspace.clientWidth - 32 - 380))}px`;
+  element.style.height = `${Math.max(320, Math.min(520, workspace.clientHeight - TITLE_HEIGHT - 40))}px`;
+  const windAll = stepRange(data.list.map((e) => e.j.wind), 0.5);
+  fairWindChart(element, data, fairColors(comp), { yOf: (e) => data.dgwOf(e.j) - e.base, yName: "DGW − median [m]",
+    fit: data.check, compare: false, title: "Check: DGW over wind (fair: flat)", range: windAll, size: 8 });
 }
 
 // ---------- My charts: the favourite charts as a report ----------

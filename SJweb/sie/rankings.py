@@ -55,6 +55,7 @@ QUOTA_MAX = 7
 BASIC_QUOTA = 4   # every other nation («OTHER» of the FIS quota list)
 WC_PLACES = 3     # World Cup rules art. 4.1: the top 3 of the COC period, one per nation
 WC_SHOWN = 6
+WC_MAX = {"M": 7, "W": 6}   # World Cup rules art. 4.1: at most per nation with the additional places
 
 
 def season_of(day: str) -> int:
@@ -165,6 +166,54 @@ def _event_list(events: dict, keys, today: str) -> list[dict]:
     listed = sorted((events[k] for k in keys), key=lambda e: (e["date"], e["season"], e["no"]))
     return [{"key": e["key"], "place": e["place"], "date": e["date"], "future": e["date"] > today}
             for e in listed]
+
+
+# the categories of the competitions behind the events of a cup (for the PDF link)
+PDF_CATEGORIES = {"WC": ("WC",), "GP": ("GP",), "COC": ("COC",), "ICOC": ("ICOC", "COC"), "FC": ("FC",),
+                  "AC": ("AC", "OPA")}
+
+
+def add_pdfs(connection: sqlite3.Connection, gender: str, data: dict) -> dict:
+    """The result list (RL) of each event held in data (its columns, events):
+    e['pdf'] = the FIS link (table pdf_link), else e['round_id'] for /pdf/<id>/rl.
+    The competition: same gender and category, a competition round (W) on the
+    day of the event; several: the one whose place is in the name."""
+    lists = [c["list"] for c in data.get("columns") or []] + [data.get("events") or []]
+    held = [e for events in lists for e in events if not e.get("future")]
+    cups = {e["key"].split("|")[0] for e in held if "|" in e["key"]} or {data.get("cup")}
+    categories = sorted({c for cup in cups for c in PDF_CATEGORIES.get(cup, (cup,))})
+    days = sorted({e["date"] for e in held})
+    if not held or not categories:
+        return data
+    try:
+        rows = connection.execute(
+            f"SELECT r.round_id, r.round_no, r.date, r.codex, r.source_rl, c.name FROM round r "
+            f"JOIN competition c ON c.comp_id = r.comp_id WHERE r.round_type = 'W' AND c.gender = ? "
+            f"AND c.category IN ({','.join('?' * len(categories))}) AND r.date IN ({','.join('?' * len(days))}) "
+            f"ORDER BY r.round_no", (gender, *categories, *days)).fetchall()
+    except sqlite3.OperationalError:
+        return data
+    last: dict = {}   # (date, codex) -> the last round of the competition
+    for row in rows:
+        last[(row["date"], row["codex"])] = row
+    for event in held:
+        found = [row for (day, _), row in last.items() if day == event["date"]]
+        place = str(event.get("place") or "").split(",")[0].split("(")[0].strip().lower()
+        found.sort(key=lambda row: place not in row["name"].lower())
+        if found and found[0]["source_rl"]:
+            row = found[0]
+            event["pdf"] = _pdf_link(connection, row["name"], row["source_rl"])
+            event["round_id"] = row["round_id"]
+    return data
+
+
+def _pdf_link(connection: sqlite3.Connection, folder: str, source: str) -> str | None:
+    try:
+        row = connection.execute("SELECT url FROM pdf_link WHERE folder = ? AND pdf = ?",
+                                 (folder, f"{source}.pdf")).fetchone()
+    except sqlite3.OperationalError:
+        return None
+    return row["url"] if row else None
 
 
 def _scored(events: dict, jumpers: dict) -> set:
@@ -467,14 +516,26 @@ def wrl(connection: sqlite3.Connection, gender: str = "M", season: int | None = 
         last_total = row["total"]
     coc = period_list(connection, CRL_CUPS[gender][0], gender, season, period, today)
     junior = jwsc(connection, gender)
+    coc_places = [a for a in coc.get("wc", []) if a["place"]]
+    jwsc_places = [r for r in junior["rows"] if r.get("place")]
+    # the World Cup quota per nation for the next period: places of the
+    # allocation list (at most 5) + 1 per place from the COC period and the JWSC
+    # (World Cup rules art. 4.1: at most 7 per nation, women 6)
+    most = WC_MAX[gender]
+    bonus_coc = {a["nsa"]: 1 for a in coc_places}
+    bonus_jwsc = {a["nsa"]: 1 for a in jwsc_places}
+    quota = [{"nsa": nsa, "wrl": per_nation.get(nsa, 0), "coc": bonus_coc.get(nsa, 0), "jwsc": bonus_jwsc.get(nsa, 0),
+              "total": min(most, per_nation.get(nsa, 0) + bonus_coc.get(nsa, 0) + bonus_jwsc.get(nsa, 0))}
+             for nsa in set(per_nation) | set(bonus_coc) | set(bonus_jwsc)]
+    quota.sort(key=lambda q: (-q["total"], -q["wrl"], q["nsa"]))
     return {"kind": "wrl", "gender": gender, "cup": "WC", "season": season, "period": period, "top": top,
             "available": _labels(available), "columns": columns, "rows": rows,
             "progress": _progress(events, scored, chosen),
             "coc": {"cup": coc.get("cup"), "label": coc.get("label"), "progress": coc.get("progress"),
-                    "places": [a for a in coc.get("wc", []) if a["place"]]},
-            "jwsc": {"date": junior.get("date"), "place": junior.get("place"),
-                     "places": [r for r in junior["rows"] if r.get("place")]},
-            "rules": {"top": top, "per_nation": WC_PER_NATION}}
+                    "places": coc_places, "shown": coc.get("wc", [])},
+            "jwsc": {"date": junior.get("date"), "place": junior.get("place"), "places": jwsc_places},
+            "quota": quota, "label": ROMAN[period - 1],
+            "rules": {"top": top, "per_nation": WC_PER_NATION, "max": most}}
 
 
 def season_list(connection: sqlite3.Connection, cup: str = "FC", gender: str = "M",
@@ -508,7 +569,125 @@ def season_list(connection: sqlite3.Connection, cup: str = "FC", gender: str = "
     rows.sort(key=lambda r: (-r["total"], r["name"]))
     _rank_rows(rows)
     scored = {k for r in rows for k in r["events"]}
-    return {"kind": "season", "gender": gender, "cup": cup, "season": season,
+    quotas = None
+    if cup == "FC":   # the +1 for the COC quota per period of the season
+        periods = sorted({period_of(e["date"]) for e in events.values()})
+        quotas = season_quotas(connection, "FC", gender, periods, today)
+    return {"kind": "season", "gender": gender, "cup": cup, "season": season, "quotas": quotas,
             "available": [{"season": s, "label": s} for s in reversed(seasons)], "rows": rows,
             "events": _event_list(events, list(events), today),
             "progress": {"done": sum(1 for k in events if k in scored), "of": len(events)}}
+
+
+# Season standings by periods (page Lists: WC, GP, COC all / win / sum):
+# every season starts at 0; the periods counted.
+SEASON_PARTS = {"all": range(1, 8), "win": range(3, 8), "sum": range(1, 3)}
+
+
+def cup_season(connection: sqlite3.Connection, cup: str = "WC", gender: str = "M", part: str = "all",
+               season: int | None = None, today: str | None = None) -> dict:
+    """The standings of a cup in one season, summed over its periods: WC =
+    the World Cup (periods III-VII, as the FIS lists them), GP = the Grand
+    Prix (I-II), COC/ICOC: all 7 periods, winter (III-VII) or summer (I-II).
+    Per jumper the points per period and event, the sum, the rank (equal
+    sums: equal rank) and the rank within the nation; the columns as in the
+    CRL (periods with their events). Default: the newest season that has
+    begun (its first competition of the part)."""
+    gender = "W" if gender == "W" else "M"
+    part = part if part in SEASON_PARTS else "all"
+    if cup in ("WC", "GP"):
+        cups = (cup,)
+        resolve, dates = _resolver(_wc_periods(connection, gender))
+    else:
+        cups = CRL_CUPS[gender]
+        resolve, dates = period_of, period_dates
+    today = today or date.today().isoformat()
+    events, jumpers = _safe_load(connection, cups, gender, resolve)
+    periods = SEASON_PARTS[part]
+    events = {k: e for k, e in events.items() if e["period"][1] in periods}
+    seasons = sorted({e["period"][0] for e in events.values()})
+    if not seasons:
+        return _empty("cupseason", gender, cups[0])
+    begun = [s for s in seasons if min(e["date"] for e in events.values() if e["period"][0] == s) <= today]
+    if season not in seasons:
+        season = begun[-1] if begun else seasons[0]
+    window = [(season, p) for p in periods]
+    in_season = {k for k, e in events.items() if e["period"] in window}
+    rows = []
+    for jumper in jumpers.values():
+        mine = {k: v for k, v in jumper["events"].items() if k in in_season}
+        values = [sum(v for k, v in mine.items() if events[k]["period"] == w) for w in window]
+        if sum(values):
+            rows.append({"fis_code": jumper["fis_code"], "name": jumper["name"], "nsa": jumper["nsa"],
+                         "nsa_old": jumper.get("nsa_old"), "points": values, "total": sum(values), "events": mine})
+    rows.sort(key=lambda r: (-r["total"], r["name"]))
+    _rank_rows(rows)
+    columns = []
+    for s, p in window:
+        keys = [k for k, e in events.items() if e["period"] == (s, p)]
+        columns.append({"season": s, "period": p, "label": ROMAN[p - 1], "from": dates(s, p)[0], "to": dates(s, p)[1],
+                        "list": _event_list(events, keys, today), "events": len(keys)})
+    scored = _scored(events, jumpers) & in_season
+    quotas = season_quotas(connection, "WC" if cup in ("WC", "GP") else "COC", gender, window, today, dates)
+    return {"kind": "cupseason", "quotas": quotas, "gender": gender, "cup": cups[0], "part": part, "season": season,
+            # a summer alone: the year (as the FIS: Grand Prix 2026)
+            "available": [{"season": s, "label": str(s) if part == "sum" else f"{s}/{str(s + 1)[2:]}"}
+                          for s in reversed(seasons)],
+            "from": columns[0]["from"], "to": columns[-1]["to"], "columns": columns, "rows": rows,
+            "progress": {"done": len(scored), "of": len(in_season)}}
+
+
+def _before(season: int, period: int) -> tuple[int, int]:
+    return (season, period - 1) if period > 1 else (season - 1, 7)
+
+
+def season_quotas(connection: sqlite3.Connection, kind: str, gender: str, periods: list, today: str,
+                  dates=period_dates) -> dict:
+    """The quota per nation valid in each period (the list after the period
+    before): WC = World Cup quota (allocation list + COC + JWSC, rankings.wrl),
+    COC = COC quota (CRL + FIS Cup, 4 ... 7; women: ICRL places in the top 50,
+    the quota itself is fixed), FC = +1 for the COC quota (the first 3 nations
+    of the FIS Cup period). Periods not begun: None. Rows: per nation the
+    values, «total»: the places of all nations per period."""
+    values: dict[str, list] = {}
+    begun = []
+    projected = []
+    for index, (season, period) in enumerate(periods):
+        start = dates(season, period)[0]
+        begun.append(start <= today)
+        # a period to come (projection): the list after the period before with
+        # the points there are: what drops out of the 7 periods drops, nothing
+        # new comes (the COC / FIS Cup places of periods without points: none)
+        projected.append(start > today)
+        if kind == "WC":
+            data = wrl(connection, gender, *_before(season, period), today=today)
+            got = {}
+            # JWSC places: valid until the next JWSC (a year after the last, less a week): later 0
+            jwsc_date = (data.get("jwsc") or {}).get("date")
+            jwsc_over = bool(jwsc_date) and start > (date.fromisoformat(jwsc_date) + timedelta(days=358)).isoformat()
+            for q in data.get("quota") or []:
+                total = q["total"] if not (jwsc_over and q["jwsc"]) else min(data["rules"]["max"], q["wrl"] + q["coc"])
+                if total:
+                    got[q["nsa"]] = total
+        elif kind == "COC":
+            data = crl(connection, gender, *_before(season, period), today=today)
+            if gender == "W":
+                got = {}
+                for row in data["rows"]:
+                    if row["rank"] <= CRL_TOP:
+                        got[row["nsa"]] = got.get(row["nsa"], 0) + 1
+            else:
+                got = {q["nsa"]: q["total"] for q in data.get("quota") or []}
+        else:   # FC: this period's +1 (they count for the next COC period)
+            got = {a["nsa"]: 1 for a in period_list(connection, "FC", gender, season, period, today).get("wc", []) if a["place"]}
+        for nsa, value in got.items():
+            values.setdefault(nsa, [None] * len(periods))[index] = value
+    rows = [{"nsa": nsa, "values": v} for nsa, v in values.items()]
+    current = max((i for i, b in enumerate(begun) if b), default=None)
+    # order: by the period running (else the first), then the others
+    first = current if current is not None else 0
+    rows.sort(key=lambda r: (-(r["values"][first] or 0), [-(x or 0) for x in r["values"]], r["nsa"]))
+    total = [sum(r["values"][i] or 0 for r in rows) for i in range(len(periods))]
+    return {"kind": kind, "periods": [{"season": s, "period": p, "label": ROMAN[p - 1]} for s, p in periods],
+            "current": current, "projected": projected, "rows": rows, "total": total,
+            "other": BASIC_QUOTA if kind == "COC" and gender == "M" else None}

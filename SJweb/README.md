@@ -172,7 +172,10 @@ Die Seite liest die DB nur (read-only).
   beschriftet; Titel der linken Achse 8 px vor dem breitesten Label
   (gemessen, `fitAxisName`). Distanz auf der x-Achse: P, K, 95, HS in der
   Grafik unter der oberen Kante am Anfang ihrer Zone. Liegen mehrere Sprünge
-  an der gleichen Stelle (3 px), zeigt der Tooltip alle nebeneinander.
+  an der gleichen Stelle (3 px), zeigt der Tooltip alle nebeneinander, jeden
+  Sprung nur einmal (`jumpKey`: Durchgang, Springer, Bib; Flaggenring und Kugel
+  eines Favoriten sind ein Sprung). Ränge «8/48»: die Zahl nur in Wettkampf-
+  Durchgängen fett, «/48» überall normal und kleiner (`rankHtml`, `.of`).
   Trenner zwischen Durchgängen (DGW3, F1, D1/P1/DGW1): neuer Tag ausgezogen
   («0389 · Mi 09.12.» mit neuem Codex, sonst das Datum), neuer Codex am
   gleichen Tag gestrichelt («0389»), über dem ersten Durchgang der Start
@@ -382,7 +385,20 @@ Die Seite liest die DB nur (read-only).
 - Jumper-Seite «Was × Wie» wie die Wettkampfseite (`sie/static/jumper-views.js`,
   geladen vor app.js). Leiste «Was» in Gruppen: Jumps · Results ┃ ★ My charts ·
   Form · Speed · Wind · Distance · DGW · Judges · Points ┃ Hills · Equipment;
-  darunter «Wie». Ansichten `bereich.ansicht` (`J_RENDER`), alte Tab-Namen
+  darunter «Wie». Rechts in der Leiste «Wie», vor «☆ My charts», die Quick-Buttons
+  (`teamButtons`): die Springer der Favoriten-NSA im gewählten Wettkampf (auch nur
+  Training), nach NSA, die Ältesten zuerst; Kreis in der Farbe ihrer Linie (DGW,
+  Compare rounds, `favouriteColors`) mit Kurzname, abgewählt heller; Hover (`teamTip`):
+  «**M**arius **SI**EBER · SUI», fett die Buchstaben des Kurznamens. Die Daten der
+  Springer der Buttons lädt der Browser im Hintergrund vor (`JUMPER_CACHE`,
+  `prefetchJumpers`, 24 Springer); der Server behält berechnete Durchgänge
+  (`api.cached_round`, 400 Durchgänge, geleert bei jeder Änderung der DB-Datei):
+  ein Springer 1,1 s beim ersten Mal, Teamkollegen 0,2 s, ein Klick auf einen Button ~30 ms.
+  Springerseite: Klick wechselt zum Springer in der gleichen Ansicht. Wettkampfseite:
+  Klick hebt ihn in den Grafiken hervor (andere blass, `teamStyle`), nochmals zurück.
+  Jumps: nach Total die Spalte «Rank» mit dem Schlussrang «11/30» in der Zeile des
+  Durchgangs, aus dem er stammt (`finalRanks`; /von = gewertete des 1. Wettkampf-DG).
+  Ansichten `bereich.ansicht` (`J_RENDER`), alte Tab-Namen
   umgeleitet (`J_OLD`), pro Bereich die letzte Ansicht (`state.jumperLast`):
   | Ansicht | Inhalt |
   |---|---|
@@ -430,10 +446,36 @@ Die Seite liest die DB nur (read-only).
   Stufe (WM hellblau, WC hellrot, COC hellbraun, FC hellorange, AC
   hellgrün), Schanze senkrecht oberhalb der Zeitgrafiken.
 - Seite «Lists» (`#page=rankings`, `sie/static/ranking-views.js`, vor app.js
-  geladen; `sie/rankings.py`, `GET /api/ranking?list=crl|wrl|period|season|jwsc&gender=M…`):
+  geladen; `sie/rankings.py`, `GET /api/ranking?list=crl|wrl|period|season|cupseason|jwsc&gender=M…`):
   Ranglisten der FIS. Oben Men · Women, darunter
-  Men: WRL · WC 45 · COC · COC Quota · FC · FC Quota · AC · JWSC,
-  Women: WRL · WC 45 · WC 35 · ICOC · ICOC Quota · FC · AC · JWSC.
+  in Gruppen (runde Ecken wie Men · Women, in der oberen Leiste):
+  Men: WC · GP · WC Quota · WRL ┃ COC win · COC sum · COC all · COC Quota · CRL ┃ FC · FC Quota ┃ AC ┃ JWSC,
+  Women: WC · GP · WC Quota 45 · WC Quota 35 · WRL ┃ ICOC win · sum · all · ICOC Quota · ICRL ┃ FC ┃ AC ┃ JWSC.
+  Rechts bei WC, GP, WC Quota und WRL (`wcQuotaSide`): «WC quota for the next period» pro
+  Nation (WRL = Plätze der Allocation List, +1 COC/ICOC-Periode, +1 JWSC, höchstens 7,
+  Damen 6; `rankings.wrl` «quota»; bei WC/GP nach der neuesten begonnenen Periode),
+  darunter die COC-Periode (Beste der ersten 6 Nationen, die ersten 3 grün) und die JWSC.
+  Namen in den kleinen Tabellen rechts öffnen die Springerseite wie links.
+  Saisonlisten (WC, GP, COC/ICOC all · win · sum, FC) rechts statt dessen die Quote pro
+  Periode (`rankings.season_quotas`, `quotaPerPeriod`): Spalten = Perioden der Saison,
+  Wert = Quote, die in der Periode gilt (Liste nach der Periode davor): WC/GP die WC-Quote,
+  COC die COC-Quote (Zeile «Other» 4), Damen ICRL-Plätze in den Top 50, FC die +1 der
+  ersten 3 Nationen; laufende Periode hellgrün, unten «Total». Künftige Perioden grau als
+  Hochrechnung ohne geschätzte Punkte: die Liste nach der Periode davor mit den Punkten, die es
+  gibt (was aus den 7 Perioden fällt, fällt weg; nichts Neues). WC-Quote der nächsten Periode
+  mit den COC-Plätzen der laufenden COC-Periode (COC Quota), danach COC +0; JWSC-Plätze nach
+  der nächsten JWSC (letzte + 358 Tage) 0. COC-Quote gleich (CRL rollend, FC-Bonus nur aus
+  Perioden mit Punkten).
+  Seitwärts scrollen: Spalten bis NSA fixiert (`freezeColumns`).
+  Ist eine Periode aufgeklappt, steht nach jeder Periodensumme eine Linie (Wettkämpfe und
+  Summe einer Periode ein Block). Quoten-Titel mit der Periode, in der sie gilt:
+  «WC quota period IV 2026/27» nach «after III 2026/27» (nach VII: I der nächsten Saison),
+  «COC quota period …», FC- und COC-Block mit Periode und Saison. COC/ICOC Quota: «World Cup Quota
+  period IV 2026/27», FC Quota: «COC quota +1 period IV 2026/27» (Periode nach der gewählten).
+  Wettkampf-Spalten: Ort über 7 Buchstaben auf 6 mit Punkt («Lilleh.», ganzer Ort im
+  Hover), darunter Datum und «PDF» (FIS-Rangliste des Wettkampfs, `rankings.add_pdfs`:
+  W-Durchgang gleicher Kategorie und gleichen Tages, sonst über `/pdf/<round>/rl`); Klick
+  auf Ort/Datum sortiert, Klick auf PDF öffnet nur die Liste.
   Hinter der NSA der Rang innerhalb der Nation; Klick auf einen Spaltenkopf sortiert;
   «+» vor einer Periode blendet ihre Wettkämpfe davor ein (auch künftige, grau);
   laufende Periode: «after 2 of 6 competitions». Kopf: Titel, ‹ Periode › (Pfeile und
@@ -470,10 +512,18 @@ Die Seite liest die DB nur (read-only).
     den 3. Platz; grau: die weiteren einer Nation mit Rückstand auf deren Beste. Rechts
     «World Cup Quota» (die Besten der ersten 6 Nationen; WC-Reglement Art. 4.1) bzw.
     «COC quota +1» (FC).
+  - WC, GP, COC/ICOC all · win · sum (`rankings.cup_season`): Saisonwertung, jede Saison
+    ab 0, mit den Perioden wie in der CRL (+ blendet die Wettkämpfe ein). WC = Perioden
+    III–VII (WC-Perioden der FIS-Listen), GP = I–II, COC all = alle 7, win = III–VII,
+    sum = I–II (nur Sommer: Saison als Jahr, «2026»). ‹ Saison ›.
   - FC, AC: Wertung einer Saison (FIS-Liste) mit allen Wettkämpfen.
   - JWSC: Einzel der Junioren-WM aus der DB (Kategorie WJC, Codex mit den meisten
     Springern), fett/grün die Besten der ersten 3 Nationen (Quote der Nation bis zur
     nächsten JWSC); fehlt eine neuere JWSC, ein Hinweis.
+- Wind · Compare rounds und unter DGW · Compare rounds: «Check: DGW over wind» wie in der
+  Fairness (`renderFairCheckSection`, alle gezeigten Durchgänge, nicht pro Durchgang, da 3
+  Sprünge pro Springer nötig). Field «Places for a few metres»: Legende und Tooltip nach
+  Grösse (+10, +5, +2, −2, −5, −10 m).
 - Die Einstellungen bleiben im Browser gespeichert; die Adresse
   (`#comp=969&tab=Gate`, `#jumper=8072`) zeigt direkt einen Wettkampf bzw.
   Springer.

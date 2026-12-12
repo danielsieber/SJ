@@ -789,7 +789,8 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .crl-table td.q { color: #1d7a3e; }
 .crl-table td.q span { color: #999; font-size: 11px; }
 .crl-table tr.q-last td { border-bottom: 3px solid #333; }
-.crl-table th.opened, .crl-table td.opened { border-left: 2px solid #c9c9d1; }
+/* a period open: a line at the end of each period (after its sum) */
+.crl-table th.block-end, .crl-table td.block-end { border-right: 2px solid #c9c9d1; }
 .crl-table th.event, .crl-table td.event { background-color: #f7f9fc; font-size: 12px; }
 .crl-table th.event { font-weight: 600; }
 .crl-table th.event.future { color: #aaa; }
@@ -858,3 +859,41 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .crl-page .ranking-table tbody tr.favourite td { font-weight: 400; }
 .crl-page .ranking-table tbody tr td.name.best, .crl-page .ranking-table tbody tr td.total,
 .crl-page .ranking-table tbody tr.wc-place td { font-weight: 700; }
+
+/* «8/48»: «/48» normal and smaller everywhere (tables, tooltips) */
+.of { font-weight: 400; font-size: 0.82em; color: inherit; opacity: 0.85; }
+
+/* Quick buttons: the jumpers of the favourite NSA (colour of their line, short name) */
+#subtabs .team-buttons { display: flex; align-items: center; gap: 3px; margin-right: 6px; }
+#subtabs .team-buttons .team-gap { width: 8px; }
+#subtabs .subtabs-right button.team-ball { width: 30px; height: 30px; padding: 0; border-radius: 50%;
+  border: 2px solid transparent; background: var(--c); color: #fff; font-size: 9.5px; font-weight: 700;
+  letter-spacing: -0.2px; text-shadow: 0 0 2px rgba(0,0,0,0.75); opacity: 0.38; cursor: pointer; }
+#subtabs .subtabs-right button.team-ball:hover { opacity: 0.8; }
+#subtabs .subtabs-right button.team-ball.on { opacity: 1; border-color: #222; box-shadow: 0 0 0 1px #fff inset; }
+
+/* Lists: the PDF link under the date of a competition column */
+.ranking-table th a.rk-pdf { display: block; margin-top: 1px; font-size: 10px; font-weight: 400; color: #1f5fd6; text-decoration: none; }
+.ranking-table th a.rk-pdf:hover { text-decoration: underline; }
+
+/* Lists: names in the small tables on the right as in the list (black, underlined on hover) */
+.crl-side td.name a { color: inherit; text-decoration: none; }
+.crl-side td.name a:hover { text-decoration: underline; color: var(--accent); }
+
+/* Lists: quota per period (season lists): the running period, the total row */
+.crl-quota.per-period th.current, .crl-quota.per-period td.current { background: #eef6f0; }
+.crl-quota.per-period tr.sum td { border-top: 2px solid #999; }
+.crl-quota.per-period td.num, .crl-quota.per-period th.num { text-align: center; min-width: 26px; }
+
+/* Quick buttons: the hover (name, the letters of the short name bold) */
+.team-tip { position: fixed; z-index: 1000; padding: 4px 9px; background: #fff; border: 1px solid #bbb; border-radius: 4px;
+  box-shadow: 0 2px 6px rgba(0,0,0,.18); font-size: 13px; font-weight: 400; white-space: nowrap; pointer-events: none; }
+.team-tip b { font-weight: 800; }
+.team-tip small { color: var(--muted); }
+.team-tip .hint { font-size: 11px; color: var(--muted); }
+.crl-quota.per-period td.projected, .crl-quota.per-period th.projected { color: #9a9aa2; }
+.crl-quota.per-period td.projected b { font-weight: 600; }
+
+/* Wind / DGW · Compare rounds: the check of Fairness (text left, chart right) */
+.fair-check-row { display: flex; gap: 24px; align-items: flex-start; padding: 6px 16px; }
+.fair-check-text { width: 340px; flex: none; font-size: 14px; }

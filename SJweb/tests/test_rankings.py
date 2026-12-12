@@ -67,6 +67,40 @@ class CrlTests(unittest.TestCase):
         connection.close()
         connection.close()
 
+    def test_cup_season_from_zero(self):
+        connection = db.connect(":memory:")
+        events = [("COC", "M", "2025/2026", 1, "A", "2026-03-14"),   # P7 2025/26: the season before
+                  ("COC", "M", "2026", 1, "Oslo, NOR (HS134)", "2026-09-20"),   # P2 2026/27 (summer)
+                  ("COC", "M", "2026/2027", 1, "E", "2026-12-09"),   # P3 2026/27 (winter)
+                  ("COC", "M", "2026/2027", 2, "F", "2027-01-20")]   # P5, still to come
+        connection.executemany("INSERT INTO cup_standing_event(cup, gender, season, event_no, place, date) VALUES (?,?,?,?,?,?)", events)
+        rows = [("COC", "M", "2025/2026", "X One", "AUT", 1, json.dumps({"1": 100})),
+                ("COC", "M", "2026", "X One", "AUT", 1, json.dumps({"1": 80})),
+                ("COC", "M", "2026/2027", "X One", "AUT", 1, json.dumps({"1": 20})),
+                ("COC", "M", "2026/2027", "Y Two", "SUI", 2, json.dumps({"1": 60}))]
+        connection.executemany("INSERT INTO cup_standing(cup, gender, season, name, nsa, fis_code, points) VALUES (?,?,?,?,?,?,?)", rows)
+        connection.execute("INSERT INTO competition(comp_id, name, gender, category) VALUES (1, '2026-09-20 M COC Oslo HS134', 'M', 'COC')")
+        connection.execute("INSERT INTO round(round_id, comp_id, jump_id, round_no, round_type, date, codex, source_rl) "
+                           "VALUES (5, 1, 'j', 1, 'W', '2026-09-20', '2027JP0001', '2027JP0001RL')")
+        connection.row_factory = lambda cursor, row: {d[0]: v for d, v in zip(cursor.description, row)}
+        whole = rankings.cup_season(connection, "COC", "M", "all", today="2026-12-20")
+        self.assertEqual((whole["season"], [c["label"] for c in whole["columns"]]), (2026, ["I", "II", "III", "IV", "V", "VI", "VII"]))
+        self.assertEqual([(r["name"], r["total"]) for r in whole["rows"]], [("X One", 100), ("Y Two", 60)])
+        self.assertEqual(whole["progress"], {"done": 2, "of": 3})
+        winter = rankings.cup_season(connection, "COC", "M", "win", today="2026-12-20")
+        self.assertEqual([(r["name"], r["total"], r["rank"]) for r in winter["rows"]], [("Y Two", 60, 1), ("X One", 20, 2)])
+        summer = rankings.cup_season(connection, "COC", "M", "sum", today="2026-12-20")
+        self.assertEqual([(r["name"], r["total"]) for r in summer["rows"]], [("X One", 80)])
+        self.assertEqual([a["season"] for a in summer["available"]], [2026, 2025][:len(summer["available"])])
+        # the quota per period: the periods to come projected (the points there are, nothing new)
+        quotas = whole["quotas"]
+        self.assertEqual(quotas["projected"], [False, False, False, True, True, True, True])
+        self.assertEqual(quotas["current"], 2)
+        # the result list of a competition held
+        rankings.add_pdfs(connection, "M", summer)
+        self.assertEqual(summer["columns"][1]["list"][0].get("round_id"), 5)
+        connection.close()
+
     def test_best_per_nation(self):
         ranked = [{"nsa": "AUT", "points": 200}, {"nsa": "AUT", "points": 150},
                   {"nsa": "FRA", "points": 100}, {"nsa": "GER", "points": 90}, {"nsa": "NOR", "points": 80}]

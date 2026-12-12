@@ -7,7 +7,7 @@ Serves the page (sie/static) and the JSON API:
     /api/competition/{id}      a competition with hill, rounds and jumps
     /api/jumpers               jumpers with jumps (jumper picker)
     /api/jumper/{fis_code}     a jumper with all his jumps per event
-    /api/ranking               Lists: ?list=crl|wrl|period|season|jwsc&gender=M&cup=COC&season=2026&period=3&top=45&year=2026
+    /api/ranking               Lists: ?list=crl|wrl|period|season|cupseason|jwsc&part=all|win|sum&gender=M&cup=COC&season=2026&period=3&top=45&year=2026
     /api/refresh               POST starts an update (sie/update.py; ?kind=short, season or
                                homologation), GET its progress
     /login                     login page; every other page and API needs a login
@@ -144,10 +144,14 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         elif kind == "season" and cup in ("FC", "AC"):
             season = query.get("season") if re.fullmatch(r"\d{4}(/\d{4})?", query.get("season", "")) else None
             data = read(rankings.season_list, cup, gender, season)
+        elif kind == "cupseason" and cup in ("WC", "GP", "COC", "ICOC"):
+            data = read(rankings.cup_season, cup, gender, query.get("part", "all"), number("season"))
         elif kind == "jwsc":
             data = read(rankings.jwsc, gender, number("year"))
         else:
             data = read(rankings.crl, gender, number("season"), number("period"))
+        if data.get("kind") != "jwsc":
+            data = read(rankings.add_pdfs, gender, data)   # the result list of each competition held
         return JSONResponse(data)
 
     def hill_profiles(request):

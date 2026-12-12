@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-11 (abends)
+Zuletzt aktualisiert: 2026-12-12
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -124,6 +124,27 @@ Update short (2026-12-11): heute ±3 Tage (fehlte eine Nacht: ab dem letzten
 Update), Mappen nur der Event-Ordner im Fenster (`archive_xlsx.py --start/--end`)
 statt der ganzen Saison.
 Offen: Nationen-Wertung (`…NCS.pdf`), Skiflug, Tournee.
+
+## Inputs 2026-12-12 (gepusht, Tests 123 OK, im Browser geprüft, nicht deployt)
+
+Tooltip: jeder Sprung nur einmal (`jumpKey`, Favoriten waren doppelt); Ränge
+«8/48» mit Zahl nur bei Comp fett, «/48» klein (`rankHtml`); Springerseite Jumps:
+Spalte «Rank» nach Total (`finalRanks`); Quick-Buttons der Favoriten-NSA-Springer
+des gewählten Wettkampfs (`teamButtons`, Springerseite wechseln, Wettkampfseite
+hervorheben `teamStyle`); Lists: WC, GP, COC/ICOC all/win/sum (`cup_season`,
+`list=cupseason`), COC-Tab heisst CRL/ICRL, Ort in Spaltenköpfen auf 6 Buchstaben,
+PDF-Link unter dem Datum (`add_pdfs`).
+Danach: Lists-Leiste in Gruppen WC ┃ COC ┃ FC ┃ AC ┃ JWSC (WC 45 heisst WC Quota);
+rechts bei WC/GP/WC Quota/WRL die WC-Quote pro Nation (WRL, +1 COC, +1 JWSC,
+`wcQuotaSide`), COC-Periode und JWSC; Namen rechts anklickbar.
+Dann: Saisonlisten rechts Quote pro Periode (`season_quotas`), Lists bis NSA fixiert,
+Quick-Button-Hover mit fettem Kürzel (`teamTip`), Springerwechsel schneller
+(Server `cached_round`, Browser `JUMPER_CACHE`/Vorladen).
+Quote pro Periode: künftige Perioden grau hochgerechnet (rollendes Fenster ohne neue
+Punkte, COC-Plätze für IV aus der COC Quota III, JWSC nach der nächsten JWSC 0).
+Lists: Linie nach jeder Periodensumme (aufgeklappt), Quoten-Titel «WC quota period IV 2026/27».
+Quota-Tabs mit Periode im Titel; «Check: DGW over wind» in Wind · Compare rounds und DGW ·
+Compare rounds; Places for a few metres nach Grösse sortiert.
 
 Offen / beim nächsten Mal:
 - Deploy a00b4a0 und 17ecc92 auf sieberlab am 2026-12-11 (Mappen neu, Import OK, Eintrag services/sie/deploy/2026-12-11-lists-jwsc.md committet 010f25e, nicht gepusht). Nächster Deploy mit Rückfrage. Nach dem Deploy

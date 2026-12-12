@@ -6,7 +6,7 @@ import json
 import math
 import sqlite3
 import statistics
-from collections import Counter, defaultdict
+from collections import Counter, OrderedDict, defaultdict
 from datetime import date
 from pathlib import Path
 
@@ -202,6 +202,50 @@ def load_round(connection: sqlite3.Connection, round_: dict, hill: dict | None) 
     add_ranks(jumps)
 
 
+# The rounds computed for the jumper page, kept (jumpers of a team share
+# their rounds): round_id -> (jumps, gate_points); emptied when the database
+# file changes (import). The least recently used go first.
+ROUND_CACHE: "OrderedDict[int, tuple]" = OrderedDict()
+ROUND_CACHE_SIZE = 400
+_cache_stamp: list = [None]
+
+
+def _db_stamp(connection: sqlite3.Connection):
+    try:
+        for row in connection.execute("PRAGMA database_list").fetchall():
+            name = row["name"] if isinstance(row, dict) else row[1]
+            file = row["file"] if isinstance(row, dict) else row[2]
+            if name == "main" and file:
+                stat = Path(file).stat()
+                return (file, stat.st_mtime_ns, stat.st_size)
+    except (OSError, sqlite3.Error):
+        pass
+    return None
+
+
+def cached_round(connection: sqlite3.Connection, round_: dict, hill: dict | None) -> None:
+    """load_round, from the cache when the round is there (copies of the
+    jumps: the caller adds to them)."""
+    stamp = _db_stamp(connection)
+    if stamp is None:   # in memory (tests): no cache
+        load_round(connection, round_, hill)
+        return
+    if stamp != _cache_stamp[0]:
+        ROUND_CACHE.clear()
+        _cache_stamp[0] = stamp
+    key = round_["round_id"]
+    if key not in ROUND_CACHE:
+        load_round(connection, round_, hill)
+        ROUND_CACHE[key] = ([dict(j) for j in round_["jumps"]], round_["gate_points"])
+        while len(ROUND_CACHE) > ROUND_CACHE_SIZE:
+            ROUND_CACHE.popitem(last=False)
+        return
+    ROUND_CACHE.move_to_end(key)
+    jumps, gate_points_ = ROUND_CACHE[key]
+    round_["jumps"] = [dict(j) for j in jumps]
+    round_["gate_points"] = gate_points_
+
+
 MIN_SPEED = 50.0   # km/h: below it the speed was not measured (0.0 in some lists)
 MIN_JPTS = 18.0    # judges points: below it (a mean mark under 6) not judged (0 in some lists)
 JUDGE_COLUMNS = ("j_a", "j_b", "j_c", "j_d", "j_e")
@@ -329,7 +373,7 @@ def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
             if not connection.execute("SELECT 1 FROM jump WHERE round_id = ? AND fis_code = ?",
                                       (round_["round_id"], fis_code)).fetchone():
                 continue
-            load_round(connection, round_, hill)
+            cached_round(connection, round_, hill)
             loaded.append(round_)
         add_speed_deviation(loaded)   # the gate trend over the rounds of the event he jumped
         for round_ in loaded:
