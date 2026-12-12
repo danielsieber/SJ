@@ -243,9 +243,42 @@ class BuildTests(unittest.TestCase):
 
     def test_not_qualified_must_match_rl(self):
         pdf = self.competition()
-        pdf.rows[2]["Status"] = None
+        pdf.rows[1]["Status"] = "Not Qualified"   # bib 3 has a second jump
         with self.assertRaises(RanglistenError):
             build_ranglisten([pdf], EVENT)
+
+    def test_rl_without_status_of_the_non_qualified(self):
+        pdf = self.competition()
+        pdf.rows[2]["Status"] = None
+        rows, warnings = build_ranglisten([pdf], EVENT)
+        self.assertEqual(warnings, [])
+        self.assertEqual([r["Status"] for r in rows if r["Bib"] == 4], ["Not Qualified"])
+
+    def test_rl_without_status_inside_the_cut_warns(self):
+        pdf = self.competition()
+        pdf.rows[2]["Status"] = None
+        pdf.first_round_rows[3]["Rank"] = 2   # inside the cut, but no second jump
+        _rows, warnings = build_ranglisten([pdf], EVENT)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("no second jump and no status", warnings[0])
+
+    def test_rl_without_the_non_qualified(self):
+        # GP Courchevel 2025: the RL lists only the final round, RL1 marks the others.
+        pdf = self.competition()
+        pdf.first_round_rows[3]["Status"] = "Not Qualified"
+        del pdf.rows[2]
+        rows, warnings = build_ranglisten([pdf], EVENT)
+        self.assertEqual(warnings, [])
+        self.assertEqual([(r["JumpID"][-3:], r["Status"]) for r in rows if r["Bib"] == 4], [("01W", "Not Qualified")])
+
+    def test_second_round_cancelled(self):
+        # WC Ruka 2024: nobody has a second jump, the competition is round 1.
+        rl1 = [athlete(1, Rank=1, **jump(1, 110.0, None)), athlete(2, Rank=2, **jump(1, 100.0, None))]
+        rl = [athlete(1, Rank=1, Total=120.0, **jump(1, 110.0, 120.0, 1)),
+              athlete(2, Rank=2, Total=100.0, **jump(1, 100.0, 100.0, 2))]
+        rows, _warnings = build_ranglisten([PdfResults("2027JP0281RL", rl, "2027JP0281RL1", rl1, [1, 2], None)], EVENT)
+        self.assertEqual([(r["JumpID"][-3:], r["Bib"], r["Status"], r["Total"]) for r in rows],
+                         [("01W", 1, None, 120.0), ("01W", 2, None, 100.0)])
 
     def test_not_qualified_then_disqualified(self):
         # Lillehammer JWSC 2026: not qualified after round 1 (RL1), in the RL disqualified (fluor wax).

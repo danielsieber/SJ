@@ -146,6 +146,22 @@ Lists: Linie nach jeder Periodensumme (aufgeklappt), Quoten-Titel «WC quota per
 Quota-Tabs mit Periode im Titel; «Check: DGW over wind» in Wind · Compare rounds und DGW ·
 Compare rounds; Places for a few metres nach Grösse sortiert.
 
+## Elo-Rating (2026-12-12/13, lokal, Tests SJweb 128 / SJpdf 139 OK, im Browser geprüft, nicht gepusht)
+
+Lists › Elo (Tab hiess Tournament; `sie/tournament.py`): Gesamtrangliste aus Paarvergleichen aller Durchgänge,
+Bradley-Terry auf weichen Siegen, Halbwertszeit einstellbar (Standard 90 Tage), Elo (Schachskala),
+▲▼ gegen vor 7 Tagen, Maximal lottery, Head-to-head, Matrix P(Zeile vor Spalte). Analyse und
+Vorhersagetest: Skripte und Vorhersagen für den 13.12.2026 (WC M/W Titisee, COC Ruka) in
+`C:\Daten\Skijumping\Web\rating-test` (`predict.py`, `evaluate.py`; nur auf diesem PC).
+Auswerten nach dem Update: `py evaluate.py "<label>.json" "<Wettkampfname in der DB>"`.
+Darunter «Elo over time»: monatlich über 5 Jahre, zwei Grafiken (Elo, Rang), 10 Besten der
+Favoriten-NSA oder bis 10 eigene Springer; Alterung in WC-Perioden (7, Halbwertszeit 3, Standard),
+aktiven Monaten, Tagen ab letztem Durchgang oder Kalendertagen (README). Erstes Rechnen ca. 50 s.
+SJpdf «Not Qualified differs» (2026-12-13): 164 Mappen ohne Ranglisten (u. a. Sommer-GP 2025,
+WC Ruka 2024, WC W Garmisch/Oberstdorf 2025/26) korrigiert, neu erstellt und lokal importiert
+(DB-Kopie `db\backups\sie-before-nq-fix-2026-12-13.db`). Auf dem Server erst beim nächsten Deploy
+(Mappen neu erstellen und importieren). 44 weitere Ordner ohne DB-Eintrag (andere Lesefehler) offen.
+
 Offen / beim nächsten Mal:
 - Deploy a00b4a0 und 17ecc92 auf sieberlab am 2026-12-11 (Mappen neu, Import OK, Eintrag services/sie/deploy/2026-12-11-lists-jwsc.md committet 010f25e, nicht gepusht). Nächster Deploy mit Rückfrage. Nach dem Deploy
   liest der nächste Import alle EQCR neu (Lahti 0388 prüfen).

@@ -17,10 +17,10 @@
 const RANKING_TABS = {
   M: [[["wc", "WC"], ["gp", "GP"], ["wc45", "WC Quota"], ["wrl", "WRL"]],
       [["cocwin", "COC win"], ["cocsum", "COC sum"], ["cocall", "COC all"], ["cocq", "COC Quota"], ["coc", "CRL"]],
-      [["fc", "FC"], ["fcq", "FC Quota"]], [["ac", "AC"]], [["jwsc", "JWSC"]]],
+      [["fc", "FC"], ["fcq", "FC Quota"]], [["ac", "AC"]], [["jwsc", "JWSC"]], [["tournament", "Elo"]]],
   W: [[["wc", "WC"], ["gp", "GP"], ["wc45", "WC Quota 45"], ["wc35", "WC Quota 35"], ["wrl", "WRL"]],
       [["cocwin", "ICOC win"], ["cocsum", "ICOC sum"], ["cocall", "ICOC all"], ["icocq", "ICOC Quota"], ["icoc", "ICRL"]],
-      [["fc", "FC"]], [["ac", "AC"]], [["jwsc", "JWSC"]]],
+      [["fc", "FC"]], [["ac", "AC"]], [["jwsc", "JWSC"]], [["tournament", "Elo"]]],
 };
 // season standings by periods: cup and periods (/api/ranking?list=cupseason)
 const CUP_SEASONS = { wc: ["WC", "win"], gp: ["GP", "sum"], cocall: ["COC", "all"], cocwin: ["COC", "win"], cocsum: ["COC", "sum"] };
@@ -41,6 +41,7 @@ const RANKING_TITLES = {
   cocwin: "Continental Cup winter of a season: periods III–VII, every season from 0",
   cocsum: "Continental Cup summer of a season: periods I–II, every season from 0",
   jwsc: "Junior World Championships, individual: the best of the first 3 nations, a World Cup place for the nation",
+  tournament: "Overall rating of all cups from the pairwise comparisons of every round (Bradley-Terry, Elo scale)",
 };
 // the same list for the other gender
 const RANKING_SWAP = { coc: "icoc", icoc: "coc", cocq: "icocq", icocq: "cocq", wc35: "wc45", fcq: "fc" };
@@ -59,6 +60,7 @@ function rankingQuery(key, gender) {
     case "fc": return `list=season&cup=FC${when}`;
     case "ac": return `list=season&cup=AC${when}`;
     case "jwsc": return `list=jwsc${season ? `&year=${season}` : ""}`;
+    case "tournament": return tournamentQuery();
     case "wc": case "gp": case "cocall": case "cocwin": case "cocsum": {
       const [cup, part] = CUP_SEASONS[key];
       return `list=cupseason&cup=${gender === "W" && cup === "COC" ? "ICOC" : cup}&part=${part}${when}`;
@@ -132,6 +134,7 @@ async function renderRankingsPage(workspace) {
   else if (data.kind === "period") renderPeriodList(workspace, data);
   else if (data.kind === "season") renderSeasonList(workspace, data);
   else if (data.kind === "jwsc") renderJwscList(workspace, data);
+  else if (data.kind === "tournament") renderTournament(workspace, data);
 }
 
 // ---------- shared pieces ----------
@@ -542,4 +545,346 @@ function renderJwscList(workspace, data) {
           "‹ › or the keys ← →: the JWSC before / after"]));
   workspace.append(section);
   wireRankingSection(section);
+}
+
+// ---------- Tournament: overall rating from the pairwise comparisons (sie/tournament.py) ----------
+
+const TOURNAMENT_DEFAULT = { half_life: 90, days: 365, top: 30, compare: 7, until: "" };
+const tournamentSettings = () => {
+  if (!state.tournament) {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem("sie.tournament") || "{}"); } catch { saved = {}; }
+    state.tournament = { ...TOURNAMENT_DEFAULT, ...saved, until: "" };
+    state.h2h = {};
+  }
+  return state.tournament;
+};
+const tournamentParams = () => {
+  const t = tournamentSettings();
+  return `half_life=${t.half_life}&days=${t.days}${t.until ? `&until=${t.until}` : ""}`;
+};
+function tournamentQuery() {
+  const t = tournamentSettings();
+  return `list=tournament&${tournamentParams()}&top=${t.top}&compare=${t.compare}`;
+}
+const TOURNAMENT_CHOICES = {
+  half_life: [[30, "30 days"], [60, "60 days"], [90, "90 days"], [180, "180 days"], [365, "1 year"], [0, "none"]],
+  days: [[180, "180 days"], [365, "1 year"], [730, "2 years"]],
+  compare: [[0, "off"], [7, "7 days"], [14, "14 days"], [30, "30 days"], [90, "90 days"]],
+  top: [[10, "10"], [20, "20"], [30, "30"], [40, "40"]],
+};
+const pct = (p, digits = 0) => `${(100 * p).toFixed(digits)} %`;
+
+// ▲ 3 green, ▼ 2 red, «new» blue, no change grey
+function moveCell(r) {
+  if (!("move" in r)) return "";
+  if (r.move === null) return '<td class="tm-move new" title="Not rated before">new</td>';
+  if (!r.move) return '<td class="tm-move same">–</td>';
+  return `<td class="tm-move ${r.move > 0 ? "up" : "down"}" title="${r.move > 0 ? "Up" : "Down"} ${Math.abs(r.move)} ` +
+    `place${Math.abs(r.move) > 1 ? "s" : ""}">${r.move > 0 ? "▲" : "▼"} ${Math.abs(r.move)}</td>`;
+}
+const signed = (x, digits = 0) => (x === null || x === undefined ? "" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(digits)}`);
+
+function renderTournament(workspace, data) {
+  const t = tournamentSettings();
+  const gender = data.gender === "W" ? "Women" : "Men";
+  const select = (key, label) => `<label class="tm-ctl">${label} <select data-tm="${key}">` +
+    TOURNAMENT_CHOICES[key].map(([v, text]) => `<option value="${v}"${Number(t[key]) === v ? " selected" : ""}>${text}</option>`).join("") +
+    "</select></label>";
+  const head = `<div class="rk-head"><h3>Elo · ${gender}</h3><div class="tm-ctls">` +
+    select("half_life", "Half-life") + select("days", "Window") + select("compare", "▲▼ against") + select("top", "Best") +
+    `<label class="tm-ctl">Until <input type="date" data-tm="until" value="${t.until || data.until}" max="${data.until}"></label></div>` +
+    (data.rows.length ? `<span class="rk-note">${data.start ? longDate(data.start) : ""} – ${longDate(data.until)} · ${data.rounds} rounds · ` +
+      `${data.jumpers} jumpers · σ ${data.sigma} pts per jump</span>` : "") + "</div>";
+  const section = document.createElement("section");
+  section.className = "ranking crl-page tournament";
+  if (!data.rows.length) {
+    section.innerHTML = head + '<p class="placeholder">No jumps in this window.</p>';
+    workspace.append(section);
+    wireTournament(section, data);
+    return;
+  }
+  const cups = (r) => Object.entries(r.cups).map(([c, n]) => `${c} ${n}`).join(" · ");
+  const body = data.rows.map((r) => `<tr class="${favClass(r.nsa)}" data-fis="${r.fis_code}"><td class="num">${r.rank}.</td>` +
+    `${moveCell(r)}${nameCell(r)}${nsaCell(r)}<td class="num tm-elo">${r.elo}</td><td class="num tm-se">±${r.se}</td>` +
+    (data.compare ? `<td class="num tm-delta ${r.elo_change > 0 ? "up" : r.elo_change < 0 ? "down" : ""}">${signed(r.elo_change)}</td>` : "") +
+    `<td class="num">${pct(r.p_first)}</td><td class="num">${signed(r.theta, 1)}</td>` +
+    `<td class="num">${r.rounds}</td><td class="tm-cups">${cups(r)}</td><td class="num">${r.last ? shortDate(r.last) : ""}</td>` +
+    `<td class="tm-pick"><button data-pick="a" title="Head-to-head: A">A</button><button data-pick="b" title="Head-to-head: B">B</button></td></tr>`).join("");
+  const table = '<table class="ranking-table results-table crl-table tm-table"><thead><tr>' +
+    '<th class="num">Rk</th><th title="Against the list of «▲▼ against» days before">▲▼</th><th>Name</th><th>NSA</th>' +
+    '<th class="num" title="Elo on the chess scale: 400 more = odds 10 : 1 per jump; median of the list 1500">Elo</th>' +
+    '<th class="num" title="Standard error">±</th>' +
+    (data.compare ? `<th class="num" title="Elo change against ${longDate(data.compare_until)}">Δ Elo</th>` : "") +
+    '<th class="num" title="Chance to be ahead of the first in one jump">vs 1st</th>' +
+    '<th class="num" title="Expected points per jump against the first (linear model)">pts</th>' +
+    '<th class="num" title="Rounds in the window">Rds</th><th>Cups (rounds)</th><th class="num">Last</th>' +
+    '<th title="Choose two jumpers for the head-to-head">H2H</th></tr></thead>' + `<tbody>${body}</tbody></table>`;
+  const side = tournamentLottery(data) + '<div class="tm-h2h"></div>' +
+    `<div><h4>Tournament of the best ${data.matrix.fis.length}</h4><p class="rk-note">P(row ahead of column) in one jump · ` +
+    "click a field: head-to-head</p><div class=\"tm-matrix\"></div></div>";
+  section.innerHTML = head + rankingLayout(table, side, rankingInfo([], [
+    "Every round of all cups (competition, qualification, training, trial) compares each pair of jumpers in it",
+    `The points difference gives a soft win: P = Φ(diff / (σ√2)), σ = ${data.sigma} points: one point ahead ≈ half a win, 20 points almost a full one`,
+    `Each round weighs 0.5 ^ (age / half-life); window ${data.days} days`,
+    "Bradley-Terry on the soft wins: a strength per jumper, also for pairs that never met (through the jumpers in between)",
+    "Elo: on the chess scale (400 more = 10 : 1 per jump), median of the list 1500; ± standard error",
+    `▲▼ and Δ Elo: against the list of ${data.compare ? longDate(data.compare_until) : "–"} (same settings)`,
+    "pts: expected points per jump against the first (linear model points = jumper + round)",
+    `Matrix: per pair (observed soft wins + ${data.k} × model) / (comparisons + ${data.k}); never met: the model`,
+    "Maximal lottery: the mix of jumpers no single jumper beats on average (zero-sum game of the matrix)",
+    "Tested by predicting each week of the last year from the weeks before: 76 % of the pairs right",
+  ]));
+  workspace.append(section);
+  wireRankingSection(section);
+  wireTournament(section, data);
+  drawTournamentMatrix(section.querySelector(".tm-matrix"), data);
+  const history = document.createElement("div");
+  history.className = "tm-history";
+  section.append(history);
+  renderEloHistory(history, data.gender);
+  const rows = data.rows;
+  const h = state.h2h[data.gender] || {};
+  if (!h.a || !rows.some((r) => r.fis_code === h.a)) h.a = rows[0].fis_code;
+  if (!h.b || !rows.some((r) => r.fis_code === h.b) || h.b === h.a) h.b = rows[1] ? rows[1].fis_code : rows[0].fis_code;
+  state.h2h[data.gender] = h;
+  renderHeadToHead(section, data);
+}
+
+function tournamentLottery(data) {
+  const l = data.lottery;
+  const m = data.matrix;
+  const name = (fis) => (data.rows.find((r) => r.fis_code === fis) || {}).name || fis;
+  const support = l.p.map((p, k) => [p, k]).filter(([p]) => p > 0).sort((a, b) => b[0] - a[0]);
+  const bars = support.map(([p, k]) => `<div class="tm-bar"><span class="tm-bar-name">${escapeHtml(name(m.fis[k]))}</span>` +
+    `<span class="tm-bar-track"><span style="width:${(100 * p).toFixed(1)}%"></span></span><b>${pct(p, 1)}</b></div>`).join("");
+  const copeland = l.copeland.map((c, k) => [c, k]).sort((a, b) => b[0] - a[0]).slice(0, 5)
+    .map(([c, k]) => `${escapeHtml(m.names[k])} ${c}`).join(" · ");
+  return `<div class="tm-lottery"><h4>Maximal lottery <small>best ${m.fis.length}</small></h4>${bars}` +
+    `<p class="rk-note">${l.condorcet ? `Condorcet winner: <b>${escapeHtml(name(l.condorcet))}</b> (ahead of each other one head to head)`
+      : "No Condorcet winner: nobody is ahead of every other one"} · ` +
+    `cycles A&gt;B&gt;C&gt;A: ${l.cycles} of ${l.triads} triads<br>Copeland (duels won): ${copeland}</p></div>`;
+}
+
+async function renderHeadToHead(section, data) {
+  const box = section.querySelector(".tm-h2h");
+  if (!box) return;
+  const h = state.h2h[data.gender];
+  const options = (current) => data.rows.map((r) => `<option value="${r.fis_code}"${r.fis_code === current ? " selected" : ""}>` +
+    `${r.rank}. ${escapeHtml(r.name)} (${escapeHtml(r.nsa || "")})</option>`).join("");
+  box.innerHTML = `<h4>Head-to-head</h4><div class="tm-h2h-pick"><span class="tm-tag a">A</span><select data-h2h="a">${options(h.a)}</select>` +
+    `<span class="tm-tag b">B</span><select data-h2h="b">${options(h.b)}</select></div><div class="tm-h2h-out">Loading …</div>`;
+  box.querySelectorAll("select[data-h2h]").forEach((sel) => sel.addEventListener("change", () => {
+    h[sel.dataset.h2h] = Number(sel.value);
+    renderHeadToHead(section, data);
+  }));
+  let r;
+  try {
+    r = await getJson(`/api/ranking?gender=${data.gender}&list=h2h&a=${h.a}&b=${h.b}&${tournamentParams()}`);
+  } catch (error) {
+    box.querySelector(".tm-h2h-out").textContent = `Not loaded: ${error.message}`;
+    return;
+  }
+  const out = box.querySelector(".tm-h2h-out");
+  if (!out || state.h2h[data.gender] !== h || h.a !== r.a || h.b !== r.b) return;
+  if (r.error) { out.textContent = r.error; return; }
+  const [a, b] = r.names.map((n) => escapeHtml(n.split(" ")[0]));
+  const bar = (p) => `<span class="tm-duel"><span style="width:${(100 * p).toFixed(1)}%"></span></span>`;
+  const meetings = r.meetings.slice(0, 12).map((m) => `<tr><td>${shortDate(m.date)}</td><td>${escapeHtml(shortPlace(m.place))}</td>` +
+    `<td>${m.cup} ${m.type}</td><td class="num${m.a > m.b ? " win" : ""}">${m.a.toFixed(1)}</td>` +
+    `<td class="num${m.b > m.a ? " win" : ""}">${m.b.toFixed(1)}</td></tr>`).join("");
+  out.innerHTML = `<table class="tm-h2h-table"><tr><th></th><th class="num">${a}</th><th class="num">${b}</th></tr>` +
+    `<tr><td>ahead in one jump</td><td class="num"><b>${pct(r.p_jump)}</b></td><td class="num">${pct(1 - r.p_jump)}</td></tr>` +
+    `<tr><td colspan="3">${bar(r.p_jump)}</td></tr>` +
+    `<tr><td>ahead after two jumps</td><td class="num"><b>${pct(r.p_comp)}</b></td><td class="num">${pct(1 - r.p_comp)}</td></tr>` +
+    `<tr><td>Elo difference</td><td class="num" colspan="2">${signed(r.elo_diff)} ± ${r.elo_se}</td></tr>` +
+    `<tr><td>expected points per jump</td><td class="num" colspan="2">${signed(r.points, 1)} (σ of one jump ${r.sigma})</td></tr></table>` +
+    (r.count ? `<p class="rk-note">Met in ${r.count} rounds of the window: ${a} ahead ${r.ahead}×, ${b} ${r.count - r.ahead}× · ` +
+      `on average ${signed(r.mean_diff, 1)} points · soft wins ${pct(r.soft)} (weighted)</p>` +
+      `<table class="tm-meet"><tr><th>Date</th><th>Place</th><th>Round</th><th class="num">${a}</th><th class="num">${b}</th></tr>${meetings}</table>`
+      : '<p class="rk-note">Never met in the window: the prediction comes from the jumpers both met (Bradley-Terry).</p>');
+}
+
+function wireTournament(section, data) {
+  const t = tournamentSettings();
+  section.querySelectorAll("[data-tm]").forEach((el) => el.addEventListener("change", () => {
+    const key = el.dataset.tm;
+    t[key] = key === "until" ? (el.value && el.value < data.until ? el.value : "") : Number(el.value);
+    const { until, ...keep } = t;
+    localStorage.setItem("sie.tournament", JSON.stringify(keep));
+    renderWorkspace();
+  }));
+  section.querySelectorAll("button[data-pick]").forEach((button) => button.addEventListener("click", () => {
+    const h = state.h2h[data.gender];
+    const fis = Number(button.closest("tr").dataset.fis);
+    h[button.dataset.pick] = fis;
+    renderHeadToHead(section, data);
+    section.querySelector(".tm-h2h").scrollIntoView({ block: "nearest" });
+  }));
+}
+
+function drawTournamentMatrix(element, data) {
+  if (!element) return;
+  const m = data.matrix;
+  const n = m.fis.length;
+  const cell = n > 30 ? 13 : n > 20 ? 16 : 20;
+  element.style.width = `${n * cell + 110}px`;
+  element.style.height = `${n * cell + 100}px`;
+  const values = [];
+  for (let i = 0; i < n; i += 1) for (let j = 0; j < n; j += 1) if (i !== j) values.push([j, i, m.p[i][j]]);
+  const chart = echarts.init(element);
+  chart.setOption({
+    animation: false,
+    grid: { left: 100, top: 90, right: 10, bottom: 10 },
+    xAxis: { type: "category", data: m.names, position: "top", axisLabel: { rotate: 90, fontSize: 10, interval: 0 },
+      axisTick: { show: false }, splitArea: { show: false } },
+    yAxis: { type: "category", data: m.names, inverse: true, axisLabel: { fontSize: 10, interval: 0 }, axisTick: { show: false } },
+    visualMap: { show: false, min: 0, max: 1, dimension: 2,
+      inRange: { color: ["#b2182b", "#ef8a62", "#fddbc7", "#f7f7f7", "#d1e5f0", "#67a9cf", "#2166ac"] } },
+    tooltip: {
+      formatter: (p) => {
+        const [j, i, v] = p.value;
+        const obs = m.observed[i][j];
+        return `<b>${escapeHtml(m.names[i])}</b> ahead of <b>${escapeHtml(m.names[j])}</b>: ${pct(v)}<br>` +
+          `model ${pct(m.model[i][j])}` + (m.meetings[i][j]
+            ? ` · observed ${pct(obs)} in ${m.meetings[i][j]} rounds (weight ${m.n[i][j]})` : " · never met");
+      },
+    },
+    series: [{ type: "heatmap", data: values, itemStyle: { borderColor: "#fff", borderWidth: 1 },
+      emphasis: { itemStyle: { borderColor: "#222", borderWidth: 1 } } }],
+  });
+  chart.on("click", (p) => {
+    const [j, i] = p.value;
+    state.h2h[data.gender] = { a: m.fis[i], b: m.fis[j] };
+    renderHeadToHead(element.closest("section"), data);
+  });
+}
+
+
+// ---------- Elo over time: one list a month, chained (tournament.elo_history) ----------
+const ELO_HISTORY_VARIANTS = [
+  ["periods", "7 WC periods, half-life 3"],
+  ["active", "7 months with competitions, half-life 3"],
+  ["freeze", "180 days, half-life 30, from the last round"],
+  ["days", "180 days, half-life 30 (calendar)"],
+];
+const ELO_HISTORY_MAX = 10;
+const ELO_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
+const eloHistorySettings = () => {
+  if (!state.eloHistory) {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem("sie.eloHistory") || "{}"); } catch { saved = {}; }
+    state.eloHistory = { variant: "periods", own: { M: false, W: false }, picks: { M: [], W: [] }, ...saved };
+  }
+  return state.eloHistory;
+};
+const saveEloHistory = () => localStorage.setItem("sie.eloHistory", JSON.stringify(state.eloHistory));
+
+async function renderEloHistory(box, gender) {
+  const h = eloHistorySettings();
+  const picks = h.picks[gender] || (h.picks[gender] = []);
+  const favs = [...state.favNsas];
+  const own = h.own[gender] && picks.length > 0;
+  box.innerHTML = '<div class="rk-head"><h3>Elo over time</h3><div class="tm-ctls">' +
+    `<label class="tm-ctl">Ageing <select data-eh="variant">${ELO_HISTORY_VARIANTS.map(([v, t]) =>
+      `<option value="${v}"${v === h.variant ? " selected" : ""}>${t}</option>`).join("")}</select></label>` +
+    `<span class="tm-seg"><button data-eh="fav" class="${own ? "" : "on"}">${favs.length ? `Favourite NSA (${favs.join(", ")})` : "Best 10"}</button>` +
+    `<button data-eh="own" class="${own ? "on" : ""}">My choice (${picks.length}/${ELO_HISTORY_MAX})</button></span>` +
+    '<button data-eh="play" title="Play again">▶</button></div></div>' +
+    '<div class="tm-picks"></div><p class="rk-note tm-hist-note">Loading … (the first time about a minute)</p>' +
+    '<div class="tm-hist-chart" data-chart="elo"></div><div class="tm-hist-chart" data-chart="rank"></div>';
+  const nsa = favs.join(",");
+  let data;
+  try {
+    data = await getJson(`/api/ranking?gender=${gender}&list=elo_history&variant=${h.variant}&nsa=${nsa}&fis=${picks.join(",")}`);
+  } catch (error) {
+    box.querySelector(".tm-hist-note").textContent = `Not loaded: ${error.message}`;
+    return;
+  }
+  if (!box.isConnected) return;
+  const last = data.dates.length - 1;
+  const byFis = new Map(data.jumpers.map((j) => [j.fis_code, j]));
+  let shown;
+  if (own) shown = picks.map((f) => byFis.get(f)).filter(Boolean);
+  else {
+    const pool = data.jumpers.filter((j) => (favs.length ? state.favNsas.has(j.nsa) : (j.rank[last] || 99) <= 10));
+    // rated in the last month (retired jumpers keep their old line only in «My choice»)
+    shown = pool.filter((j) => j.elo[last] !== null).sort((a, b) => b.elo[last] - a.elo[last]).slice(0, ELO_HISTORY_MAX);
+  }
+  // picker: up to 10 own jumpers (chips), names of every rated jumper
+  const names = new Map(data.index.map(([f, n, c]) => [f, `${n} (${c || ""})`]));
+  const pickBox = box.querySelector(".tm-picks");
+  pickBox.innerHTML = picks.map((f) => `<span class="tm-chip" data-fis="${f}">${escapeHtml(names.get(f) || String(f))}` +
+    '<button title="Remove">×</button></span>').join("") +
+    (picks.length < ELO_HISTORY_MAX ? `<input list="tm-eh-list-${gender}" placeholder="Add a jumper …" class="tm-eh-add">` +
+      `<datalist id="tm-eh-list-${gender}">${[...data.index].sort((a, b) => (b[3] || 0) - (a[3] || 0))
+        .map(([f, n, c]) => `<option value="${escapeHtml(`${n} (${c || ""})`)}"></option>`).join("")}</datalist>` : "");
+  const reload = () => { saveEloHistory(); renderEloHistory(box, gender); };
+  pickBox.querySelectorAll(".tm-chip button").forEach((b) => b.addEventListener("click", () => {
+    const f = Number(b.parentElement.dataset.fis);
+    h.picks[gender] = picks.filter((x) => x !== f);
+    reload();
+  }));
+  const add = pickBox.querySelector(".tm-eh-add");
+  if (add) add.addEventListener("change", () => {
+    const hit = data.index.find(([f, n, c]) => `${n} (${c || ""})` === add.value);
+    if (!hit || picks.includes(hit[0])) return;
+    picks.push(hit[0]);
+    h.own[gender] = true;
+    reload();
+  });
+  box.querySelector('[data-eh="variant"]').addEventListener("change", (e) => { h.variant = e.target.value; reload(); });
+  box.querySelector('[data-eh="fav"]').addEventListener("click", () => { h.own[gender] = false; reload(); });
+  box.querySelector('[data-eh="own"]').addEventListener("click", () => { h.own[gender] = true; reload(); });
+  const variantText = (ELO_HISTORY_VARIANTS.find(([v]) => v === data.variant) || [, ""])[1];
+  box.querySelector(".tm-hist-note").innerHTML = `${longDate(data.dates[0])} – ${longDate(data.dates[last])}, once a month · ` +
+    `${escapeHtml(variantText)} · months chained (median change of the jumpers rated in both months 0, the last month as in the list) · ` +
+    `mean change of the best 50 from month to month: <b>${data.jaggedness}</b> Elo · gap: not rated (too few jumps)`;
+  if (own && !shown.length) { box.querySelector(".tm-hist-note").textContent = "Add jumpers with the field above."; return; }
+  const draw = (animate) => {
+    drawEloHistory(box.querySelector('[data-chart="elo"]'), data, shown, "elo", animate);
+    drawEloHistory(box.querySelector('[data-chart="rank"]'), data, shown, "rank", animate);
+  };
+  draw(true);
+  box.querySelector('[data-eh="play"]').addEventListener("click", () => draw(true));
+}
+
+function drawEloHistory(element, data, shown, key, animate) {
+  const old = echarts.getInstanceByDom(element);
+  if (old) old.dispose();
+  const chart = echarts.init(element);
+  const isRank = key === "rank";
+  const label = (j) => { const [s, f] = j.name.split(" "); return `${s} ${f ? `${f[0]}.` : ""}`; };
+  chart.setOption({
+    animationDuration: animate ? 8000 : 0, animationEasing: "linear",
+    title: { text: isRank ? "Rank in the overall list" : "Elo", left: 0, top: 0, textStyle: { fontSize: 13 } },
+    legend: { top: 22, left: 0, itemWidth: 22, itemHeight: 3, data: shown.map((j) => j.name) },
+    grid: { left: 52, right: 110, top: 80, bottom: 30 },
+    tooltip: {
+      trigger: "axis",
+      formatter: (items) => {
+        const k = items[0].dataIndex;
+        const rows = shown.map((j, i) => [j, i]).filter(([j]) => j[key][k] !== null)
+          .sort((a, b) => (isRank ? a[0].rank[k] - b[0].rank[k] : b[0].elo[k] - a[0].elo[k]));
+        return `<b>${shortDate(data.dates[k])}</b> · ${data.rated[k]} rated<br>` + rows.map(([j, i]) =>
+          `<span style="display:inline-block;width:14px;border-top:2px ${i >= 8 ? "dashed" : "solid"} ${ELO_COLORS[i % 8]};margin:0 6px 3px 0"></span>` +
+          `${escapeHtml(j.name)} <b>${j.elo[k]}</b> · rank ${j.rank[k]}/${data.rated[k]}`).join("<br>");
+      },
+    },
+    xAxis: { type: "category", data: data.dates, boundaryGap: false,
+      axisLabel: { formatter: (d) => (d.slice(5, 7) === "01" ? d.slice(0, 4) : ""), interval: 0 }, axisTick: { show: false } },
+    yAxis: isRank
+      ? { type: "log", inverse: true, min: 1, logBase: 10, name: "Rank", splitLine: { lineStyle: { color: "#e6e6e6" } } }
+      : { type: "value", scale: true, name: "Elo", splitLine: { lineStyle: { color: "#e6e6e6" } } },
+    series: shown.map((j, i) => ({
+      name: j.name, type: "line", data: j[key], connectNulls: false, symbol: "none",
+      lineStyle: { width: 2, color: ELO_COLORS[i % 8], type: i >= 8 ? "dashed" : "solid" },
+      itemStyle: { color: ELO_COLORS[i % 8] },
+      endLabel: { show: true, fontSize: 11, distance: 6, valueAnimation: true,
+        formatter: (p) => `${label(j)} ${p.value ?? ""}` },
+      labelLayout: { moveOverlap: "shiftY" },
+      emphasis: { focus: "series" },
+    })),
+  });
+  new ResizeObserver(() => chart.resize()).observe(element);
 }

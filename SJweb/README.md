@@ -520,6 +520,30 @@ Die Seite liest die DB nur (read-only).
   - JWSC: Einzel der Junioren-WM aus der DB (Kategorie WJC, Codex mit den meisten
     Springern), fett/grün die Besten der ersten 3 Nationen (Quote der Nation bis zur
     nächsten JWSC); fehlt eine neuere JWSC, ein Hinweis.
+  - Elo (Tab-Titel; intern Tournament, `sie/tournament.py`, `list=tournament`, `list=h2h&a=&b=`): Gesamtrangliste
+    aller Cups aus Paarvergleichen. Jeder Durchgang (Wettkampf, Quali, Training, Probe) vergleicht
+    jedes Paar; Punktdifferenz → weicher Sieg Φ(d / (σ√2)), Gewicht 0.5^(Alter/Halbwertszeit).
+    Bradley-Terry (MM) → Stärke; Elo auf der Schachskala (400 = 10 : 1 pro Sprung, Median 1500,
+    Kalibrierung c = 0.8 aus dem wöchentlichen Vorhersagetest 2025/26, 76 % der Paare richtig),
+    ± aus der Fisher-Information gegen das Feld. ▲▼ und Δ Elo gegen die Liste von X Tagen vorher.
+    pts: erwartete Punkte pro Sprung gegen den Ersten (lineares Modell Springer + Durchgang).
+    Rechts: Maximal lottery der Besten (Nullsummenspiel der Matrix), Condorcet, Zyklen, Copeland;
+    Head-to-head (A/B in der Tabelle oder Klick in die Matrix): ein Sprung, zwei Sprünge,
+    Elo-Differenz, Punkte, direkte Begegnungen; Matrix P(Zeile vor Spalte) = (beobachtet +
+    10 × Modell) / (Vergleiche + 10). Einstellbar: Halbwertszeit, Fenster, ▲▼-Vergleich,
+    Anzahl Beste, Stichtag (`sie.tournament` im Browser). Erstes Rechnen ca. 3 s, dann Cache.
+    Darunter «Elo over time» (`list=elo_history&variant=`, `tournament.elo_history`): eine
+    Liste pro Monat über 5 Jahre, verkettet (mittlere Änderung der in beiden Monaten
+    Eingestuften 0, der letzte Monat wie in der Liste), zwei Grafiken Elo und Rang (log).
+    Alterung: `periods` 7 WC-Perioden, Halbwertszeit 3 (Standard; `ranking_period`, ein
+    Durchgang zwischen zwei Perioden gehört zur nächsten, gilt für alle Cups), `active` 7
+    Monate mit Wettkämpfen / 3, `freeze` 180/30 Tage ab dem letzten Durchgang, `days` 180/30
+    Kalendertage. Ohne Wettkämpfe bleibt die Liste bei periods/active/freeze stehen; bei days
+    verblassen alle Gewichte, der Prior zieht alle zur Mitte (Zacken im Frühling).
+    Gezacktheit (mittlere Änderung der Besten 50 pro Monat, Männer 12.2021–12.2026):
+    days 53.6, freeze 50.1, active 31.7, periods 29.6 Elo. Linien: die 10 Besten der
+    Favoriten-NSA (sonst die 10 Besten) oder «My choice» bis 10 Springer (`sie.eloHistory`).
+    Erstes Rechnen ca. 50 s pro Variante, dann Cache im Server.
 - Wind · Compare rounds und unter DGW · Compare rounds: «Check: DGW over wind» wie in der
   Fairness (`renderFairCheckSection`, alle gezeigten Durchgänge, nicht pro Durchgang, da 3
   Sprünge pro Springer nötig). Field «Places for a few metres»: Legende und Tooltip nach

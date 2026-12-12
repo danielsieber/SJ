@@ -255,6 +255,7 @@ def _competition_rounds(
             second_round_status[row["Bib"]] = row
     starters = {row["Bib"] for row in jumped} | set(second_round_status)
 
+    rl_total = {row["Bib"]: row.get("Total") for row in rl_rows}
     first = []
     for rl1_row in _start_order(pdf, rl1_rows, warnings, descending):
         values = _round_row(rl1_row, 1)
@@ -268,12 +269,37 @@ def _competition_rounds(
         if values["Status"] is None:
             if bib in first_round_status:
                 values["Status"] = first_round_status[bib]
-            elif bib not in starters and rl1_row.get("Distance 1") is not None:
+            # Without any second-round starter the second round was cancelled
+            # (WC Ruka 2024): a competition of one round, nobody is "not qualified".
+            elif starters and bib not in starters and rl1_row.get("Distance 1") is not None:
                 values["Status"] = NOT_QUALIFIED
+        if not starters and bib in rl_total:   # one round: its total is the result
+            values["Total"] = rl_total[bib]
         first.append(values)
 
-    not_qualified_rl = {row["Bib"] for row in rl_rows if row.get("Status") == NOT_QUALIFIED}
-    not_qualified = {row["Bib"] for row in first if row["Status"] == NOT_QUALIFIED}
+    # 'Not Qualified' of the RL compared with the one above, only for the
+    # athletes listed in the RL: some RLs leave the non-qualified out (GP
+    # Courchevel 2025), RL1 marks them. An RL row without status and without
+    # a second jump is not qualified as well (many RLs do not print it); if the
+    # athlete was inside the cut in RL1 he did not start in round 2: warning.
+    rl_bibs = {row["Bib"] for row in rl_rows}
+    cut = max((rl1_by_bib[bib].get("Rank") or 0 for bib in starters if bib in rl1_by_bib), default=0)
+    not_qualified_rl = set()
+    for row in rl_rows:
+        bib = row["Bib"]
+        if row.get("Status") == NOT_QUALIFIED:
+            not_qualified_rl.add(bib)
+        elif (starters and row.get("Status") is None and bib not in starters
+              and rl1_by_bib[bib].get("Distance 1") is not None
+              and rl1_by_bib[bib].get("Status") in (None, NOT_QUALIFIED)):
+            not_qualified_rl.add(bib)
+            rank = rl1_by_bib[bib].get("Rank")
+            if rank is not None and rank <= cut:
+                warnings.append(
+                    f"{pdf.stem}: {_name(row)} (bib {bib}, rank {rank} in {pdf.first_round_stem}) "
+                    "has no second jump and no status; taken as not qualified."
+                )
+    not_qualified = {row["Bib"] for row in first if row["Status"] == NOT_QUALIFIED and row["Bib"] in rl_bibs}
     if not_qualified_rl != not_qualified:
         raise RanglistenError(
             f"{pdf.stem}: 'Not Qualified' differs between {pdf.stem} and "

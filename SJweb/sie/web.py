@@ -7,7 +7,7 @@ Serves the page (sie/static) and the JSON API:
     /api/competition/{id}      a competition with hill, rounds and jumps
     /api/jumpers               jumpers with jumps (jumper picker)
     /api/jumper/{fis_code}     a jumper with all his jumps per event
-    /api/ranking               Lists: ?list=crl|wrl|period|season|cupseason|jwsc&part=all|win|sum&gender=M&cup=COC&season=2026&period=3&top=45&year=2026
+    /api/ranking               Lists: ?list=crl|wrl|period|season|cupseason|jwsc|tournament|h2h|elo_history&part=all|win|sum&gender=M&cup=COC&season=2026&period=3&top=45&year=2026
     /api/refresh               POST starts an update (sie/update.py; ?kind=short, season or
                                homologation), GET its progress
     /login                     login page; every other page and API needs a login
@@ -39,7 +39,7 @@ from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Re
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from . import api, auto_lists, lists, rankings, update, users
+from . import api, auto_lists, lists, rankings, tournament, update, users
 from .db import connect
 from .paths import find_db_path, pdf_archive_directory
 
@@ -148,6 +148,29 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             data = read(rankings.cup_season, cup, gender, query.get("part", "all"), number("season"))
         elif kind == "jwsc":
             data = read(rankings.jwsc, gender, number("year"))
+        elif kind == "elo_history":
+            variant = query.get("variant") if query.get("variant") in tournament.HISTORY_VARIANTS else "periods"
+            until = query.get("until") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get("until", "")) else None
+            months = min(max(number("months") or 60, 6), 120)
+            data = read(tournament.elo_history, gender, variant, months, until)
+            nsas = {x for x in query.get("nsa", "").upper().split(",") if x}
+            chosen = {int(x) for x in query.get("fis", "").split(",") if x.isdigit()}
+            # all lines of the favourite NSAs and the jumpers chosen; the others only for the picker
+            return JSONResponse({**{k: v for k, v in data.items() if k != "jumpers"},
+                                 "jumpers": [j for j in data["jumpers"] if j["nsa"] in nsas or j["fis_code"] in chosen
+                                             or (j["rank"][-1] or 99) <= 10],
+                                 "index": [[j["fis_code"], j["name"], j["nsa"], next((e for e in reversed(j["elo"]) if e), None)]
+                                           for j in data["jumpers"]]})
+        elif kind in ("tournament", "h2h"):
+            half_life = min(number("half_life") or 0, 3650)
+            days = min(max(number("days") or 365, 30), 1095)
+            until = query.get("until") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get("until", "")) else None
+            if kind == "h2h":
+                return JSONResponse(read(tournament.head_to_head, number("a") or 0, number("b") or 0, gender,
+                                         half_life, days, until))
+            compare = min(number("compare") if number("compare") is not None else 7, 365)
+            return JSONResponse(read(tournament.tournament, gender, half_life, days, number("top") or 30, until,
+                                     compare))
         else:
             data = read(rankings.crl, gender, number("season"), number("period"))
         if data.get("kind") != "jwsc":

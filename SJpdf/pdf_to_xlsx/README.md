@@ -149,6 +149,14 @@ the order is estimated), AJ `Source_RL` (result PDF of the row), AK
   Not qualified in RL1 and disqualified in the RL (Lillehammer JWSC 2026,
   fluor wax): `DSQ` in the first round. A DSQ/DNS list cut by the page end
   goes on below the header of the next page without a heading.
+  `Not Qualified` is compared between RL and RL1 only for the athletes in the
+  RL: some RLs leave the non-qualified out (GP Courchevel 2025), RL1 marks
+  them. An RL row without status and without a second jump counts as not
+  qualified (many RLs do not print it); inside the cut of RL1: a warning.
+  Nobody with a second jump: the second round was cancelled (WC Ruka 2024),
+  one round, nobody «Not Qualified», the total of the RL in round 1.
+  Only a real contradiction (RL «Not Qualified» with a second jump) stops
+  the Ranglisten (until 2026-12-13 164 workbooks had none for this).
 - If RL1 is missing, the first round is taken from RL and a warning is shown.
 - Rounds 3 and 4 (ski flying championships): reverse order of the standings
   after the round before, with a warning (there is no start list).
