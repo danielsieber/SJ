@@ -125,7 +125,7 @@ Update), Mappen nur der Event-Ordner im Fenster (`archive_xlsx.py --start/--end`
 statt der ganzen Saison.
 Offen: Nationen-Wertung (`…NCS.pdf`), Skiflug, Tournee.
 
-## Inputs 2026-12-12 (gepusht, Tests 123 OK, im Browser geprüft, nicht deployt)
+## Inputs 2026-12-12 (gepusht 33528aa, auf sieberlab deployt 2026-12-12 20:04, Eintrag 537ee62 im sieberlab-Repo, nicht gepusht)
 
 Tooltip: jeder Sprung nur einmal (`jumpKey`, Favoriten waren doppelt); Ränge
 «8/48» mit Zahl nur bei Comp fett, «/48» klein (`rankHtml`); Springerseite Jumps:
