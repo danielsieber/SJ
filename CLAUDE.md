@@ -186,7 +186,7 @@ Import (2026-12-13): Zeilen ohne FIS-Code (49 in 7 NQ-Mappen, z. B. CHI/JUN Vill
 2020; Springer ohne Code im PDF) sind nur noch ein Hinweis in `import_log`, kein Exit 1 mehr
 (`importer.MISSING_ROW`); vorher stoppte das Update danach (keine Listen, kein Elo).
 
-## Inputs 2026-12-13 Abend (gepusht, Deploy siehe unten)
+## Inputs 2026-12-13 Abend (gepusht und deployt a01f12b 20:06, Eintrag 76b5da9 im sieberlab-Repo, nicht gepusht)
 
 Elo › Levels (Unter-Tab): Stufe pro Springer (`tournament.level`, Cup mit den meisten W/Q-Durchgängen,
 WC · COC · FC, Frauen AC), Text mit Median-Elo und Chance pro Sprung, Grafiken Rang × Elo und Elo je Stufe.
