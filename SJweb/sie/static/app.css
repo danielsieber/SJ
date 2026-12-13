@@ -951,3 +951,10 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .tm-sub button { border: 0; background: transparent; padding: 5px 14px; cursor: pointer; border-bottom: 3px solid transparent; }
 .tm-sub button.on { font-weight: 600; border-bottom-color: #2e8b57; }
 .tournament h4 .tm-ctl { font-weight: normal; font-size: 13px; margin-left: 12px; }
+.tm-levels-text { max-width: 1100px; margin: 6px 0 2px; color: #333; }
+.tm-levels-text p { margin: 4px 0; }
+.round-row.all-rounds .chart { background: #f4f7fb; }
+.round-row.all-rounds { border-bottom: 1px solid #c8c8d0; padding-bottom: 10px; margin-bottom: 6px; }
+.chart-note { flex: none; box-sizing: border-box; width: var(--chart-width, 470px); height: var(--chart-height, 220px); display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px;
+  color: var(--muted); font-size: 13px; border: 1px dashed #d6d6dc; border-radius: 4px; }
+.tip .muted { color: var(--muted); }

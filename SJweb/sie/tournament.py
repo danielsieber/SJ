@@ -51,6 +51,8 @@ MIN_COMPARISONS = 25    # weighted comparisons to be rated
 ELO_SCALE = 400 / math.log(10)
 CUP_NAMES = {"WC": "WC", "OWG": "WC", "WSC": "WC", "GP": "GP", "COC": "COC", "ICOC": "COC", "FC": "FC",
              "AC": "AC", "WJC": "JWSC", "YOG": "JWSC", "OPA": "AC", "CHI": "FC"}
+# the level of a jumper: the cup with the most competition rounds (W, Q) in the window
+LEVELS = {"M": ("WC", "COC", "FC"), "W": ("WC", "COC", "AC")}
 _CACHE: "OrderedDict[tuple, dict]" = OrderedDict()
 
 
@@ -253,15 +255,18 @@ def _model(connection: sqlite3.Connection, gender: str, end: str, days: int, hal
     weight = {}
     obs_j, obs_r, y, w0 = [], [], [], []
     cups = defaultdict(Counter)
+    competition = defaultdict(Counter)   # competition rounds (W, Q) per cup: the level
     last = {}
     for r_index, k in enumerate(rounds):
         v = by_round[k]
         age = (end_day - date.fromisoformat(v[0][0])).days if unit is None else age_of[k]
         kind = TRAINING_WEIGHT if v[0][4] in ("T", "P") else 1.0
         weight[k] = kind * (0.5 ** (age / half_life) if half_life else 1.0)
-        for day, category, f, points, _rtype in v:
+        for day, category, f, points, rtype in v:
             obs_j.append(ji[f]); obs_r.append(r_index); y.append(points); w0.append(weight[k])
             cups[f][CUP_NAMES.get(category, category)] += 1
+            if rtype in ("W", "Q"):
+                competition[f][CUP_NAMES.get(category, category)] += 1
             last[f] = max(last.get(f, ""), day)
     if not J:
         return {"jumpers": [], "ji": {}}
@@ -289,7 +294,7 @@ def _model(connection: sqlite3.Connection, gender: str, end: str, days: int, hal
     # a weak prior (variance 1 / 0.05 = 20 logits²) keeps jumpers with hardly any links from blowing it up
     cov = np.linalg.inv(L + 0.05 * np.eye(J)) if rows is None else None
     model = dict(jumpers=jumpers, ji=ji, strength=strength, theta=theta, sigma=sigma, W=W, N=N, C=C,
-                 cov=cov, cups=cups, last=last, by_round=by_round, start=start, end=end)
+                 cov=cov, cups=cups, competition=competition, last=last, by_round=by_round, start=start, end=end)
     if stamp and rows is None:
         _CACHE[key] = model
         while len(_CACHE) > 12:
@@ -322,6 +327,16 @@ def _ranks(model: dict) -> tuple[dict, dict]:
     median = float(np.median(s[rated]))
     return ({J[i]: r + 1 for r, i in enumerate(rated)},
             {J[i]: 1500 + ELO_SCALE * (float(s[i]) - median) / C_CAL for i in rated})
+
+
+def level(rounds: Counter | None, gender: str) -> str:
+    """WC, COC, FC (women AC): the level with the most competition rounds, a tie the higher one;
+    «other» without a competition round in these cups."""
+    levels = LEVELS.get(gender, LEVELS["M"])
+    if not rounds or not any(rounds[c] for c in levels):
+        return "other"
+    most = max(rounds[c] for c in levels)
+    return next(c for c in levels if rounds[c] == most)
 
 
 def tournament(connection: sqlite3.Connection, gender: str = "M", half_life: int = HALF_LIFE, days: int = 365,
@@ -362,7 +377,8 @@ def tournament(connection: sqlite3.Connection, gender: str = "M", half_life: int
                      "se": round(float(se[i])), "theta": round(float(model["theta"][i] - model["theta"][best]), 1),
                      "p_first": round(1 / (1 + math.exp(-(s[i] - s[best]) / C_CAL)), 3),
                      "comparisons": round(float(N[i].sum())), "rounds": int(sum(model["cups"][f].values())),
-                     "cups": dict(model["cups"][f].most_common()), "last": model["last"].get(f)})
+                     "cups": dict(model["cups"][f].most_common()), "last": model["last"].get(f),
+                     "level": level(model.get("competition", {}).get(f), gender)})
         if before:
             old = before["rank"].get(f)
             rows[-1]["move"] = (old - rank) if old else None   # + up, − down, None: new in the list
@@ -435,7 +451,8 @@ def head_to_head(connection: sqlite3.Connection, a: int, b: int, gender: str = "
         if pa and pb:
             meetings.append({"date": pa[0][0], "cup": CUP_NAMES.get(pa[0][1], pa[0][1]), "round_id": k,
                              "a": round(pa[0][3], 1), "b": round(pb[0][3], 1)})
-    meetings.sort(key=lambda m: m["date"], reverse=True)
+    # newest first, within a day the last round on top (round ids in the order of the rounds)
+    meetings.sort(key=lambda m: (m["date"], m["round_id"]), reverse=True)
     types = {}
     if meetings:
         q = ",".join("?" * len(meetings))

@@ -656,7 +656,7 @@ function renderTournament(workspace, data) {
       `${data.jumpers} jumpers · σ ${data.sigma} pts per jump</span>` : "") + "</div>";
   const section = document.createElement("section");
   section.className = "ranking crl-page tournament";
-  const sub = `<nav class="tm-sub">${[["list", "List"], ["matrix", "Matrix"], ["history", "Over time"]].map(([v, text]) =>
+  const sub = `<nav class="tm-sub">${[["list", "List"], ["matrix", "Matrix"], ["history", "Over time"], ["levels", "Levels"]].map(([v, text]) =>
     `<button data-view="${v}" class="${t.view === v ? "on" : ""}">${text}</button>`).join("")}</nav>`;
   const wireSub = () => section.querySelectorAll(".tm-sub button").forEach((b) => b.addEventListener("click", () => {
     t.view = b.dataset.view;
@@ -692,6 +692,15 @@ function renderTournament(workspace, data) {
     "Default chosen by a backtest: every cup competition day since July 2023 predicted from the list of the day before " +
       "(820 000 pairs): half-life 30 days with training half and the cap best, 78 % of the pairs right; 90 days and the World Cup periods clearly worse",
   ]);
+  if (t.view === "levels") {
+    section.innerHTML = sub + head + eloLevelsText(data) +
+      '<div class="tm-hist-pair"><div class="tm-hist-chart" data-chart="rank"></div><div class="tm-hist-chart" data-chart="box"></div></div>';
+    workspace.append(section);
+    wireTournament(section, data);
+    wireSub();
+    drawEloLevels(section, data);
+    return;
+  }
   if (t.view === "matrix") {
     const side = '<div class="tm-h2h"></div>' + tournamentVotes(data);
     const main = `<div><h4>Tournament of the best ${data.matrix.fis.length} ${select("top", "Matrix: best")}</h4>` +
@@ -864,6 +873,74 @@ const ELO_HISTORY_VARIANTS = [
   ["periods", "7 WC periods, half-life 3"],
 ];
 const ELO_HISTORY_MAX = 10;
+// Levels: every rated jumper by the cup of most of their competition rounds (W, Q) in the window
+const LEVEL_COLORS = { WC: "#257de0", COC: "#f47230", FC: "#00b894", AC: "#00b894", other: "#9c9c9c" };
+const levelsOf = (data) => ["WC", "COC", data.gender === "W" ? "AC" : "FC", "other"]
+  .filter((l) => data.rows.some((r) => r.level === l));
+const levelName = (l) => (l === "other" ? "other" : l);
+const eloAhead = (d) => 1 / (1 + 10 ** (-d / 400));   // chance to be ahead in one jump
+
+function eloLevelsText(data) {
+  const levels = levelsOf(data).filter((l) => l !== "other");
+  const med = Object.fromEntries(levels.map((l) => [l, median(data.rows.filter((r) => r.level === l).map((r) => r.elo))]));
+  const best = Object.fromEntries(levels.map((l) => [l, (data.rows.find((r) => r.level === l) || {}).rank]));
+  const steps = levels.slice(1).map((l, k) => `a typical ${levels[k]} jumper is ahead of a typical ${l} jumper in ` +
+    `<b>${pct(eloAhead(med[levels[k]] - med[l]))}</b> of the jumps`);
+  return '<div class="tm-levels-text"><p>The <b>level</b> of a jumper is the cup of most of their competition rounds ' +
+    `(competition, qualification) in the window: ${levels.join(" · ")}` +
+    `${data.gender === "W" ? " (no FC for women: the Alpen Cup)" : ""}; «other»: none of them (e.g. only GP). ` +
+    "Left: every rated jumper by rank and Elo, coloured by the level. Right: Elo per level " +
+    "(box: the middle half, line: the median, dots: the jumpers).</p>" +
+    `<p>Median Elo ${levels.map((l) => `${l} <b>${Math.round(med[l])}</b>`).join(" · ")}: ${steps.join("; ")}. ` +
+    `Best of the level in the overall list: ${levels.slice(1).map((l) => `${l} rank ${best[l]}`).join(", ")}. ` +
+    "The model can only compare the levels through jumpers in the same rounds (COC jumpers in the World Cup, " +
+    "World Cup jumpers in the COC, the summer Grand Prix).</p></div>";
+}
+
+function drawEloLevels(section, data) {
+  const levels = levelsOf(data);
+  const tip = (r) => `<b>${escapeHtml(r.name)}</b> ${escapeHtml(r.nsa || "")}<br>Rank ${r.rank} · Elo ${r.elo} ±${r.se}<br>` +
+    `Level ${levelName(r.level)} · ${Object.entries(r.cups).map(([c, n]) => `${c} ${n}`).join(" · ")} rounds`;
+  const grid = { left: 56, right: 16, top: 56, bottom: 36 };
+  const axis = { splitLine: { lineStyle: { color: "#e6e6e6" } } };
+  const options = {
+    rank: {
+      title: { text: "Rank × Elo", left: 0, top: 0, textStyle: { fontSize: 13 } },
+      legend: { top: 24, left: 0, data: levels.map(levelName) },
+      grid, tooltip: { trigger: "item", formatter: (p) => tip(p.data.r) },
+      xAxis: { type: "value", min: 0, max: data.rows.length, name: "Rank", nameLocation: "middle", nameGap: 24, ...axis },
+      yAxis: { type: "value", scale: true, ...axis },
+      series: levels.map((l) => ({ name: levelName(l), type: "scatter", symbolSize: 7,
+        itemStyle: { color: LEVEL_COLORS[l], borderColor: "#fff", borderWidth: 1 },
+        data: data.rows.filter((r) => r.level === l).map((r) => ({ value: [r.rank, r.elo], r })) })),
+    },
+    box: {
+      title: { text: "Elo per level", left: 0, top: 0, textStyle: { fontSize: 13 } },
+      grid, tooltip: { trigger: "item", formatter: (p) => (p.seriesType === "boxplot"
+        ? `<b>${p.name}</b><br>Median ${Math.round(p.data[3])}<br>Middle half ${Math.round(p.data[2])} – ${Math.round(p.data[4])}` +
+          `<br>Range ${Math.round(p.data[1])} – ${Math.round(p.data[5])}`
+        : tip(p.data.r)) },
+      xAxis: { type: "category", data: levels.map((l) => `${levelName(l)} (${data.rows.filter((r) => r.level === l).length})`) },
+      yAxis: { type: "value", scale: true, ...axis },
+      series: [{ type: "boxplot", z: 3, boxWidth: ["40%", "55%"], itemStyle: { color: "transparent", borderColor: "#555", borderWidth: 1.5 },
+        data: levels.map((l) => quartiles(data.rows.filter((r) => r.level === l).map((r) => r.elo))) },
+      { type: "scatter", symbolSize: 5, z: 2,
+        // spread sideways (golden ratio of the rank), so the dots of one level do not cover each other
+        data: data.rows.map((r) => ({ value: [levels.indexOf(r.level) + (((r.rank * 0.618034) % 1) - 0.5) * 0.5, r.elo], r,
+          itemStyle: { color: LEVEL_COLORS[r.level], opacity: 0.75 } })) }],
+    },
+  };
+  section.querySelectorAll(".tm-hist-chart[data-chart]").forEach((element) => {
+    const option = options[element.dataset.chart];
+    tooltipInWindow(option, element);
+    const chart = echarts.init(element);
+    chart.setOption(option);
+    state.charts.push(chart);
+    new ResizeObserver(() => chart.resize()).observe(element);
+    element.addEventListener("dblclick", () => toggleMaximized(element));
+  });
+}
+
 const ELO_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
 const eloHistorySettings = () => {
   if (!state.eloHistory) {

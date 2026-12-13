@@ -73,21 +73,21 @@ const shortDay = (iso) => {
 };
 
 // Between two rounds shown: a change of day (solid line; with a new codex
-// «0389 · Mi 09.12.», else the date) or of codex on the same day (dashed,
+// «Mi 09.12. · 0389», else the date) or of codex on the same day (dashed,
 // «0389»). at = index of the later round. start: also the first round
-// («0388 · Di 08.12.», no line).
+// («Di 08.12. · 0388», no line).
 function roundBreaks(rounds, start = false) {
   const codex = (r) => String(r.codex || "").slice(-4);
   const breaks = [];
   if (start && rounds.length) {
-    breaks.push({ at: 0, start: true, day: true, text: [codex(rounds[0]), shortDay(rounds[0].date)].filter(Boolean).join(" · ") });
+    breaks.push({ at: 0, start: true, day: true, text: [shortDay(rounds[0].date), codex(rounds[0])].filter(Boolean).join(" · ") });
   }
   rounds.forEach((r, i) => {
     const before = rounds[i - 1];
     if (!before) return;
     const newDay = Boolean(r.date && before.date && r.date !== before.date);
     const newCodex = Boolean(r.codex && before.codex && r.codex !== before.codex);
-    if (newDay) breaks.push({ at: i, day: true, text: [newCodex ? codex(r) : "", shortDay(r.date)].filter(Boolean).join(" · ") });
+    if (newDay) breaks.push({ at: i, day: true, text: [shortDay(r.date), newCodex ? codex(r) : ""].filter(Boolean).join(" · ") });
     else if (newCodex) breaks.push({ at: i, day: false, text: codex(r) });
   });
   return breaks;
@@ -467,7 +467,7 @@ function renderJumperRounds(workspace, cfg, alone = false) {
     option.series.push({
       name: `${r.tab} ${r.label}`, type: "scatter", z: 3, symbolSize: 10,
       symbol: filled ? "circle" : "emptyCircle",
-      itemStyle: { color, borderColor: filled ? "#333" : color, borderWidth: filled ? 0.6 : 2 },
+      itemStyle: { color, borderColor: filled ? "#333" : color, borderWidth: filled ? 1.4 : 1.2 },
       data: people.flatMap((p, i) => p.entries.filter((e) => e.round === r)
         .map((e) => ({ value: [cfg.value(e.jump), i + (e.shift || 0)], jump: e.jump, round: r, tip: roundTip(e.jump, r) }))),
     });

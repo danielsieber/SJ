@@ -132,6 +132,10 @@ Die Seite liest die DB nur (read-only).
     Speed; nicht bei × Startposition, den Punkte-Linien und Field): gleich
     gross wie die anderen, Hintergrund leicht blau, Titel fett mit den Farben der Durchgänge,
     Trennlinie vor 01T; Punkte in Durchgangsfarbe, ein Trend über alle.
+  - Dieselbe Zeile «All rounds» steht auch in den Tabs Speed/Wind/DGW/Judges · Per round und Speed/DGW ·
+    Groups zuoberst (`allRoundsRow`, `TAB_CHARTS` mit `all`), über die angezeigten Durchgänge (Rounds-Menü);
+    Grafiken ohne Aggregat: Hinweis «Per round only» (Startreihenfolge pro Durchgang bzw. Gate im Trend).
+    Nicht bei Distance (rohe Distanz über Gates und Wind verzerrt) und Points.
   - Leiste: Edit (Ziehen oder ↑ ↓, ✕ entfernt), Rounds all / competition
     only (gilt beim Öffnen von My charts), «Open competitions with» the last
     view / My charts / Overview.
@@ -177,9 +181,9 @@ Die Seite liest die DB nur (read-only).
   eines Favoriten sind ein Sprung). Ränge «8/48»: die Zahl nur in Wettkampf-
   Durchgängen fett, «/48» überall normal und kleiner (`rankHtml`, `.of`).
   Trenner zwischen Durchgängen (DGW3, F1, D1/P1/DGW1): neuer Tag ausgezogen
-  («0389 · Mi 09.12.» mit neuem Codex, sonst das Datum), neuer Codex am
+  («Mi 09.12. · 0389» mit neuem Codex, sonst das Datum), neuer Codex am
   gleichen Tag gestrichelt («0389»), über dem ersten Durchgang der Start
-  «0388 · Di 08.12.»; die Beschriftung im neuen Bereich (rechts bzw. unter der
+  «Di 08.12. · 0388» (Datum vor Codex); die Beschriftung im neuen Bereich (rechts bzw. unter der
   Linie); F1 nur die Linien. Durchgänge werden nur unter «Rounds» gewählt (All, None, Comp,
   T / P / Q / C, je Durchgang); D2 und F1 zeigen eine kleine Legende.
   - Speed: Wind × Speed, Distanz × Speed (Trend, «m per km/h»), Wind × True
@@ -419,7 +423,7 @@ Die Seite liest die DB nur (read-only).
   | `dgw.seasons` | Boxplot je Saison (Mai–April) DGW Δ zum 10. und 30. |
   | `judges.all` / `judges.style` | Jpts ÷ 3 / Style-Bonus: (Jpts − Trend des Durchgangs bei seiner Distanz) ÷ 3; Trend `jpts_trend` = kleinste Quadrate Jpts über Distanz, mind. 10 benotete Sprünge; Skala bis −4, tiefer (Sturz) als rotes ▼ unten |
   | `points.top1` / `.top10` / `.top30` | Punkterückstand ÷ Meter Value |
-  | `hills.top1` / `.top10` / `.top30` | Schanzentabelle (Referenz in der Leiste) |
+  | `hills.top1` / `.top10` / `.top30` | Schanzentabelle (Referenz in der Leiste); Doppelklick auf eine DGW-Grafik: alle Sprünge der offenen Wettkämpfe gross, je Sprung ein Balken (Datum mit Jahr, Ort, Durchgang; rote Linie nur innerhalb eines Wettkampfs), ohne offene Wettkämpfe die Sprünge der Zeile (`renderHillsDgw`, `drawDgwBars`); Doppelklick oder Esc schliesst |
   | `equipment` | Skimarken-Perioden, DSQ/NPS mit Grund, Sanktionen aus den EQCR |
 - My charts für Springer: ☆ My charts rechts in der Leiste «Wie» nimmt die
   ganze Ansicht auf; gespeichert in `mycharts.jumper` (gleicher Speicher
@@ -542,9 +546,13 @@ Die Seite liest die DB nur (read-only).
     Fenster läuft von From bis To (`from=`, `window_from`). Alterung, Halbwertszeit, From und To gelten nur für den
     Besuch, beim nächsten Öffnen wieder der Standard (`sie.tournament` speichert nur Ansicht,
     «Matrix: best» und ▲▼). Erstes Rechnen ca. 3 s, dann Cache.
-    Unterleiste List · Matrix · Over time (`view` in `sie.tournament`).
+    Unterleiste List · Matrix · Over time · Levels (`view` in `sie.tournament`).
+    Levels: Stufe pro Springer (`level` in den Zeilen von `list=tournament`, `tournament.level`): der Cup mit den
+    meisten Wettkampfdurchgängen (W, Q) im Fenster, WC · COC · FC (Frauen AC statt FC), Gleichstand die höhere,
+    sonst «other». Kurzer Text mit Median-Elo je Stufe, Chance pro Sprung (1 / (1 + 10^(−Δ/400))) und bestem
+    Gesamtrang je Stufe; Grafiken Rang × Elo und Elo je Stufe (Box und Punkte), nebeneinander.
     List: Tabelle (hinter der NSA der Rang in der Nation, `nsa_rank`), rechts Head-to-head (A/B in der Tabelle): ein Sprung, zwei Sprünge,
-    Elo-Differenz, Punkte, direkte Begegnungen.
+    Elo-Differenz, Punkte, direkte Begegnungen (neuester Tag zuerst, innerhalb eines Tages der letzte Durchgang oben).
     Matrix: «Tournament of the best» mit «Matrix: best» (10–40), P(Zeile vor Spalte) =
     (beobachtet + 10 × Modell) / (Vergleiche + 10) (das Modell als 10 Pseudo-Duelle);
     Tooltip: beobachtet, Durchgänge und Gewicht im Fenster; Klick: Head-to-head rechts;

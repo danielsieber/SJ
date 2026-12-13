@@ -64,6 +64,16 @@ class TournamentTests(unittest.TestCase):
         kept = [v[0][4] for v in out.values() if any(r[2] == 1 for r in v)]
         self.assertEqual((kept.count("W"), kept.count("Q"), kept.count("T")), (10, 6, 4))
 
+    def test_level(self):
+        from collections import Counter
+        self.assertEqual(tournament.level(Counter(WC=3, COC=5, GP=9), "M"), "COC")
+        self.assertEqual(tournament.level(Counter(WC=4, COC=4), "M"), "WC")       # a tie: the higher one
+        self.assertEqual(tournament.level(Counter(AC=2, FC=7), "W"), "AC")        # women: no FC level
+        self.assertEqual(tournament.level(Counter(GP=6), "M"), "other")
+        self.assertEqual(tournament.level(None, "M"), "other")
+        data = tournament.tournament(self.c, "M", half_life=0, days=365, top=6, compare=0)
+        self.assertTrue(all(r["level"] in ("WC", "COC", "FC", "other") for r in data["rows"]))
+
     def test_active_weeks(self):
         unit = tournament._time_units(self.c, "M", "weeks")
         # rounds every 5 days, 2 a day: a week counts with two days of rounds (at least 3 rounds)
@@ -96,6 +106,11 @@ class TournamentTests(unittest.TestCase):
         h = tournament.head_to_head(self.c, 3, 4, "M", half_life=0, days=365)
         self.assertEqual(h["count"], 60)
         self.assertGreater(h["ahead"], 30)
+        # newest day first, within a day the later round (COC after WC) on top
+        keys = [(m["date"], m["round_id"]) for m in h["meetings"]]
+        self.assertEqual(keys, sorted(keys, reverse=True))
+        self.assertEqual(h["meetings"][0]["date"], h["meetings"][1]["date"])
+        self.assertGreater(h["meetings"][0]["round_id"], h["meetings"][1]["round_id"])
 
     def test_moves_against_earlier_date(self):
         data = tournament.tournament(self.c, "M", half_life=90, days=365, top=6, compare=30)

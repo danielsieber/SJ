@@ -1013,6 +1013,10 @@ function tooltip(jump, round, hill = null, head = null) {
     rows.push(`<tr class="${cls}"><td>${label}</td><td class="pts">${pts}</td><td class="rank">${rank}</td></tr>`);
 
   if (jump.speed !== null) row(`Speed ${fmt(jump.speed)} km/h`, "", rankText(jump.speed_gate_rank, jump.speed_gate_rank_of));
+  if (jump.speed_dev !== null && jump.speed_dev !== undefined) {   // the speed less the gate trend of the competition
+    row(`<span class="muted">Speed ± gate trend ${jump.speed_dev > 0 ? "+" : jump.speed_dev < 0 ? "−" : ""}` +
+        `${fmt(Math.abs(jump.speed_dev), 2)} km/h</span>`);
+  }
   if (jump.coach_gate && jump.gate_jury !== null) {
     row(`Gate ${jump.gate_jury} (Jury)`, fmt(jump.jury_gate_pts));
     const missed = jump.coach_missed !== undefined && jump.coach_missed !== null
@@ -1422,7 +1426,8 @@ function makeChart(element, option) {
   const row = element.closest(".round-row");
   const extra = option.titleExtra;
   delete option.titleExtra;
-  const second = row && row.dataset.round && element !== row.querySelector(".chart");
+  // «All rounds»: «All» over every chart of the row (the first one may sit beside a note)
+  const second = row && row.dataset.round && (row.classList.contains("all-rounds") || element !== row.querySelector(".chart"));
   if ((second || extra) && !option.title) {
     // «\n» in the extra text: a second line (each line its own rich block)
     const lines = extra ? extra.split("\n").map((line) => `{s|${line}}`).join("\n") : "";
@@ -1534,6 +1539,20 @@ function roundRow(workspace, round, count, charts) {
   row.innerHTML = `<div class="round-title"><b style="color:${roundTitleColor(round)}">${round.tab} ${round.label}</b>` +
     `<span>${round.date || ""} · ${count} jumps</span></div>` +
     `<div class="charts">${'<div class="chart"></div>'.repeat(charts)}</div>`;
+  workspace.append(row);
+  return [...row.querySelectorAll(".chart")];
+}
+
+// The row «All rounds» above the rounds: its title with the colour of each round.
+function allRoundsRow(workspace, rounds, charts) {
+  const withValue = state.comp.rounds.filter((r) => jumpedOf(r).length);
+  const row = document.createElement("section");
+  row.className = "round-row all-rounds";
+  row.dataset.round = "All";
+  row.innerHTML = `<div class="round-title"><b>All rounds</b><span>${rounds.length} rounds · ` +
+    `${rounds.flatMap(jumpedOf).length} jumps</span><span class="my-keys">` + rounds.map((r) =>
+      `<i style="background:${ROUND_COLORS[withValue.indexOf(r) % ROUND_COLORS.length]}"></i>${escapeHtml(r.tab)}`).join(" ") +
+    `</span></div><div class="charts">${'<div class="chart"></div>'.repeat(charts)}</div>`;
   workspace.append(row);
   return [...row.querySelectorAll(".chart")];
 }
@@ -1685,11 +1704,28 @@ function renderChartTab(workspace, tab) {
   const specs = TAB_CHARTS[tab].filter(([x]) => x !== "points" || lines);
   legend(workspace, competitionGates(), lines ? lines.legend
     : specs.some(([, , options]) => options && options.trend) ? "trend" : false);
+  const used = specs.filter(([, y]) => y !== "ski" || all.some((j) => j.ski_brand));
+  // All rounds on top (the charts where an aggregate makes sense: options.all): the dots in the
+  // colour of their round, one trend or median over all; the other charts: per round only.
+  const shown = state.comp.rounds.filter((r) => !state.hiddenRounds.has(r.tab) && jumpedOf(r).length &&
+    (!tab.startsWith("judges") || jumpedOf(r).some((j) => j.jpts !== null)));
+  if (shown.length > 1 && used.some(([, , options]) => options && options.all)) {
+    const elements = allRoundsRow(workspace, shown, used.length);
+    used.forEach(([x, y, options], i) => {
+      if (options && options.all) {
+        elements[i].dataset.chartId = `${tab}.${x}-${y}`;
+        drawAllRounds(elements[i], shown, all, { kind: "round", x, y, options });
+      } else {
+        elements[i].className = "chart-note";
+        elements[i].textContent = x === "order" ? "Per round only: each round has its own start order."
+          : "Per round only: across the rounds the gate would mix into the trend.";
+      }
+    });
+  }
   for (const round of state.comp.rounds) {
     if (state.hiddenRounds.has(round.tab)) continue;
     const jumps = jumpedOf(round);
     if (tab.startsWith("judges") && !jumps.some((j) => j.jpts !== null)) continue;   // training: no judges
-    const used = specs.filter(([, y]) => y !== "ski" || all.some((j) => j.ski_brand));
     const elements = roundRow(workspace, round, jumps.length, used.length);
     used.forEach(([x, y, options], i) => {
       elements[i].dataset.chartId = `${tab}.${x}-${y}`;   // the star: My charts
@@ -3587,7 +3623,8 @@ function renderHillsTable(workspace, name, items, ref = state.hillsRef) {
     const openable = level < 3;
     const open = state.hillsOpen.has(key);
     const caret = openable ? `<span class="caret-toggle">${open ? "&#9662;" : "&#9656;"}</span>` : "";
-    return `<tr class="l${level}${openable ? " open-able" : ""}${rowClass}" data-key="${escapeHtml(key)}">` +
+    return `<tr class="l${level}${openable ? " open-able" : ""}${rowClass}" data-key="${escapeHtml(key)}" ` +
+      `data-rounds="${list.map((x) => x.round.round_id).join(",")}">` +
       `<td>${caret}${label}</td><td class="num group">${list.length}</td><td class="group">${extra}</td>` +
       `<td class="num group">${gateWind(list, level)}</td>` +
       `<td class="num group">${meanDistance === null ? "" : fmt(meanDistance)}</td>` +
@@ -3651,13 +3688,24 @@ function renderHillsTable(workspace, name, items, ref = state.hillsRef) {
     renderWorkspace();
   }));
   wireDgwToggles(section);
-  section.querySelectorAll("tr.open-able").forEach((tr) => tr.addEventListener("click", () => {
+  section.querySelectorAll("tr.open-able").forEach((tr) => tr.addEventListener("click", (event) => {
+    if (event.target.closest("td.dgw-parts")) return;   // the graphic: double-click opens the big chart
     const key = tr.dataset.key;
     if (state.hillsOpen.has(key)) state.hillsOpen.delete(key); else state.hillsOpen.add(key);
     const scroll = workspace.scrollTop;
     renderWorkspace();
     workspace.scrollTop = scroll;
   }));
+  // double-click on a DGW graphic: the jumps of all open competitions big (else those of the row)
+  section.querySelectorAll("td.dgw-parts").forEach((td) => {
+    td.title = "Double-click: the DGW of the jumps of all open competitions (else of this row) big";
+    td.addEventListener("dblclick", () => {
+      const open = [...section.querySelectorAll("tr.l3")].map((tr) => tr.dataset.rounds);
+      const ids = (open.length ? open : td.parentElement.dataset.rounds.split(",")).map(Number);
+      openDgwOverlay({ rounds: ids });
+    });
+  });
+  refreshDgwOverlay();
 }
 
 // ---------- login ----------
@@ -5453,9 +5501,11 @@ function dgwDrawn(parts) {
 // Jumps table: a double-click on a DGW graphic shows the chart of the DGW tab
 // for that event over the whole window; a double-click (or Escape) closes it.
 // The event list and the part toggles in it work as in the tab.
-function openDgwOverlay(compId) {
+// Hills table: the same with the jumps of the competitions open in the table ({ rounds: [round_id …] }).
+function openDgwOverlay(what) {
   closeDgwOverlay();
-  state.dgwEvent = compId;
+  if (typeof what === "number") state.dgwEvent = what;
+  else state.dgwRounds = what.rounds;
   const overlay = document.createElement("div");
   overlay.className = "dgw-overlay";
   overlay.title = "Double-click: close";
@@ -5478,10 +5528,11 @@ function refreshDgwOverlay() {
     if (chart) { state.charts = state.charts.filter((c) => c !== chart); chart.dispose(); }
   });
   overlay.replaceChildren();
-  renderJumperDgw(overlay);
+  if (state.dgwRounds) renderHillsDgw(overlay); else renderJumperDgw(overlay);
 }
 
 function closeDgwOverlay() {
+  state.dgwRounds = null;
   const overlay = document.querySelector(".dgw-overlay");
   if (!overlay) return;
   overlay.querySelectorAll(".chart").forEach((element) => {
@@ -5494,6 +5545,32 @@ function closeDgwOverlay() {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeDgwOverlay();
 });
+
+// The jumps of the rows open in the Hills table, one bar each (no bars of a year or competition).
+function renderHillsDgw(workspace) {
+  const byId = new Map();
+  for (const event of state.jumper.events) {
+    for (const round of event.rounds) byId.set(round.round_id, { round, event });
+  }
+  const items = state.dgwRounds.map((id) => byId.get(id))
+    .filter((x) => x && !NOT_JUMPED.includes(x.round.jump.status) && !state.hiddenTypes.has(x.round.round_type)
+                   && x.round.jump.distance !== null)
+    .map(({ round, event }) => ({ round, event,
+      label: `${(round.date || event.date).slice(8, 10)}.${(round.date || event.date).slice(5, 7)}.${(round.date || event.date).slice(2, 4)} ${placeOf(event).replace(/ HS\d+$/, "")} ${round.tab} ${round.label}` }));
+  if (!items.length) {
+    workspace.innerHTML = '<p class="placeholder">No jumps with a distance in these rows.</p>';
+    return;
+  }
+  const name = `${state.jumper.jumper.surname || ""} ${state.jumper.jumper.firstname || ""}`;
+  const section = document.createElement("section");
+  section.className = "round-row";
+  section.innerHTML = `<div class="round-title">DGW · ${escapeHtml(name)} · ${items.length} jumps of the open rows${dgwToggles()}` +
+    `<span>parts of the jump [m] (points ÷ meter value) · hatched: negative, left of 0, taken from the distance · ` +
+    `red line: sum without the judges · double-click or Esc: close</span></div><div class="chart full"></div>`;
+  workspace.append(section);
+  wireDgwToggles(section);
+  drawDgwBars(section, workspace, items);
+}
 
 function renderJumperDgw(workspace) {
   const events = state.jumper.events.filter(eventShown)
@@ -5523,9 +5600,13 @@ function renderJumperDgw(workspace) {
     renderWorkspace();
   });
   wireDgwToggles(section);
+  drawDgwBars(section, workspace, rounds.map((round) => ({ round, event, label: `${round.tab} ${round.label}` })));
+}
 
+// The DGW bars of jumps (one row per jump, items: {round, event, label}), in the chart of the section.
+function drawDgwBars(section, workspace, items) {
   const shown = (key) => state.dgwParts.has(key);
-  const rows = rounds.map((round) => ({ round, parts: dgwParts(round.jump, event.hill) }));
+  const rows = items.map((item) => ({ ...item, parts: dgwParts(item.round.jump, item.event.hill) }));
   const signed = ["wind", "gate", "sync"];   // order of the negatives from 0, reversed for the positives
   const data = Object.fromEntries(["distance", "judges", ...signed.flatMap((k) => [`${k}-`, `${k}+`])].map((k) => [k, []]));
   const totals = [];
@@ -5548,7 +5629,7 @@ function renderJumperDgw(workspace) {
     totals.push(total + (judges || 0));
   }
   const tip = (index) => {
-    const { round, parts: raw } = rows[index];
+    const { round, event, parts: raw } = rows[index];
     const parts = dgwDrawn(raw);   // as drawn: gate sync less the gate when both are on
     const line = (key) => `<tr><td>${DGW_NAME[key]}</td><td class="pts">${parts[key] === null ? "–" :
       (key === "distance" ? fmt(parts.distance) : signedText(parts[key]))} m</td></tr>`;
@@ -5583,7 +5664,8 @@ function renderJumperDgw(workspace) {
   // Red line at the sum without the judges: straight over each bar, from
   // its lower end to the upper end of the next bar.
   series.push({ type: "custom", silent: true, z: 5,
-    data: withoutJudges.map((v, i) => [v, i, withoutJudges[i + 1] ?? null]),
+    // joined only within a competition (the big chart of the Hills table has several)
+    data: withoutJudges.map((v, i) => [v, i, rows[i + 1] && rows[i + 1].event === rows[i].event ? withoutJudges[i + 1] : null]),
     renderItem: (params, api) => {
       const [x, y] = api.coord([api.value(0), api.value(1)]);
       const half = api.size([0, 1])[1] * 0.58 / 2 + 3;
@@ -5595,8 +5677,11 @@ function renderJumperDgw(workspace) {
       }
       return { type: "polyline", shape: { points }, style: { stroke: "#d62020", lineWidth: 3, fill: "none", lineJoin: "round" } };
     } });
-  const k = event.hill && event.hill.k;
-  const hs = event.hill && event.hill.hs;
+  // K and HS: only when all jumps are on one hill
+  const hillOf = (r) => r.event.hill_id || placeOf(r.event);
+  const hill = rows.every((r) => hillOf(r) === hillOf(rows[0])) ? rows[0].event.hill : null;
+  const k = hill && hill.k;
+  const hs = hill && hill.hs;
   if ((k || hs) && !shown("sync")) {   // with the gate sync the bars are no distances on this hill
     series[3].markLine = { silent: true, symbol: "none", label: { position: "start", fontSize: 10, color: "#888" },
       lineStyle: { color: "#999", type: "dashed" },
@@ -5608,13 +5693,13 @@ function renderJumperDgw(workspace) {
   element.style.height = `${Math.min(Math.max(240, rows.length * 56 + 80), workspace.clientHeight - TITLE_HEIGHT - 24)}px`;
   const option = {
     animation: false,
-    grid: { left: 140, right: 70, top: 30, bottom: 36 },
+    grid: { left: Math.max(140, 7 * Math.max(...rows.map((r) => r.label.length)) + 16), right: 70, top: 30, bottom: 36 },
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, borderColor: "#e06666", padding: [6, 10],
                formatter: (items) => tip(items[0].dataIndex) },
     xAxis: { type: "value", name: "m", nameLocation: "end", interval: 10,
              min: (v) => Math.min(0, Math.floor(v.min / 10) * 10), max: (v) => Math.ceil(v.max / 10) * 10, axisLabel: { fontSize: 10 },
              splitLine: { lineStyle: { color: "#eeeef2" } } },
-    yAxis: { type: "category", inverse: true, data: rows.map(({ round }) => `${round.tab} ${round.label}`),
+    yAxis: { type: "category", inverse: true, data: rows.map((r) => r.label),
              axisLabel: { fontSize: 12, fontWeight: 600, color: "#333" }, axisTick: { show: false } },
     series,
   };

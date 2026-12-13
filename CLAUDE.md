@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-13 (Elo deployt, DB Server = lokal)
+Zuletzt aktualisiert: 2026-12-13 abends (Levels, All rounds, Hills-DGW)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -185,6 +185,21 @@ Im sieberlab-Repo sind fremde Änderungen gestaget (services/mssga): nur mit Pfa
 Import (2026-12-13): Zeilen ohne FIS-Code (49 in 7 NQ-Mappen, z. B. CHI/JUN Villach 2016, OPA Villach
 2020; Springer ohne Code im PDF) sind nur noch ein Hinweis in `import_log`, kein Exit 1 mehr
 (`importer.MISSING_ROW`); vorher stoppte das Update danach (keine Listen, kein Elo).
+
+## Inputs 2026-12-13 Abend (gepusht, Deploy siehe unten)
+
+Elo › Levels (Unter-Tab): Stufe pro Springer (`tournament.level`, Cup mit den meisten W/Q-Durchgängen,
+WC · COC · FC, Frauen AC), Text mit Median-Elo und Chance pro Sprung, Grafiken Rang × Elo und Elo je Stufe.
+Zeile «All rounds» zuoberst in Speed/Wind/DGW/Judges · Per round und Speed/DGW · Groups (`allRoundsRow`,
+`TAB_CHARTS` mit `all`; sonst Hinweis «Per round only»), Titel «All». Trenner Datum vor Codex
+(«Fr 11.12. · 0392»). Jumpers: Ringe 1.2 px, gefüllte Punkte Rand 1.4 px. Jumper › Hills: Doppelklick auf die
+DGW-Grafik = alle Sprünge der offenen Wettkämpfe gross (`renderHillsDgw`, `drawDgwBars`). Head-to-head:
+innerhalb eines Tages der letzte Durchgang oben. Tooltip: «Speed ± gate trend». Tests SJweb 137 OK.
+Analysen (nur lokal, `C:\Daten\Skijumping\Web\rating-test`): `stufen-2026-12-13.html` (WC/COC/FC-Abstand),
+`coc-wc-titisee-2026-12-12.html` (Chance COC → WC Top 50/30; Ruka 1. 99 %/67 %, 10. 74 %/19 %, 25. 50 %/8 %).
+Vorhersage Ruka COC 13.12. ausgewertet (Spearman 0.78, Resultat Vortag 0.83); Titisee noch offen
+(`py evaluate.py "2026-12-13 WC M Titisee 0011.json" "2026-12-13 M WC Titisee HS142"`; Codex filtern, der
+Ordner enthält mehrere Wettkämpfe).
 
 Offen / beim nächsten Mal:
 - Deploy a00b4a0 und 17ecc92 auf sieberlab am 2026-12-11 (Mappen neu, Import OK, Eintrag services/sie/deploy/2026-12-11-lists-jwsc.md committet 010f25e, nicht gepusht). Nächster Deploy mit Rückfrage. Nach dem Deploy
