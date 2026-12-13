@@ -181,6 +181,9 @@ Plan nach Freigabe (Daniel meldet, wann der Server belastet werden darf; SIE nur
 update.sh, 164 NQ-Mappen im Server-Archiv neu (Skript wie scratchpad `rebuild_nq.py`), Import,
 Update season, Elo Standard + Monat ab erstem Sprung (M/W) vorrechnen, Eintrag im sieberlab-Repo,
 dann lokal `get-server-db.bat`. Lokal vorher Update season (PDF-Archiv).
+Import (2026-12-13): Zeilen ohne FIS-Code (49 in 7 NQ-Mappen, z. B. CHI/JUN Villach 2016, OPA Villach
+2020; Springer ohne Code im PDF) sind nur noch ein Hinweis in `import_log`, kein Exit 1 mehr
+(`importer.MISSING_ROW`); vorher stoppte das Update danach (keine Listen, kein Elo).
 
 Offen / beim nächsten Mal:
 - Deploy a00b4a0 und 17ecc92 auf sieberlab am 2026-12-11 (Mappen neu, Import OK, Eintrag services/sie/deploy/2026-12-11-lists-jwsc.md committet 010f25e, nicht gepusht). Nächster Deploy mit Rückfrage. Nach dem Deploy

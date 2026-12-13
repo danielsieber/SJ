@@ -193,6 +193,18 @@ class ImportTests(unittest.TestCase):
             c.execute("SELECT distance FROM jump JOIN round USING(round_id) WHERE round_no = 2").fetchone(),
             (120,))
 
+    def test_row_without_fis_code_is_a_note(self):
+        from sie.importer import MISSING_ROW
+        name = "2026-09-13 M FC Einsiedeln HS117"
+        path = self.folder / "r.xlsx"
+        write_ranglisten(path, [
+            jump_row(f"{name} 01W", 1001, "AMMANN Simon", 115.5, source="2027JP0281RL1"),
+            jump_row(f"{name} 01W", None, "UNKNOWN Ann", 80, rank=2, order=2, source="2027JP0281RL1"),
+        ])
+        result = import_ranglisten(self.connection, path)
+        self.assertEqual((result.rows, result.skipped), (1, 1))
+        self.assertTrue(all(warning.endswith(MISSING_ROW) for warning in result.warnings))
+
     def test_lists_again_after_ranglisten(self):
         name = "2026-09-13 M FC Einsiedeln HS117"
         path = self.folder / "r.xlsx"

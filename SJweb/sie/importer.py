@@ -93,7 +93,9 @@ def main(argv: list[str] | None = None) -> int:
                     print("  Warnung:", warning)
                 if len(result.warnings) > 20:
                     print(f"  ... {len(result.warnings) - 20} weitere Warnungen in import_log")
-                if result.warnings:
+                # Rows without a FIS code (jumpers missing in the list and without a code in the PDF)
+                # are a note only (import_log); other warnings stop the update.
+                if any(not warning.endswith(MISSING_ROW) for warning in result.warnings):
                     status = 1
             # Start of the window (-10 / +5 days) of the button "DB aktualisieren"
             with connection:
@@ -102,6 +104,9 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         connection.close()
     return status
+
+
+MISSING_ROW = "JumpID, Source_RL oder FIS_Code fehlt"
 
 
 def archive_workbooks(archive: Path) -> list[Path]:
