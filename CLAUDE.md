@@ -201,7 +201,7 @@ Vorhersage Ruka COC 13.12. ausgewertet (Spearman 0.78, Resultat Vortag 0.83); Ti
 (`py evaluate.py "2026-12-13 WC M Titisee 0011.json" "2026-12-13 M WC Titisee HS142"`; Codex filtern, der
 Ordner enthält mehrere Wettkämpfe).
 
-## Points › Competitions, Rangregeln, Standings-Import (2026-12-13 spät, committet, nicht gepusht, nicht deployt)
+## Points › Competitions, Rangregeln, Standings-Import (2026-12-13 spät, gepusht und deployt 0693423 23:36, Eintrag 922ba5d im sieberlab-Repo, nicht gepusht)
 
 Jumper › Points › Competitions (`renderCupComps`, `cupCompRows`): eine Zeile pro Wettkampf mit Cup-Punkten aus dem
 Schlussrang (keine Teamwettkämpfe), Rang fett/klein, WC · GP · COC · FC · AC, Saisonbalken mit Total, blaue Linie
@@ -217,7 +217,7 @@ lokal schon neu importiert, Backup `db\backups\sie-before-standings-fix-2026-12-
 FIS-Reglement 2026/27 (gelbe/rote Karten, DSQ-Arten, Jury-Tabelle) liegt in der Claude-Memory dieses PCs.
 
 Offen / beim nächsten Mal:
-- Push und Deploy der obigen Änderungen (mit Rückfrage); auf dem Server danach Standings neu lesen.
+- Server: der nächste Import (nächtlich oder Update season) liest wegen `PARSER_VERSION` 5 alle Standings neu (ca. 10 Min.).
 - Port-8000-Server nach Python-Änderungen neu starten.
 - Deploy a00b4a0 und 17ecc92 auf sieberlab am 2026-12-11 (Mappen neu, Import OK, Eintrag services/sie/deploy/2026-12-11-lists-jwsc.md committet 010f25e, nicht gepusht). Nächster Deploy mit Rückfrage. Nach dem Deploy
   liest der nächste Import alle EQCR neu (Lahti 0388 prüfen).
