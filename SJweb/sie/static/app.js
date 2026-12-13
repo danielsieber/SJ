@@ -5631,7 +5631,9 @@ function drawDgwBars(section, workspace, items) {
   const tip = (index) => {
     const { round, event, parts: raw } = rows[index];
     const parts = dgwDrawn(raw);   // as drawn: gate sync less the gate when both are on
-    const line = (key) => `<tr><td>${DGW_NAME[key]}</td><td class="pts">${parts[key] === null ? "–" :
+    const gateNo = round.jump.gate;   // the gate he jumped from, after «Gate»
+    const name = (key) => (key === "gate" && gateNo !== null && gateNo !== undefined ? `Gate ${gateNo}` : DGW_NAME[key]);
+    const line = (key) => `<tr><td>${name(key)}</td><td class="pts">${parts[key] === null ? "–" :
       (key === "distance" ? fmt(parts.distance) : signedText(parts[key]))} m</td></tr>`;
     return `<table class="tip"><tr class="head"><td colspan="2"><b>${round.tab} ${escapeHtml(round.label)}</b> · ` +
       `${escapeHtml(round.date || event.date || "")}</td></tr>` +
@@ -5663,6 +5665,16 @@ function drawDgwBars(section, workspace, items) {
   ];
   // Red line at the sum without the judges: straight over each bar, from
   // its lower end to the upper end of the next bar.
+  // a thick line between the competitions (the big chart of the Hills table has several)
+  const breaks = rows.map((r, i) => i).filter((i) => i > 0 && rows[i].event !== rows[i - 1].event);
+  if (breaks.length) {
+    series.push({ type: "custom", silent: true, z: 6, data: breaks.map((i) => [0, i]),
+      renderItem: (params, api) => {
+        const y = (api.coord([0, api.value(1)])[1] + api.coord([0, api.value(1) - 1])[1]) / 2;
+        const { x, width } = params.coordSys;
+        return { type: "line", shape: { x1: x - 130, y1: y, x2: x + width, y2: y }, style: { stroke: "#333", lineWidth: 3 } };
+      } });
+  }
   series.push({ type: "custom", silent: true, z: 5,
     // joined only within a competition (the big chart of the Hills table has several)
     data: withoutJudges.map((v, i) => [v, i, rows[i + 1] && rows[i + 1].event === rows[i].event ? withoutJudges[i + 1] : null]),

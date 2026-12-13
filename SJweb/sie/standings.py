@@ -21,14 +21,25 @@ import pdfplumber
 
 from . import db, paths
 
-PARSER_VERSION = "4"
-MONTHS = {"JAN": 1, "FEB": 2, "MAR": 3, "MRC": 3, "APR": 4, "MAY": 5, "JUN": 6, "JUL": 7, "AUG": 8,
-          "SEP": 9, "OCT": 10, "NOV": 11, "DEC": 12}
-EVENT = re.compile(r"(?:^|\s)(\d{1,2}) (\D.*?) (\d{1,2}) (" + "|".join(MONTHS) + r") (\d{4})(?=\s|$)")
+PARSER_VERSION = "5"
+MONTHS = {"JAN": 1, "FEB": 2, "MAR": 3, "MRC": 3, "APR": 4, "MAY": 5, "JUN": 6, "JUNE": 6, "JUL": 7, "JULY": 7,
+          "AUG": 8, "SEP": 9, "SEPT": 9, "OCT": 10, "NOV": 11, "DEC": 12}
+_MONTH = "(" + "|".join(sorted(MONTHS, key=len, reverse=True)) + ")"
+# «3 Villach, AUT (HS98) 22 AUG 2026»; lists from Dec 2026 (EWOXX): «✓5 Frenštát …, CZE (HS106)04 SEPT 2026»
+EVENT = re.compile(r"(?:^|\s|✓)(\d{1,2}) (\D.*?) ?(\d{1,2}) " + _MONTH + r" (\d{4})(?=\s|$)")
+# Alpen Cup, OPA (winlaufen): «1 - Hinterzarten, GER (HS108) - 14.09.2024», «1: Oberstdorf, GER (HS106) - 19 SEP»
+EVENT_DOTS = re.compile(r"(?:^|\s)(\d{1,2}) ?[-:] (\D.*?) - (\d{1,2})\.(\d{2})\.(\d{4})")
+EVENT_NO_YEAR = re.compile(r"(?:^|\s)(\d{1,2}): (\D.*?) (\d{1,2}) " + _MONTH + r"(?=\s|$)")
+DOC_DATE = re.compile(r"\b(\d{2})\.(\d{2})\.(\d{4})\b")
 RANK = re.compile(r"\d{1,3}\.")
+# EWOXX lists: the rank behind the change against the last list in colour, «–11.», «↑315.» (up 3, 15th), «NEW147.»
+MARKED_RANK = re.compile(r"(?:[–↑↓-]|NEW)\d*\.")
+SECTIONS = {"MEN": "M", "WOMEN": "W", "LADIES": "W"}
+COLUMN = re.compile(r"\d{1,2}\.?")
 NSA = re.compile(r"[A-Z]{3}")
-# file kind -> accepted when the first lines say so; the cup comes from the folder (STC) or the kind
-KINDS = {"WC": ("WC", "world cup standings"), "STGP": ("GP", "grand prix standing"), "STC": (None, "cup standings")}
+# file kind -> accepted when the first lines say so («CUP STANDINGS», from Dec 2026 «CUP STANDING»);
+# the cup comes from the folder (STC) or the kind
+KINDS = {"WC": ("WC", "world cup standing"), "STGP": ("GP", "grand prix standing"), "STC": (None, "cup standing")}
 CUP_CATEGORIES = ("COC", "FC", "ICOC", "OPA", "AC")   # STC: the category of the folder
 FOLDER = re.compile(r"^(\d{4})-(\d{2})-(\d{2}) ([MWA]) (\S+) ")
 
@@ -59,36 +70,87 @@ def _lines(page) -> list[list[dict]]:
     return lines
 
 
-def read_standings(path: Path | str) -> dict:
-    """{title, events: [{no, place, date}], rows: [{rank, name, nsa, total, points: {no: pts}}]}.
+def _black(char: dict) -> bool:
+    color = char.get("non_stroking_color")
+    if not isinstance(color, (tuple, list)):
+        return color in (None, 0)
+    return all(c == 0 for c in color) or (len(color) == 4 and tuple(color[:3]) == (0, 0, 0))
+
+
+def _marked_rank(anchor: dict, chars: list[dict]) -> int | None:
+    """The rank of an EWOXX rank word: its black digits (the change before it is coloured)."""
+    digits = "".join(c["text"] for c in sorted(chars, key=lambda c: c["x0"])
+                     if c["text"].isdigit() and _black(c) and abs(c["top"] - anchor["top"]) < 1.5
+                     and anchor["x0"] - 0.5 <= c["x0"] and c["x1"] <= anchor["x1"] + 0.5)
+    return int(digits) if digits else None
+
+
+def _event_year(month: int, document: tuple[int, int] | None) -> int | None:
+    """The year of an event «19 SEP» from the date of the list (season May to April)."""
+    if document is None:
+        return None
+    year, doc_month = document
+    start = year if doc_month >= 5 else year - 1
+    return start if month >= 5 else start + 1
+
+
+def _place(text: str) -> str:
+    return text.split(" - ")[0].split(" |")[0].strip(" -|,")
+
+
+def read_standings(path: Path | str, gender: str | None = None) -> dict:
+    """{title, head, events: [{no, place, date}], rows: [{rank, name, nsa, total, points: {no: pts}}]}.
     The points of an event: the number in its column (the x of the event
-    number in the head line «RANK NAME NSA 1 2 3 …»)."""
+    number in the head line «RANK NAME NSA 1 2 3 …», «Rank Athlete NSA Total 1 2 …»
+    or «Rang Name Nation 1. 2. … Summe»). gender M/W: only that part of a list
+    with «Men» and «Women» (Alpen Cup 2025/26)."""
     events: dict[int, dict] = {}
     rows: list[dict] = []
-    title = ""
+    title = head = ""
+    document = None
     columns: dict[int, float] = {}
     total_x = name_x = nsa_x = None
+    plain = False   # winlaufen lists: the rank without a dot, one line per jumper
+    section = None  # winlaufen lists with men and women: «Men» / «Women» above the rows
     with pdfplumber.open(path) as pdf:
         for number, page in enumerate(pdf.pages):
             text = page.extract_text() or ""
             if number == 0:
                 title = " ".join(text.split("\n")[:3])
+                head = " ".join(text.split("\n")[:8])
+                date = DOC_DATE.search(text)
+                if date:
+                    document = (int(date.group(3)), int(date.group(2)))
             for line in text.split("\n"):
                 for m in EVENT.finditer(line):
                     no = int(m.group(1))
                     events.setdefault(no, {"no": no, "place": m.group(2).strip().rstrip(","),
                                            "date": f"{m.group(5)}-{MONTHS[m.group(4)]:02d}-{int(m.group(3)):02d}"})
+                for m in EVENT_DOTS.finditer(line):
+                    no = int(m.group(1))
+                    events.setdefault(no, {"no": no, "place": _place(m.group(2)),
+                                           "date": f"{m.group(5)}-{m.group(4)}-{int(m.group(3)):02d}"})
+                for m in EVENT_NO_YEAR.finditer(line):
+                    no, month = int(m.group(1)), MONTHS[m.group(4)]
+                    year = _event_year(month, document)
+                    if year:
+                        events.setdefault(no, {"no": no, "place": _place(m.group(2)),
+                                               "date": f"{year}-{month:02d}-{int(m.group(3)):02d}"})
             words = page.extract_words()
+            head_top = None
             for line in _lines(page):
                 texts = [w["text"].upper() for w in line]
-                if "NAME" in texts:
-                    name_x = next(w["x0"] for w in line if w["text"].upper() == "NAME")
-                if ("RANK" in texts or "RK" in texts) and any(t.isdigit() for t in texts):
+                if "NAME" in texts or ("ATHLETE" in texts and "RANK" in texts):   # not «Athlete» in a footer
+                    name_x = next(w["x0"] for w in line if w["text"].upper() in ("NAME", "ATHLETE"))
+                if ("RANK" in texts or "RK" in texts or "RANG" in texts) and any(COLUMN.fullmatch(t) for t in texts):
                     # the head line: the columns of the events (older lists: «Rk Total 1 2 …», Name above)
-                    columns = {int(w["text"]): (w["x0"] + w["x1"]) / 2 for w in line if w["text"].isdigit()}
+                    plain = "RANG" in texts
+                    head_top = line[0]["top"]
+                    columns = {int(w["text"].rstrip(".")): (w["x0"] + w["x1"]) / 2 for w in line
+                               if (COLUMN if plain else re.compile(r"\d{1,2}")).fullmatch(w["text"])}
                     nsa_x = next((w["x0"] for w in line if w["text"].upper() in ("NSA", "NATION", "NAT")), None)
-                if "TOTAL" in texts:
-                    total = next(w for w in line if w["text"].upper() == "TOTAL")
+                if "TOTAL" in texts or "SUMME" in texts:
+                    total = next(w for w in line if w["text"].upper() in ("TOTAL", "SUMME"))
                     total_x = (total["x0"] + total["x1"]) / 2
             if not columns or name_x is None:
                 continue
@@ -96,11 +158,33 @@ def read_standings(path: Path | str) -> dict:
             if total_x is not None:
                 targets[0] = total_x
             left = min(targets.values()) - 25   # numbers right of this: points and total
-            for anchor in words:
-                if not (RANK.fullmatch(anchor["text"]) and anchor["x1"] <= name_x + 2):
+            chars = page.chars
+            markers = sorted((w["top"], SECTIONS[w["text"].upper()]) for w in words
+                             if plain and w["text"].upper() in SECTIONS and abs(w["x0"] - name_x) < 4)
+            for anchor in sorted(words, key=lambda w: (w["top"], w["x0"])):
+                if anchor["x1"] > name_x + 2:
                     continue
                 top = anchor["top"]
-                if nsa_x is not None:
+                if RANK.fullmatch(anchor["text"]):
+                    rank = int(anchor["text"][:-1])
+                elif MARKED_RANK.fullmatch(anchor["text"]):
+                    rank = _marked_rank(anchor, chars)
+                elif plain and anchor["text"].isdigit() and (head_top is None or top > head_top + 2):
+                    rank = int(anchor["text"])
+                else:
+                    continue
+                if rank is None:
+                    continue
+                if plain:
+                    while markers and markers[0][0] < top:
+                        section = markers.pop(0)[1]
+                    # one line per jumper: rank, name, nation, club, points, sum
+                    near = sorted((w for w in words if abs(w["top"] - top) < 2.5), key=lambda w: w["x0"])
+                    nsa = next((w for w in near if NSA.fullmatch(w["text"]) and abs(w["x0"] - nsa_x) < 6), None)
+                    if nsa is None:
+                        continue
+                    name_words = [w for w in near if w["x0"] >= name_x - 3 and w["x1"] <= nsa["x0"]]
+                elif nsa_x is not None:
                     # rank, NSA and the numbers at about the same height, the name up to
                     # 7 higher (the line below with the event ranks or the club is ≥ 5 lower)
                     near = sorted((w for w in words if -7.5 < w["top"] - top < 4.5), key=lambda w: w["x0"])
@@ -127,10 +211,23 @@ def read_standings(path: Path | str) -> dict:
                         total = int(w["text"])
                     else:
                         points[no] = int(w["text"])
-                if name:
-                    rows.append({"rank": int(anchor["text"][:-1]), "name": name, "nsa": nsa["text"],
+                if name and (gender is None or section in (None, gender)):
+                    rows.append({"rank": rank, "name": name, "nsa": nsa["text"],
                                  "total": total, "points": points})
-    return {"title": title, "events": [events[k] for k in sorted(events)], "rows": rows}
+            if markers:   # a «Women» below the last row of the page
+                section = markers[-1][1]
+    return {"title": title, "head": head, "events": [events[k] for k in sorted(events)], "rows": rows}
+
+
+def is_standings(data: dict, kind: str) -> bool:
+    """A standings list of that kind: its first lines say so, or (older Continental
+    Cup lists, «FIS SKI JUMPING CONTINENTAL CUP Season 2018/2019») a season with events and points."""
+    if not data["rows"]:
+        return False
+    head = data.get("head", data["title"]).lower().replace(" ", "")
+    if KINDS[kind][1].replace(" ", "") in head:
+        return True
+    return kind == "STC" and "season" in head and len(data["events"]) >= 2 and any(r["points"] for r in data["rows"])
 
 
 def candidates(archive: Path) -> dict[tuple, list[Path]]:
@@ -187,20 +284,21 @@ def import_standings(connection: sqlite3.Connection, archive: Path, log=print) -
     count = 0
     for (cup, gender, season), paths_ in sorted(candidates(archive).items()):
         # the newest file that is a standings list (an AC folder may hold another «…STC.pdf»)
-        for path in paths_[:3]:
+        for path in paths_[:5]:
             file = f"{path.parent.name}/{path.name}"
             size = path.stat().st_size
             if known.get((cup, gender, season)) == (file, size):
                 data = None
                 break
             try:
-                data = read_standings(path)
+                data = read_standings(path, gender)
             except Exception as error:   # a broken PDF must not stop the import
                 log(f"  {file}: {error}")
                 continue
-            accepted = KINDS[next(k for k in KINDS if path.name.endswith(f"{k}.pdf"))][1]
-            if accepted.replace(" ", "") in data["title"].lower().replace(" ", "") and data["rows"]:
+            if is_standings(data, next(k for k in KINDS if path.name.endswith(f"{k}.pdf"))):
                 break
+            if path == paths_[0]:   # the newest file is not read: say so (an older one is used)
+                log(f"  {file}: not read as standings ({len(data['rows'])} rows), an older list is used")
         else:
             continue
         if data is None:

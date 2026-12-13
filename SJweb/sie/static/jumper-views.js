@@ -14,7 +14,7 @@ const J_GROUPS = [["jumps", "results"], ["mycharts", "form", "speed", "wind", "d
 const J_VIEW_NAMES = {
   all: "All", top1: "vs 1st", top10: "vs 10th", top30: "vs 30th", event: "Event", ranks: "Ranks", cup: "Cup points",
   gain: "Round gain", h2h: "Head-to-head", training: "Training → comp.", consistency: "Consistency",
-  seasons: "Seasons", style: "Style bonus", luck: "Wind luck", start: "Start position",
+  seasons: "Seasons", style: "Style bonus", luck: "Wind luck", start: "Start position", comps: "Competitions",
 };
 const J_SECTION_VIEWS = {
   results: ["ranks", "cup", "gain", "h2h"],
@@ -23,7 +23,7 @@ const J_SECTION_VIEWS = {
   distance: ["all", "top1", "top10", "top30"],
   dgw: ["event", "top1", "top10", "top30", "training", "consistency", "seasons"],
   judges: ["all", "style"],
-  points: ["top1", "top10", "top30"],
+  points: ["top1", "top10", "top30", "comps"],
   hills: ["top1", "top10", "top30"],
 };
 // the tabs of before (and the views of the first version)
@@ -40,6 +40,7 @@ const J_RENDER = {
   form: (w) => renderJumperForm(w),
   "results.ranks": (w) => { jumperLegend(w, false); renderResultsChart(w, jumperName()); },
   "results.cup": (w) => renderCupPoints(w),
+  "points.comps": (w) => renderCupComps(w),
   "results.gain": (w) => renderRoundGain(w),
   "results.h2h": (w) => renderHeadToHead(w),
   "speed.all": (w) => renderJumperChart(w, "Speed", "all"),   // the legend: renderJumperChart
@@ -575,6 +576,108 @@ function renderCupPoints(w) {
       `<td class="num">${c.rank}.${c.ranked ? ` / ${c.ranked}` : ""}</td><td class="num">${c.total}</td><td class="num">${c.leader ?? ""}</td>` +
       `<td class="num">${c.events.filter((e) => e.points).length} / ${c.events.length}</td></tr>`).join("") + "</tbody>";
   w.append(table);
+}
+
+// Points › Competitions: one row per competition with cup points, newest first;
+// per season (May–April) a bar with the totals on top, a thick line below.
+// Points of the final rank (1–30: 100, 80 … 1; not mixed teams); the events of
+// the cup standings with points but no result here are added (grey).
+const COMP_CUPS = ["WC", "COC", "FC", "AC"];   // always shown; GP, ICOC, OPA only with points
+function cupCompRows() {
+  const standings = [];   // the events of the cup standings {cup, day, points, place}
+  for (const c of state.jumper.cups || []) {
+    for (const e of c.events.filter((x) => x.date)) standings.push({ cup: c.cup, day: e.date, points: e.points, place: e.place });
+  }
+  const results = [];     // his final results in cup competitions
+  for (const event of state.jumper.events) {
+    const cup = event.category;
+    if (!CUP_CATEGORIES.includes(cup)) continue;
+    (event.result_rounds || []).forEach((roundId, i) => {
+      const final = (event.results || [])[i];
+      const round = event.rounds.find((r) => r.round_id === roundId);
+      if (!round) return;
+      const first = event.rounds.filter((r) => r.round_type === "W" && r.codex === round.codex)
+        .sort((a, b) => a.round_no - b.round_no)[0] || round;
+      const team = event.gender === "A" || ["LAD", "NAT", "MIX"].includes(round.jump.nsa);
+      const ranked = !team && Number.isInteger(final) && final <= 30 ? CUP_POINTS[final - 1] : null;
+      results.push({ event, cup, day: round.date || event.date, final, of: first.rank_of, team, ranked, match: null });
+    });
+  }
+  // Each result to one event of the standings of its cup, the standings date some events a
+  // day off: same day and his points first, then within 2 days, then any of the same day.
+  const days = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5;
+  const passes = [(r, e) => e.day === r.day && e.points === (r.ranked || 0),
+                  (r, e) => days(e.day, r.day) <= 2 && e.points === (r.ranked || 0),
+                  (r, e) => e.day === r.day,
+                  (r, e) => days(e.day, r.day) <= 2 && !e.points];
+  for (const pass of passes) {
+    for (const r of results.filter((x) => !x.match)) {
+      const e = standings.find((x) => !x.used && x.cup === r.cup && pass(r, x));
+      if (e) { e.used = true; r.match = e; }
+    }
+  }
+  const rows = [];
+  for (const r of results) {
+    // the points of his final rank (standings not yet updated show 0); no rank: of the standings
+    const points = r.ranked || (!Number.isInteger(r.final) && !r.team && r.match ? r.match.points : null);
+    if (points) {
+      rows.push({ day: r.day, cup: r.cup, points, name: `${r.day}${r.event.name.slice(10)}`, rank: r.final, of: r.of,
+                  differs: r.match && r.match.points !== points ? r.match.points : null });
+    }
+  }
+  // events of the standings with points and no result here
+  for (const e of standings.filter((x) => !x.used && x.points)) {
+    rows.push({ day: e.day, cup: e.cup, points: e.points, name: `${e.day} ${e.cup} ${e.place}`, rank: null, of: null,
+                standingsOnly: true });
+  }
+  return rows.sort((a, b) => b.day.localeCompare(a.day) || b.name.localeCompare(a.name));
+}
+
+function renderCupComps(w) {
+  const rows = cupCompRows();
+  if (!rows.length) { jPlaceholder(w, "No competitions with cup points (World Cup, Grand Prix, COC, FIS Cup, OPA, Alpen Cup)."); return; }
+  // in the order WC, GP, COC, ICOC, FC, OPA, AC: GP, ICOC and OPA only with points
+  const cups = CUP_CATEGORIES.filter((c) => COMP_CUPS.includes(c) || rows.some((r) => r.cup === c));
+  const seasonOf = (day) => {   // May–April, as the season boxplot
+    const y = Number(day.slice(0, 4));
+    return Number(day.slice(5, 7)) >= 5 ? `${y}/${String(y + 1).slice(2)}` : `${y - 1}/${String(y).slice(2)}`;
+  };
+  const cells = (list) => {
+    const sum = (cup) => list.filter((r) => !cup || r.cup === cup).reduce((t, r) => t + r.points, 0);
+    return cups.map((c) => `<td class="num">${sum(c) || ""}</td>`).join("");
+  };
+  // bar at the end: points in the colour of the cup, full at 100
+  const bar = (r) => {
+    const color = CUP_COLORS[r.cup] || "#999";
+    const to = Math.min(100, r.points);
+    return `<td class="cup-bar"><i style="width:${to}%;background:${color}${r.standingsOnly ? ";opacity:.35" : ""}"></i></td>`;
+  };
+  let body = "";
+  const bySeason = new Map();
+  for (const r of rows) {
+    const key = seasonOf(r.day);
+    if (!bySeason.has(key)) bySeason.set(key, []);
+    bySeason.get(key).push(r);
+  }
+  for (const [season, list] of bySeason) {
+    const total = list.reduce((t, r) => t + r.points, 0);
+    body += `<tr class="season-bar"><td>Season ${season} <span class="season-total">(Total ${total} Points)</span></td><td class="num">${list.length} comp.</td>${cells(list)}<td></td></tr>`;
+    body += list.map((r, i) => `<tr class="${i === list.length - 1 ? "season-end" : ""}${r.standingsOnly ? " standings-only" : ""}"` +
+      `${r.standingsOnly ? ' title="From the cup standings only: no result list here"'
+        : r.differs !== null ? ` title="Points of the final rank; the cup standings show ${r.differs} for this day"` : ""}>` +
+      `<td><i class="cup-dot" style="background:${CUP_COLORS[r.cup]}"></i>${escapeHtml(r.name)}</td>` +
+      `<td class="num">${r.rank === null ? "" : rankHtml(`${r.rank}${r.of ? `/${r.of}` : ""}`, true)}</td>${cells([r])}${bar(r)}</tr>`).join("");
+  }
+  const section = document.createElement("section");
+  section.className = "ranking";
+  section.innerHTML = `<div class="round-title">Cup points per competition · ${escapeHtml(jumperName())}` +
+    `<span>${rows.length} competitions with points · points of the final rank ` +
+    `(100, 80, 60 … 1 for 1–30) · blue row: totals of the season (May–April) · bars: points, full at 100 · ` +
+    `grey: only in the cup standings (no result list here) · no team competitions (their points count for the nations)</span></div>` +
+    `<table class="ranking-table cup-comps"><thead><tr><th>Competition</th><th class="num">Rank/of</th>` +
+    cups.map((c) => `<th class="num" title="${escapeHtml(CUP_NAMES[c])}">${c}</th>`).join("") +
+    `<th class="cup-bar">Points (100 = full)</th></tr></thead><tbody>${body}</tbody></table>`;
+  w.append(section);
 }
 
 // The competitions with two competition rounds he jumped: rank after the 1st

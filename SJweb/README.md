@@ -69,7 +69,7 @@ py -m sie.importer
 | `competition` | Wettkampfkopie, z. B. `2026-09-13 M FC Einsiedeln HS117` |
 | `round` | Runde (JumpID), Typ T/P/Q/W, Codex, Quell-PDFs |
 | `jump` | eine Zeile der Ranglisten; Schlüssel (Runde, FIS-Code) |
-| `cup_standing`, `cup_standing_event`, `cup_standing_file` | Cup-Wertungen aus den Standings-PDFs des Archivs (`sie/standings.py`) |
+| `cup_standing`, `cup_standing_event`, `cup_standing_file` | Cup-Wertungen aus den Standings-PDFs des Archivs (`sie/standings.py`): die neueste lesbare Liste (bis 5 Versuche, übersprungene im Log), Layouts FIS alt, FIS ab Dez. 2026 («CUP STANDING», «Athlete»), AC/OPA (Rang ohne Punkt, Männer und Frauen in einer Datei); `PARSER_VERSION` 5 |
 
 ## Webseite
 
@@ -342,7 +342,9 @@ Die Seite liest die DB nur (read-only).
   Seitwärtsscrollen sichtbar); Favoriten-NSA-Zeilen hellgelb, Zeile unter der
   Maus gelb, Favorit unter der Maus kräftiger, gleich auf weissen und grauen
   Zeilen. Der Schlussrang auf der Springerseite ebenso
-  (`api.rank_after_cut`, Lahti: 29.). Sortieren wirkt nur auf die Springer des Durchgangs:
+  (`api.rank_after_cut`, Lahti: 29.); DSQ im Finaldurchgang: ab 2025/26 (1. Mai 2025, so die Cup-Stände) kein Rang, vorher Rang mit den
+  Punkten der früheren Durchgänge unter den Finalisten wie in der Rangliste (`DSQ_LOSES_ALL`, Kraft
+  Oberstdorf 25.01.2025: 29.; geprüft gegen die Cup-Stände); DNS im Finaldurchgang immer mit den Punkten der früheren Durchgänge (Wolny, Oberhof 15.02.2026: 30.). Ausnahmen, in denen die Rangliste gilt (`api.LIST_RANKS`): Seto, WC Klingenthal 13.12.2025, DSQ (late start) und trotzdem 30. mit 1 Punkt (wohl Fehler der FIS). Sortieren wirkt nur auf die Springer des Durchgangs:
   Rk, Bib, St. (Startreihenfolge), Name, NSA, YoB │ Speed, ±Trend, Rk │
   Dist., ±Med, Dpts, Rk │ Wind, Wpts, Rk │ Gate, Gpts │ A–E, Jpts, Rk │ Rpts, Rd Rk │ Total │ DGW, DGW Rk │ Time (hh:mm,
   falls vorhanden), Status. ±Trend: Abweichung zum Gate-Trend des Wettkampfs
@@ -423,7 +425,8 @@ Die Seite liest die DB nur (read-only).
   | `dgw.seasons` | Boxplot je Saison (Mai–April) DGW Δ zum 10. und 30. |
   | `judges.all` / `judges.style` | Jpts ÷ 3 / Style-Bonus: (Jpts − Trend des Durchgangs bei seiner Distanz) ÷ 3; Trend `jpts_trend` = kleinste Quadrate Jpts über Distanz, mind. 10 benotete Sprünge; Skala bis −4, tiefer (Sturz) als rotes ▼ unten |
   | `points.top1` / `.top10` / `.top30` | Punkterückstand ÷ Meter Value |
-  | `hills.top1` / `.top10` / `.top30` | Schanzentabelle (Referenz in der Leiste); Doppelklick auf eine DGW-Grafik: alle Sprünge der offenen Wettkämpfe gross, je Sprung ein Balken (Datum mit Jahr, Ort, Durchgang; rote Linie nur innerhalb eines Wettkampfs), ohne offene Wettkämpfe die Sprünge der Zeile (`renderHillsDgw`, `drawDgwBars`); Doppelklick oder Esc schliesst |
+  | `points.comps` | Competitions: eine Zeile pro Wettkampf mit Cup-Punkten (neueste zuerst), Rang/Teilnehmer, WC · GP · COC · FC · AC (GP, ICOC, OPA nur mit Punkten), Total der Saison im Saisonbalken; Punkte des Schlussrangs (1–30, nicht Mixed), Wettkämpfe nur in den Cup-Ständen grau dazu (Zuordnung je Cup ±2 Tage, `cupCompRows`); pro Saison (Mai–April) oben ein Balken mit den Totals, darunter eine dicke Linie; Teamwettkämpfe nicht (kein eigener Rang, Punkte nur für die Nationenwertung); am Zeilenende ein Balken in der Cup-Farbe, voll bei 100 Punkten |
+  | `hills.top1` / `.top10` / `.top30` | Schanzentabelle (Referenz in der Leiste); Doppelklick auf eine DGW-Grafik: alle Sprünge der offenen Wettkämpfe gross, je Sprung ein Balken (Datum mit Jahr, Ort, Durchgang; rote Linie nur innerhalb eines Wettkampfs, dicke Linie zwischen den Wettkämpfen; Tooltip «Gate 16 +6.1 m» mit der Gate-Nummer), ohne offene Wettkämpfe die Sprünge der Zeile (`renderHillsDgw`, `drawDgwBars`); Doppelklick oder Esc schliesst |
   | `equipment` | Skimarken-Perioden, DSQ/NPS mit Grund, Sanktionen aus den EQCR |
 - My charts für Springer: ☆ My charts rechts in der Leiste «Wie» nimmt die
   ganze Ansicht auf; gespeichert in `mycharts.jumper` (gleicher Speicher

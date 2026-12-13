@@ -46,6 +46,96 @@ class ReadStandingsTests(unittest.TestCase):
         self.assertTrue(all(sum(r["points"].values()) == r["total"] for r in data["rows"]))
 
 
+NOTODDEN = Path(ARCHIVE) / "2026-12-12 M FC Notodden HS98" / "2027JP0397STC.pdf"
+HINTERZARTEN = Path(ARCHIVE) / "2026-03-15 M AC Hinterzarten HS109" / "2026JP3243STC.pdf"
+
+
+class NewLayoutTests(unittest.TestCase):
+    """Lists from Dec 2026 (EWOXX: «CUP STANDING», «↑315.», «04 SEPT») and winlaufen lists (Alpen Cup, OPA)."""
+
+    def test_events(self):
+        line = "✓5 Frenštát pod Radh…, CZE (HS106)04 SEPT 2026 ✓12 Hinterzarten, GER (HS109) 26 SEPT 2026"
+        found = [(m.group(1), m.group(2), m.group(3), m.group(4)) for m in standings.EVENT.finditer(line)]
+        self.assertEqual(found, [("5", "Frenštát pod Radh…, CZE (HS106)", "04", "SEPT"),
+                                 ("12", "Hinterzarten, GER (HS109)", "26", "SEPT")])
+        m = standings.EVENT_DOTS.search("5 - Seefeld, AUT (HS109) - 20.12.2024 - cancelled 11 - Oberhof")
+        self.assertEqual((m.group(1), m.group(2), m.group(5)), ("5", "Seefeld, AUT (HS109)", "2024"))
+        m = standings.EVENT_NO_YEAR.search("11: Kranj, SLO (HS109) - Men cancelled - 25 JAN")
+        self.assertEqual(standings._place(m.group(2)), "Kranj, SLO (HS109)")
+        self.assertEqual(standings._event_year(9, (2026, 3)), 2025)   # list of 15.03.2026: «19 SEP» is 2025
+        self.assertEqual(standings._event_year(1, (2026, 3)), 2026)
+
+    def test_marked_rank(self):
+        anchor = {"text": "↑315.", "x0": 42.9, "x1": 68.0, "top": 183.2}
+        green, black = (0.016, 0.42, 0.243), (0.0,)
+        chars = [{"text": t, "x0": x, "x1": x + 4.9, "top": 183.2, "non_stroking_color": c}
+                 for t, x, c in (("↑", 42.9, green), ("3", 48.7, green), ("1", 56.0, black), ("5", 60.9, black),
+                                 (".", 65.8, black))]
+        self.assertEqual(standings._marked_rank(anchor, chars), 15)
+        self.assertTrue(standings.MARKED_RANK.fullmatch("NEW147."))
+        self.assertTrue(standings.MARKED_RANK.fullmatch("–11."))
+
+    def test_is_standings(self):
+        rows = [{"rank": 1, "points": {1: 100}}]
+        self.assertTrue(standings.is_standings({"title": "", "head": "FIS CUP MEN CUP STANDING 2026/27", "events": [],
+                                                "rows": rows}, "STC"))
+        self.assertTrue(standings.is_standings({"title": "", "head": "C U P S T A N D I N G S S K I", "events": [],
+                                                "rows": rows}, "STC"))
+        older = {"title": "", "head": "FIS SKI JUMPING CONTINENTAL CUP Season 2018/2019", "events": [{}, {}], "rows": rows}
+        self.assertTrue(standings.is_standings(older, "STC"))
+        self.assertFalse(standings.is_standings(older, "WC"))
+        self.assertFalse(standings.is_standings({"title": "", "head": "CUP STANDING", "events": [], "rows": []}, "STC"))
+
+    def test_newest_list_wins(self):
+        """Two lists of one day: the later codex is read; one that cannot be read is said in the log."""
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as archive:
+            folder = Path(archive) / "2026-12-12 M FC Notodden HS98"
+            folder.mkdir()
+            for codex in ("0396", "0397"):
+                (folder / f"2027JP{codex}STC.pdf").write_bytes(codex.encode())
+            lists = {"2027JP0396STC.pdf": 14, "2027JP0397STC.pdf": 13}
+
+            def read(path, gender=None):
+                return {"title": "", "head": "FIS CUP MEN CUP STANDING 2026/27", "events": [],
+                        "rows": [{"rank": 1, "name": "CAI Wanshan", "nsa": "CHN", "total": lists[Path(path).name],
+                                  "points": {10: lists[Path(path).name]}}]}
+            connection = db.connect(":memory:")
+            log = []
+            with mock.patch.object(standings, "read_standings", read):
+                standings.import_standings(connection, Path(archive), log=log.append)
+            self.assertEqual(connection.execute("SELECT total FROM cup_standing").fetchone()[0], 13)
+            self.assertTrue(connection.execute("SELECT file FROM cup_standing_file").fetchone()[0].endswith("0397STC.pdf"))
+            lists["2027JP0397STC.pdf"] = None   # the newest cannot be read: the older one, and a note
+            with mock.patch.object(standings, "read_standings", lambda path, gender=None: read(path) if lists[Path(path).name]
+                                   else {"title": "", "head": "", "events": [], "rows": []}):
+                connection.execute("DELETE FROM cup_standing_file")
+                standings.import_standings(connection, Path(archive), log=log.append)
+            self.assertEqual(connection.execute("SELECT total FROM cup_standing").fetchone()[0], 14)
+            self.assertTrue(any("0397STC.pdf: not read" in line for line in log))
+            connection.close()
+
+
+@unittest.skipUnless(NOTODDEN.exists() and HINTERZARTEN.exists(), "PDF archive not here")
+class ReadNewLayoutTests(unittest.TestCase):
+    def test_notodden_ewoxx(self):
+        data = standings.read_standings(NOTODDEN)
+        self.assertTrue(standings.is_standings(data, "STC"))
+        self.assertEqual((len(data["rows"]), len(data["events"])), (148, 26))
+        self.assertEqual([r["rank"] for r in data["rows"]], sorted(r["rank"] for r in data["rows"]))
+        self.assertTrue(all(sum(r["points"].values()) == r["total"] for r in data["rows"]))
+        holz = next(r for r in data["rows"] if r["name"] == "HOLZ Janne")   # «↑315.»: up 3, 15th
+        self.assertEqual((holz["rank"], holz["total"]), (15, 227))
+
+    def test_alpen_cup_men_and_women(self):
+        men = standings.read_standings(HINTERZARTEN, "M")
+        self.assertEqual((men["rows"][0]["name"], men["rows"][0]["total"], len(men["events"])), ("FALETIC Enej", 815, 15))
+        self.assertEqual(len(men["rows"]), 67)
+        self.assertTrue(all(sum(r["points"].values()) == r["total"] for r in men["rows"]))
+        self.assertGreater(len(standings.read_standings(HINTERZARTEN)["rows"]), len(men["rows"]))
+
+
 class RoundStatsTests(unittest.TestCase):
     def test_medians_and_wind_slope(self):
         jumps = [{"status": None, "wind": w / 10, "wpts": -w, "jpts": 50.0, "gate_pts": 0.0, "distance": 100 + w / 2}

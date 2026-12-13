@@ -958,3 +958,11 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .chart-note { flex: none; box-sizing: border-box; width: var(--chart-width, 470px); height: var(--chart-height, 220px); display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px;
   color: var(--muted); font-size: 13px; border: 1px dashed #d6d6dc; border-radius: 4px; }
 .tip .muted { color: var(--muted); }
+
+/* Jumper › Points › Competitions: season bar on top, thick line after the season */
+.cup-comps .season-total { font-weight: 400; }
+.cup-comps tr.season-bar td { background: #e6edf7; font-weight: 700; border-top: 2px solid #8aa0bf; }
+.cup-comps tr.season-end td { border-bottom: 3px solid #8aa0bf; }
+.cup-comps tr.standings-only td { color: var(--muted); font-style: italic; }
+.cup-comps th.cup-bar, .cup-comps td.cup-bar { width: 160px; min-width: 160px; }
+.cup-comps td.cup-bar i { display: block; height: 12px; border-radius: 0 3px 3px 0; }

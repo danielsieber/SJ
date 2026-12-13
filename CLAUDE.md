@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-13 abends (Levels, All rounds, Hills-DGW)
+Zuletzt aktualisiert: 2026-12-13 spät (Points › Competitions, Rangregeln, Standings-Import)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -201,7 +201,24 @@ Vorhersage Ruka COC 13.12. ausgewertet (Spearman 0.78, Resultat Vortag 0.83); Ti
 (`py evaluate.py "2026-12-13 WC M Titisee 0011.json" "2026-12-13 M WC Titisee HS142"`; Codex filtern, der
 Ordner enthält mehrere Wettkämpfe).
 
+## Points › Competitions, Rangregeln, Standings-Import (2026-12-13 spät, committet, nicht gepusht, nicht deployt)
+
+Jumper › Points › Competitions (`renderCupComps`, `cupCompRows`): eine Zeile pro Wettkampf mit Cup-Punkten aus dem
+Schlussrang (keine Teamwettkämpfe), Rang fett/klein, WC · GP · COC · FC · AC, Saisonbalken mit Total, blaue Linie
+zwischen den Saisons, Balken in Cup-Farbe (100 = voll), Wettkämpfe nur in den Standings grau. Rangregeln in
+`api.rank_after_cut`: DSQ im Finaldurchgang ab 2025/26 (`DSQ_LOSES_ALL` 2025-05-01) kein Rang, vorher mit den
+früheren Punkten eingereiht (Kraft Oberstdorf 25.01.2025: 29.); DNS im Finaldurchgang immer eingereiht (Wolny
+Oberhof 15.02.2026: 30.); Ausnahmen mit dem Listenrang `api.LIST_RANKS` (Seto Klingenthal 13.12.2025: 30.,
+wohl FIS-Fehler). Vinatzer FC Notodden 11.12.2026: DSQ, FIS-Standings geben trotzdem 45 (wohl Fehler, keine
+Ausnahme). Gegen die Standings geprüft (Skript im Scratchpad `check_ranks.py`): 2025/26–2026/27 nur diese Fälle.
+Grosse DGW-Grafik: dicke Linie zwischen Wettkämpfen, Tooltip «Gate 16». Standings-Import: neueste lesbare
+Liste, neues FIS-Layout, AC/OPA-Listen, `PARSER_VERSION` 5 (nächster Import liest alles neu, ca. 10 Min.;
+lokal schon neu importiert, Backup `db\backups\sie-before-standings-fix-2026-12-13.db`).
+FIS-Reglement 2026/27 (gelbe/rote Karten, DSQ-Arten, Jury-Tabelle) liegt in der Claude-Memory dieses PCs.
+
 Offen / beim nächsten Mal:
+- Push und Deploy der obigen Änderungen (mit Rückfrage); auf dem Server danach Standings neu lesen.
+- Port-8000-Server nach Python-Änderungen neu starten.
 - Deploy a00b4a0 und 17ecc92 auf sieberlab am 2026-12-11 (Mappen neu, Import OK, Eintrag services/sie/deploy/2026-12-11-lists-jwsc.md committet 010f25e, nicht gepusht). Nächster Deploy mit Rückfrage. Nach dem Deploy
   liest der nächste Import alle EQCR neu (Lahti 0388 prüfen).
 - Arbeitsmappen mit Skimarken (ab Nov. 2026) in SJpdf neu erstellen und importieren.
