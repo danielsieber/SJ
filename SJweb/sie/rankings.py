@@ -285,7 +285,7 @@ def _choose(events: dict, scored: set, season, period, today: str, dates=period_
 
 
 def _labels(available: list[tuple]) -> list[dict]:
-    return [{"season": s, "period": p, "label": f"{ROMAN[p - 1]} {s}/{str(s + 1)[2:]}"} for s, p in available]
+    return [{"season": s, "period": p, "label": f"{s}/{str(s + 1)[2:]} {ROMAN[p - 1]}"} for s, p in available]
 
 
 def _progress(events: dict, scored: set, period: tuple) -> dict:

@@ -365,3 +365,15 @@ CREATE TABLE IF NOT EXISTS ranking_period (
     file    TEXT,
     PRIMARY KEY (cup, gender, season, period)
 );
+
+-- Lists › Elo › Over time: one stored list per gender, ageing and day (sie/tournament.py).
+-- fingerprint: the model version and the jumps it reads (count, checksum); another one: computed again
+CREATE TABLE IF NOT EXISTS elo_list (
+    gender      TEXT NOT NULL,
+    variant     TEXT NOT NULL,
+    day         TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    payload     TEXT NOT NULL,                  -- JSON {"rank": {fis: rank}, "elo": {fis: elo}}
+    computed    TEXT,
+    PRIMARY KEY (gender, variant, day)
+);

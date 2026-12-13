@@ -1261,7 +1261,7 @@ function toggleMaximized(element) {
 }
 
 document.addEventListener("keydown", (event) => {
-  const open = document.querySelector(".chart.maximized, .fair-chart.maximized, .hill-profile.maximized");
+  const open = document.querySelector(".chart.maximized, .fair-chart.maximized, .hill-profile.maximized, .tm-hist-chart.maximized");
   if (event.key === "Escape" && open) {
     toggleMaximized(open);
     if (open.redraw) open.redraw();

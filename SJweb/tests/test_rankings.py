@@ -52,7 +52,7 @@ class CrlTests(unittest.TestCase):
         self.assertEqual([(r["name"], r["best"], r["place"]) for r in period["rows"]], [("Y Two", True, True), ("X One", True, True)])
         self.assertEqual(period["progress"], {"done": 1, "of": 1})
         # periods to choose: up to one year ahead (also without competitions)
-        self.assertEqual(data["available"][-1]["label"], "III 2027/28")
+        self.assertEqual(data["available"][-1]["label"], "2027/28 III")
 
     def test_newest_nation(self):
         connection = db.connect(":memory:")

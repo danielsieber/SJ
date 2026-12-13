@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-13
+Zuletzt aktualisiert: 2026-12-13 (Elo-Standard, Perioden, gespeicherte Listen)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -146,10 +146,10 @@ Lists: Linie nach jeder Periodensumme (aufgeklappt), Quoten-Titel «WC quota per
 Quota-Tabs mit Periode im Titel; «Check: DGW over wind» in Wind · Compare rounds und DGW ·
 Compare rounds; Places for a few metres nach Grösse sortiert.
 
-## Elo-Rating (2026-12-12/13, gepusht 09339d8, nicht deployt; Tests SJweb 128 / SJpdf 139 OK)
+## Elo-Rating (2026-12-12/13, gepusht 09339d8; Tests SJweb 128 / SJpdf 139 OK)
 
 Lists › Elo (Tab hiess Tournament; `sie/tournament.py`): Gesamtrangliste aus Paarvergleichen aller Durchgänge,
-Bradley-Terry auf weichen Siegen, Halbwertszeit einstellbar (Standard 90 Tage), Elo (Schachskala),
+Bradley-Terry auf weichen Siegen, Halbwertszeit einstellbar (Standard jetzt 30 Tage, siehe unten), Elo (Schachskala),
 ▲▼ gegen vor 7 Tagen, Maximal lottery, Head-to-head, Matrix P(Zeile vor Spalte). Analyse und
 Vorhersagetest: Skripte und Vorhersagen für den 13.12.2026 (WC M/W Titisee, COC Ruka) in
 `C:\Daten\Skijumping\Web\rating-test` (`predict.py`, `evaluate.py`; nur auf diesem PC).
@@ -161,6 +161,26 @@ SJpdf «Not Qualified differs» (2026-12-13): 164 Mappen ohne Ranglisten (u. a. 
 WC Ruka 2024, WC W Garmisch/Oberstdorf 2025/26) korrigiert, neu erstellt und lokal importiert
 (DB-Kopie `db\backups\sie-before-nq-fix-2026-12-13.db`). Auf dem Server erst beim nächsten Deploy
 (Mappen neu erstellen und importieren). 44 weitere Ordner ohne DB-Eintrag (andere Lesefehler) offen.
+
+## Elo nach Rückblick-Test, Perioden, gespeicherte Listen (2026-12-13, gepusht, Deploy wartet auf Daniels Freigabe)
+
+Rückblick-Test `C:\Daten\Skijumping\Web\rating-test\backtest.py` (jeder Cup-Wettkampftag seit
+07.2023 aus der Liste vom Vortag, 820 000 Paare, Log-Loss; Ergebnisse `backtest-*.json`): bester
+Standard Halbwertszeit 30 Tage, Training/Probe × 0.5, höchstens 20 Sprünge pro Springer und
+WC-Periode (Wettkampf zählt immer); 90 Tage und WC-Perioden klar schlechter, aktive Wochen gleich gut
+(Auswahl «weeks with jumping»). Umgesetzt (README Abschnitt Elo): Alterung/Halbwertszeit/From/To
+nicht gespeichert (beim Öffnen Standard); Unterleiste List · Matrix · Over time; Maximal lottery
+entfernt («Voting rules»: Condorcet, Copeland); Matrix-Tooltip ohne model, mit Zeitraum; Rang in der
+Nation; Grafiken nebeneinander; Lücken (nicht eingestuft) fein gestrichelt; Linien am Periodenende
+(nach VII stärker); From/To als WC-Perioden-Dropdown in allen drei Tabs gemeinsam (Standard
+2024/25 VII bis laufende Periode, `period_list`, `default_start`); Raster Standard pro WC-Periode;
+Schreibweise «2026/27 III» überall. Tabelle `elo_list` speichert jede gerechnete Liste mit
+Fingerabdruck (`store_lists`/`load_lists`), das nächtliche Update rechnet den Standard vor
+(`tournament.precompute`). Tests SJweb 135 OK.
+Plan nach Freigabe (Daniel meldet, wann der Server belastet werden darf; SIE nur ca. 5 s offline):
+update.sh, 164 NQ-Mappen im Server-Archiv neu (Skript wie scratchpad `rebuild_nq.py`), Import,
+Update season, Elo Standard + Monat ab erstem Sprung (M/W) vorrechnen, Eintrag im sieberlab-Repo,
+dann lokal `get-server-db.bat`. Lokal vorher Update season (PDF-Archiv).
 
 Offen / beim nächsten Mal:
 - Deploy a00b4a0 und 17ecc92 auf sieberlab am 2026-12-11 (Mappen neu, Import OK, Eintrag services/sie/deploy/2026-12-11-lists-jwsc.md committet 010f25e, nicht gepusht). Nächster Deploy mit Rückfrage. Nach dem Deploy

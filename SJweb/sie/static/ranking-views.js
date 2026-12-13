@@ -142,10 +142,11 @@ async function renderRankingsPage(workspace) {
 // The period after (season, period): «V 2027/28»; after VII: I of the next season.
 const periodAfter = (season, period) => {
   const [s, p] = period < 7 ? [season, period + 1] : [season + 1, 1];
-  return `${ROMAN_NUMERALS[p - 1]} ${s}/${String(s + 1).slice(2)}`;
+  return `${s}/${String(s + 1).slice(2)} ${ROMAN_NUMERALS[p - 1]}`;
 };
 const ROMAN_NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII"];
 const seasonShort = (season) => `${String(season).slice(2)}/${String(season + 1).slice(2)}`;
+const seasonFull = (season) => `${season}/${String(season + 1).slice(2)}`;   // periods: «2026/27 III»
 // «Lahti, FIN (HS100)» -> «Lahti»; «2026-12-08» -> «08.12.»
 const shortPlace = (place) => String(place || "").split(",")[0].replace(/\s*\(.*$/, "");
 // in the column heads: more than 7 letters -> 6 and a dot («Lillehammer» -> «Lilleh.»)
@@ -278,7 +279,7 @@ const sideTable = (list, value, cls = (a) => (a.place ? "wc-place" : "later")) =
 // below the COC period (the best of the first 6 nations) and the JWSC.
 function wcQuotaSide(q, gender, season) {
   if (!q || !q.quota) return "";
-  const label = `${q.label} ${seasonShort(q.season ?? season)}`;
+  const label = `${seasonFull(q.season ?? season)} ${q.label}`;
   const coc = q.coc || {};
   const cup = coc.cup || (gender === "W" ? "ICOC" : "COC");
   const anyCoc = q.quota.some((x) => x.coc);
@@ -292,8 +293,8 @@ function wcQuotaSide(q, gender, season) {
     q.quota.map((x) => `<tr class="${favClass(x.nsa)}"><td>${rankingFlag(x.nsa)}${x.nsa}</td><td class="num">${x.wrl}</td>` +
       (anyCoc ? `<td class="num">${x.coc ? `+${x.coc}` : ""}</td>` : "") + (anyJwsc ? `<td class="num">${x.jwsc ? `+${x.jwsc}` : ""}</td>` : "") +
       `<td class="num"><b>${x.total}</b></td></tr>`).join("") + "</tbody></table></div>";
-  const cocLabel = `${coc.label || ""} ${seasonShort(q.season ?? season)}`;
-  const cocBlock = `<div><h4>${cup} · period ${coc.label || ""} ${q.season ?? season}/${String((q.season ?? season) + 1).slice(2)}</h4>` + (coc.progress && !coc.progress.of ? noEvents(cocLabel)
+  const cocLabel = `${seasonFull(q.season ?? season)} ${coc.label || ""}`;
+  const cocBlock = `<div><h4>${cup} · period ${q.season ?? season}/${String((q.season ?? season) + 1).slice(2)} ${coc.label || ""}</h4>` + (coc.progress && !coc.progress.of ? noEvents(cocLabel)
     : `${stateLine(cocLabel, coc.progress)}<p class="crl-note">the best of the first 6 nations; green: the first 3, +1 for the World Cup quota of the nation</p>` +
       ((coc.shown || []).length ? sideTable(coc.shown, (a) => a.points) : '<p class="crl-note">no points yet</p>')) + "</div>";
   const j = q.jwsc || {};
@@ -319,7 +320,7 @@ function quotaPerPeriod(q, gender) {
     "(what drops out of the 7 periods drops, nothing new comes; JWSC places after the next JWSC: 0)";
   const cls = (i) => `num${i === q.current ? " current" : ""}${projected[i] ? " projected" : ""}`;
   const cell = (v, i) => `<td class="${cls(i)}"${projected[i] ? ` title="${projectionNote}"` : ""}>${v ?? ""}</td>`;
-  const head = q.periods.map((p, i) => `<th class="${cls(i)}" title="Period ${p.label} ${seasonShort(p.season)}` +
+  const head = q.periods.map((p, i) => `<th class="${cls(i)}" title="Period ${seasonFull(p.season)} ${p.label}` +
     `${projected[i] ? ` · ${projectionNote}` : ""}">${p.label}</th>`).join("");
   return `<div><h4>${title}</h4><p class="crl-note">${note}${projected.some(Boolean)
     ? `; grey: ${projectionNote}` : ""}</p><table class="ranking-table crl-quota per-period"><thead><tr><th>NSA</th>${head}</tr></thead><tbody>` +
@@ -347,15 +348,15 @@ function renderWindowList(workspace, data, key) {
   const anyOpen = data.columns.some(isOpen);
   const blockEnd = () => (anyOpen ? " block-end" : "");
   const last = data.columns[data.columns.length - 1];
-  const periodLabel = `${last.label} ${seasonShort(last.season)}`;
+  const periodLabel = `${seasonFull(last.season)} ${last.label}`;
   const firstHead = alloc
     ? `<th class="num" title="Place in the allocation list (grey «${data.rules.per_nation + 1}+»: beyond the ${data.rules.per_nation} of his nation)">Rk</th><th class="num" title="Rank in the World Ranking List">WRL</th>`
     : '<th class="num" title="Rank by the sum (equal sums: equal rank)">Rk</th>';
   const head = firstHead + "<th>Name</th><th>NSA</th>" +
     data.columns.map((c, i) => (isOpen(c) ? c.list.map((e) => eventHead(e, sortBy)).join("") : "") +
       `<th class="pts sortable period${sortBy === i ? " down" : ""}${c.season === data.season && !cupSeason ? " current" : ""}${isOpen(c) ? " opened" : ""}${blockEnd(i)}" data-sort="${i}" ` +
-      `title="Period ${c.label} ${seasonShort(c.season)}: ${c.from} – ${c.to} · ${c.events} competitions · click: sort · ${isOpen(c) ? "−: hide" : "+: show"} the competitions">` +
-      `${c.events ? `<button class="crl-toggle" data-open="${c.season}|${c.period}">${isOpen(c) ? "−" : "+"}</button>` : ""}${c.label}<small>${seasonShort(c.season)}</small></th>`).join("") +
+      `title="Period ${seasonFull(c.season)} ${c.label}: ${c.from} – ${c.to} · ${c.events} competitions · click: sort · ${isOpen(c) ? "−: hide" : "+: show"} the competitions">` +
+      `${c.events ? `<button class="crl-toggle" data-open="${c.season}|${c.period}">${isOpen(c) ? "−" : "+"}</button>` : ""}<small>${seasonShort(c.season)}</small> ${c.label}</th>`).join("") +
     `<th class="num sortable${byTotal ? " down" : ""}" data-sort="total" title="Sum of the ${cupSeason ? "season" : "7 periods"} · click: sort">Sum</th>`;
   const body = rows.map((r, index) => {
     const out = (alloc && !r.alloc) || (quota && !r.quota) || (crl && !quota && r.rank > data.rules.top);
@@ -423,7 +424,7 @@ function renderWindowList(workspace, data, key) {
         data.quota.filter((x) => x.total > data.rules.basic || x.fc).map((x) => `<tr class="${favClass(x.nsa)}"><td>${rankingFlag(x.nsa)}${x.nsa}</td>` +
           `<td class="num">${x.crl}</td>${fcHeld ? `<td class="num">${x.fc ? `+${x.fc}` : ""}</td>` : ""}<td class="num"><b>${x.total}</b></td></tr>`).join("") +
         `<tr><td>Other</td><td></td>${fcHeld ? "<td></td>" : ""}<td class="num"><b>${data.rules.basic}</b></td></tr></tbody></table></div>` +
-        `<div><h4>FIS Cup · period ${last.label} ${last.season}/${String(last.season + 1).slice(2)}</h4>` + (fcHeld
+        `<div><h4>FIS Cup · period ${last.season}/${String(last.season + 1).slice(2)} ${last.label}</h4>` + (fcHeld
           ? `${stateLine(periodLabel, data.fc_progress)}<p class="crl-note">the best of the first 6 nations; green: the first ${data.rules.fc_top}, +1 for the COC quota of the nation</p>` +
             (data.fc_top.length ? sideTable(data.fc_top, (a) => a.points) : '<p class="crl-note">no points yet</p>')
           : noEvents(periodLabel, "no +1 for the COC quota from the FIS Cup")) + "</div>";
@@ -477,7 +478,7 @@ function renderPeriodList(workspace, data) {
     `<td class="num">${r.rank}.</td>${nameCell(r, r.best ? " best" : "")}${nsaCell(r)}` +
     data.events.map((e) => `<td class="pts event${sortBy === `e:${e.key}` ? " sorted" : ""}">${r.events[e.key] || ""}</td>`).join("") +
     `<td class="num total${sortBy === "total" ? " sorted" : ""}">${r.total}</td><td class="num diff">${diff(r)}</td></tr>`).join("");
-  const periodLabel = `${data.label} ${seasonShort(data.season)}`;
+  const periodLabel = `${seasonFull(data.season)} ${data.label}`;
   const side = `<div><h4>${fc ? "COC quota +1" : "World Cup Quota"} period ${periodAfter(data.season, data.period)}</h4>` + (data.progress.of
     ? `${stateLine(periodLabel, data.progress)}<p class="crl-note">the best of each of the first 6 nations; green: the first ${data.rules.places}, ` +
       `${fc ? "+1 for the COC quota of the nation" : "a place in the World Cup of the next period"}</p>` +
@@ -547,28 +548,83 @@ function renderJwscList(workspace, data) {
   wireRankingSection(section);
 }
 
+// ---------- From and To as World Cup periods (list=elo_periods), newest first ----------
+// From: the first day of the period (begin), To: its last jump (day, the list); the period
+// running is the newest
+async function eloPeriods(gender) {
+  state.eloPeriods = state.eloPeriods || {};
+  if (!state.eloPeriods[gender]) state.eloPeriods[gender] = getJson(`/api/ranking?gender=${gender}&list=elo_periods`);
+  return state.eloPeriods[gender];
+}
+// the period of a day: the newest one beginning on or before it
+const periodOf = (periods, day) => periods.find((p) => p.begin <= day) || periods[periods.length - 1];
+async function fillPeriodSelects(box, gender, from, to, onChange) {
+  const fromSel = box.querySelector('[data-period="from"]');
+  const toSel = box.querySelector('[data-period="to"]');
+  if (!fromSel || !toSel) return;
+  let info;
+  try { info = await eloPeriods(gender); } catch { return; }
+  const periods = info.periods;
+  if (!periods.length || !fromSel.isConnected) return;
+  const fromP = periodOf(periods, from || info.default_from);
+  const toP = to ? periods.find((p) => p.day <= to) || periods[0] : periods[0];
+  const option = (p, value, chosen, mark) => `<option value="${value}"${chosen ? " selected" : ""}>${p.label}` +
+    `${p.complete ? "" : " (running)"}${mark ? " (default)" : ""}</option>`;
+  const defaultFrom = periodOf(periods, info.default_from);
+  fromSel.innerHTML = periods.map((p) => option(p, p.begin, p === fromP, p === defaultFrom)).join("");
+  toSel.innerHTML = periods.map((p, k) => option(p, k ? p.day : "", p === toP, k === 0)).join("");
+  const changed = (key) => {
+    let f = fromSel.value;
+    let t = toSel.value;
+    // From after To: To becomes the period of From
+    const tDay = t || periods[0].day;
+    if (f > tDay) {
+      const p = periods.find((x) => x.begin === f);
+      t = p === periods[0] ? "" : p.day;
+    }
+    onChange(f === info.default_from ? "" : f, t, key);
+  };
+  fromSel.addEventListener("change", () => changed("from"));
+  toSel.addEventListener("change", () => changed("to"));
+}
+const periodControls = () => '<label class="tm-ctl" title="The World Cup period the window begins with">From ' +
+  '<select data-period="from"><option>…</option></select></label>' +
+  '<label class="tm-ctl" title="The list at the last jump of this period (the newest: the last update)">To ' +
+  '<select data-period="to"><option>…</option></select></label>';
+
 // ---------- Tournament: overall rating from the pairwise comparisons (sie/tournament.py) ----------
 
-const TOURNAMENT_DEFAULT = { half_life: 90, days: 365, top: 30, compare: 7, until: "" };
+// the default won the backtest (half-life 30 days, training half, at most 20 jumps per period);
+// ageing, half-life and window start with it on every visit, only view, best and ▲▼ are kept
+const TOURNAMENT_DEFAULT = { mode: "days", half_life: 30, from: "", top: 30, compare: 7, until: "", view: "list" };
+const HALF_LIFE_DEFAULT = { days: 30, weeks: 3 };
 const tournamentSettings = () => {
   if (!state.tournament) {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem("sie.tournament") || "{}"); } catch { saved = {}; }
-    state.tournament = { ...TOURNAMENT_DEFAULT, ...saved, until: "" };
+    const keep = Object.fromEntries(["view", "top", "compare"].filter((k) => k in saved).map((k) => [k, saved[k]]));
+    state.tournament = { ...TOURNAMENT_DEFAULT, ...keep };
     state.h2h = {};
   }
   return state.tournament;
 };
+const saveTournament = () => {
+  const { view, top, compare } = tournamentSettings();
+  localStorage.setItem("sie.tournament", JSON.stringify({ view, top, compare }));
+};
 const tournamentParams = () => {
   const t = tournamentSettings();
-  return `half_life=${t.half_life}&days=${t.days}${t.until ? `&until=${t.until}` : ""}`;
+  return `mode=${t.mode}&half_life=${t.half_life}${t.from ? `&from=${t.from}` : ""}${t.until ? `&until=${t.until}` : ""}`;
 };
 function tournamentQuery() {
   const t = tournamentSettings();
   return `list=tournament&${tournamentParams()}&top=${t.top}&compare=${t.compare}`;
 }
 const TOURNAMENT_CHOICES = {
-  half_life: [[30, "30 days"], [60, "60 days"], [90, "90 days"], [180, "180 days"], [365, "1 year"], [0, "none"]],
+  mode: [["days", "calendar days"], ["weeks", "weeks with jumping"]],
+  half_life_days: [[15, "15 days"], [21, "21 days"], [30, "30 days"], [60, "60 days"], [90, "90 days"], [180, "180 days"],
+    [365, "1 year"], [0, "none"]],
+  half_life_weeks: [[2, "2 weeks"], [3, "3 weeks"], [4, "4 weeks"], [6, "6 weeks"], [8, "8 weeks"], [0, "none"]],
   days: [[180, "180 days"], [365, "1 year"], [730, "2 years"]],
   compare: [[0, "off"], [7, "7 days"], [14, "14 days"], [30, "30 days"], [90, "90 days"]],
   top: [[10, "10"], [20, "20"], [30, "30"], [40, "40"]],
@@ -588,20 +644,65 @@ const signed = (x, digits = 0) => (x === null || x === undefined ? "" : `${x > 0
 function renderTournament(workspace, data) {
   const t = tournamentSettings();
   const gender = data.gender === "W" ? "Women" : "Men";
-  const select = (key, label) => `<label class="tm-ctl">${label} <select data-tm="${key}">` +
-    TOURNAMENT_CHOICES[key].map(([v, text]) => `<option value="${v}"${Number(t[key]) === v ? " selected" : ""}>${text}</option>`).join("") +
+  const select = (key, label, choices = key, title = "") => `<label class="tm-ctl"${title ? ` title="${title}"` : ""}>${label} <select data-tm="${key}">` +
+    TOURNAMENT_CHOICES[choices].map(([v, text]) => `<option value="${v}"${String(t[key]) === String(v) ? " selected" : ""}>${text}` +
+      `${v === TOURNAMENT_DEFAULT[key] || (key === "half_life" && v === HALF_LIFE_DEFAULT[t.mode]) ? " (default)" : ""}</option>`).join("") +
     "</select></label>";
   const head = `<div class="rk-head"><h3>Elo · ${gender}</h3><div class="tm-ctls">` +
-    select("half_life", "Half-life") + select("days", "Window") + select("compare", "▲▼ against") + select("top", "Best") +
-    `<label class="tm-ctl">Until <input type="date" data-tm="until" value="${t.until || data.until}" max="${data.until}"></label></div>` +
+    periodControls() +
+    select("mode", "Ageing", "mode", "How the age of a round is counted: calendar days, or only weeks with jumping (no ageing in the spring break)") +
+    select("half_life", "Half-life", `half_life_${t.mode}`) + select("compare", "▲▼ against") + "</div>" +
     (data.rows.length ? `<span class="rk-note">${data.start ? longDate(data.start) : ""} – ${longDate(data.until)} · ${data.rounds} rounds · ` +
       `${data.jumpers} jumpers · σ ${data.sigma} pts per jump</span>` : "") + "</div>";
   const section = document.createElement("section");
   section.className = "ranking crl-page tournament";
-  if (!data.rows.length) {
-    section.innerHTML = head + '<p class="placeholder">No jumps in this window.</p>';
+  const sub = `<nav class="tm-sub">${[["list", "List"], ["matrix", "Matrix"], ["history", "Over time"]].map(([v, text]) =>
+    `<button data-view="${v}" class="${t.view === v ? "on" : ""}">${text}</button>`).join("")}</nav>`;
+  const wireSub = () => section.querySelectorAll(".tm-sub button").forEach((b) => b.addEventListener("click", () => {
+    t.view = b.dataset.view;
+    saveTournament();
+    renderWorkspace();
+  }));
+  if (t.view === "history") {
+    section.innerHTML = sub + '<div class="tm-history"></div>';
     workspace.append(section);
+    wireSub();
+    renderEloHistory(section.querySelector(".tm-history"), data.gender);
+    return;
+  }
+  if (!data.rows.length) {
+    section.innerHTML = sub + head + '<p class="placeholder">No jumps in this window.</p>';
+    workspace.append(section);
+    wireSub();
     wireTournament(section, data);
+    return;
+  }
+  const info = rankingInfo([], [
+    "Every round of all cups (competition, qualification, training, trial) compares each pair of jumpers in it",
+    `The points difference gives a soft win: P = Φ(diff / (σ√2)), σ = ${data.sigma} points: one point ahead ≈ half a win, 20 points almost a full one`,
+    `Each round weighs 0.5 ^ (age / half-life) (age in ${data.mode === "weeks" ? "weeks with jumping" : "days"}); ` +
+      `window From – To: ${data.window_from ? longDate(data.window_from) : ""} – ${longDate(data.until)} (${data.days} days); ` +
+      `training and trial × ${data.training_weight}`,
+    `At most ${data.cap} jumps per jumper and World Cup period: all competition jumps count, above that the qualifications, then training and trial (the latest first)`,
+    "Bradley-Terry on the soft wins: a strength per jumper, also for pairs that never met (through the jumpers in between)",
+    "Elo: on the chess scale (400 more = 10 : 1 per jump), median of the list 1500; ± standard error",
+    `▲▼ and Δ Elo: against the list of ${data.compare ? longDate(data.compare_until) : "–"} (same settings)`,
+    "pts: expected points per jump against the first (linear model points = jumper + round)",
+    `Matrix: per pair (observed soft wins + ${data.k} × model) / (comparisons + ${data.k}); never met: the model`,
+    "Default chosen by a backtest: every cup competition day since July 2023 predicted from the list of the day before " +
+      "(820 000 pairs): half-life 30 days with training half and the cap best, 78 % of the pairs right; 90 days and the World Cup periods clearly worse",
+  ]);
+  if (t.view === "matrix") {
+    const side = '<div class="tm-h2h"></div>' + tournamentVotes(data);
+    const main = `<div><h4>Tournament of the best ${data.matrix.fis.length} ${select("top", "Matrix: best")}</h4>` +
+      '<p class="rk-note">P(row ahead of column) in one jump · click a field: head-to-head</p><div class="tm-matrix"></div></div>';
+    section.innerHTML = sub + head + rankingLayout(main, side, info);
+    workspace.append(section);
+    wireRankingSection(section);
+    wireTournament(section, data);
+    wireSub();
+    drawTournamentMatrix(section.querySelector(".tm-matrix"), data);
+    startHeadToHead(section, data);
     return;
   }
   const cups = (r) => Object.entries(r.cups).map(([c, n]) => `${c} ${n}`).join(" · ");
@@ -620,29 +721,15 @@ function renderTournament(workspace, data) {
     '<th class="num" title="Expected points per jump against the first (linear model)">pts</th>' +
     '<th class="num" title="Rounds in the window">Rds</th><th>Cups (rounds)</th><th class="num">Last</th>' +
     '<th title="Choose two jumpers for the head-to-head">H2H</th></tr></thead>' + `<tbody>${body}</tbody></table>`;
-  const side = tournamentLottery(data) + '<div class="tm-h2h"></div>' +
-    `<div><h4>Tournament of the best ${data.matrix.fis.length}</h4><p class="rk-note">P(row ahead of column) in one jump · ` +
-    "click a field: head-to-head</p><div class=\"tm-matrix\"></div></div>";
-  section.innerHTML = head + rankingLayout(table, side, rankingInfo([], [
-    "Every round of all cups (competition, qualification, training, trial) compares each pair of jumpers in it",
-    `The points difference gives a soft win: P = Φ(diff / (σ√2)), σ = ${data.sigma} points: one point ahead ≈ half a win, 20 points almost a full one`,
-    `Each round weighs 0.5 ^ (age / half-life); window ${data.days} days`,
-    "Bradley-Terry on the soft wins: a strength per jumper, also for pairs that never met (through the jumpers in between)",
-    "Elo: on the chess scale (400 more = 10 : 1 per jump), median of the list 1500; ± standard error",
-    `▲▼ and Δ Elo: against the list of ${data.compare ? longDate(data.compare_until) : "–"} (same settings)`,
-    "pts: expected points per jump against the first (linear model points = jumper + round)",
-    `Matrix: per pair (observed soft wins + ${data.k} × model) / (comparisons + ${data.k}); never met: the model`,
-    "Maximal lottery: the mix of jumpers no single jumper beats on average (zero-sum game of the matrix)",
-    "Tested by predicting each week of the last year from the weeks before: 76 % of the pairs right",
-  ]));
+  section.innerHTML = sub + head + rankingLayout(table, '<div class="tm-h2h"></div>', info);
   workspace.append(section);
   wireRankingSection(section);
   wireTournament(section, data);
-  drawTournamentMatrix(section.querySelector(".tm-matrix"), data);
-  const history = document.createElement("div");
-  history.className = "tm-history";
-  section.append(history);
-  renderEloHistory(history, data.gender);
+  wireSub();
+  startHeadToHead(section, data);
+}
+
+function startHeadToHead(section, data) {
   const rows = data.rows;
   const h = state.h2h[data.gender] || {};
   if (!h.a || !rows.some((r) => r.fis_code === h.a)) h.a = rows[0].fis_code;
@@ -651,16 +738,13 @@ function renderTournament(workspace, data) {
   renderHeadToHead(section, data);
 }
 
-function tournamentLottery(data) {
-  const l = data.lottery;
+function tournamentVotes(data) {
+  const l = data.votes;
   const m = data.matrix;
   const name = (fis) => (data.rows.find((r) => r.fis_code === fis) || {}).name || fis;
-  const support = l.p.map((p, k) => [p, k]).filter(([p]) => p > 0).sort((a, b) => b[0] - a[0]);
-  const bars = support.map(([p, k]) => `<div class="tm-bar"><span class="tm-bar-name">${escapeHtml(name(m.fis[k]))}</span>` +
-    `<span class="tm-bar-track"><span style="width:${(100 * p).toFixed(1)}%"></span></span><b>${pct(p, 1)}</b></div>`).join("");
   const copeland = l.copeland.map((c, k) => [c, k]).sort((a, b) => b[0] - a[0]).slice(0, 5)
     .map(([c, k]) => `${escapeHtml(m.names[k])} ${c}`).join(" · ");
-  return `<div class="tm-lottery"><h4>Maximal lottery <small>best ${m.fis.length}</small></h4>${bars}` +
+  return `<div class="tm-votes"><h4>Voting rules <small>matrix best ${m.fis.length}</small></h4>` +
     `<p class="rk-note">${l.condorcet ? `Condorcet winner: <b>${escapeHtml(name(l.condorcet))}</b> (ahead of each other one head to head)`
       : "No Condorcet winner: nobody is ahead of every other one"} · ` +
     `cycles A&gt;B&gt;C&gt;A: ${l.cycles} of ${l.triads} triads<br>Copeland (duels won): ${copeland}</p></div>`;
@@ -707,11 +791,16 @@ async function renderHeadToHead(section, data) {
 
 function wireTournament(section, data) {
   const t = tournamentSettings();
+  fillPeriodSelects(section, data.gender, t.from || data.window_from, t.until, (from, to) => {
+    t.from = from;
+    t.until = to;
+    renderWorkspace();
+  });
   section.querySelectorAll("[data-tm]").forEach((el) => el.addEventListener("change", () => {
     const key = el.dataset.tm;
-    t[key] = key === "until" ? (el.value && el.value < data.until ? el.value : "") : Number(el.value);
-    const { until, ...keep } = t;
-    localStorage.setItem("sie.tournament", JSON.stringify(keep));
+    t[key] = key === "until" ? (el.value && el.value < data.until ? el.value : "") : key === "mode" ? el.value : Number(el.value);
+    if (key === "mode") t.half_life = HALF_LIFE_DEFAULT[t.mode];
+    saveTournament();
     renderWorkspace();
   }));
   section.querySelectorAll("button[data-pick]").forEach((button) => button.addEventListener("click", () => {
@@ -732,8 +821,7 @@ function drawTournamentMatrix(element, data) {
   element.style.height = `${n * cell + 100}px`;
   const values = [];
   for (let i = 0; i < n; i += 1) for (let j = 0; j < n; j += 1) if (i !== j) values.push([j, i, m.p[i][j]]);
-  const chart = echarts.init(element);
-  chart.setOption({
+  const option = {
     animation: false,
     grid: { left: 100, top: 90, right: 10, bottom: 10 },
     xAxis: { type: "category", data: m.names, position: "top", axisLabel: { rotate: 90, fontSize: 10, interval: 0 },
@@ -745,14 +833,20 @@ function drawTournamentMatrix(element, data) {
       formatter: (p) => {
         const [j, i, v] = p.value;
         const obs = m.observed[i][j];
-        return `<b>${escapeHtml(m.names[i])}</b> ahead of <b>${escapeHtml(m.names[j])}</b>: ${pct(v)}<br>` +
-          `model ${pct(m.model[i][j])}` + (m.meetings[i][j]
-            ? ` · observed ${pct(obs)} in ${m.meetings[i][j]} rounds (weight ${m.n[i][j]})` : " · never met");
+        // the window of the list: «the last 12 months» (or before the date chosen)
+        const window_ = `${data.window_from ? longDate(data.window_from) : ""} – ${longDate(data.until)}`;
+        return `<b>${escapeHtml(m.names[i])}</b> ahead of <b>${escapeHtml(m.names[j])}</b>: ${pct(v)}<br>` + (m.meetings[i][j]
+          ? `observed ${pct(obs)} in ${m.meetings[i][j]} rounds ${window_} (weight ${m.n[i][j]})`
+          : `never met ${window_}: from the jumpers both met`);
       },
     },
     series: [{ type: "heatmap", data: values, itemStyle: { borderColor: "#fff", borderWidth: 1 },
       emphasis: { itemStyle: { borderColor: "#222", borderWidth: 1 } } }],
-  });
+  };
+  tooltipInWindow(option, element);   // whole tooltip in the window, also at the left edge of the column
+  const chart = echarts.init(element);
+  chart.setOption(option);
+  state.charts.push(chart);   // disposed with the page (its tooltip hangs at the body)
   chart.on("click", (p) => {
     const [j, i] = p.value;
     state.h2h[data.gender] = { a: m.fis[i], b: m.fis[j] };
@@ -763,10 +857,11 @@ function drawTournamentMatrix(element, data) {
 
 // ---------- Elo over time: one list a month, chained (tournament.elo_history) ----------
 const ELO_HISTORY_VARIANTS = [
-  ["periods", "7 WC periods, half-life 3"],
+  ["days", "half-life 30 days (default)"],
+  ["weeks", "half-life 3 weeks with jumping"],
+  ["freeze", "half-life 30 days from the last round"],
   ["active", "7 months with competitions, half-life 3"],
-  ["freeze", "180 days, half-life 30, from the last round"],
-  ["days", "180 days, half-life 30 (calendar)"],
+  ["periods", "7 WC periods, half-life 3"],
 ];
 const ELO_HISTORY_MAX = 10;
 const ELO_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
@@ -774,34 +869,69 @@ const eloHistorySettings = () => {
   if (!state.eloHistory) {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem("sie.eloHistory") || "{}"); } catch { saved = {}; }
-    state.eloHistory = { variant: "periods", own: { M: false, W: false }, picks: { M: [], W: [] }, ...saved };
+    // ageing, raster, From and To start with the default on every visit; the jumpers chosen are kept
+    state.eloHistory = { variant: "days", step: "period",
+      own: { M: false, W: false, ...(saved.own || {}) }, picks: { M: [], W: [], ...(saved.picks || {}) } };
   }
   return state.eloHistory;
 };
-const saveEloHistory = () => localStorage.setItem("sie.eloHistory", JSON.stringify(state.eloHistory));
+// only the jumpers chosen are kept: a new start shows the default over the last year (quick)
+const saveEloHistory = () => {
+  const { own, picks } = state.eloHistory;
+  localStorage.setItem("sie.eloHistory", JSON.stringify({ own, picks }));
+};
 
 async function renderEloHistory(box, gender) {
   const h = eloHistorySettings();
+  const token = (h.token = (h.token || 0) + 1);   // only the last request draws
   const picks = h.picks[gender] || (h.picks[gender] = []);
   const favs = [...state.favNsas];
   const own = h.own[gender] && picks.length > 0;
+  const step = h.step;
+  // From and To shared with List and Matrix (tournamentSettings)
+  const span = tournamentSettings();
+  const range = `from=${span.from || ""}&until=${span.until || ""}&step=${step}`;
   box.innerHTML = '<div class="rk-head"><h3>Elo over time</h3><div class="tm-ctls">' +
+    periodControls() +
+    `<label class="tm-ctl">Every <select data-eh="step">` + [["period", "WC period (last jump) (default)"], ["month", "month (1st)"], ["week", "week (Monday)"]]
+      .map(([v, text]) => `<option value="${v}"${step === v ? " selected" : ""}>${text}</option>`).join("") + "</select></label>" +
     `<label class="tm-ctl">Ageing <select data-eh="variant">${ELO_HISTORY_VARIANTS.map(([v, t]) =>
       `<option value="${v}"${v === h.variant ? " selected" : ""}>${t}</option>`).join("")}</select></label>` +
     `<span class="tm-seg"><button data-eh="fav" class="${own ? "" : "on"}">${favs.length ? `Favourite NSA (${favs.join(", ")})` : "Best 10"}</button>` +
     `<button data-eh="own" class="${own ? "on" : ""}">My choice (${picks.length}/${ELO_HISTORY_MAX})</button></span>` +
     '<button data-eh="play" title="Play again">▶</button></div></div>' +
-    '<div class="tm-picks"></div><p class="rk-note tm-hist-note">Loading … (the first time about a minute)</p>' +
-    '<div class="tm-hist-chart" data-chart="elo"></div><div class="tm-hist-chart" data-chart="rank"></div>';
+    '<div class="tm-picks"></div><p class="rk-note tm-hist-note">Loading …</p>' +
+    '<div class="tm-hist-pair"><div class="tm-hist-chart" data-chart="elo"></div><div class="tm-hist-chart" data-chart="rank"></div></div>';
   const nsa = favs.join(",");
+  const reload = () => { saveEloHistory(); renderEloHistory(box, gender); };
+  box.querySelector('[data-eh="variant"]').addEventListener("change", (e) => {
+    h.variant = e.target.value;
+    reload();
+  });
+  box.querySelector('[data-eh="step"]').addEventListener("change", (e) => { h.step = e.target.value; reload(); });
+  box.querySelector('[data-eh="fav"]').addEventListener("click", () => { h.own[gender] = false; reload(); });
+  box.querySelector('[data-eh="own"]').addEventListener("click", () => { h.own[gender] = true; reload(); });
+  const note = box.querySelector(".tm-hist-note");
   let data;
   try {
-    data = await getJson(`/api/ranking?gender=${gender}&list=elo_history&variant=${h.variant}&nsa=${nsa}&fis=${picks.join(",")}`);
+    // first the estimate: lists × seconds per list measured on the server
+    const e = await getJson(`/api/ranking?gender=${gender}&list=elo_estimate&variant=${h.variant}&${range}`);
+    if (token !== h.token) return;
+    fillPeriodSelects(box, gender, e.start, span.until || "", (from, to) => { span.from = from; span.until = to; reload(); });
+    const time = (sec) => (sec < 90 ? `${sec} s` : `${(sec / 60).toFixed(1)} min`);
+    note.textContent = e.cached ? "Loading …" : `Calculating ${e.points - e.stored} of ${e.points} lists` +
+      `${e.stored ? ` (${e.stored} stored)` : ""} … about ${time(e.seconds)} ` +
+      `(${e.seconds_per_list} s per list on the server${e.measured ? "" : ", a guess until the first run"}; ` +
+      `the more points, the longer${e.points > e.max_points ? `; only the last ${e.max_points}` : ""})`;
+    data = await getJson(`/api/ranking?gender=${gender}&list=elo_history&variant=${h.variant}&${range}&nsa=${nsa}&fis=${picks.join(",")}`);
   } catch (error) {
+    if (token !== h.token) return;
     box.querySelector(".tm-hist-note").textContent = `Not loaded: ${error.message}`;
+    fillPeriodSelects(box, gender, span.from, span.until, (from, to) => { span.from = from; span.until = to; reload(); });   // to correct it
     return;
   }
-  if (!box.isConnected) return;
+  if (!box.isConnected || token !== h.token) return;
+  if (!data.dates.length) { note.textContent = "No lists in this range."; return; }
   const last = data.dates.length - 1;
   const byFis = new Map(data.jumpers.map((j) => [j.fis_code, j]));
   let shown;
@@ -819,7 +949,6 @@ async function renderEloHistory(box, gender) {
     (picks.length < ELO_HISTORY_MAX ? `<input list="tm-eh-list-${gender}" placeholder="Add a jumper …" class="tm-eh-add">` +
       `<datalist id="tm-eh-list-${gender}">${[...data.index].sort((a, b) => (b[3] || 0) - (a[3] || 0))
         .map(([f, n, c]) => `<option value="${escapeHtml(`${n} (${c || ""})`)}"></option>`).join("")}</datalist>` : "");
-  const reload = () => { saveEloHistory(); renderEloHistory(box, gender); };
   pickBox.querySelectorAll(".tm-chip button").forEach((b) => b.addEventListener("click", () => {
     const f = Number(b.parentElement.dataset.fis);
     h.picks[gender] = picks.filter((x) => x !== f);
@@ -833,13 +962,15 @@ async function renderEloHistory(box, gender) {
     h.own[gender] = true;
     reload();
   });
-  box.querySelector('[data-eh="variant"]').addEventListener("change", (e) => { h.variant = e.target.value; reload(); });
-  box.querySelector('[data-eh="fav"]').addEventListener("click", () => { h.own[gender] = false; reload(); });
-  box.querySelector('[data-eh="own"]').addEventListener("click", () => { h.own[gender] = true; reload(); });
   const variantText = (ELO_HISTORY_VARIANTS.find(([v]) => v === data.variant) || [, ""])[1];
-  box.querySelector(".tm-hist-note").innerHTML = `${longDate(data.dates[0])} – ${longDate(data.dates[last])}, once a month · ` +
-    `${escapeHtml(variantText)} · months chained (median change of the jumpers rated in both months 0, the last month as in the list) · ` +
-    `mean change of the best 50 from month to month: <b>${data.jaggedness}</b> Elo · gap: not rated (too few jumps)`;
+  const ends = data.labels ? `${data.labels[0]} (${longDate(data.dates[0])}) – ${data.labels[last]} (${longDate(data.dates[last])})`
+    : `${longDate(data.dates[0])} – ${longDate(data.dates[last])}`;
+  box.querySelector(".tm-hist-note").innerHTML = `${ends}, ${data.dates.length} lists: ` +
+    (data.step === "period" ? "the last jump of each World Cup period (the one running: the last update) · "
+      : `on the first day, ${data.step === "week" ? "every Monday" : "on the 1st of each month"} and on the last day · `) +
+    `${escapeHtml(variantText)} · lists chained (median change of the jumpers rated in both 0, the last one as in the list) · ` +
+    `mean change of the best 50 from one list to the next: <b>${data.jaggedness}</b> Elo · gap: not rated (too few jumps)` +
+    (data.seconds ? ` · calculated in ${data.seconds} s` : "");
   if (own && !shown.length) { box.querySelector(".tm-hist-note").textContent = "Add jumpers with the field above."; return; }
   const draw = (animate) => {
     drawEloHistory(box.querySelector('[data-chart="elo"]'), data, shown, "elo", animate);
@@ -851,40 +982,98 @@ async function renderEloHistory(box, gender) {
 
 function drawEloHistory(element, data, shown, key, animate) {
   const old = echarts.getInstanceByDom(element);
-  if (old) old.dispose();
-  const chart = echarts.init(element);
+  if (old) { old.dispose(); state.charts = state.charts.filter((c) => c !== old); }
   const isRank = key === "rank";
   const label = (j) => { const [s, f] = j.name.split(" "); return `${s} ${f ? `${f[0]}.` : ""}`; };
-  chart.setOption({
+  // room on the right for the longest end label («TSCHOFENIG D. 2279»: about 6.5 px a letter at 11 px)
+  const right = Math.max(60, ...shown.map((j) => Math.ceil((label(j).length + 6) * 6.5) + 14));
+  // axis title above the scale, right-aligned with its labels (8 px before the axis)
+  const axisTitle = (name, at) => ({ name, nameLocation: at, nameGap: 12,
+    nameTextStyle: { align: "right", padding: [0, 8, 0, 0], color: "#6b6b6b" } });
+  // legend rows (about 7 px a letter + 32 px icon and gap): the plot starts below them
+  let legendRows = 1;
+  let used = 0;
+  shown.forEach((j) => {
+    const w = j.name.length * 8 + 40;   // generous: an overlap is worse than a bit of space
+    if (used && used + w > element.clientWidth - 10) { legendRows += 1; used = 0; }
+    used += w;
+  });
+  const last = data.dates.length - 1;
+  // the values inside each gap between two rated lists, interpolated (rank: geometric, as on the
+  // log axis); null elsewhere, so only the gaps are drawn
+  const inGap = (values, k) => values[k] === null && values.slice(0, k).some((v) => v !== null) &&
+    values.slice(k + 1).some((v) => v !== null);
+  const bridge = (values) => {
+    const out = values.map(() => null);
+    let before = -1;
+    values.forEach((v, k) => {
+      if (v === null) return;
+      if (before >= 0 && k - before > 1) {
+        const [a, b] = [values[before], v];
+        for (let m = before; m <= k; m += 1) {
+          const t = (m - before) / (k - before);
+          out[m] = isRank ? Math.round(a * (b / a) ** t * 10) / 10 : Math.round(a + (b - a) * t);
+        }
+      }
+      before = k;
+    });
+    return out;
+  };
+  // fine grey line after each World Cup period, stronger after VII (end of the season)
+  const periodLines = { silent: true, symbol: "none", animation: false, label: { show: false },
+    data: (data.period_ends || []).map(([d, l]) => ({ xAxis: d, name: l,
+      lineStyle: l.endsWith(" VII") ? { color: "#8a8a8a", width: 1.5, type: "solid" } : { color: "#d0d0d0", width: 1, type: "solid" } })) };
+  const option = {
     animationDuration: animate ? 8000 : 0, animationEasing: "linear",
     title: { text: isRank ? "Rank in the overall list" : "Elo", left: 0, top: 0, textStyle: { fontSize: 13 } },
     legend: { top: 22, left: 0, itemWidth: 22, itemHeight: 3, data: shown.map((j) => j.name) },
-    grid: { left: 52, right: 110, top: 80, bottom: 30 },
+    grid: { left: 52, right, top: 22 + 22 * legendRows + 30, bottom: 30 },
     tooltip: {
       trigger: "axis",
       formatter: (items) => {
         const k = items[0].dataIndex;
+        const gaps = shown.map((j, i) => [j, i]).filter(([j]) => inGap(j[key], k));
         const rows = shown.map((j, i) => [j, i]).filter(([j]) => j[key][k] !== null)
           .sort((a, b) => (isRank ? a[0].rank[k] - b[0].rank[k] : b[0].elo[k] - a[0].elo[k]));
-        return `<b>${shortDate(data.dates[k])}</b> · ${data.rated[k]} rated<br>` + rows.map(([j, i]) =>
+        const period = data.labels ? `${data.labels[k]} · ` : "";
+        return `<b>${period}List of ${longDate(data.dates[k])}</b> · ${data.rated[k]} rated<br>` + rows.map(([j, i]) =>
           `<span style="display:inline-block;width:14px;border-top:2px ${i >= 8 ? "dashed" : "solid"} ${ELO_COLORS[i % 8]};margin:0 6px 3px 0"></span>` +
-          `${escapeHtml(j.name)} <b>${j.elo[k]}</b> · rank ${j.rank[k]}/${data.rated[k]}`).join("<br>");
+          `${escapeHtml(j.name)} <b>${j.elo[k]}</b> · rank ${j.rank[k]}/${data.rated[k]}`).join("<br>") +
+          gaps.map(([j, i]) => `<br><span style="display:inline-block;width:14px;border-top:1px dashed ${ELO_COLORS[i % 8]};` +
+            `margin:0 6px 3px 0"></span><span style="color:#888">${escapeHtml(j.name)}: not rated (too few jumps in the window)</span>`).join("");
       },
     },
-    xAxis: { type: "category", data: data.dates, boundaryGap: false,
-      axisLabel: { formatter: (d) => (d.slice(5, 7) === "01" ? d.slice(0, 4) : ""), interval: 0 }, axisTick: { show: false } },
+    // a time axis: the lists where they are, and the ends of the World Cup periods as lines
+    xAxis: { type: "time", min: data.dates[0], max: data.dates[last], splitLine: { show: false },
+      axisLabel: { hideOverlap: true }, axisTick: { show: false } },
     yAxis: isRank
-      ? { type: "log", inverse: true, min: 1, logBase: 10, name: "Rank", splitLine: { lineStyle: { color: "#e6e6e6" } } }
-      : { type: "value", scale: true, name: "Elo", splitLine: { lineStyle: { color: "#e6e6e6" } } },
+      ? { type: "log", inverse: true, min: 1, logBase: 10, ...axisTitle("Rank", "start"), splitLine: { lineStyle: { color: "#e6e6e6" } } }
+      : { type: "value", scale: true, ...axisTitle("Elo", "end"), splitLine: { lineStyle: { color: "#e6e6e6" } } },
     series: shown.map((j, i) => ({
-      name: j.name, type: "line", data: j[key], connectNulls: false, symbol: "none",
+      name: j.name, type: "line", data: j[key].map((v, k) => [data.dates[k], v]), connectNulls: false, symbol: "none",
+      ...(i === 0 ? { markLine: periodLines } : {}),
       lineStyle: { width: 2, color: ELO_COLORS[i % 8], type: i >= 8 ? "dashed" : "solid" },
       itemStyle: { color: ELO_COLORS[i % 8] },
       endLabel: { show: true, fontSize: 11, distance: 6, valueAnimation: true,
-        formatter: (p) => `${label(j)} ${p.value ?? ""}` },
+        formatter: (p) => `${label(j)} ${(Array.isArray(p.value) ? p.value[1] : p.value) ?? ""}` },
       labelLayout: { moveOverlap: "shiftY" },
       emphasis: { focus: "series" },
-    })),
-  });
+    })).concat(shown.map((j, i) => ({
+      // a gap (not rated: too few jumps in the window) bridged with a fine dashed line; same name:
+      // the legend switches both
+      name: j.name, type: "line", data: bridge(j[key]).map((v, k) => [data.dates[k], v]), connectNulls: false,
+      symbol: "none", silent: true, animation: false, z: 1,
+      lineStyle: { width: 1.2, color: ELO_COLORS[i % 8], type: [4, 4], opacity: 0.6 },
+      itemStyle: { color: ELO_COLORS[i % 8] }, tooltip: { show: false },
+    }))),
+  };
+  tooltipInWindow(option, element);
+  const chart = echarts.init(element);
+  chart.setOption(option);
+  state.charts.push(chart);
   new ResizeObserver(() => chart.resize()).observe(element);
+  if (!element.dataset.big) {   // double click: big (Esc or double click: back)
+    element.dataset.big = "1";
+    element.addEventListener("dblclick", () => toggleMaximized(element));
+  }
 }

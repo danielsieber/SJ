@@ -469,9 +469,9 @@ Die Seite liest die DB nur (read-only).
   Seitwärts scrollen: Spalten bis NSA fixiert (`freezeColumns`).
   Ist eine Periode aufgeklappt, steht nach jeder Periodensumme eine Linie (Wettkämpfe und
   Summe einer Periode ein Block). Quoten-Titel mit der Periode, in der sie gilt:
-  «WC quota period IV 2026/27» nach «after III 2026/27» (nach VII: I der nächsten Saison),
+  «WC quota period 2026/27 IV» nach «after 2026/27 III» (nach VII: I der nächsten Saison),
   «COC quota period …», FC- und COC-Block mit Periode und Saison. COC/ICOC Quota: «World Cup Quota
-  period IV 2026/27», FC Quota: «COC quota +1 period IV 2026/27» (Periode nach der gewählten).
+  period 2026/27 IV», FC Quota: «COC quota +1 period 2026/27 IV» (Periode nach der gewählten).
   Wettkampf-Spalten: Ort über 7 Buchstaben auf 6 mit Punkt («Lilleh.», ganzer Ort im
   Hover), darunter Datum und «PDF» (FIS-Rangliste des Wettkampfs, `rankings.add_pdfs`:
   W-Durchgang gleicher Kategorie und gleichen Tages, sonst über `/pdf/<round>/rl`); Klick
@@ -522,28 +522,63 @@ Die Seite liest die DB nur (read-only).
     nächsten JWSC); fehlt eine neuere JWSC, ein Hinweis.
   - Elo (Tab-Titel; intern Tournament, `sie/tournament.py`, `list=tournament`, `list=h2h&a=&b=`): Gesamtrangliste
     aller Cups aus Paarvergleichen. Jeder Durchgang (Wettkampf, Quali, Training, Probe) vergleicht
-    jedes Paar; Punktdifferenz → weicher Sieg Φ(d / (σ√2)), Gewicht 0.5^(Alter/Halbwertszeit).
-    Bradley-Terry (MM) → Stärke; Elo auf der Schachskala (400 = 10 : 1 pro Sprung, Median 1500,
-    Kalibrierung c = 0.8 aus dem wöchentlichen Vorhersagetest 2025/26, 76 % der Paare richtig),
+    jedes Paar; Punktdifferenz → weicher Sieg Φ(d / (σ√2)), Gewicht 0.5^(Alter/Halbwertszeit),
+    Training und Probe × 0.5 (`TRAINING_WEIGHT`); höchstens 20 Sprünge pro Springer und WC-Periode
+    (`JUMP_CAP`, `_cap`): alle Wettkampfsprünge zählen, darüber zuerst die Quali, dann Training
+    und Probe, die neuesten zuerst. Bradley-Terry (MM) → Stärke; Elo auf der Schachskala
+    (400 = 10 : 1 pro Sprung, Median 1500, Kalibrierung c = 0.8),
     ± aus der Fisher-Information gegen das Feld. ▲▼ und Δ Elo gegen die Liste von X Tagen vorher.
     pts: erwartete Punkte pro Sprung gegen den Ersten (lineares Modell Springer + Durchgang).
-    Rechts: Maximal lottery der Besten (Nullsummenspiel der Matrix), Condorcet, Zyklen, Copeland;
-    Head-to-head (A/B in der Tabelle oder Klick in die Matrix): ein Sprung, zwei Sprünge,
-    Elo-Differenz, Punkte, direkte Begegnungen; Matrix P(Zeile vor Spalte) = (beobachtet +
-    10 × Modell) / (Vergleiche + 10). Einstellbar: Halbwertszeit, Fenster, ▲▼-Vergleich,
-    Anzahl Beste, Stichtag (`sie.tournament` im Browser). Erstes Rechnen ca. 3 s, dann Cache.
-    Darunter «Elo over time» (`list=elo_history&variant=`, `tournament.elo_history`): eine
-    Liste pro Monat über 5 Jahre, verkettet (mittlere Änderung der in beiden Monaten
-    Eingestuften 0, der letzte Monat wie in der Liste), zwei Grafiken Elo und Rang (log).
-    Alterung: `periods` 7 WC-Perioden, Halbwertszeit 3 (Standard; `ranking_period`, ein
-    Durchgang zwischen zwei Perioden gehört zur nächsten, gilt für alle Cups), `active` 7
-    Monate mit Wettkämpfen / 3, `freeze` 180/30 Tage ab dem letzten Durchgang, `days` 180/30
-    Kalendertage. Ohne Wettkämpfe bleibt die Liste bei periods/active/freeze stehen; bei days
-    verblassen alle Gewichte, der Prior zieht alle zur Mitte (Zacken im Frühling).
-    Gezacktheit (mittlere Änderung der Besten 50 pro Monat, Männer 12.2021–12.2026):
-    days 53.6, freeze 50.1, active 31.7, periods 29.6 Elo. Linien: die 10 Besten der
-    Favoriten-NSA (sonst die 10 Besten) oder «My choice» bis 10 Springer (`sie.eloHistory`).
-    Erstes Rechnen ca. 50 s pro Variante, dann Cache im Server.
+    Standard (2026-12-13, Rückblick-Test `C:\Daten\Skijumping\Web\rating-test\backtest.py`: jeder
+    Cup-Wettkampftag seit Juli 2023 aus der Liste vom Vortag vorhergesagt, 820 000 Paare,
+    Log-Loss): Halbwertszeit 30 Kalendertage, Fenster 1 Jahr, Training ½, Obergrenze 20
+    (Männer 0.457, 78 % der Paare richtig; 90 Tage 0.475, 3 WC-Perioden 0.485; kürzer als
+    21 Tage wieder schlechter). Wählbar: Alterung «weeks with jumping» (`mode=weeks`, Wochen mit
+    mindestens 3 Durchgängen der Kategorie, Fenster in Kalendertagen; Standard 3 Wochen: gleich
+    gut, im Winter etwas besser, im Sommer-GP schlechter), Halbwertszeit, Fenster, ▲▼-Vergleich,
+    From und To als WC-Perioden (Dropdown, neueste zuerst, `list=elo_periods`, `period_list`):
+    To = Liste am letzten Sprung der Periode (Standard die laufende), From = erster Tag der Periode
+    (Standard: VII zwei Saisons vor der von To, `default_start`, am 12.12.2026 2024/25 VII); das
+    Fenster läuft von From bis To (`from=`, `window_from`). Alterung, Halbwertszeit, From und To gelten nur für den
+    Besuch, beim nächsten Öffnen wieder der Standard (`sie.tournament` speichert nur Ansicht,
+    «Matrix: best» und ▲▼). Erstes Rechnen ca. 3 s, dann Cache.
+    Unterleiste List · Matrix · Over time (`view` in `sie.tournament`).
+    List: Tabelle (hinter der NSA der Rang in der Nation, `nsa_rank`), rechts Head-to-head (A/B in der Tabelle): ein Sprung, zwei Sprünge,
+    Elo-Differenz, Punkte, direkte Begegnungen.
+    Matrix: «Tournament of the best» mit «Matrix: best» (10–40), P(Zeile vor Spalte) =
+    (beobachtet + 10 × Modell) / (Vergleiche + 10) (das Modell als 10 Pseudo-Duelle);
+    Tooltip: beobachtet, Durchgänge und Gewicht im Fenster; Klick: Head-to-head rechts;
+    darunter «Voting rules»: Condorcet, Zyklen, Copeland. Die Maximal lottery ist seit
+    2026-12-13 entfernt.
+    Over time (`list=elo_history&variant=&from=&until=&step=period|month|week`, `tournament.elo_history`):
+    pro WC-Periode (Standard), oder am From-Tag, dann am 1. jedes Monats oder jeden Montag; pro WC-Periode am Tag ihres letzten Sprungs
+    (`period_points`, alle Cups; die laufende Periode am letzten Update; Tooltip
+    «2026/27 III · List of …»; Frauen-Perioden vor 2025/26 III aus den Männer-Listen) und am
+    letzten Tag; Zeitachse mit feinen grauen Linien am Ende jeder WC-Periode, nach VII stärker
+    (`period_ends`). From und To wie bei List als Perioden und mit List und Matrix geteilt (Standard
+    2024/25 VII bis zur laufenden; Notiz «2024/25 VII (30.03.2025) – 2026/27 III (12.12.2026)»),
+    ein früheres From wird auf die erste Rangliste in der DB gesetzt (Männer 04.07.2015; im Server und im
+    Feld, gerechnet erst 1 s nach der letzten Eingabe), höchstens 400 Listen; verkettet (mittlere
+    Änderung der in beiden Eingestuften 0, die letzte wie in der Liste), zwei Grafiken Elo und
+    Rang (log) nebeneinander (`.tm-hist-pair`, schmal untereinander), Doppelklick gross. Alterung (`HISTORY_VARIANTS`, alle mit Training ½ und
+    Obergrenze): `days` 1 Jahr / 30 Tage (Standard), `weeks` 1 Jahr / 3 Wochen mit Springen,
+    `freeze` 1 Jahr / 30 Tage ab dem letzten Durchgang, `active` 7 Monate mit Wettkämpfen / 3,
+    `periods` 7 WC-Perioden / 3 (`ranking_period`, ein Durchgang zwischen zwei Perioden gehört
+    zur nächsten). Alterung, Raster, From und To beim nächsten Öffnen wieder Standard;
+    gespeichert nur die Springer-Auswahl (`sie.eloHistory`). Kurze Halbwertszeit gibt gezackte
+    Linien (echte Formschwankungen); Perioden sind glatter, sagen aber schlechter voraus.
+    Lücke = nicht eingestuft (weniger als 25 gewichtete Vergleiche, z. B. nach Monaten ohne
+    Sprung): fein gestrichelt überbrückt (Rang geometrisch), im Tooltip «not rated (too few jumps
+    in the window)»; vor dem ersten und nach dem letzten Wert keine Linie.
+    Linien: die 10 Besten der Favoriten-NSA (sonst die 10 Besten) oder «My choice» bis 10
+    Springer. Dauer: Anzahl Listen × Sekunden pro Liste, auf dem Server gemessen
+    (`list=elo_estimate`, `_PACE`, vor dem ersten Lauf 0.6 s geschätzt), hängt vom Server ab;
+    dieser PC ca. 0.4–0.8 s pro Liste. Danach Cache im Server (bis zum nächsten Import). Jede gerechnete Liste wird
+    in der DB gespeichert (Tabelle `elo_list`, pro Geschlecht, Alterung und Tag, mit Fingerabdruck aus
+    Modellversion und den gelesenen Sprüngen: ändert sich ein Sprung im Fenster, wird sie neu
+    gerechnet); das nächtliche Update rechnet den Standard beider Geschlechter vor
+    (`tournament.precompute`, Zeile «Elo over time» im Log). Ein Besuch rechnet so meist nur die
+    laufende Periode (Männer 11 Listen: 1.2 s statt 7 s).
 - Wind · Compare rounds und unter DGW · Compare rounds: «Check: DGW over wind» wie in der
   Fairness (`renderFairCheckSection`, alle gezeigten Durchgänge, nicht pro Durchgang, da 3
   Sprünge pro Springer nötig). Field «Places for a few metres»: Legende und Tooltip nach
