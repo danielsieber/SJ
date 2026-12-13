@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-13 (Elo-Standard, Perioden, gespeicherte Listen)
+Zuletzt aktualisiert: 2026-12-13 (Elo deployt, DB Server = lokal)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -162,7 +162,7 @@ WC Ruka 2024, WC W Garmisch/Oberstdorf 2025/26) korrigiert, neu erstellt und lok
 (DB-Kopie `db\backups\sie-before-nq-fix-2026-12-13.db`). Auf dem Server erst beim nächsten Deploy
 (Mappen neu erstellen und importieren). 44 weitere Ordner ohne DB-Eintrag (andere Lesefehler) offen.
 
-## Elo nach Rückblick-Test, Perioden, gespeicherte Listen (2026-12-13, gepusht, Deploy wartet auf Daniels Freigabe)
+## Elo nach Rückblick-Test, Perioden, gespeicherte Listen (2026-12-13, deployt c02c216 + 72d574e, Eintrag b282e32 im sieberlab-Repo, nicht gepusht)
 
 Rückblick-Test `C:\Daten\Skijumping\Web\rating-test\backtest.py` (jeder Cup-Wettkampftag seit
 07.2023 aus der Liste vom Vortag, 820 000 Paare, Log-Loss; Ergebnisse `backtest-*.json`): bester
@@ -177,10 +177,11 @@ Nation; Grafiken nebeneinander; Lücken (nicht eingestuft) fein gestrichelt; Lin
 Schreibweise «2026/27 III» überall. Tabelle `elo_list` speichert jede gerechnete Liste mit
 Fingerabdruck (`store_lists`/`load_lists`), das nächtliche Update rechnet den Standard vor
 (`tournament.precompute`). Tests SJweb 135 OK.
-Plan nach Freigabe (Daniel meldet, wann der Server belastet werden darf; SIE nur ca. 5 s offline):
-update.sh, 164 NQ-Mappen im Server-Archiv neu (Skript wie scratchpad `rebuild_nq.py`), Import,
-Update season, Elo Standard + Monat ab erstem Sprung (M/W) vorrechnen, Eintrag im sieberlab-Repo,
-dann lokal `get-server-db.bat`. Lokal vorher Update season (PDF-Archiv).
+Deploy 2026-12-13 14:11–14:45 (services/sie/deploy/2026-12-13-elo.md): 164 NQ-Mappen im
+Server-Archiv neu und importiert, Update season (353 077 Sprünge, 1172 Wettkämpfe), neue Springer
+in die Liste, Elo ab erstem Sprung (M 04.07.2015, W 11.07.2015) pro WC-Periode und monatlich vorgerechnet
+(`elo_list` M 215, W 212). Lokal: Update season (PDF-Archiv), dann `get-server-db.bat` (lokal = Server).
+Im sieberlab-Repo sind fremde Änderungen gestaget (services/mssga): nur mit Pfad committen.
 Import (2026-12-13): Zeilen ohne FIS-Code (49 in 7 NQ-Mappen, z. B. CHI/JUN Villach 2016, OPA Villach
 2020; Springer ohne Code im PDF) sind nur noch ein Hinweis in `import_log`, kein Exit 1 mehr
 (`importer.MISSING_ROW`); vorher stoppte das Update danach (keine Listen, kein Elo).
