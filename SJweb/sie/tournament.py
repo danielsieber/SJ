@@ -1,16 +1,16 @@
 """Lists › Tournament: an overall rating of all jumpers from pairwise comparisons.
 
-Every round (competition, qualification, training, trial; all cups) compares
-each pair of jumpers who jumped in it. The points difference d of one pair
+Every competition and qualification round (all cups; training and trial do not count)
+compares each pair of jumpers who jumped in it. The points difference d of one pair
 gives a soft win p = Phi(d / (sigma * sqrt 2)) (sigma: noise of one jump), so
 one metre ahead counts a little, 20 points ahead almost a full win, a fall not
 more than a loss. The comparisons are summed with a weight 0.5 ** (age /
-half-life) over the window (default 365 days, half-life 30 days); training and trial
-rounds count half (TRAINING_WEIGHT), and a jumper counts at most JUMP_CAP jumps per World Cup
-period: all competition jumps, above that the qualifications, then training and trial, the
-latest first. These defaults won a backtest (rating-test/backtest.py: every cup competition
-day since 2023-07 predicted from the list of the day before; 30 days beat 90 days and the
-World Cup periods clearly, active weeks about the same):
+half-life) over the window; the default since 2026-12-14: the age in weeks with jumping (a week
+without jumping does not age: no change in the spring break), half-life 4 such weeks, every
+competition and qualification jump the same (no cap). Backtest (rating-test/golf_weeks.py,
+training.py: the lists since 2023-07 against the competitions of the next 8 weeks): better than
+30 calendar days with training half and at most 20 jumps per period for men, the same for women,
+and steadier (in the summer a third of the rank changes); training and the cap changed < 0.1 %.
 W[i, j] (soft wins of i over j) and N[i, j] (comparisons).
 
 Bradley-Terry on W, N (MM algorithm, Hunter 2004) gives a strength s per
@@ -42,9 +42,12 @@ import numpy as np
 from . import api
 
 C_CAL = 0.80            # calibration of one jump (walk-forward test)
-HALF_LIFE = 30          # days (default of the list)
-TRAINING_WEIGHT = 0.5   # training and trial rounds against competition and qualification
-JUMP_CAP = 20           # jumps per jumper and World Cup period (competition jumps always)
+HALF_LIFE = 4           # weeks with jumping (default of the list)
+HALF_LIFE_DAYS = 30     # the default when the age is counted in calendar days
+DEFAULT_MODE = "weeks"
+COUNTED = ("W", "Q")    # the rounds compared: competition and qualification
+TRAINING_WEIGHT = 0.0   # training and trial: left out (before 2026-12-14: 0.5)
+JUMP_CAP = 0            # jumps per jumper and World Cup period (0: no cap; before 2026-12-14: 20)
 PRIORITY = {"W": 0, "Q": 1, "T": 2, "P": 2}
 K_SHRINK = 10.0         # pseudo comparisons at the model value per pair
 MIN_COMPARISONS = 25    # weighted comparisons to be rated
@@ -208,7 +211,7 @@ def _plain(rows):
 
 
 def _model(connection: sqlite3.Connection, gender: str, end: str, days: int, half_life: int,
-           mode: str = "days", rows: list | None = None, units=None, init: dict | None = None,
+           mode: str = DEFAULT_MODE, rows: list | None = None, units=None, init: dict | None = None,
            period_of=None) -> dict:
     """rows, units, period_of: preloaded jumps (sorted by date), time units and World Cup periods
     (elo_history: many lists)."""
@@ -236,7 +239,7 @@ def _model(connection: sqlite3.Connection, gender: str, end: str, days: int, hal
     source = (_rows(connection, gender, start, stop) if rows is None
               else rows[bisect.bisect_right(rows, start, key=_day):bisect.bisect_right(rows, stop, key=_day)])
     for round_id, day, category, fis_code, points, rtype in source:
-        if points is not None and fis_code is not None and day:
+        if points is not None and fis_code is not None and day and rtype in COUNTED:
             by_round[round_id].append((day, category, fis_code, float(points), rtype))
     by_round = {k: v for k, v in by_round.items() if len(v) >= 5}
     if unit is not None:
@@ -340,7 +343,7 @@ def level(rounds: Counter | None, gender: str) -> str:
 
 
 def tournament(connection: sqlite3.Connection, gender: str = "M", half_life: int = HALF_LIFE, days: int = 365,
-               top: int = 30, until: str | None = None, compare: int = 7, mode: str = "days") -> dict:
+               top: int = 30, until: str | None = None, compare: int = 7, mode: str = DEFAULT_MODE) -> dict:
     end = until or _last_day(connection)
     model = _model(connection, gender, end, days, half_life, mode)
     # the same list «compare» days before: who moved up or down
@@ -351,7 +354,7 @@ def tournament(connection: sqlite3.Connection, gender: str = "M", half_life: int
         before["until"] = then
     names = _names(connection)
     base = {"kind": "tournament", "gender": gender, "half_life": half_life, "days": days, "mode": mode, "until": end,
-            "training_weight": TRAINING_WEIGHT, "cap": JUMP_CAP,
+            "training_weight": TRAINING_WEIGHT, "cap": JUMP_CAP, "counted": list(COUNTED),
             "available": [{"season": end, "label": end}], "rows": []}
     if not model["jumpers"]:
         return base
@@ -427,7 +430,7 @@ def tournament(connection: sqlite3.Connection, gender: str = "M", half_life: int
 
 
 def head_to_head(connection: sqlite3.Connection, a: int, b: int, gender: str = "M", half_life: int = HALF_LIFE,
-                 days: int = 365, until: str | None = None, mode: str = "days") -> dict:
+                 days: int = 365, until: str | None = None, mode: str = DEFAULT_MODE) -> dict:
     """Prediction and the direct meetings of two jumpers in the window."""
     end = until or _last_day(connection)
     model = _model(connection, gender, end, days, half_life, mode)
@@ -473,9 +476,9 @@ def head_to_head(connection: sqlite3.Connection, a: int, b: int, gender: str = "
 
 # ---------- Elo over time (Lists › Elo, chart): one list a month, chained ----------
 HISTORY_VARIANTS = {   # mode, window, half-life (in the units of the mode; weeks: window in days)
-    "days": ("days", 365, HALF_LIFE),
-    "weeks": ("weeks", 365, 3),
-    "freeze": ("freeze", 365, HALF_LIFE),
+    "weeks": ("weeks", 365, HALF_LIFE),
+    "days": ("days", 365, HALF_LIFE_DAYS),
+    "freeze": ("freeze", 365, HALF_LIFE_DAYS),
     "active": ("active", 7, 3),
     "periods": ("periods", 7, 3),
 }
@@ -597,7 +600,7 @@ def history_estimate(connection: sqlite3.Connection, gender: str, variant: str, 
             "cached": key in _HISTORY, "max_points": MAX_HISTORY_POINTS}
 
 
-MODEL_VERSION = f"1/{HALF_LIFE}/{TRAINING_WEIGHT}/{JUMP_CAP}/{C_CAL}/{MIN_COMPARISONS}"
+MODEL_VERSION = f"2/{'+'.join(COUNTED)}/{JUMP_CAP}/{C_CAL}/{MIN_COMPARISONS}"
 
 
 def _checksums(rows: list) -> list[int]:
@@ -640,7 +643,7 @@ def store_lists(connection: sqlite3.Connection, gender: str, variant: str, lists
              for day, fingerprint, (rank, elo) in lists])
 
 
-def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str = "days",
+def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str = DEFAULT_MODE,
                 start: str | None = None, until: str | None = None, step: str = "month",
                 store=None) -> dict:
     """store(gender, variant, lists): keeps the lists computed (see store_lists); the stored lists
@@ -733,7 +736,7 @@ def precompute(connection: sqlite3.Connection, log=print) -> None:
     end = _last_day(connection)
     for gender in ("M", "W"):
         began = time.perf_counter()
-        h = elo_history(connection, gender, "days", default_start(connection, gender, end), end, "period",
+        h = elo_history(connection, gender, DEFAULT_MODE, default_start(connection, gender, end), end, "period",
                         store=lambda g, v, lists: store_lists(connection, g, v, lists))
         log(f"Elo over time {gender}: {h['computed']} lists computed, {h['stored']} stored ones still valid "
             f"({time.perf_counter() - began:.0f} s)")

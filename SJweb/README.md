@@ -554,28 +554,34 @@ Die Seite liest die DB nur (read-only).
     sum = I–II (nur Sommer: Saison als Jahr, «2026»). ‹ Saison ›.
   - FC, AC: Wertung einer Saison (FIS-Liste) mit allen Wettkämpfen.
   - Elo (Tab-Titel; intern Tournament, `sie/tournament.py`, `list=tournament`, `list=h2h&a=&b=`): Gesamtrangliste
-    aller Cups aus Paarvergleichen. Jeder Durchgang (Wettkampf, Quali, Training, Probe) vergleicht
-    jedes Paar; Punktdifferenz → weicher Sieg Φ(d / (σ√2)), Gewicht 0.5^(Alter/Halbwertszeit),
-    Training und Probe × 0.5 (`TRAINING_WEIGHT`); höchstens 20 Sprünge pro Springer und WC-Periode
-    (`JUMP_CAP`, `_cap`): alle Wettkampfsprünge zählen, darüber zuerst die Quali, dann Training
-    und Probe, die neuesten zuerst. Bradley-Terry (MM) → Stärke; Elo auf der Schachskala
-    (400 = 10 : 1 pro Sprung, Median 1500, Kalibrierung c = 0.8),
+    aller Cups aus Paarvergleichen. Jeder Wettkampf- und Qualifikationsdurchgang vergleicht jedes Paar
+    (Training und Probe zählen nicht, `COUNTED`); Punktdifferenz → weicher Sieg Φ(d / (σ√2)), Gewicht
+    0.5^(Alter/Halbwertszeit), jeder Sprung gleich (keine Obergrenze; `JUMP_CAP` = 0, `_cap` nur noch wählbar im Code).
+    Bradley-Terry (MM) → Stärke; Elo auf der Schachskala (400 = 10 : 1 pro Sprung, Median 1500, Kalibrierung c = 0.8),
     ± aus der Fisher-Information gegen das Feld. ▲▼ und Δ Elo gegen die Liste von X Tagen vorher.
     pts: erwartete Punkte pro Sprung gegen den Ersten (lineares Modell Springer + Durchgang).
-    Standard (2026-12-13, Rückblick-Test `C:\Daten\Skijumping\Web\rating-test\backtest.py`: jeder
-    Cup-Wettkampftag seit Juli 2023 aus der Liste vom Vortag vorhergesagt, 820 000 Paare,
-    Log-Loss): Halbwertszeit 30 Kalendertage, Fenster 1 Jahr, Training ½, Obergrenze 20
-    (Männer 0.457, 78 % der Paare richtig; 90 Tage 0.475, 3 WC-Perioden 0.485; kürzer als
-    21 Tage wieder schlechter). Wählbar: Alterung «weeks with jumping» (`mode=weeks`, Wochen mit
-    mindestens 3 Durchgängen der Kategorie, Fenster in Kalendertagen; Standard 3 Wochen: gleich
-    gut, im Winter etwas besser, im Sommer-GP schlechter), Halbwertszeit, Fenster, ▲▼-Vergleich,
+    Standard seit 2026-12-14 (Ziel: eine aussagekräftige Liste der aktuellen Stärke): Alterung «weeks with jumping»
+    (`mode=weeks`, nur Wochen mit mindestens 3 Durchgängen altern: in der Pause keine Änderung), Halbwertszeit 4
+    solche Wochen. Rückblick-Test (`C:\Daten\Skijumping\Web\rating-test\golf_weeks.py`, `training.py`: die Listen
+    seit 07.2023 gegen die Wettkämpfe der nächsten 8 Wochen, 1.3 Mio. Paare): Männer 77.3 % der Paare richtig
+    (vorher 30 Kalendertage, Training ½, Obergrenze 20: 76.9 %), Frauen gleich (80 %), ruhiger (Sommer: ein Drittel
+    der Rangwechsel); Training, Probe und Obergrenze änderten < 0.1 %. Davor (2026-12-13, `backtest.py`, Vortag):
+    30 Kalendertage, Training ½, Obergrenze 20. Wählbar: Alterung «calendar days» (Standard 30 Tage), Halbwertszeit, ▲▼-Vergleich,
     From und To als WC-Perioden (Dropdown, neueste zuerst, `list=elo_periods`, `period_list`):
     To = Liste am letzten Sprung der Periode (Standard die laufende), From = erster Tag der Periode
     (Standard: VII zwei Saisons vor der von To, `default_start`, am 12.12.2026 2024/25 VII); das
     Fenster läuft von From bis To (`from=`, `window_from`). Alterung, Halbwertszeit, From und To gelten nur für den
     Besuch, beim nächsten Öffnen wieder der Standard (`sie.tournament` speichert nur Ansicht,
     «Matrix: best» und ▲▼). Erstes Rechnen ca. 3 s, dann Cache.
-    Unterleiste List · Matrix · Over time · Levels (`view` in `sie.tournament`).
+    Unterleiste List · Matrix · Over time · Levels · Golf (`view` in `sie.tournament`).
+    Golf (`sie/golf.py`, `list=golf&from=&until=`): Liste wie die Golf-Weltrangliste (OWGR). Pro Einzelwettkampf (Codex,
+    ohne Team) Feldstärke = mittleres Elo der besten 30 Starter (Elo over time, Liste der WC-Periode davor, verkettet);
+    Faktor 10^((Feld − Median der WC-Felder)/600); Punkte Faktor × 100 × 0.92^(Rang − 1) (1. 100, 10. 47, 30. 8.9),
+    nur Quali = Wettkampf mit 0 Punkten; Fenster 40 Springwochen, Gewicht 1 bis 10 Wochen, dann linear weniger;
+    Liste = Durchschnitt (Summe Gewicht × Punkte ÷ Gewicht, mindestens 8, höchstens 30). Tabelle Rk, Name, NSA, Points,
+    Weight, Comp., bester Wettkampf; rechts Grafik «Field of the competitions» (Linie pro Cup in den Cup-Farben,
+    `CUP_COLORS`, Feldstärke jedes Wettkampfs von From bis To, Pin am bestbesetzten; Doppelklick gross).
+    Rückblick-Test: Männer 75 % (Elo 77 %), Frauen 78 % (Elo 80 %), halb so viele Rangwechsel wie Elo.
     Levels: Stufe pro Springer (`level` in den Zeilen von `list=tournament`, `tournament.level`): der Cup mit den
     meisten Wettkampfdurchgängen (W, Q) im Fenster, WC · COC · FC · AC (Frauen WC · COC · AC; AC violett), Gleichstand
     die höhere, sonst «other» (z. B. nur Grand Prix, der Weltcup im Sommer). Kurzer Text mit Median-Elo je Stufe, Chance pro Sprung (1 / (1 + 10^(−Δ/400))) und bestem

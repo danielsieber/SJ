@@ -1,5 +1,6 @@
 import random
 import unittest
+from unittest import mock
 from datetime import date, timedelta
 
 from sie import db, tournament
@@ -39,6 +40,7 @@ class TournamentTests(unittest.TestCase):
         self.c.execute("INSERT INTO jump(round_id, fis_code, dpts) VALUES (1, 7, 90)")
         dict_rows(self.c)
 
+    @mock.patch.object(tournament, "JUMP_CAP", 20)   # the cap (off by default since 2026-12-14)
     def test_cap_keeps_competition_jumps(self):
         # one jumper, one period: 22 competition, 5 qualification and 10 training jumps
         by_round, k = {}, 0
@@ -53,6 +55,7 @@ class TournamentTests(unittest.TestCase):
         self.assertEqual(kept.count("Q") + kept.count("T"), 0)
         self.assertEqual(len(out), 37)            # the others still in their rounds
 
+    @mock.patch.object(tournament, "JUMP_CAP", 20)   # the cap (off by default since 2026-12-14)
     def test_cap_drops_training_before_qualification(self):
         by_round, k = {}, 0
         for rtype, n in (("W", 10), ("Q", 6), ("T", 10)):

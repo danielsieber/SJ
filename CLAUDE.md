@@ -239,6 +239,16 @@ Dann (2026-12-14, gepusht, nicht deployt): Wettkampf-Köpfe der Listen mit gespe
 Quotenkürzung rot «SLO −1» (`rankings.add_cards`); Cards per nation mit Tooltips (RC/YC, rot zuerst, nach Datum);
 PDF in eigener Spalte RL (Hills, Elo-Duell, Punkte zentriert); Elo › Levels: AC auch bei den Herren eigene Stufe.
 
+## Elo neu und Golf-Liste (2026-12-14, gepusht, nicht deployt)
+
+Ziel jetzt: aussagekräftige Liste der aktuellen Stärke statt Vorhersage. Rückblick-Tests in
+`C:\Daten\Skijumping\Web\rating-test` (`golf.py`, `golf_weeks.py`, `training.py`, Ergebnisse `*.txt`; nur dieser PC).
+Elo-Standard neu: Alterung «weeks with jumping», Halbwertszeit 4, nur Wettkampf und Quali, keine Obergrenze
+(`tournament.DEFAULT_MODE`, `COUNTED`, `JUMP_CAP` 0; `MODEL_VERSION` 2: gespeicherte Listen werden neu gerechnet,
+Over time beim ersten Mal langsam; auf dem Server rechnet das nächtliche Update vor). Neuer Unter-Tab Elo › Golf
+(`sie/golf.py`, Golf-Weltrangliste mit Feldstärke aus Elo, Grafik Feldstärke der Wettkämpfe, bestes Feld
+WM Trondheim 02.03.2025). Offen (gesammelt): Levels-Grafiken Hilfslinien alle 100 Elo / 10 Ränge.
+
 Offen / beim nächsten Mal:
 - Server: der nächste Import (nächtlich oder Update season) liest wegen `PARSER_VERSION` 5 alle Standings neu (ca. 10 Min.).
 - Port-8000-Server nach Python-Änderungen neu starten.

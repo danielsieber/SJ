@@ -915,10 +915,11 @@ const periodControls = () => '<label class="tm-ctl" title="The World Cup period 
 
 // ---------- Tournament: overall rating from the pairwise comparisons (sie/tournament.py) ----------
 
-// the default won the backtest (half-life 30 days, training half, at most 20 jumps per period);
+// the default since 2026-12-14 (backtest rating-test/training.py): weeks with jumping, half-life 4, only
+// competition and qualification, no cap;
 // ageing, half-life and window start with it on every visit, only view, best and ▲▼ are kept
-const TOURNAMENT_DEFAULT = { mode: "days", half_life: 30, from: "", top: 30, compare: 7, until: "", view: "list" };
-const HALF_LIFE_DEFAULT = { days: 30, weeks: 3 };
+const TOURNAMENT_DEFAULT = { mode: "weeks", half_life: 4, from: "", top: 30, compare: 7, until: "", view: "list" };
+const HALF_LIFE_DEFAULT = { days: 30, weeks: 4 };
 const tournamentSettings = () => {
   if (!state.tournament) {
     let saved = {};
@@ -977,7 +978,7 @@ function renderTournament(workspace, data) {
       `${data.jumpers} jumpers · σ ${data.sigma} pts per jump</span>` : "") + "</div>";
   const section = document.createElement("section");
   section.className = "ranking crl-page tournament";
-  const sub = `<nav class="tm-sub">${[["list", "List"], ["matrix", "Matrix"], ["history", "Over time"], ["levels", "Levels"]].map(([v, text]) =>
+  const sub = `<nav class="tm-sub">${[["list", "List"], ["matrix", "Matrix"], ["history", "Over time"], ["levels", "Levels"], ["golf", "Golf"]].map(([v, text]) =>
     `<button data-view="${v}" class="${t.view === v ? "on" : ""}">${text}</button>`).join("")}</nav>`;
   const wireSub = () => section.querySelectorAll(".tm-sub button").forEach((b) => b.addEventListener("click", () => {
     t.view = b.dataset.view;
@@ -999,20 +1000,28 @@ function renderTournament(workspace, data) {
     return;
   }
   const info = rankingInfo([], [
-    "Every round of all cups (competition, qualification, training, trial) compares each pair of jumpers in it",
+    "Every competition and qualification round of all cups compares each pair of jumpers in it (training and trial do not count)",
     `The points difference gives a soft win: P = Φ(diff / (σ√2)), σ = ${data.sigma} points: one point ahead ≈ half a win, 20 points almost a full one`,
     `Each round weighs 0.5 ^ (age / half-life) (age in ${data.mode === "weeks" ? "weeks with jumping" : "days"}); ` +
       `window From – To: ${data.window_from ? longDate(data.window_from) : ""} – ${longDate(data.until)} (${data.days} days); ` +
-      `training and trial × ${data.training_weight}`,
-    `At most ${data.cap} jumps per jumper and World Cup period: all competition jumps count, above that the qualifications, then training and trial (the latest first)`,
+      "weeks with jumping: a week without jumping does not age (no change in the spring break); every jump counts the same",
     "Bradley-Terry on the soft wins: a strength per jumper, also for pairs that never met (through the jumpers in between)",
     "Elo: on the chess scale (400 more = 10 : 1 per jump), median of the list 1500; ± standard error",
     `▲▼ and Δ Elo: against the list of ${data.compare ? longDate(data.compare_until) : "–"} (same settings)`,
     "pts: expected points per jump against the first (linear model points = jumper + round)",
     `Matrix: per pair (observed soft wins + ${data.k} × model) / (comparisons + ${data.k}); never met: the model`,
-    "Default chosen by a backtest: every cup competition day since July 2023 predicted from the list of the day before " +
-      "(820 000 pairs): half-life 30 days with training half and the cap best, 78 % of the pairs right; 90 days and the World Cup periods clearly worse",
+    "Default chosen by a backtest (the lists since July 2023 against the competitions of the next 8 weeks, 1.3 million pairs): " +
+      "weeks with jumping, half-life 4, better than 30 calendar days for men (77.3 % of the pairs right), the same for women (80 %), " +
+      "steadier (summer: a third of the rank changes); training, trial and a cap of 20 jumps per period changed less than 0.1 %",
   ]);
+  if (t.view === "golf") {
+    section.innerHTML = sub + head + '<div class="golf-box"><p class="crl-note">Loading the golf list …</p></div>';
+    workspace.append(section);
+    wireTournament(section, data);
+    wireSub();
+    renderGolf(section.querySelector(".golf-box"), data.gender);
+    return;
+  }
   if (t.view === "levels") {
     section.innerHTML = sub + head + eloLevelsText(data) +
       '<div class="tm-hist-pair"><div class="tm-hist-chart" data-chart="rank"></div><div class="tm-hist-chart" data-chart="box"></div></div>';
@@ -1187,8 +1196,8 @@ function drawTournamentMatrix(element, data) {
 
 // ---------- Elo over time: one list a month, chained (tournament.elo_history) ----------
 const ELO_HISTORY_VARIANTS = [
-  ["days", "half-life 30 days (default)"],
-  ["weeks", "half-life 3 weeks with jumping"],
+  ["weeks", "half-life 4 weeks with jumping (default)"],
+  ["days", "half-life 30 days"],
   ["freeze", "half-life 30 days from the last round"],
   ["active", "7 months with competitions, half-life 3"],
   ["periods", "7 WC periods, half-life 3"],
@@ -1262,13 +1271,87 @@ function drawEloLevels(section, data) {
   });
 }
 
+// ---------- Elo › Golf: a list like the golf world ranking (sie/golf.py) ----------
+const GOLF_CUPS = ["WC", "GP", "COC", "FC", "AC"];
+const golfColor = (cup) => (typeof CUP_COLORS !== "undefined" && CUP_COLORS[cup]) || LEVEL_COLORS[cup] || "#888";
+
+async function renderGolf(box, gender) {
+  const t = tournamentSettings();
+  let data;
+  try {
+    data = await getJson(`/api/ranking?gender=${gender}&list=golf${t.from ? `&from=${t.from}` : ""}${t.until ? `&until=${t.until}` : ""}`);
+  } catch (error) {
+    box.innerHTML = `<p class="placeholder">Not loaded: ${escapeHtml(error.message)}</p>`;
+    return;
+  }
+  if (!box.isConnected) return;
+  const r = data.rules;
+  const best = data.events.reduce((m, e) => (!m || e.field > m.field ? e : m), null);
+  const bestText = best ? `${escapeHtml(best.place)} ${longDate(best.date)} (${best.category}), field ${best.field}` : "–";
+  const rows = data.rows.map((x) => `<tr class="${favClass(x.nsa)}"><td class="num">${x.rank}.</td>${nameCell(x)}${nsaCell(x)}` +
+    `<td class="num"><b>${x.points.toFixed(2)}</b></td><td class="num" title="Weight of the competitions (1 = in the last ${r.full} weeks with jumping)">${x.weight.toFixed(1)}</td>` +
+    `<td class="num">${x.events}</td>` +
+    `<td>${x.best ? `${x.best.points.toFixed(1)} · ${x.best.rank ? `${x.best.rank}.` : "Q"} ${x.best.cup} ${escapeHtml(shortPlace(x.best.place))} ${shortDate(x.best.date)}` : ""}</td></tr>`).join("");
+  const table = `<table class="ranking-table golf-table"><thead><tr><th class="num">Rk</th><th>Name</th><th>NSA</th>` +
+    `<th class="num" title="Average points per competition (weighted)">Points</th><th class="num" title="Weight of the competitions: divisor at least ${r.min_div}, at most ${r.max_div}">Weight</th>` +
+    `<th class="num" title="Competitions in the window">Comp.</th><th>Best competition</th></tr></thead><tbody>${rows}</tbody></table>`;
+  const side = '<div><h4>Field of the competitions</h4><p class="crl-note">mean Elo of the best ' + r.field +
+    ` starters (Elo over time, chained) · best field: <b>${bestText}</b> · double-click: big</p><div class="golf-chart"></div></div>`;
+  const info = rankingInfo([
+    `Points of a competition: factor × 100 × ${r.decay} ^ (rank − 1): 1st 100, 10th 47, 30th 8.9, 50th 1.7; qualification only: a competition with 0 points`,
+    `Factor = 10 ^ ((field − ${data.reference}) / ${r.scale}): field = mean Elo of the best ${r.field} starters; ${data.reference} = the median World Cup field: a typical World Cup win gives 100`,
+    `Window: the last ${r.window} weeks with jumping (from ${longDate(data.window_start)}), weight 1 up to ${r.full} weeks, then less; a week without jumping does not age`,
+    `List: the average, sum of weight × points ÷ weight (at least ${r.min_div}, at most ${r.max_div}): strength, not the number of competitions`,
+  ], [
+    "Like the golf world ranking (OWGR): points by the rank and the strength of the field, rolling, the average per competition",
+    "Backtest 2023-07 … 2026-12 (the competitions of the next 8 weeks): 75 % of the pairs right for men (Elo 77 %), 78 % for women (Elo 80 %); half the rank changes of Elo",
+    "Elo: how strong a jumper is now; Golf: what he achieved, in points per competition, easy to explain",
+  ]);
+  box.innerHTML = `<p class="rk-note">List of ${longDate(data.until)} · ${data.rows.length} jumpers · ${data.events.length} competitions in the chart</p>` +
+    rankingLayout(table, side, info);
+  box.querySelectorAll("a[data-jumper]").forEach((a) => a.addEventListener("click", async (event) => {
+    event.preventDefault();
+    await selectJumper(Number(a.dataset.jumper));
+    await setPage("jumper");
+  }));
+  drawGolfFields(box.querySelector(".golf-chart"), data, best);
+}
+
+function drawGolfFields(element, data, best) {
+  if (!element) return;
+  const cups = GOLF_CUPS.filter((c) => data.events.some((e) => e.cup === c));
+  const tip = (e) => `<b>${escapeHtml(e.place)}</b> ${longDate(e.date)} · ${e.category}<br>Field (best ${data.rules.field}): <b>${e.field}</b>` +
+    `<br>Winner: ${e.winner} points · ${e.starters} starters`;
+  const option = {
+    legend: { top: 0, left: 0, data: cups },
+    grid: { left: 52, right: 16, top: 34, bottom: 32 },
+    tooltip: { trigger: "item", formatter: (p) => tip(p.data.e) },
+    xAxis: { type: "time", splitLine: { show: false } },
+    yAxis: { type: "value", scale: true, name: "Elo", splitLine: { lineStyle: { color: "#e6e6e6" } } },
+    series: cups.map((cup) => ({
+      name: cup, type: "line", symbolSize: 5, showSymbol: true, connectNulls: false,
+      lineStyle: { width: 1.5, color: golfColor(cup) }, itemStyle: { color: golfColor(cup) },
+      data: data.events.filter((e) => e.cup === cup).map((e) => ({ value: [e.date, e.field], e })),
+      markPoint: best && best.cup === cup ? { symbol: "pin", symbolSize: 34, itemStyle: { color: golfColor(cup) },
+        label: { fontSize: 9, formatter: "best" },
+        data: [{ coord: [best.date, best.field], value: best.field }] } : undefined,
+    })),
+  };
+  tooltipInWindow(option, element);
+  const chart = echarts.init(element);
+  chart.setOption(option);
+  state.charts.push(chart);
+  new ResizeObserver(() => chart.resize()).observe(element);
+  element.addEventListener("dblclick", () => toggleMaximized(element));
+}
+
 const ELO_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
 const eloHistorySettings = () => {
   if (!state.eloHistory) {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem("sie.eloHistory") || "{}"); } catch { saved = {}; }
     // ageing, raster, From and To start with the default on every visit; the jumpers chosen are kept
-    state.eloHistory = { variant: "days", step: "period",
+    state.eloHistory = { variant: "weeks", step: "period",
       own: { M: false, W: false, ...(saved.own || {}) }, picks: { M: [], W: [], ...(saved.picks || {}) } };
   }
   return state.eloHistory;

@@ -1,0 +1,142 @@
+"""Lists › Elo › Golf: a ranking list like the golf world ranking (OWGR), rolling over all cups.
+
+Per individual competition (codex; team events left out):
+  field strength  the mean Elo of its best 30 starters (Elo over time, the list of the World Cup
+                  period before the competition, chained: comparable over the time)
+  factor          10 ** ((field - reference) / 600); reference: the median field of the World Cup
+                  competitions in the window (a typical World Cup win: 100 points)
+  points          factor * 100 * 0.92 ** (rank - 1)   (1st 100, 10th 47, 30th 8.9, 50th 1.7);
+                  the qualification only (not in the competition): a competition with 0 points
+List: the competitions of the last 40 weeks with jumping (a week without jumping does not age):
+weight 1 up to 10 weeks, then linear to 0; points = sum(weight * points) / weight of the
+competitions, at least 8 and at most 30 (golf: the average, not the sum).
+Backtest (rating-test/golf.py, golf_weeks.py, 2023-07 … 2026-12, the competitions of the next 8
+weeks): 75 % of the pairs right (men; Elo 77 %), the rank changes half of Elo's.
+"""
+from __future__ import annotations
+
+import sqlite3
+from collections import defaultdict
+from datetime import date, timedelta
+from statistics import median
+
+from . import tournament
+
+CUPS = {"WC": "WC", "OWG": "WC", "WSC": "WC", "GP": "GP", "COC": "COC", "ICOC": "COC", "FC": "FC", "AC": "AC", "OPA": "AC"}
+SCALE = 600          # Elo difference of the fields for a factor 10
+DECAY = 0.92         # points of rank r: 100 * DECAY ** (r - 1)
+FULL, WINDOW = 10, 40   # weeks with jumping: full weight, window
+MIN_DIV, MAX_DIV = 8, 30
+FIELD = 30           # the best starters for the field strength
+_CACHE: dict = {}
+
+
+def _points(rank: int) -> float:
+    return 100 * DECAY ** (rank - 1)
+
+
+def _events(connection: sqlite3.Connection, gender: str, start: str, end: str) -> list[dict]:
+    """The individual competitions (codex) from start to end: final ranks, qualification only."""
+    rows = connection.execute(
+        "SELECT r.round_id, r.round_no, r.round_type, r.date, r.codex, c.category, c.place, c.name FROM round r "
+        "JOIN competition c ON c.comp_id = r.comp_id WHERE c.gender = ? AND r.round_type IN ('W', 'Q') "
+        "AND r.codex IS NOT NULL AND r.date > ? AND r.date <= ? ORDER BY r.date, r.round_no", (gender, start, end)).fetchall()
+    by_codex: dict = defaultdict(list)
+    for r in rows:
+        r = dict(r)
+        if r["category"] in CUPS:
+            by_codex[r["codex"]].append(r)
+    events = []
+    for codex, rounds in by_codex.items():
+        w = [r for r in rounds if r["round_type"] == "W"]
+        if not w or not w[-1]["date"]:
+            continue
+        jumps = {r["round_id"]: [dict(j) for j in connection.execute(
+            "SELECT fis_code, rank, status FROM jump WHERE round_id = ?", (r["round_id"],))] for r in rounds}
+        final = [j for j in jumps[w[-1]["round_id"]] if j["rank"] is not None]
+        if not final or len({j["rank"] for j in final}) < 0.7 * len(final):   # a team event: shared ranks
+            continue
+        finalists = {j["fis_code"]: j["rank"] for j in final}
+        first = {j["fis_code"]: j["rank"] for j in jumps[w[0]["round_id"]] if j["rank"] is not None}
+        ranks = dict(finalists)
+        if len(w) > 1:   # not in the final round: after the finalists in the order of round 1
+            for k, f in enumerate(sorted((f for f in first if f not in finalists), key=lambda f: first[f])):
+                ranks[f] = len(finalists) + k + 1
+        quali = {j["fis_code"] for r in rounds if r["round_type"] == "Q" for j in jumps[r["round_id"]]
+                 if j["status"] in (None, "Not Qualified")} - set(ranks)
+        events.append({"codex": codex, "date": w[-1]["date"], "cup": CUPS[rounds[0]["category"]],
+                       "category": rounds[0]["category"], "place": rounds[0]["place"] or "", "ranks": ranks,
+                       "quali": quali})
+    return sorted(events, key=lambda e: e["date"])
+
+
+def _field(events: list[dict], history: dict) -> None:
+    """e['field']: mean Elo of the best FIELD starters (the list before the competition)."""
+    dates = history["dates"]
+    elo_at = [{j["fis_code"]: j["elo"][k] for j in history["jumpers"] if j["elo"][k] is not None} for k in range(len(dates))]
+    for e in events:
+        k = max((i for i, d in enumerate(dates) if d < e["date"]), default=None)
+        if k is None:
+            e["field"] = None
+            continue
+        values = sorted((elo_at[k][f] for f in list(e["ranks"]) + list(e["quali"]) if f in elo_at[k]), reverse=True)[:FIELD]
+        e["field"] = round(sum(values) / len(values)) if len(values) >= 10 else None
+
+
+def golf(connection: sqlite3.Connection, gender: str = "M", until: str | None = None, begin: str | None = None,
+         store=None) -> dict:
+    """The list of the day until; besides the field strength of every competition from begin."""
+    end = until or tournament._last_day(connection)
+    unit = tournament._time_units(connection, gender, "weeks")
+    now = unit(end)
+    # the first day still in the window (40 weeks with jumping back)
+    first = date.fromisoformat(end)
+    while unit((first - timedelta(days=7)).isoformat()) > now - WINDOW and first.year > 2014:
+        first -= timedelta(days=7)
+    start = min(first.isoformat(), begin or first.isoformat())
+    key = (tournament.api._db_stamp(connection), gender, end, start)
+    if key[0] and key in _CACHE:
+        return _CACHE[key]
+    events = _events(connection, gender, (date.fromisoformat(start) - timedelta(days=1)).isoformat(), end)
+    history = tournament.elo_history(connection, gender, tournament.DEFAULT_MODE,
+                                     (date.fromisoformat(start) - timedelta(days=150)).isoformat(), end, "period", store)
+    _field(events, history)
+    wc = [e["field"] for e in events if e["cup"] == "WC" and e["field"] and e["date"] >= first.isoformat()]
+    reference = median(wc) if wc else median([e["field"] for e in events if e["field"]] or [1500])
+    total, weight, count, best = defaultdict(float), defaultdict(float), defaultdict(int), {}
+    for e in events:
+        e["factor"] = 10 ** ((e["field"] - reference) / SCALE) if e["field"] else 0.0
+        e["points"] = {f: e["factor"] * _points(r) for f, r in e["ranks"].items()}
+        e["points"].update({f: 0.0 for f in e["quali"]})
+        if e["date"] < first.isoformat():
+            continue
+        age = now - unit(e["date"])
+        w = 1.0 if age <= FULL else max(0.0, (WINDOW - age) / (WINDOW - FULL))
+        for f, p in e["points"].items():
+            total[f] += w * p
+            weight[f] += w
+            count[f] += 1
+            if p > best.get(f, (0,))[0]:
+                best[f] = (p, e["ranks"].get(f), e["cup"], e["place"], e["date"])
+    names = tournament._names(connection)
+    average = {f: total[f] / min(max(weight[f], MIN_DIV), MAX_DIV) for f in total}
+    rows = []
+    for k, f in enumerate(sorted((f for f in average if average[f] > 0), key=lambda f: -average[f]), 1):
+        b = best.get(f)
+        rows.append({"rank": k, "fis_code": f, "name": names.get(f, ("", "", ""))[0], "nsa": names.get(f, ("", "", ""))[1],
+                     "points": round(average[f], 2), "sum": round(total[f], 1), "weight": round(weight[f], 1),
+                     "events": count[f], "best": {"points": round(b[0], 1), "rank": b[1], "cup": b[2], "place": b[3],
+                                                  "date": b[4]} if b else None})
+    shown = [e for e in events if e["field"] and (not begin or e["date"] >= begin)]
+    result = {"kind": "golf", "gender": gender, "until": end, "window_start": first.isoformat(), "reference": round(reference),
+              "rules": {"scale": SCALE, "decay": DECAY, "full": FULL, "window": WINDOW, "min_div": MIN_DIV,
+                        "max_div": MAX_DIV, "field": FIELD},
+              "rows": rows,
+              "events": [{"codex": e["codex"], "date": e["date"], "cup": e["cup"], "category": e["category"],
+                          "place": e["place"], "field": e["field"], "winner": round(e["factor"] * 100, 1),
+                          "starters": len(e["ranks"]) + len(e["quali"])} for e in shown]}
+    if key[0]:
+        _CACHE[key] = result
+        while len(_CACHE) > 8:
+            _CACHE.pop(next(iter(_CACHE)))
+    return result

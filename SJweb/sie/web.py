@@ -7,7 +7,7 @@ Serves the page (sie/static) and the JSON API:
     /api/competition/{id}      a competition with hill, rounds and jumps
     /api/jumpers               jumpers with jumps (jumper picker)
     /api/jumper/{fis_code}     a jumper with all his jumps per event
-    /api/ranking               Lists: ?list=crl|wrl|period|season|cupseason|cards|tournament|h2h|elo_history|elo_estimate&part=all|win|sum&gender=M&cup=COC&season=2026&period=3&top=45&year=2026
+    /api/ranking               Lists: ?list=crl|wrl|period|season|cupseason|cards|tournament|golf|h2h|elo_history|elo_estimate&part=all|win|sum&gender=M&cup=COC&season=2026&period=3&top=45&year=2026
     /api/refresh               POST starts an update (sie/update.py; ?kind=short, season or
                                homologation), GET its progress
     /login                     login page; every other page and API needs a login
@@ -40,7 +40,7 @@ from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Re
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from . import api, auto_lists, lists, rankings, tournament, update, users
+from . import api, auto_lists, golf, lists, rankings, tournament, update, users
 from .db import connect
 from .paths import find_db_path, pdf_archive_directory
 
@@ -153,7 +153,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             return JSONResponse({"periods": read(tournament.period_list, gender),
                                  "default_from": read(tournament.default_start, gender, read(tournament._last_day))})
         elif kind in ("elo_history", "elo_estimate"):
-            variant = query.get("variant") if query.get("variant") in tournament.HISTORY_VARIANTS else "days"
+            variant = query.get("variant") if query.get("variant") in tournament.HISTORY_VARIANTS else tournament.DEFAULT_MODE
             day = lambda key: query.get(key) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get(key, "")) else None
             step = query.get("step") if query.get("step") in ("week", "period") else "month"
             last = read(tournament._last_day)
@@ -177,10 +177,16 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
                                              or (j["rank"][-1] or 99) <= 10],
                                  "index": [[j["fis_code"], j["name"], j["nsa"], next((e for e in reversed(j["elo"]) if e), None)]
                                            for j in data["jumpers"]]})
+        elif kind == "golf":   # Lists › Elo › Golf: the list of To, the fields of the competitions from From
+            until = query.get("until") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get("until", "")) else None
+            begin = query.get("from") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get("from", "")) else None
+            begin = begin or read(tournament.default_start, gender, until or read(tournament._last_day))
+            store = lambda g, v, lists: write(tournament.store_lists, g, v, lists)
+            return JSONResponse(read(golf.golf, gender, until, begin, store))
         elif kind in ("tournament", "h2h"):
-            mode = "weeks" if query.get("mode") == "weeks" else "days"
+            mode = "days" if query.get("mode") == "days" else "weeks"
             half_life = min(number("half_life") if number("half_life") is not None else
-                            (3 if mode == "weeks" else tournament.HALF_LIFE), 3650)
+                            (tournament.HALF_LIFE if mode == "weeks" else tournament.HALF_LIFE_DAYS), 3650)
             days = min(max(number("days") or 365, 30), 1095)
             until = query.get("until") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get("until", "")) else None
             begin = query.get("from") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get("from", "")) else None

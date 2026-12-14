@@ -983,6 +983,8 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .cards-table td i.card, .crl-quota i.card { margin-right: 4px; }
 td.name i.card { margin: 0 0 0 5px; }
 .hills-table a.hill-pdf { font-size: 11px; color: var(--muted); }
+.golf-chart { width: 100%; height: 360px; min-width: 420px; }
+.golf-table td { white-space: nowrap; }
 .tm-meet td.ctr, .tm-meet th.ctr { text-align: center; font-variant-numeric: tabular-nums; }
 .hills-table a.hill-pdf:hover { color: var(--accent, #2c6fbb); }
 .tm-meet a.rk-pdf { font-size: 11px; margin-left: 4px; }
