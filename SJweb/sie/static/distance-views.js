@@ -653,7 +653,11 @@ const FIELD_REFS = [["", "Top 1", 1], ["_10", "Top 10", 10], ["_30", "Top 30", 3
 const FIELD_AHEAD = [[0, 5, "#f2b84b"], [5, 10, "#e09a2a"], [10, 15, "#c47d12"], [15, 20, "#9e6208"],
                      [20, 25, "#7a4a05"], [25, 30, "#5a3604"]];
 
-function renderField1(workspace) {
+// The three charts of Field · All rounds, each with its own ☆ for My charts (id field.all.<which>).
+const FIELD1_CHARTS = [["rank", "Behind the best by rank"], ["bands", "DGW of the ranks"], ["near", "Jumpers close to the best"]];
+
+// only: one of FIELD1_CHARTS alone (My charts), with the round legend and Top 1/10/30
+function renderField1(workspace, only = null) {
   const withDgw = state.comp.rounds.filter((r) => jumpedOf(r).some(hasDgw));
   // Colour of a round: by its place among all rounds (stays when others are hidden).
   const roundColor = (r) => { const c = GATE_COLORS[(withDgw.indexOf(r) + 1) % GATE_COLORS.length]; return c === "#ffffff" ? "#b0b0b8" : c; };
@@ -664,23 +668,26 @@ function renderField1(workspace) {
   const dgws = (r) => fieldRanked(r).map((j) => j.dgw);
   const section = document.createElement("section");
   section.className = "round-row";
-  section.innerHTML = '<div class="round-title">Field: how close together the jumpers were' +
-    '<span>DGW (distance corrected for gate and wind) · the closer together, the denser</span></div>' +
+  section.innerHTML = (only ? "" : '<div class="round-title">Field: how close together the jumpers were' +
+    '<span>DGW (distance corrected for gate and wind) · the closer together, the denser</span></div>') +
     `<div class="field-bars"><div class="chart-bar">${roundLegend(rounds, roundColor)}</div>` +
     `<div class="chart-bar">${refToggles(FIELD_REFS.map(([key, text]) => [key, text]), ref)}</div></div>` +
-    '<div class="field-grid">' + '<div class="chart"></div>'.repeat(3) + "</div>";
+    '<div class="field-grid">' + '<div class="chart"></div>'.repeat(only ? 1 : 3) + "</div>";
   workspace.append(section);
   section.querySelectorAll(".ref-toggles button").forEach((button) => button.addEventListener("click", () => {
     state.fieldRef = button.dataset.ref;
     renderWorkspace();
   }));
-  const [c1, c3, c2] = section.querySelectorAll(".chart");
+  const found = [...section.querySelectorAll(".chart")];
+  const [c1, c3, c2] = only ? ["rank", "bands", "near"].map((w) => (w === only ? found[0] : null)) : found;
+  [[c1, "rank"], [c3, "bands"], [c2, "near"]].forEach(([c, w]) => { if (c) c.dataset.chartId = `field.all.${w}`; });
   const gap = 10;
-  const width = Math.max(420, Math.floor((workspace.clientWidth - 32 - gap) / 2));
-  const height = Math.max(300, Math.floor((workspace.clientHeight - TITLE_HEIGHT - 64 - gap) / 2));
-  section.querySelectorAll(".chart-bar").forEach((bar) => { bar.style.width = `${width}px`; });
-  [c1, c2, c3].forEach((c) => { c.style.width = `${width}px`; c.style.height = `${height}px`; });
-  c1.style.height = `${2 * height + gap}px`;
+  const width = only ? Math.max(420, Math.min(workspace.clientWidth - 32, 1000))
+    : Math.max(420, Math.floor((workspace.clientWidth - 32 - gap) / 2));
+  const height = only ? 380 : Math.max(300, Math.floor((workspace.clientHeight - TITLE_HEIGHT - 64 - gap) / 2));
+  section.querySelectorAll(".chart-bar").forEach((bar) => { bar.style.width = only ? "auto" : `${width}px`; });
+  [c1, c2, c3].filter(Boolean).forEach((c) => { c.style.width = `${width}px`; c.style.height = `${height}px`; });
+  if (c1) c1.style.height = `${only ? 560 : 2 * height + gap}px`;
   if (!rounds.length) {
     section.querySelector(".field-grid").innerHTML = '<p class="placeholder">No DGW in the rounds shown.</p>';
     return;
@@ -719,7 +726,7 @@ function renderField1(workspace) {
         return item;
       }) };
   });
-  makeChart(c1, o1);
+  if (c1) makeChart(c1, o1);
 
   // ----- top right: DGW bands lying, right-aligned on the best (0), behind him to the left -----
   const o3 = baseOption("Behind the best (DGW) [m]", "");
@@ -747,7 +754,7 @@ function renderField1(workspace) {
                   data: [{ xAxis: shift }] } });
   }
   o3.series.push(breakSeries(roundBreaks(rounds), false, 0, false));   // day and codex changes, lines only
-  makeChart(c3, o3);
+  if (c3) makeChart(c3, o3);
 
   // ----- bottom right: jumpers close to the reference, lying; behind it to the
   // left of 0 (the closest next to 0), ahead of it right of 0 (gold) -----
@@ -787,7 +794,7 @@ function renderField1(workspace) {
     markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: "#333", width: 1.2, type: "solid" },
                 data: [{ xAxis: 0 }] } });
   o2.series.push(breakSeries(roundBreaks(rounds), false, 0, false));   // day and codex changes, lines only
-  makeChart(c2, o2);
+  if (c2) makeChart(c2, o2);
 }
 
 // F2: one row per round, four charts as large as in Gate (sideways: scroll),

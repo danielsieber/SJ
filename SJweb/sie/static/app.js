@@ -655,8 +655,9 @@ function teamOf() {
   rounds.forEach((r) => (r.jumps || []).filter(isFavourite).forEach((j) => nsaOf.set(j.fis_code, j.country)));
   const nsas = [...state.favNsas];
   return [...colors.entries()].map(([fis, fav]) => ({ fis, ...fav, nsa: nsaOf.get(fis) }))
+    // oldest first: the year, then the date of birth (same year: the older first), then the name
     .sort((a, b) => nsas.indexOf(a.nsa) - nsas.indexOf(b.nsa) || (a.birth ?? 9999) - (b.birth ?? 9999)
-                    || a.name.localeCompare(b.name));
+                    || (a.dob || "9999").localeCompare(b.dob || "9999") || a.name.localeCompare(b.name));
 }
 
 function teamButtons(container, page) {
@@ -2616,7 +2617,7 @@ const DGW3_LABEL_WIDTH = 90;    // room for the names left of the first column
 function favouriteColors(rounds) {
   const found = new Map();
   rounds.forEach((r) => jumpedOf(r).filter(isFavourite).forEach((j) => {
-    if (!found.has(j.fis_code)) found.set(j.fis_code, { short: j.short || j.name_pdf, birth: j.birth_year, name: j.name_pdf || "" });
+    if (!found.has(j.fis_code)) found.set(j.fis_code, { short: j.short || j.name_pdf, birth: j.birth_year, dob: j.dob || "", name: j.name_pdf || "" });
   }));
   [...found.values()].sort((a, b) => (a.birth ?? 9999) - (b.birth ?? 9999) || a.name.localeCompare(b.name))
     .forEach((fav, i) => { const c = GATE_COLORS[(i + 1) % GATE_COLORS.length]; fav.color = c === "#ffffff" ? "#999999" : c; });
@@ -4632,6 +4633,8 @@ function myItem(id) {
   }
   const gate = GATE_CHARTS.find(([which]) => `gate.round.${which}` === id);
   if (gate) return { kind: "gate", view: "gate.round", which: gate[0], title: gate[1], options: { all: gate[0] === "speed" } };
+  const field1 = FIELD1_CHARTS.find(([which]) => `field.all.${which}` === id);
+  if (field1) return { kind: "field1", view: "field.all", which: field1[0], title: `Field · ${field1[1]}`, options: {} };
   const field = FIELD2_CHARTS.find(([which]) => `field.round.${which}` === id);
   if (field) return { kind: "field", view: "field.round", which: field[0], title: field[1], options: {} };
   for (const [view, specs] of Object.entries(TAB_CHARTS)) {
@@ -4688,6 +4691,7 @@ function renderMyCharts(workspace) {
     const body = block.querySelector(".my-body");
     block.draw = () => {
       if (item.kind === "view") { VIEWS[item.view](body); return; }
+      if (item.kind === "field1") { renderField1(body, item.which); return; }
       if (item.kind === "info") { renderInfoBlock(body, item.block); return; }
       if (item.kind === "round" && item.x === "points" && !lines) lines = pointsLines(all);
       if (item.kind === "gate" && !gateCtx) gateCtx = gateContext();

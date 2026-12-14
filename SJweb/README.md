@@ -122,7 +122,9 @@ Die Seite liest die DB nur (read-only).
   - Hinzufügen: ☆ in der Werkzeugleiste einer Grafik pro Durchgang (ID z. B.
     `wind.round.dg-wind`, `gate.round.speed`, `field.round.gap`), bei ganzen
     Ansichten (Compare rounds, Jumpers, Ranking, Field All rounds) «☆ My charts» rechts in
-    der oberen Leiste. Gelb ★ = schon drin, Klick entfernt.
+    der oberen Leiste. Field · All rounds: jede der drei Grafiken auch einzeln mit ☆ (`field.all.rank`,
+    `field.all.bands`, `field.all.near`, `FIELD1_CHARTS`; im Bericht allein mit Durchgangs-Legende und Top 1/10/30,
+    `renderField1(body, which)`). Gelb ★ = schon drin, Klick entfernt.
   - Bericht: eine Seite zum Scrollen in der eigenen Reihenfolge; Grafiken
     pro Durchgang als Zeile von links nach rechts (gleiche Skala), ganze
     Ansichten in voller Breite; gezeichnet erst beim Hineinscrollen.
@@ -397,7 +399,7 @@ Die Seite liest die DB nur (read-only).
   Form · Speed · Wind · Distance · DGW · Judges · Points ┃ Hills · Equipment;
   darunter «Wie». Rechts in der Leiste «Wie», vor «☆ My charts», die Quick-Buttons
   (`teamButtons`): die Springer der Favoriten-NSA im gewählten Wettkampf (auch nur
-  Training), nach NSA, die Ältesten zuerst; Kreis in der Farbe ihrer Linie (DGW,
+  Training), nach NSA, die Ältesten zuerst (Jahrgang, bei gleichem Jahrgang das Geburtsdatum `dob`); Kreis in der Farbe ihrer Linie (DGW,
   Compare rounds, `favouriteColors`) mit Kurzname, abgewählt heller; Hover (`teamTip`):
   «**M**arius **SI**EBER · SUI», fett die Buchstaben des Kurznamens. Die Daten der
   Springer der Buttons lädt der Browser im Hintergrund vor (`JUMPER_CACHE`,

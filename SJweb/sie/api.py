@@ -222,7 +222,7 @@ def load_round(connection: sqlite3.Connection, round_: dict, hill: dict | None) 
     """The jumps of a round with everything computed: 'jumps', 'gate_points'."""
     columns = ", ".join(f"j.{column}" for column in JUMP_COLUMNS)
     jumps = connection.execute(
-        f"SELECT {columns}, p.surname, p.firstname, p.birth_year, p.nsa AS jumper_nsa "
+        f"SELECT {columns}, p.surname, p.firstname, p.birth_year, p.dob, p.nsa AS jumper_nsa "
         "FROM jump j LEFT JOIN jumper p ON p.fis_code = j.fis_code "
         "WHERE j.round_id = ? ORDER BY j.start_order", (round_["round_id"],)
     ).fetchall()
