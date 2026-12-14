@@ -539,10 +539,10 @@ svg.status-icon { display: inline-block; vertical-align: -2px; margin-right: 5px
 .info-table.sanctions tr.sanction { cursor: help; }
 .info-table.sanctions tr.sanction:hover td { background: #e8ebf0; }
 .info-table.sanctions td.violation { white-space: normal; max-width: 640px; }
-.info-table i.card { display: inline-block; width: 9px; height: 12px; margin-right: 5px; vertical-align: -1px;
+i.card, .info-table i.card { display: inline-block; width: 9px; height: 12px; margin-right: 5px; vertical-align: -1px;
   border-radius: 1px; background: #bbb; }
-.info-table i.card.yellow-card { background: #f2c200; }
-.info-table i.card.red-card { background: #d22; }
+i.card.yellow-card, .info-table i.card.yellow-card { background: #f2c200; }
+i.card.red-card, .info-table i.card.red-card { background: #d22; }
 .equipment-details .dialog-note { max-width: 900px; margin: 4px 0; }
 .info-block > .equipment-details { margin-left: 0; }   /* no EQCR: the list of the result lists */
 /* the remarks of a sanction: below it, indented and smaller */
@@ -966,3 +966,16 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .cup-comps tr.standings-only td { color: var(--muted); font-style: italic; }
 .cup-comps th.cup-bar, .cup-comps td.cup-bar { width: 160px; min-width: 160px; }
 .cup-comps td.cup-bar i { display: block; height: 12px; border-radius: 0 3px 3px 0; }
+
+.equipment-table td.what { white-space: nowrap; }
+.equipment-table td.what i.card { margin: 0 0 0 4px; }
+.equipment-table td.card-text { font-size: 12px; color: var(--text); white-space: nowrap; }
+.equipment-table td.violation { white-space: normal; max-width: 520px; }
+.equipment-table td.pdf a + a { margin-left: 6px; }
+
+.cards-table td.violation { white-space: normal; min-width: 260px; max-width: 420px; }
+.cards-table td i.card, .crl-quota i.card { margin-right: 4px; }
+td.name i.card { margin: 0 0 0 5px; }
+.hills-table a.hill-pdf { font-size: 11px; margin-left: 6px; color: var(--muted); }
+.hills-table a.hill-pdf:hover { color: var(--accent, #2c6fbb); }
+.tm-meet a.rk-pdf { font-size: 11px; margin-left: 4px; }

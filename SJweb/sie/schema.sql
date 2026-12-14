@@ -377,3 +377,38 @@ CREATE TABLE IF NOT EXISTS elo_list (
     computed    TEXT,
     PRIMARY KEY (gender, variant, day)
 );
+
+-- Yellow and red cards of the FIS (sie/sanctions.py): the sanctions list of the season
+-- (https://www.fis-ski.com/DB/v2/download/sanctions/jp, xlsx), read again by every update
+CREATE TABLE IF NOT EXISTS fis_sanction (
+    season          INTEGER NOT NULL,       -- 2027 = 2026/27 (as the FIS codex)
+    fis_code        INTEGER NOT NULL,
+    name            TEXT,                   -- 'PREVC Domen'
+    gender          TEXT,
+    nsa             TEXT,
+    sanction        TEXT,                   -- DSQ / NPS
+    violation       TEXT,                   -- 'SCE C 4.4.6 - Suit - Leg length -XX mm'
+    remark          TEXT,                   -- '+10mm'
+    race_date       TEXT,                   -- ISO
+    category        TEXT,                   -- WC, QUA, COC, ICOC, FC, GP …
+    place           TEXT,
+    race            TEXT,
+    codex           TEXT NOT NULL,          -- '2027JP0080' (round.codex)
+    card            TEXT,                   -- Yellow / Red
+    card_status     TEXT,                   -- Active / Superseded by red card
+    valid_from      TEXT,
+    valid_until     TEXT,
+    superseded_by   TEXT,                   -- 'Red card of 06.12.2026 (Codex 0080)'
+    red_number      INTEGER,                -- 1st / 2nd red card
+    suspension_level TEXT,                  -- WC / COC / FC
+    suspension_count INTEGER,               -- competitions of the suspension
+    suspension_from TEXT,
+    suspension_until TEXT,
+    start_from      TEXT,                   -- start authorized from
+    suspension_status TEXT,                 -- Running / Served
+    suspended       TEXT,                   -- the competitions of the suspension, one per line
+    quota_cut       INTEGER,                -- NSA quota reduction
+    quota_events    TEXT,
+    fetched         TEXT,
+    PRIMARY KEY (season, fis_code, codex, card)
+);

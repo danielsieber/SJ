@@ -69,6 +69,7 @@ py -m sie.importer
 | `competition` | Wettkampfkopie, z. B. `2026-09-13 M FC Einsiedeln HS117` |
 | `round` | Runde (JumpID), Typ T/P/Q/W, Codex, Quell-PDFs |
 | `jump` | eine Zeile der Ranglisten; Schlüssel (Runde, FIS-Code) |
+| `fis_sanction` | Gelbe und rote Karten der Saison aus der Kartenliste der FIS (`sie/sanctions.py`, https://www.fis-ski.com/DB/v2/download/sanctions/jp, xlsx), jedes Update holt sie neu (Schritt «FIS cards»); die FIS hat die Karten auf 2026/27 gelöscht, seither 12 Monate gültig |
 | `cup_standing`, `cup_standing_event`, `cup_standing_file` | Cup-Wertungen aus den Standings-PDFs des Archivs (`sie/standings.py`): die neueste lesbare Liste (bis 5 Versuche, übersprungene im Log), Layouts FIS alt, FIS ab Dez. 2026 («CUP STANDING», «Athlete»), AC/OPA (Rang ohne Punkt, Männer und Frauen in einer Datei); `PARSER_VERSION` 5 |
 
 ## Webseite
@@ -338,7 +339,9 @@ Die Seite liest die DB nur (read-only).
   WC, GP, COC, ICOC, FC, OPA, AC; 100, 80, 60, 50, 45, 40, 36, 32, 29, 26 … 1
   für Rang 1–30, gleicher Rang gleiche Punkte), nur im letzten
   Wettkampf-Durchgang eines Codex; nicht bei WSC, WJC, OWG, YOG, EYOF, UVS,
-  JUN, CHI und Team (gemischt oder LAD/NAT/MIX) (`cupOf`). Spalten bis YoB fixiert (`freezeColumns`, beim
+  JUN, CHI und Team (gemischt oder LAD/NAT/MIX) (`cupOf`). Hinter dem Namen ein gelbes Kartensymbol, wenn er mit
+  einer offenen gelben Karte springt (die nächste ist rot), ein rotes bei einer gültigen roten Karte (`cardMark`,
+  `api.competition_cards`; eine Karte vom gleichen Tag gehört zu diesem Sprung). Spalten bis YoB fixiert (`freezeColumns`, beim
   Seitwärtsscrollen sichtbar); Favoriten-NSA-Zeilen hellgelb, Zeile unter der
   Maus gelb, Favorit unter der Maus kräftiger, gleich auf weissen und grauen
   Zeilen. Der Schlussrang auf der Springerseite ebenso
@@ -425,9 +428,9 @@ Die Seite liest die DB nur (read-only).
   | `dgw.seasons` | Boxplot je Saison (Mai–April) DGW Δ zum 10. und 30. |
   | `judges.all` / `judges.style` | Jpts ÷ 3 / Style-Bonus: (Jpts − Trend des Durchgangs bei seiner Distanz) ÷ 3; Trend `jpts_trend` = kleinste Quadrate Jpts über Distanz, mind. 10 benotete Sprünge; Skala bis −4, tiefer (Sturz) als rotes ▼ unten |
   | `points.top1` / `.top10` / `.top30` | Punkterückstand ÷ Meter Value |
-  | `points.comps` | Competitions: eine Zeile pro Wettkampf mit Cup-Punkten (neueste zuerst), Rang/Teilnehmer, WC · GP · COC · FC · AC (GP, ICOC, OPA nur mit Punkten), Total der Saison im Saisonbalken; Punkte des Schlussrangs (1–30, nicht Mixed), Wettkämpfe nur in den Cup-Ständen grau dazu (Zuordnung je Cup ±2 Tage, `cupCompRows`); pro Saison (Mai–April) oben ein Balken mit den Totals, darunter eine dicke Linie; Teamwettkämpfe nicht (kein eigener Rang, Punkte nur für die Nationenwertung); am Zeilenende ein Balken in der Cup-Farbe, voll bei 100 Punkten |
-  | `hills.top1` / `.top10` / `.top30` | Schanzentabelle (Referenz in der Leiste); Doppelklick auf eine DGW-Grafik: alle Sprünge der offenen Wettkämpfe gross, je Sprung ein Balken (Datum mit Jahr, Ort, Durchgang; rote Linie nur innerhalb eines Wettkampfs, dicke Linie zwischen den Wettkämpfen; Tooltip «Gate 16 +6.1 m» mit der Gate-Nummer), ohne offene Wettkämpfe die Sprünge der Zeile (`renderHillsDgw`, `drawDgwBars`); Doppelklick oder Esc schliesst |
-  | `equipment` | Skimarken-Perioden, DSQ/NPS mit Grund, Sanktionen aus den EQCR |
+  | `points.comps` | Competitions: eine Zeile pro Wettkampf mit Cup-Punkten (neueste zuerst), Rang/Teilnehmer, WC · GP · COC · FC · AC (GP, ICOC, OPA nur mit Punkten), Total der Saison im Saisonbalken; Punkte des Schlussrangs (1–30, nicht Mixed), Wettkämpfe nur in den Cup-Ständen grau und kursiv dazu (ohne PDF und Rang) (Zuordnung je Cup ±2 Tage, `cupCompRows`); pro Saison (Mai–April) oben ein Balken mit den Totals, darunter eine dicke Linie; Teamwettkämpfe nicht (kein eigener Rang, Punkte nur für die Nationenwertung); am Zeilenende ein Balken in der Cup-Farbe, voll bei 100 Punkten; Spalte RL mit dem PDF der Rangliste (`/pdf/<round>/rl`, weiter zur FIS) |
+  | `hills.top1` / `.top10` / `.top30` | Schanzentabelle (Referenz in der Leiste); Doppelklick auf eine DGW-Grafik: alle Sprünge der offenen Wettkämpfe gross, je Sprung ein Balken (Datum mit Jahr, Ort, Durchgang; rote Linie nur innerhalb eines Wettkampfs, dicke Linie zwischen den Wettkämpfen; Tooltip «Gate 16 +6.1 m» mit der Gate-Nummer), ohne offene Wettkämpfe die Sprünge der Zeile (`renderHillsDgw`, `drawDgwBars`); Doppelklick oder Esc schliesst; Wettkampf- und Durchgangszeilen mit «PDF» der Rangliste (`hillPdf`; beim Wettkampf die Runde des Schlussrangs) |
+  | `equipment` | Skimarken-Perioden; eine Zeile pro DSQ/NPS (Rangliste) mit der Sanktion des EQCR und der Karte der FIS-Kartenliste (gleicher Codex; EQCR oder Karte ohne DSQ: eigene Zeile); What mit Kartensymbol (Kartenliste, sonst EQCR, sonst «YC/RC» der Rangliste, ab 2025/26); PDF: RL und EQCR; Card: gültig von–bis, → Rot, Sperre (Anzahl, Stufe, Start ab, läuft/abgesessen), Quote −1; Reason mit Bemerkung; Tooltip: gesperrte Wettkämpfe, Bemerkung des EQCR, vollständiger Artikel (`articleText`) |
 - My charts für Springer: ☆ My charts rechts in der Leiste «Wie» nimmt die
   ganze Ansicht auf; gespeichert in `mycharts.jumper` (gleicher Speicher
   wie My charts, Server mit Login, sonst Browser); Bericht mit Edit (↑ ↓ ✕),
@@ -456,12 +459,20 @@ Die Seite liest die DB nur (read-only).
   geladen; `sie/rankings.py`, `GET /api/ranking?list=crl|wrl|period|season|cupseason|jwsc&gender=M…`):
   Ranglisten der FIS. Oben Men · Women, darunter
   in Gruppen (runde Ecken wie Men · Women, in der oberen Leiste):
-  Men: WC · GP · WC Quota · WRL ┃ COC win · COC sum · COC all · COC Quota · CRL ┃ FC · FC Quota ┃ AC ┃ JWSC,
-  Women: WC · GP · WC Quota 45 · WC Quota 35 · WRL ┃ ICOC win · sum · all · ICOC Quota · ICRL ┃ FC ┃ AC ┃ JWSC.
+  Men: WC · GP · WC Quota · WRL ┃ COC win · COC sum · COC all · COC Quota · CRL ┃ FC · FC Quota ┃ AC ┃ JWSC ┃ Cards ┃ Elo,
+  Women: WC · GP · WC Quota 45 · WC Quota 35 · WRL ┃ ICOC win · sum · all · ICOC Quota · ICRL ┃ FC ┃ AC ┃ JWSC ┃ Cards ┃ Elo.
   Rechts bei WC, GP, WC Quota und WRL (`wcQuotaSide`): «WC quota for the next period» pro
   Nation (WRL = Plätze der Allocation List, +1 COC/ICOC-Periode, +1 JWSC, höchstens 7,
   Damen 6; `rankings.wrl` «quota»; bei WC/GP nach der neuesten begonnenen Periode),
-  darunter die COC-Periode (Beste der ersten 6 Nationen, die ersten 3 grün) und die JWSC.
+  darunter «Quota cuts (red cards)» (gekürzte Quoten der Nationen aus der Kartenliste, `api.quota_cuts`),
+  die COC-Periode (Beste der ersten 6 Nationen, die ersten 3 grün) und die JWSC.
+  JWSC: der Einzelwettkampf ist der Codex mit den meisten rangierten Springern im ersten Durchgang
+  (Lahti 2021: Einzel und Team in einer Mappe, der Teamdurchgang hatte einen Springer mehr).
+  Cards (`list=cards`, `api.cards`, `renderCards`): gelbe und rote Karten der Saison aus der Kartenliste
+  der FIS (Tabelle `fis_sanction`, `sie/sanctions.py`): Datum, Springer, Karte (Rot mit 1./2.), DSQ/NPS, Cup,
+  Ort, Grund mit Bemerkung, Stand (offen bis …, → Rot, Sperre und Start ab …, Quote −1); Tooltip: gesperrte
+  Wettkämpfe («counted 1 of 2»), Bemerkung, vollständiger Artikel. Rechts: zurzeit gesperrt, offene gelbe
+  Karte (die nächste ist rot), Karten pro Nation, Karten pro Regel.
   Namen in den kleinen Tabellen rechts öffnen die Springerseite wie links.
   Saisonlisten (WC, GP, COC/ICOC all · win · sum, FC) rechts statt dessen die Quote pro
   Periode (`rankings.season_quotas`, `quotaPerPeriod`): Spalten = Perioden der Saison,
@@ -555,7 +566,7 @@ Die Seite liest die DB nur (read-only).
     sonst «other». Kurzer Text mit Median-Elo je Stufe, Chance pro Sprung (1 / (1 + 10^(−Δ/400))) und bestem
     Gesamtrang je Stufe; Grafiken Rang × Elo und Elo je Stufe (Box und Punkte), nebeneinander.
     List: Tabelle (hinter der NSA der Rang in der Nation, `nsa_rank`), rechts Head-to-head (A/B in der Tabelle): ein Sprung, zwei Sprünge,
-    Elo-Differenz, Punkte, direkte Begegnungen (neuester Tag zuerst, innerhalb eines Tages der letzte Durchgang oben).
+    Elo-Differenz, Punkte, direkte Begegnungen (neuester Tag zuerst, innerhalb eines Tages der letzte Durchgang oben, je Durchgang «PDF» der Rangliste).
     Matrix: «Tournament of the best» mit «Matrix: best» (10–40), P(Zeile vor Spalte) =
     (beobachtet + 10 × Modell) / (Vergleiche + 10) (das Modell als 10 Pseudo-Duelle);
     Tooltip: beobachtet, Durchgänge und Gewicht im Fenster; Klick: Head-to-head rechts;

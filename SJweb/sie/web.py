@@ -149,6 +149,8 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             data = read(rankings.cup_season, cup, gender, query.get("part", "all"), number("season"))
         elif kind == "jwsc":
             data = read(rankings.jwsc, gender, number("year"))
+        elif kind == "cards":
+            data = read(api.cards, gender)
         elif kind == "elo_periods":   # the World Cup periods for From and To, newest first
             return JSONResponse({"periods": read(tournament.period_list, gender),
                                  "default_from": read(tournament.default_start, gender, read(tournament._last_day))})
@@ -197,8 +199,10 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
                                         compare, mode), "window_from": begin})
         else:
             data = read(rankings.crl, gender, number("season"), number("period"))
-        if data.get("kind") != "jwsc":
+        if data.get("kind") not in ("jwsc", "cards"):
             data = read(rankings.add_pdfs, gender, data)   # the result list of each competition held
+        if data.get("kind") in ("wrl", "cupseason"):        # the WC quota beside: cuts from red cards
+            data["quota_cuts"] = read(api.quota_cuts, gender)
         return JSONResponse(data)
 
     def hill_profiles(request):

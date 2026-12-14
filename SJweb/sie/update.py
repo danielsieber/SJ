@@ -137,6 +137,7 @@ def steps(db_path: Path, archive: Path, season: int, kind: str = "season", windo
             {"label": "Import", "cwd": SJWEB_DIRECTORY, "argv": [
                 py, "-u", "-m", "sie.importer", "--db", str(db_path), "--archive", str(archive),
                 "--skip-listen", "--changed-since", since]},
+            cards_step(db_path),
         ]
     result = []
     if lists_in_database(db_path):
@@ -152,8 +153,15 @@ def steps(db_path: Path, archive: Path, season: int, kind: str = "season", windo
             "--season", str(season), "--archive", str(archive)]},
         {"label": "Import", "cwd": SJWEB_DIRECTORY, "argv": [
             py, "-u", "-m", "sie.importer", "--db", str(db_path), "--archive", str(archive)]},
+        cards_step(db_path),
     ]
     return result
+
+
+def cards_step(db_path: Path) -> dict:
+    """The yellow and red cards of the FIS (sie.sanctions), fetched again by every update."""
+    return {"label": "FIS cards", "cwd": SJWEB_DIRECTORY, "argv": [
+        sys.executable, "-u", "-m", "sie.sanctions", "--db", str(db_path)]}
 
 
 def counts(db_path: Path) -> dict:

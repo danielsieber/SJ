@@ -79,12 +79,12 @@ class UpdateTests(unittest.TestCase):
 
     def test_calendar_only_when_db_keeps_lists(self):
         labels = lambda: [s["label"] for s in update.steps(self.path, Path("/a"), 2027)]  # noqa: E731
-        self.assertEqual(labels(), ["FIS PDFs", "Workbooks", "Import"])
+        self.assertEqual(labels(), ["FIS PDFs", "Workbooks", "Import", "FIS cards"])
         connection = db.connect(self.path)
         db.set_meta(connection, "lists_master", "db")
         connection.commit()
         connection.close()
-        self.assertEqual(labels(), ["Calendar", "FIS PDFs", "Workbooks", "Import"])
+        self.assertEqual(labels(), ["Calendar", "FIS PDFs", "Workbooks", "Import", "FIS cards"])
 
     def set_last_update(self, value, calendar=True):
         connection = db.connect(self.path)
@@ -117,7 +117,7 @@ class UpdateTests(unittest.TestCase):
             today.today.return_value = date(2026, 12, 4)
             job = update.UpdateJob(self.path, Path("/a"), "daniel", 2027, kind="short")
         self.assertEqual(job.window, (date(2026, 12, 1), date(2026, 12, 7)))
-        self.assertEqual([s["label"] for s in job.steps], ["FIS PDFs 01.12. – 07.12.", "Workbooks", "Import"])
+        self.assertEqual([s["label"] for s in job.steps], ["FIS PDFs 01.12. – 07.12.", "Workbooks", "Import", "FIS cards"])
         self.assertIn("--start", job.steps[0]["argv"])
         # the workbooks only of the event folders in the window, not of the whole season
         self.assertEqual(job.steps[1]["argv"][-4:], ["--start", "2026-12-01", "--end", "2026-12-07"])

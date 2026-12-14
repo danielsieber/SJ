@@ -96,6 +96,7 @@ def competition(connection: sqlite3.Connection, comp_id: int) -> dict | None:
     comp["pdf_hill"] = pdf_hill(connection, comp_id)
     add_round_times(connection, rounds)
     comp["equipment"] = equipment_control(connection, [r["codex"] for r in rounds])
+    comp["cards"] = competition_cards(connection, comp_id)
     return comp
 
 
@@ -139,6 +140,43 @@ def add_round_times(connection: sqlite3.Connection, rounds: list[dict]) -> None:
         for index, round_ in enumerate(same):
             position = len(dgs) - len(same) + index
             round_["times"] = dgs[position] if 0 <= position < len(dgs) else None
+
+
+def competition_cards(connection: sqlite3.Connection, comp_id: int) -> list[dict]:
+    """The FIS cards (sie.sanctions) of the jumpers of a competition: the page marks an open
+    yellow or an active red card at the day of a round."""
+    try:
+        return connection.execute(
+            "SELECT fis_code, card, card_status, valid_from, valid_until, superseded_by, race_date, category, place, "
+            "violation, codex FROM fis_sanction WHERE fis_code IN (SELECT DISTINCT j.fis_code FROM jump j "
+            "JOIN round r ON r.round_id = j.round_id WHERE r.comp_id = ?)", (comp_id,)).fetchall()
+    except sqlite3.OperationalError:   # database without the table yet
+        return []
+
+
+def cards(connection: sqlite3.Connection, gender: str = "M") -> dict:
+    """Lists › Cards: the cards of the newest season of the FIS sanctions list (sie.sanctions)."""
+    try:
+        season = connection.execute("SELECT MAX(season) AS s FROM fis_sanction").fetchone()["s"]
+    except sqlite3.OperationalError:
+        season = None
+    if not season:
+        return {"kind": "cards", "gender": gender, "available": [], "cards": []}
+    rows = connection.execute("SELECT * FROM fis_sanction WHERE season = ? AND gender = ? ORDER BY race_date DESC, name",
+                              (season, gender)).fetchall()
+    fetched = connection.execute("SELECT MAX(fetched) AS f FROM fis_sanction WHERE season = ?", (season,)).fetchone()["f"]
+    return {"kind": "cards", "gender": gender, "available": [season], "season": season, "fetched": fetched, "cards": rows,
+            "today": date.today().isoformat()}
+
+
+def quota_cuts(connection: sqlite3.Connection, gender: str = "M") -> list[dict]:
+    """The quota reductions of the nations from red cards (FIS sanctions list), newest first."""
+    try:
+        return connection.execute(
+            "SELECT nsa, quota_cut, quota_events, name, fis_code, race_date, category, place, violation FROM fis_sanction "
+            "WHERE quota_cut > 0 AND gender = ? ORDER BY race_date DESC", (gender,)).fetchall()
+    except sqlite3.OperationalError:
+        return []
 
 
 def equipment_control(connection: sqlite3.Connection, codexes: list) -> list[dict]:
@@ -410,7 +448,8 @@ def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
         events.append(comp)
     events.sort(key=lambda c: (c["date"] or "", c["name"]), reverse=True)
     return {"jumper": person or {"fis_code": fis_code}, "events": events,
-            "sanctions": jumper_sanctions(connection, fis_code), "cups": jumper_cups(connection, fis_code)}
+            "sanctions": jumper_sanctions(connection, fis_code), "cards": jumper_cards(connection, fis_code),
+            "cups": jumper_cups(connection, fis_code)}
 
 
 def round_medians(jumps: list[dict]) -> dict:
@@ -463,7 +502,7 @@ def jpts_trend(jumps: list[dict]) -> dict | None:
 def jumper_sanctions(connection: sqlite3.Connection, fis_code: int) -> list[dict]:
     """His sanctions in the Equipment Control Reports: codex, place, date, card, violation."""
     try:
-        rows = connection.execute("SELECT codex, place, date, cup, event, sanctions FROM equipment_control "
+        rows = connection.execute("SELECT codex, place, date, cup, event, url, sanctions FROM equipment_control "
                                   "WHERE sanctions LIKE ?", (f"%{fis_code}%",)).fetchall()
     except sqlite3.OperationalError:
         return []
@@ -474,9 +513,18 @@ def jumper_sanctions(connection: sqlite3.Connection, fis_code: int) -> list[dict
                 continue
             seen.add((row["codex"], sanction.get("violation")))
             out.append({"codex": row["codex"], "place": row["place"], "date": row["date"], "cup": row["cup"],
-                        "event": row["event"], "card": sanction.get("card"), "violation": sanction.get("violation"),
+                        "event": row["event"], "url": row["url"], "card": sanction.get("card"), "violation": sanction.get("violation"),
                         "remarks": sanction.get("remarks")})
     return sorted(out, key=lambda s: s["codex"])
+
+
+def jumper_cards(connection: sqlite3.Connection, fis_code: int) -> list[dict]:
+    """His yellow and red cards of the FIS sanctions list (sie.sanctions)."""
+    try:
+        return connection.execute("SELECT * FROM fis_sanction WHERE fis_code = ? ORDER BY race_date",
+                                  (fis_code,)).fetchall()
+    except sqlite3.OperationalError:   # database without the table yet
+        return []
 
 
 def jumper_cups(connection: sqlite3.Connection, fis_code: int) -> list[dict]:

@@ -600,7 +600,8 @@ function cupCompRows() {
         .sort((a, b) => a.round_no - b.round_no)[0] || round;
       const team = event.gender === "A" || ["LAD", "NAT", "MIX"].includes(round.jump.nsa);
       const ranked = !team && Number.isInteger(final) && final <= 30 ? CUP_POINTS[final - 1] : null;
-      results.push({ event, cup, day: round.date || event.date, final, of: first.rank_of, team, ranked, match: null });
+      results.push({ event, cup, day: round.date || event.date, final, of: first.rank_of, team, ranked, match: null,
+                     pdf: round.source_rl ? `/pdf/${round.round_id}/rl` : null, source: round.source_rl });
     });
   }
   // Each result to one event of the standings of its cup, the standings date some events a
@@ -621,7 +622,7 @@ function cupCompRows() {
     // the points of his final rank (standings not yet updated show 0); no rank: of the standings
     const points = r.ranked || (!Number.isInteger(r.final) && !r.team && r.match ? r.match.points : null);
     if (points) {
-      rows.push({ day: r.day, cup: r.cup, points, name: `${r.day}${r.event.name.slice(10)}`, rank: r.final, of: r.of,
+      rows.push({ day: r.day, cup: r.cup, points, name: `${r.day}${r.event.name.slice(10)}`, rank: r.final, of: r.of, pdf: r.pdf, source: r.source,
                   differs: r.match && r.match.points !== points ? r.match.points : null });
     }
   }
@@ -661,11 +662,12 @@ function renderCupComps(w) {
   }
   for (const [season, list] of bySeason) {
     const total = list.reduce((t, r) => t + r.points, 0);
-    body += `<tr class="season-bar"><td>Season ${season} <span class="season-total">(Total ${total} Points)</span></td><td class="num">${list.length} comp.</td>${cells(list)}<td></td></tr>`;
+    body += `<tr class="season-bar"><td>Season ${season} <span class="season-total">(Total ${total} Points)</span></td><td></td><td class="num">${list.length} comp.</td>${cells(list)}<td></td></tr>`;
     body += list.map((r, i) => `<tr class="${i === list.length - 1 ? "season-end" : ""}${r.standingsOnly ? " standings-only" : ""}"` +
       `${r.standingsOnly ? ' title="From the cup standings only: no result list here"'
         : r.differs !== null ? ` title="Points of the final rank; the cup standings show ${r.differs} for this day"` : ""}>` +
       `<td><i class="cup-dot" style="background:${CUP_COLORS[r.cup]}"></i>${escapeHtml(r.name)}</td>` +
+      `<td class="pdf">${r.pdf ? `<a href="${escapeHtml(r.pdf)}" target="_blank" rel="noopener" title="FIS result list ${escapeHtml(r.source)}">PDF</a>` : ""}</td>` +
       `<td class="num">${r.rank === null ? "" : rankHtml(`${r.rank}${r.of ? `/${r.of}` : ""}`, true)}</td>${cells([r])}${bar(r)}</tr>`).join("");
   }
   const section = document.createElement("section");
@@ -673,8 +675,8 @@ function renderCupComps(w) {
   section.innerHTML = `<div class="round-title">Cup points per competition · ${escapeHtml(jumperName())}` +
     `<span>${rows.length} competitions with points · points of the final rank ` +
     `(100, 80, 60 … 1 for 1–30) · blue row: totals of the season (May–April) · bars: points, full at 100 · ` +
-    `grey: only in the cup standings (no result list here) · no team competitions (their points count for the nations)</span></div>` +
-    `<table class="ranking-table cup-comps"><thead><tr><th>Competition</th><th class="num">Rank/of</th>` +
+    `grey and italic: only in the cup standings (no result list here, so no PDF and no rank) · no team competitions (their points count for the nations)</span></div>` +
+    `<table class="ranking-table cup-comps"><thead><tr><th>Competition</th><th>RL</th><th class="num">Rank/of</th>` +
     cups.map((c) => `<th class="num" title="${escapeHtml(CUP_NAMES[c])}">${c}</th>`).join("") +
     `<th class="cup-bar">Points (100 = full)</th></tr></thead><tbody>${body}</tbody></table>`;
   w.append(section);
@@ -799,6 +801,12 @@ async function renderHeadToHead(w) {
 }
 
 // ---------- Equipment: ski brands, disqualifications, sanctions ----------
+// «YC …» / «RC …» at the start of the DSQ reason of a result list (from 2025/26)
+function cardFromReason(reason) {
+  const found = /^\s*(YC|RC)\b/.exec(reason || "");
+  return found ? (found[1] === "RC" ? "red-card" : "yellow-card") : "";
+}
+const cardDay = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(2, 4)}` : "");
 function renderEquipment(w) {
   const name = jumperName();
   const jumps = state.jumper.events.filter(eventShown).flatMap((event) => event.rounds.map((round) => ({ event, round, jump: round.jump,
@@ -811,30 +819,87 @@ function renderEquipment(w) {
     const last = periods[periods.length - 1];
     if (last && last.brand === brand) { last.to = x.date; last.n += 1; } else periods.push({ brand, from: x.date, to: x.date, n: 1 });
   }
-  const sanctions = state.jumper.sanctions || [];
-  const out = jumps.filter((x) => ["DSQ", "NPS"].includes(x.jump.status));
+  // One row per disqualification (DSQ/NPS of the result list), with the sanction of its Equipment
+  // Control Report (EQCR) and the card of the FIS sanctions list (same codex); a report or card
+  // without a DSQ here gets its own row.
+  const rows = [];
+  const byCodex = new Map();
+  for (const x of jumps.filter((x) => ["DSQ", "NPS"].includes(x.jump.status))) {
+    const row = { date: x.date, what: x.jump.status, event: x.event.name, round: `${x.round.tab} ${x.round.label}`,
+                  codex: x.round.codex, reason: x.jump.dsq_reason || "", listCard: cardFromReason(x.jump.dsq_reason),
+                  rl: x.round.source_rl ? { href: `/pdf/${x.round.round_id}/rl`, title: `FIS result list ${x.round.source_rl}` } : null };
+    rows.push(row);
+    if (!byCodex.has(row.codex)) byCodex.set(row.codex, row);
+  }
   const codexOf = new Map(jumps.map((x) => [x.round.codex, x]));
-  const rows = [
-    ...out.map((x) => ({ date: x.date, what: x.jump.status, event: x.event.name, round: `${x.round.tab} ${x.round.label}`,
-                         text: x.jump.dsq_reason || "", card: "" })),
-    ...sanctions.map((s) => {
-      const x = codexOf.get(s.codex);
-      return { date: x ? x.date : (s.date || ""), what: "EQCR", event: x ? x.event.name : `${s.place || ""} ${s.event || ""}`,
-               round: s.codex, text: [s.violation, ...(s.remarks || [])].filter(Boolean).join(" · "), card: s.card || "" };
-    }),
-  ].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const rowFor = (codex, date, sanction) => {
+    if (byCodex.has(codex)) return byCodex.get(codex);
+    const x = codexOf.get(codex);
+    const row = { date: x ? x.date : (date || ""), what: sanction || "EQCR", event: x ? x.event.name : "", round: codex,
+                  codex, reason: "", rl: x && x.round.source_rl ? { href: `/pdf/${x.round.round_id}/rl`,
+                  title: `FIS result list ${x.round.source_rl}` } : null };
+    rows.push(row);
+    byCodex.set(codex, row);
+    return row;
+  };
+  for (const s of state.jumper.sanctions || []) {
+    const row = rowFor(s.codex, s.date, null);
+    if (!row.event) row.event = `${s.place || ""} ${s.event || ""}`.trim();
+    row.eqcr = s;
+  }
+  for (const c of state.jumper.cards || []) {
+    const row = rowFor(c.codex, c.race_date, c.sanction);
+    if (!row.event) row.event = `${c.race_date} ${c.category} ${c.place}`;
+    row.card = c;
+  }
+  rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const cell = (r) => {
+    // the card: the FIS list, else the report, else «YC/RC» of the result list (cards from 2025/26)
+    const colour = r.card ? (r.card.card === "Red" ? "red-card" : "yellow-card")
+      : r.eqcr && r.eqcr.card ? cardOf(r.eqcr.card).colour : r.listCard;
+    return colour ? `<i class="card ${colour}" title="${colour === "red-card" ? "Red" : "Yellow"} card"></i>` : "";
+  };
+  const cardText = (r) => {
+    const c = r.card;
+    if (!c) return r.eqcr && r.eqcr.card ? escapeHtml(cardOf(r.eqcr.card).text) : "";
+    const parts = [`${c.card}${c.red_number ? ` (${c.red_number}.)` : ""} · valid ${cardDay(c.valid_from)}–${cardDay(c.valid_until)}`];
+    const superseded = /of (\d{2})\.(\d{2})\.(\d{4})/.exec(c.superseded_by || "");
+    if (superseded) parts.push(`→ red card ${superseded[1]}.${superseded[2]}.`);
+    if (c.card === "Red" && c.suspension_count)
+      parts.push(`suspended ${c.suspension_count} comp.${c.suspension_level ? ` (${c.suspension_level})` : ""}, start from ${cardDay(c.start_from)}` +
+        `${c.suspension_status ? ` · ${c.suspension_status.toLowerCase()}` : ""}`);
+    if (c.quota_cut) parts.push(`${c.nsa} −${c.quota_cut} quota: ${c.quota_events || ""}`);
+    return parts.map(escapeHtml).join("<br>");
+  };
+  const reasonText = (r) => {
+    const violation = (r.card && r.card.violation) || (r.eqcr && r.eqcr.violation) || r.reason;
+    const remark = r.card && r.card.remark ? ` · ${r.card.remark}` : "";
+    return escapeHtml(`${violation || ""}${remark}`);
+  };
+  // tooltip: the suspended competitions, the remark of the report, the full article
+  const tip = (r) => {
+    const suspended = r.card && r.card.suspended ? `Suspended competitions:\n${r.card.suspended}` : "";
+    const remarks = r.eqcr && r.eqcr.remarks && r.eqcr.remarks.length ? `Equipment Control Report: ${r.eqcr.remarks.join(" ")}` : "";
+    const violation = (r.card && r.card.violation) || (r.eqcr && r.eqcr.violation) || r.reason;
+    return [suspended, remarks, typeof articleText === "function" ? articleText(violation) : violation].filter(Boolean).join("\n\n");
+  };
+  const links = (r) => [r.rl ? `<a href="${escapeHtml(r.rl.href)}" target="_blank" rel="noopener" title="${escapeHtml(r.rl.title)}">RL</a>` : "",
+    r.eqcr && r.eqcr.url ? `<a href="${escapeHtml(r.eqcr.url)}" target="_blank" rel="noopener" title="FIS Equipment Control Report ${escapeHtml(r.eqcr.codex)}">EQCR</a>` : ""]
+    .filter(Boolean).join(" ");
   const section = document.createElement("section");
   section.className = "ranking equipment-page";
   section.innerHTML = `<div class="round-title">Equipment · ${escapeHtml(name)}<span>ski brands from the result lists · ` +
-    "disqualifications (DSQ, NPS) of the result lists and sanctions of the Equipment Control Reports</span></div>" +
+    "disqualifications (DSQ, NPS) of the result lists with the sanction of the Equipment Control Report and the card of the " +
+    "FIS sanctions list (cards from 2025/26, reset for 2026/27, valid 12 months) · hover a row: suspended competitions, remark, rule</span></div>" +
     "<h4>Ski brands</h4>" + (periods.length
       ? `<table class="ranking-table"><thead><tr><th>Brand</th><th>From</th><th>To</th><th class="num">Jumps</th></tr></thead><tbody>${
         [...periods].reverse().map((p) => `<tr><td>${escapeHtml(p.brand)}</td><td>${p.from}</td><td>${p.to}</td><td class="num">${p.n}</td></tr>`).join("")}</tbody></table>`
       : '<p class="placeholder">No ski brands in his result lists.</p>') +
     `<h4>Disqualifications and sanctions (${rows.length})</h4>` + (rows.length
-      ? `<table class="ranking-table"><thead><tr><th>Date</th><th>What</th><th>Event</th><th>Round / codex</th><th>Card</th><th>Reason</th></tr></thead><tbody>${
-        rows.map((r) => `<tr class="${r.what === "EQCR" ? "" : "out red"}"><td>${escapeHtml(r.date)}</td><td>${escapeHtml(r.what)}</td>` +
-          `<td>${escapeHtml(r.event)}</td><td>${escapeHtml(r.round)}</td><td>${escapeHtml(r.card)}</td><td>${escapeHtml(r.text)}</td></tr>`).join("")}</tbody></table>`
+      ? `<table class="ranking-table equipment-table"><thead><tr><th>Date</th><th>What</th><th>Event</th><th>Round / codex</th><th>PDF</th><th>Card</th><th>Reason</th></tr></thead><tbody>${
+        rows.map((r) => `<tr class="${["DSQ", "NPS"].includes(r.what) ? "out red" : ""}" title="${escapeHtml(tip(r))}"><td>${escapeHtml(r.date)}</td>` +
+          `<td class="what">${escapeHtml(r.what)} ${cell(r)}</td><td>${escapeHtml(r.event)}</td><td>${escapeHtml(r.round)}</td>` +
+          `<td class="pdf">${links(r)}</td><td class="card-text">${cardText(r)}</td><td class="violation">${reasonText(r)}</td></tr>`).join("")}</tbody></table>`
       : '<p class="placeholder">No disqualification or sanction.</p>');
   w.append(section);
 }

@@ -17,10 +17,10 @@
 const RANKING_TABS = {
   M: [[["wc", "WC"], ["gp", "GP"], ["wc45", "WC Quota"], ["wrl", "WRL"]],
       [["cocwin", "COC win"], ["cocsum", "COC sum"], ["cocall", "COC all"], ["cocq", "COC Quota"], ["coc", "CRL"]],
-      [["fc", "FC"], ["fcq", "FC Quota"]], [["ac", "AC"]], [["jwsc", "JWSC"]], [["tournament", "Elo"]]],
+      [["fc", "FC"], ["fcq", "FC Quota"]], [["ac", "AC"]], [["jwsc", "JWSC"]], [["cards", "Cards"]], [["tournament", "Elo"]]],
   W: [[["wc", "WC"], ["gp", "GP"], ["wc45", "WC Quota 45"], ["wc35", "WC Quota 35"], ["wrl", "WRL"]],
       [["cocwin", "ICOC win"], ["cocsum", "ICOC sum"], ["cocall", "ICOC all"], ["icocq", "ICOC Quota"], ["icoc", "ICRL"]],
-      [["fc", "FC"]], [["ac", "AC"]], [["jwsc", "JWSC"]], [["tournament", "Elo"]]],
+      [["fc", "FC"]], [["ac", "AC"]], [["jwsc", "JWSC"]], [["cards", "Cards"]], [["tournament", "Elo"]]],
 };
 // season standings by periods: cup and periods (/api/ranking?list=cupseason)
 const CUP_SEASONS = { wc: ["WC", "win"], gp: ["GP", "sum"], cocall: ["COC", "all"], cocwin: ["COC", "win"], cocsum: ["COC", "sum"] };
@@ -41,6 +41,7 @@ const RANKING_TITLES = {
   cocwin: "Continental Cup winter of a season: periods III–VII, every season from 0",
   cocsum: "Continental Cup summer of a season: periods I–II, every season from 0",
   jwsc: "Junior World Championships, individual: the best of the first 3 nations, a World Cup place for the nation",
+  cards: "Yellow and red cards of the season (FIS sanctions list): suspensions, quota cuts, cards per nation and rule",
   tournament: "Overall rating of all cups from the pairwise comparisons of every round (Bradley-Terry, Elo scale)",
 };
 // the same list for the other gender
@@ -60,6 +61,7 @@ function rankingQuery(key, gender) {
     case "fc": return `list=season&cup=FC${when}`;
     case "ac": return `list=season&cup=AC${when}`;
     case "jwsc": return `list=jwsc${season ? `&year=${season}` : ""}`;
+    case "cards": return "list=cards";
     case "tournament": return tournamentQuery();
     case "wc": case "gp": case "cocall": case "cocwin": case "cocsum": {
       const [cup, part] = CUP_SEASONS[key];
@@ -127,6 +129,7 @@ async function renderRankingsPage(workspace) {
   const data = state.rankingData.data;
   if (!data.available || !data.available.length) {
     workspace.innerHTML = `<p class="placeholder">${key === "jwsc" ? "No individual JWSC competition of this gender in the database."
+      : key === "cards" ? "No cards in the database (py -m sie.sanctions, also part of every update)."
       : "No standings in the database (py -m sie.standings)."}</p>`;
     return;
   }
@@ -134,6 +137,7 @@ async function renderRankingsPage(workspace) {
   else if (data.kind === "period") renderPeriodList(workspace, data);
   else if (data.kind === "season") renderSeasonList(workspace, data);
   else if (data.kind === "jwsc") renderJwscList(workspace, data);
+  else if (data.kind === "cards") renderCards(workspace, data);
   else if (data.kind === "tournament") renderTournament(workspace, data);
 }
 
@@ -300,7 +304,16 @@ function wcQuotaSide(q, gender, season) {
   const j = q.jwsc || {};
   const jwscBlock = `<div><h4>JWSC</h4><p class="crl-note">${j.date ? `individual ${longDate(j.date)} ${escapeHtml(j.place || "")}: the best of the first 3 nations, +1 for the nation`
     : "no individual JWSC competition in the database"}</p>${(j.places || []).length ? sideTable(j.places, (a) => `${a.rank}.`) : ""}</div>`;
-  return table + cocBlock + jwscBlock;
+  return table + quotaCutBlock(q.quota_cuts) + cocBlock + jwscBlock;
+}
+
+// Quota cuts of the nations from red cards (FIS sanctions list): a World Cup yellow card in it
+function quotaCutBlock(cuts) {
+  if (!cuts || !cuts.length) return "";
+  return `<div><h4>Quota cuts (red cards)</h4><table class="ranking-table crl-quota cuts"><tbody>` +
+    cuts.map((c) => `<tr class="${favClass(c.nsa)}" title="${escapeHtml(`${c.name}, red card ${longDate(c.race_date)} ${c.category} ${c.place}: ${c.violation || ""}`)}">` +
+      `<td>${rankingFlag(c.nsa)}${c.nsa}</td><td class="num"><b>−${c.quota_cut}</b></td><td>${escapeHtml(c.quota_events || "")}</td></tr>`).join("") +
+    "</tbody></table></div>";
 }
 
 // Season lists (WC, GP, COC all/win/sum, FC): the quota per nation in each
@@ -528,6 +541,76 @@ function renderSeasonList(workspace, data) {
 }
 
 // ---------- JWSC ----------
+
+// ---------- Cards: yellow and red cards of the season (FIS sanctions list, sie/sanctions.py) ----------
+function renderCards(workspace, data) {
+  const cards = data.cards;
+  const today = data.today;
+  const day = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : "");
+  const icon = (c) => `<i class="card ${c.card === "Red" ? "red-card" : "yellow-card"}"></i>`;
+  const article = (v) => (/^(SCE C [\d.]+|ICR [\d.]+)/.exec(v || "") || [, v || "?"])[1];
+  const tipOf = (c) => [c.suspended ? `Suspended competitions:\n${c.suspended}` : "", c.remark ? `Remark: ${c.remark}` : "",
+    typeof articleText === "function" ? articleText(c.violation) : c.violation].filter(Boolean).join("\n\n");
+  const state_ = (c) => {
+    if (c.card === "Red") {
+      const running = c.start_from && c.start_from > today;
+      return `${c.suspension_count || ""} comp.${c.suspension_level ? ` ${c.suspension_level}` : ""} · start from ${day(c.start_from)}` +
+        `${running ? " · <b>suspended</b>" : " · served"}${c.quota_cut ? ` · ${c.nsa} −${c.quota_cut} quota` : ""}`;
+    }
+    const superseded = /of (\d{2}\.\d{2})\./.exec(c.superseded_by || "");
+    return superseded ? `→ red card ${superseded[1]}.` : `open until ${day(c.valid_until)}${c.valid_until.slice(2, 4)}`;
+  };
+  const body = cards.map((c) => `<tr class="${favClass(c.nsa)}" title="${escapeHtml(tipOf(c))}"><td>${day(c.race_date)}</td>` +
+    `${nameCell(c)}${nsaCell(c)}<td>${icon(c)}${c.card === "Red" ? `Red${c.red_number ? ` (${c.red_number}.)` : ""}` : "Yellow"}</td>` +
+    `<td>${escapeHtml(c.sanction || "")}</td><td>${escapeHtml(c.category || "")}</td><td>${escapeHtml(c.place || "")}</td>` +
+    `<td class="violation">${escapeHtml(c.violation || "")}${c.remark ? ` <span class="muted">· ${escapeHtml(c.remark)}</span>` : ""}</td>` +
+    `<td>${state_(c)}</td></tr>`).join("");
+  // beside: running suspensions, open yellow cards, per nation, per rule
+  const suspended = cards.filter((c) => c.card === "Red" && c.start_from && c.start_from > today);
+  const open = cards.filter((c) => c.card === "Yellow" && !c.superseded_by && c.valid_until >= today);
+  const list = (rows, text) => (rows.length ? `<table class="ranking-table crl-quota"><tbody>${rows.map((c) =>
+    `<tr class="${favClass(c.nsa)}">${nameCell(c)}<td>${rankingFlag(c.nsa)}${c.nsa}</td><td>${text(c)}</td></tr>`).join("")}</tbody></table>`
+    : '<p class="crl-note">none</p>');
+  const nations = new Map();
+  for (const c of cards) {
+    const n = nations.get(c.nsa) || { nsa: c.nsa, yellow: 0, red: 0 };
+    n[c.card === "Red" ? "red" : "yellow"] += 1;
+    nations.set(c.nsa, n);
+  }
+  const perNation = [...nations.values()].sort((a, b) => b.yellow + b.red - a.yellow - a.red || b.red - a.red || a.nsa.localeCompare(b.nsa));
+  const rules = new Map();
+  for (const c of cards) {
+    const key = article(c.violation);
+    const r = rules.get(key) || { key, n: 0, text: c.violation };
+    r.n += 1;
+    rules.set(key, r);
+  }
+  const perRule = [...rules.values()].sort((a, b) => b.n - a.n || a.key.localeCompare(b.key));
+  const side = `<div><h4>Suspended now (${suspended.length})</h4>${list(suspended, (c) => `until ${day(c.suspension_until)} · start ${day(c.start_from)}`)}</div>` +
+    `<div><h4>Open yellow card (${open.length})</h4><p class="crl-note">the next card: red</p>${list(open, (c) => `${day(c.race_date)} ${escapeHtml(c.category)} · until ${day(c.valid_until)}`)}</div>` +
+    `<div><h4>Cards per nation</h4><table class="ranking-table crl-quota"><thead><tr><th>NSA</th><th class="num"><i class="card yellow-card"></i></th>` +
+    `<th class="num"><i class="card red-card"></i></th></tr></thead><tbody>${perNation.map((n) => `<tr class="${favClass(n.nsa)}">` +
+      `<td>${rankingFlag(n.nsa)}${n.nsa}</td><td class="num">${n.yellow || ""}</td><td class="num">${n.red || ""}</td></tr>`).join("")}</tbody></table></div>` +
+    `<div><h4>Cards per rule</h4><table class="ranking-table crl-quota"><tbody>${perRule.map((r) =>
+      `<tr title="${escapeHtml(typeof articleText === "function" ? articleText(r.text) : r.text)}"><td>${escapeHtml(r.key)}</td>` +
+      `<td>${escapeHtml((r.text || "").replace(/^(SCE C [\d.]+|ICR [\d.]+)\s*-\s*/, "").slice(0, 40))}</td><td class="num">${r.n}</td></tr>`).join("")}</tbody></table></div>`;
+  const red = cards.filter((c) => c.card === "Red").length;
+  const section = document.createElement("section");
+  section.className = "ranking crl-page cards-page";
+  section.innerHTML = `<div class="rk-head"><h3>Cards · ${data.gender === "W" ? "Women" : "Men"} · ${data.season - 1}/${String(data.season).slice(2)}</h3>` +
+    `<div class="rk-period"><small>${cards.length} cards, ${red} red · FIS sanctions list of ${longDate((data.fetched || "").slice(0, 10))}</small></div></div>` +
+    rankingLayout(`<table class="ranking-table results-table crl-table cards-table"><thead><tr><th>Date</th><th>Name</th><th>NSA</th>` +
+      `<th>Card</th><th>What</th><th>Cup</th><th>Place</th><th>Reason</th><th>State</th></tr></thead><tbody>${body}</tbody></table>`, side,
+      rankingInfo(["Every voluntary equipment DSQ or NPS (qualification, PCR, competition): a yellow card, valid 12 months; involuntary (jury): none",
+        "A second yellow card within 12 months: a red card, out of the competition and the next 2 (4 after a second red card); a cancelled competition counts, a mixed team does not",
+        "With a World Cup yellow card in it: the nation has one quota place less at the next World Cup (two after a second red card)",
+        "Major events (OWG, WSC, SFWSC, JWSC): no pending yellow cards; a sanction there counts for that event only",
+        "The cards were reset for 2026/27; earlier seasons are not in the list"],
+        ["Hover a row: the suspended competitions («counted 1 of 2»), the remark and the rule",
+          "The list of the FIS, fetched by every update: www.fis-ski.com › Ski Jumping › Documents › Sanctions"]));
+  workspace.append(section);
+  wireRankingSection(section);
+}
 
 function renderJwscList(workspace, data) {
   const body = data.rows.map((r) => `<tr class="${favClass(r.nsa, r.place ? "qualified" : "")}">` +
@@ -784,7 +867,7 @@ async function renderHeadToHead(section, data) {
   const [a, b] = r.names.map((n) => escapeHtml(n.split(" ")[0]));
   const bar = (p) => `<span class="tm-duel"><span style="width:${(100 * p).toFixed(1)}%"></span></span>`;
   const meetings = r.meetings.slice(0, 12).map((m) => `<tr><td>${shortDate(m.date)}</td><td>${escapeHtml(shortPlace(m.place))}</td>` +
-    `<td>${m.cup} ${m.type}</td><td class="num${m.a > m.b ? " win" : ""}">${m.a.toFixed(1)}</td>` +
+    `<td>${m.cup} ${m.type} <a class="rk-pdf" href="/pdf/${m.round_id}/rl" target="_blank" rel="noopener" title="FIS result list">PDF</a></td><td class="num${m.a > m.b ? " win" : ""}">${m.a.toFixed(1)}</td>` +
     `<td class="num${m.b > m.a ? " win" : ""}">${m.b.toFixed(1)}</td></tr>`).join("");
   out.innerHTML = `<table class="tm-h2h-table"><tr><th></th><th class="num">${a}</th><th class="num">${b}</th></tr>` +
     `<tr><td>ahead in one jump</td><td class="num"><b>${pct(r.p_jump)}</b></td><td class="num">${pct(1 - r.p_jump)}</td></tr>` +

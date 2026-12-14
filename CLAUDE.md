@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-13 spät (Points › Competitions, Rangregeln, Standings-Import)
+Zuletzt aktualisiert: 2026-12-14 (Karten, Equipment, PDF-Links, JWSC 2021)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -215,6 +215,17 @@ Grosse DGW-Grafik: dicke Linie zwischen Wettkämpfen, Tooltip «Gate 16». Stand
 Liste, neues FIS-Layout, AC/OPA-Listen, `PARSER_VERSION` 5 (nächster Import liest alles neu, ca. 10 Min.;
 lokal schon neu importiert, Backup `db\backups\sie-before-standings-fix-2026-12-13.db`).
 FIS-Reglement 2026/27 (gelbe/rote Karten, DSQ-Arten, Jury-Tabelle) liegt in der Claude-Memory dieses PCs.
+
+## Karten, Equipment, PDF-Links, JWSC 2021 (2026-12-14, committet, nicht gepusht, nicht deployt)
+
+Kartenliste der FIS (https://www.fis-ski.com/DB/v2/download/sanctions/jp, xlsx) in Tabelle `fis_sanction`
+(`sie/sanctions.py`, Update-Schritt «FIS cards», lokal importiert: 79 Karten, 8 rot). Lists › Cards (vor Elo,
+`renderCards`): Karten der Saison, rechts gesperrt, offene gelbe, pro Nation, pro Regel. WC-Quote rechts:
+«Quota cuts (red cards)». Results: Kartensymbol beim Namen (`cardMark`). Jumper › Equipment: eine Zeile pro
+DSQ/NPS mit EQCR und Karte, PDF RL/EQCR, Sperre, Tooltip (gesperrte Wettkämpfe, EQCR-Bemerkung, Artikel).
+PDF-Links in Points › Competitions, Hills (`hillPdf`) und Elo-Duell. JWSC 2021 Herren: Einzel nach rangierten
+Springern gewählt (`rankings._jwsc_results`). Tests SJweb 145 OK. Auf dem Server nach dem Deploy holt das
+nächste Update die Kartenliste.
 
 Offen / beim nächsten Mal:
 - Server: der nächste Import (nächtlich oder Update season) liest wegen `PARSER_VERSION` 5 alle Standings neu (ca. 10 Min.).

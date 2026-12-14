@@ -2812,7 +2812,7 @@ function round1(value) {
 const TABLE_COLUMNS = [
   ["Rk", (j) => j.rank, "num", { bold: true, title: "Rank (2nd round: also the jumpers of the 1st round only, grey, ranked " +
     "after the finalists by their points; a DSQ in the 2nd round loses the 1st round too)" }], ["Bib", (j) => j.bib, "num"],
-  ["Start", (j) => j.order, "num", { label: "St.", title: "Start order" }], ["Name", (j) => j.name_pdf, "text"],
+  ["Start", (j) => j.order, "num", { label: "St.", title: "Start order" }], ["Name", (j) => j.name_pdf, "name"],
   ["NSA", (j) => nsaText(j), "text"], ["YoB", (j) => j.birth_year, "num", { group: true }],
   // a rank at the end of its section (the same as in the tooltip): speed of the
   // same gate «3/28», the others of all («Rk /57» in the head)
@@ -2870,6 +2870,7 @@ function tableCell(j, [, get, kind, options = {}], best) {
   }
   if (v === null || v === undefined || v === "") return `<td class="${classes.join(" ")}${kind === "html" ? " dgw-parts" : ""}"></td>`;
   if (kind === "text") return `<td class="${classes.join(" ")}">${escapeHtml(v)}</td>`;
+  if (kind === "name") return `<td class="${classes.join(" ")}">${escapeHtml(v)}${cardMark(j.fis_code, (j.round && j.round.date) || j.date || (state.comp && state.comp.date))}</td>`;
   if (kind === "html") return `<td class="${classes.join(" ")} dgw-parts">${v}</td>`;   // built here, escaped
   if (kind === "pdf") {
     // straight to FIS when the link is known (pdf_link), else through the server
@@ -3005,7 +3006,7 @@ function renderRoundTab(workspace, round) {
     const column = Number(th.dataset.column);
     const current = state.tableSort || { column: 0, up: true };
     const kind = columns[column][2];
-    state.tableSort = { column, up: current.column === column ? !current.up : column === 0 || kind === "text" };
+    state.tableSort = { column, up: current.column === column ? !current.up : column === 0 || kind === "text" || kind === "name" };
     renderWorkspace();
   }));
 }
@@ -3656,13 +3657,17 @@ function renderHillsTable(workspace, name, items, ref = state.hillsRef) {
       for (const [event, eventList] of [...groupBy(yearList, (x) => x.event)].sort((a, b) => b[0].date.localeCompare(a[0].date))) {
         const eventKey = `${yearKey}|${event.comp_id}`;
         const results = (event.results || []).map((r) => (typeof r === "number" ? `${r}.` : r)).join("/");
-        body += row(2, eventKey, escapeHtml(event.name), eventList, results ? `Final ${results}` : "", null,
+        // the result list of the competition: of the round of its final result, else of its last round
+        const finalRound = (event.result_rounds || []).length
+          ? eventList.find((x) => x.round.round_id === event.result_rounds[event.result_rounds.length - 1]) : null;
+        const pdfRound = (finalRound || [...eventList].reverse().find((x) => x.round.source_rl) || {}).round;
+        body += row(2, eventKey, escapeHtml(event.name) + hillPdf(pdfRound), eventList, results ? `Final ${results}` : "", null,
                     ` event g-${groupOf(event)}`);
         if (!state.hillsOpen.has(eventKey)) continue;
         // the jumps of a competition: the red line joined from row to row
         const cells = eventList.map((x) => stackOf([x]));
         eventList.forEach((x, i) => {
-          body += row(3, `${eventKey}|${x.round.round_id}`, `${x.round.tab} ${x.round.label} · ${x.date}`, [x],
+          body += row(3, `${eventKey}|${x.round.round_id}`, `${x.round.tab} ${x.round.label} · ${x.date}${hillPdf(x.round)}`, [x],
                       `Rk ${ofText(x.jump.rank ?? x.jump.round_rank, x.round.rank_of) ?? "–"}`,
                       { own: cells[i], before: cells[i] && cells[i - 1] ? cells[i - 1].stack : null,
                         after: cells[i] && cells[i + 1] ? cells[i + 1].stack : null });
@@ -3689,7 +3694,7 @@ function renderHillsTable(workspace, name, items, ref = state.hillsRef) {
   }));
   wireDgwToggles(section);
   section.querySelectorAll("tr.open-able").forEach((tr) => tr.addEventListener("click", (event) => {
-    if (event.target.closest("td.dgw-parts")) return;   // the graphic: double-click opens the big chart
+    if (event.target.closest("td.dgw-parts") || event.target.closest("a.hill-pdf")) return;   // the graphic: double-click opens the big chart
     const key = tr.dataset.key;
     if (state.hillsOpen.has(key)) state.hillsOpen.delete(key); else state.hillsOpen.add(key);
     const scroll = workspace.scrollTop;
@@ -3706,6 +3711,12 @@ function renderHillsTable(workspace, name, items, ref = state.hillsRef) {
     });
   });
   refreshDgwOverlay();
+}
+
+// The PDF link of a round's result list in Hills (through the server to the FIS)
+function hillPdf(round) {
+  return round && round.source_rl ? ` <a class="hill-pdf" href="/pdf/${round.round_id}/rl" target="_blank" rel="noopener" ` +
+    `title="FIS result list ${escapeHtml(round.source_rl)}">PDF</a>` : "";
 }
 
 // ---------- login ----------
@@ -5026,6 +5037,24 @@ const pdfButton = (url, title) => (url ? `<a class="pdf-button" href="${escapeHt
 const flagIcon = (nsa) => (state.flags.has(nsa) ? `<i class="flag" style="background-image:url('/flags/${nsa}.svg')"></i>` : "");
 
 // «Yellow Card - Disqualification - (…)» -> class and short text.
+// The FIS card of a jumper at the day of a round (Lists › Cards): an open yellow card (the next
+// one is red) or an active red card; a card of the same day belongs to that jump.
+function cardMark(fisCode, day) {
+  if (!day || !state.comp || !(state.comp.cards || []).length) return "";
+  const mine = state.comp.cards.filter((c) => c.fis_code === fisCode && c.valid_from < day && c.valid_until >= day);
+  const supersededBefore = (c) => {
+    const found = /of (\d{2})\.(\d{2})\.(\d{4})/.exec(c.superseded_by || "");
+    return found && `${found[3]}-${found[2]}-${found[1]}` < day;
+  };
+  const red = mine.find((c) => c.card === "Red");
+  const yellow = mine.find((c) => c.card === "Yellow" && !supersededBefore(c));
+  const card = red || yellow;
+  if (!card) return "";
+  const text = `${card.card} card ${card.race_date.slice(8, 10)}.${card.race_date.slice(5, 7)}. ${card.category} ${card.place}: ${card.violation || ""}` +
+    (red ? "" : " · the next card is red");
+  return `<i class="card ${red ? "red-card" : "yellow-card"}" title="${escapeHtml(text)}"></i>`;
+}
+
 function cardOf(card) {
   const parts = (card || "").split(" - ").map((x) => x.trim());
   const colour = /^red/i.test(parts[0]) ? "red-card" : /^yellow/i.test(parts[0]) ? "yellow-card" : "";

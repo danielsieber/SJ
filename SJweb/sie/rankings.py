@@ -434,11 +434,12 @@ def _jwsc_results(connection: sqlite3.Connection, gender: str) -> list[dict]:
                                     "AND round_type = 'W' ORDER BY round_no", (comp["comp_id"],)).fetchall()
         if not rounds:
             continue
-        # the individual competition: the codex with the most jumpers in its first round (a team has fewer)
+        # the individual competition: the codex with the most ranked jumpers in its first round (a team
+        # has no individual ranks; Lahti 2021: the team round had one jumper more than the individual one)
         first: dict[str, dict] = {}
         for r in rounds:
             first.setdefault(r["codex"], r)
-        counts = {codex: connection.execute("SELECT COUNT(*) AS n FROM jump WHERE round_id = ?",
+        counts = {codex: connection.execute("SELECT COUNT(*) AS n FROM jump WHERE round_id = ? AND rank IS NOT NULL",
                                             (r["round_id"],)).fetchone()["n"] for codex, r in first.items()}
         codex = max(counts, key=counts.get)
         best: dict = {}
