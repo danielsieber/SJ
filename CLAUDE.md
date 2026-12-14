@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-14 (Karten, Lists, Elo-Stufe AC; gepusht, nicht deployt)
+Zuletzt aktualisiert: 2026-12-14 (Karten, Elo neu, Golf; deployt d3e9a85)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -239,7 +239,7 @@ Dann (2026-12-14, gepusht, nicht deployt): Wettkampf-Köpfe der Listen mit gespe
 Quotenkürzung rot «SLO −1» (`rankings.add_cards`); Cards per nation mit Tooltips (RC/YC, rot zuerst, nach Datum);
 PDF in eigener Spalte RL (Hills, Elo-Duell, Punkte zentriert); Elo › Levels: AC auch bei den Herren eigene Stufe.
 
-## Elo neu und Golf-Liste (2026-12-14, gepusht, nicht deployt)
+## Elo neu und Golf-Liste (2026-12-14, deployt d3e9a85 22:37, Eintrag 71f648b im sieberlab-Repo, nicht gepusht)
 
 Ziel jetzt: aussagekräftige Liste der aktuellen Stärke statt Vorhersage. Rückblick-Tests in
 `C:\Daten\Skijumping\Web\rating-test` (`golf.py`, `golf_weeks.py`, `training.py`, Ergebnisse `*.txt`; nur dieser PC).
@@ -248,7 +248,7 @@ Elo-Standard neu: Alterung «weeks with jumping», Halbwertszeit 4, nur Wettkamp
 Over time beim ersten Mal langsam; auf dem Server rechnet das nächtliche Update vor). Neuer Unter-Tab Elo › Golf
 (`sie/golf.py`, Golf-Weltrangliste mit Feldstärke aus Elo, Grafik Feldstärke der Wettkämpfe, bestes Feld
 WM Trondheim 02.03.2025).
-Danach (2026-12-14, gepusht, nicht deployt): YC-Timeline nach dem FIS-Beispiel (rote Karte beendet das Yellow window davor,
+Danach (2026-12-14, deployt d3e9a85): YC-Timeline nach dem FIS-Beispiel (rote Karte beendet das Yellow window davor,
 Rot, halb/halb = gelbe Karte im Red window, Dunkelrot = rote Karte im Red window); Listen: Kartensymbol statt Punkten (Karte aus anderem Cup nur als Band),
 schmales Band (WC, GP, COC, FC, nicht AC), Sperre schwarz-gelb schraffiert (alle Wettkämpfe, die die FIS-Liste als
 verpasst nennt, auch in den Köpfen; zwei am gleichen Tag über den Codex), Tooltip mit DSQ und Window
@@ -257,6 +257,9 @@ Namen auf der YC-Seite wie in den Listen; Levels mit Hilfslinien;
 Field · All rounds: ☆ pro Grafik (`FIELD1_CHARTS`); Quick-Buttons bei gleichem Jahrgang nach Geburtsdatum; FIS-Beispiele in der Memory (Karten-Regeln).
 
 Offen / beim nächsten Mal:
+- Server: «FIS cards» bekam beim Deploy HTTP 403 von der FIS (lokal ging es); nicht umgangen. Prüfen, ob das nächtliche
+  Update die Karten holt (`journalctl --user -u sie-update.service`); sonst Liste lokal speichern und mit
+  `python -m sie.sanctions --file <xlsx>` auf dem Server einlesen.
 - Server: der nächste Import (nächtlich oder Update season) liest wegen `PARSER_VERSION` 5 alle Standings neu (ca. 10 Min.).
 - Port-8000-Server nach Python-Änderungen neu starten.
 - Deploy a00b4a0 und 17ecc92 auf sieberlab am 2026-12-11 (Mappen neu, Import OK, Eintrag services/sie/deploy/2026-12-11-lists-jwsc.md committet 010f25e, nicht gepusht). Nächster Deploy mit Rückfrage. Nach dem Deploy
