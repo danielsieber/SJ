@@ -456,17 +456,20 @@ Die Seite liest die DB nur (read-only).
   Stufe (WM hellblau, WC hellrot, COC hellbraun, FC hellorange, AC
   hellgrün), Schanze senkrecht oberhalb der Zeitgrafiken.
 - Seite «Lists» (`#page=rankings`, `sie/static/ranking-views.js`, vor app.js
-  geladen; `sie/rankings.py`, `GET /api/ranking?list=crl|wrl|period|season|cupseason|jwsc&gender=M…`):
+  geladen; `sie/rankings.py`, `GET /api/ranking?list=crl|wrl|period|season|cupseason|cards&gender=M…`):
   Ranglisten der FIS. Oben Men · Women, darunter
   in Gruppen (runde Ecken wie Men · Women, in der oberen Leiste):
-  Men: WC · GP · WC Q · WRL ┃ COC W · COC S · COC · COC Q · CRL · JWSC ┃ FC · FC Q ┃ AC ┃ YC ┃ Elo,
-  Women: WC · GP · WC Q 45 · WC Q 35 · WRL ┃ ICOC W · ICOC S · ICOC · ICOC Q · ICRL · JWSC ┃ FC ┃ AC ┃ YC ┃ Elo
-  (W = winter, S = summer, Q = quota; kurze Namen wegen des Platzes).
+  Men: WC · GP · WC Q · WRL ┃ COC W · COC S · COC · COC Q · CRL ┃ FC · FC Q ┃ AC ┃ YC ┃ Elo,
+  Women: WC · GP · WC Q 45 · WC Q 35 · WRL ┃ ICOC W · ICOC S · ICOC · ICOC Q · ICRL ┃ FC ┃ AC ┃ YC ┃ Elo
+  (W = winter, S = summer, Q = quota; kurze Namen wegen des Platzes). Kein Tab JWSC mehr (2026-12-14):
+  die Rangliste steht unter Competition, die Quotenplätze unter WC Q (rechts «JWSC»).
   Rechts bei WC, GP, WC Quota und WRL (`wcQuotaSide`): «WC quota for the next period» pro
   Nation (WRL = Plätze der Allocation List, +1 COC/ICOC-Periode, +1 JWSC, höchstens 7,
   Damen 6; `rankings.wrl` «quota»; bei WC/GP nach der neuesten begonnenen Periode),
   darunter «Quota cuts (red cards)» (gekürzte Quoten der Nationen aus der Kartenliste, `api.quota_cuts`),
   die COC-Periode (Beste der ersten 6 Nationen, die ersten 3 grün) und die JWSC.
+  WC Q: unter der dicken Linie nach dem letzten Platz zählt Rk weiter (46., 47., … schwarz, `next`),
+  «6+» grau wie darüber, nur ohne Grün.
   JWSC: der Einzelwettkampf ist der Codex mit den meisten rangierten Springern im ersten Durchgang
   (Lahti 2021: Einzel und Team in einer Mappe, der Teamdurchgang hatte einen Springer mehr).
   YC (Cards; `list=cards`, `api.cards`, `renderCards`): gelbe und rote Karten der Saison aus der Kartenliste der
@@ -491,7 +494,11 @@ Die Seite liest die DB nur (read-only).
   gibt (was aus den 7 Perioden fällt, fällt weg; nichts Neues). WC-Quote der nächsten Periode
   mit den COC-Plätzen der laufenden COC-Periode (COC Quota), danach COC +0; JWSC-Plätze nach
   der nächsten JWSC (letzte + 358 Tage) 0. COC-Quote gleich (CRL rollend, FC-Bonus nur aus
-  Perioden mit Punkten).
+  Perioden mit Punkten). Über der Tabelle der Stand der laufenden Periode, wenn sie zur Liste gehört
+  (`running`, braun «period 2026/27 III: after 4 of 6 competitions», fertig schwarz «complete»).
+  Die Saison nach der neuesten begonnenen ist wählbar (‹ ›, Auswahl): ohne Wettkämpfe, rechts nur die
+  Vorschau der Quoten (grau); liegt die Liste der Periode davor mehr als ein Jahr voraus, «–» (`unknown`).
+  Periodenköpfe ohne Wettkämpfe halten den Platz des «+» frei (`crl-toggle-space`), gleiche Höhe.
   Seitwärts scrollen: Spalten bis NSA fixiert (`freezeColumns`).
   Ist eine Periode aufgeklappt, steht nach jeder Periodensumme eine Linie (Wettkämpfe und
   Summe einer Periode ein Block). Quoten-Titel mit der Periode, in der sie gilt:
@@ -543,9 +550,6 @@ Die Seite liest die DB nur (read-only).
     III–VII (WC-Perioden der FIS-Listen), GP = I–II, COC all = alle 7, win = III–VII,
     sum = I–II (nur Sommer: Saison als Jahr, «2026»). ‹ Saison ›.
   - FC, AC: Wertung einer Saison (FIS-Liste) mit allen Wettkämpfen.
-  - JWSC: Einzel der Junioren-WM aus der DB (Kategorie WJC, Codex mit den meisten
-    Springern), fett/grün die Besten der ersten 3 Nationen (Quote der Nation bis zur
-    nächsten JWSC); fehlt eine neuere JWSC, ein Hinweis.
   - Elo (Tab-Titel; intern Tournament, `sie/tournament.py`, `list=tournament`, `list=h2h&a=&b=`): Gesamtrangliste
     aller Cups aus Paarvergleichen. Jeder Durchgang (Wettkampf, Quali, Training, Probe) vergleicht
     jedes Paar; Punktdifferenz → weicher Sieg Φ(d / (σ√2)), Gewicht 0.5^(Alter/Halbwertszeit),

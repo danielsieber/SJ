@@ -10,16 +10,15 @@
 //   … Quota    one period of a cup: the best of the first 3 nations get a place
 //              (COC/ICOC: in the World Cup, FC: +1 in the COC)
 //   FC, AC     season standings
-//   JWSC       individual result of the Junior World Championships
 // A click on a column head sorts by it; «+» before a period shows its competitions.
 // Loaded before app.js (uses its functions and state only when called).
 
 const RANKING_TABS = {
   M: [[["wc", "WC"], ["gp", "GP"], ["wc45", "WC Q"], ["wrl", "WRL"]],
-      [["cocwin", "COC W"], ["cocsum", "COC S"], ["cocall", "COC"], ["cocq", "COC Q"], ["coc", "CRL"], ["jwsc", "JWSC"]],
+      [["cocwin", "COC W"], ["cocsum", "COC S"], ["cocall", "COC"], ["cocq", "COC Q"], ["coc", "CRL"]],
       [["fc", "FC"], ["fcq", "FC Q"]], [["ac", "AC"]], [["cards", "YC"]], [["tournament", "Elo"]]],
   W: [[["wc", "WC"], ["gp", "GP"], ["wc45", "WC Q 45"], ["wc35", "WC Q 35"], ["wrl", "WRL"]],
-      [["cocwin", "ICOC W"], ["cocsum", "ICOC S"], ["cocall", "ICOC"], ["icocq", "ICOC Q"], ["icoc", "ICRL"], ["jwsc", "JWSC"]],
+      [["cocwin", "ICOC W"], ["cocsum", "ICOC S"], ["cocall", "ICOC"], ["icocq", "ICOC Q"], ["icoc", "ICRL"]],
       [["fc", "FC"]], [["ac", "AC"]], [["cards", "YC"]], [["tournament", "Elo"]]],
 };
 // season standings by periods: cup and periods (/api/ranking?list=cupseason)
@@ -40,7 +39,6 @@ const RANKING_TITLES = {
   cocall: "Continental Cup of a season: all 7 periods, every season from 0",
   cocwin: "Continental Cup winter of a season: periods III–VII, every season from 0",
   cocsum: "Continental Cup summer of a season: periods I–II, every season from 0",
-  jwsc: "Junior World Championships, individual: the best of the first 3 nations, a World Cup place for the nation",
   cards: "Yellow and red cards of the season (FIS sanctions list): suspensions, quota cuts, cards per nation and rule",
   tournament: "Overall rating of all cups from the pairwise comparisons of every round (Bradley-Terry, Elo scale)",
 };
@@ -60,7 +58,6 @@ function rankingQuery(key, gender) {
     case "fcq": return `list=period&cup=FC${when}`;
     case "fc": return `list=season&cup=FC${when}`;
     case "ac": return `list=season&cup=AC${when}`;
-    case "jwsc": return `list=jwsc${season ? `&year=${season}` : ""}`;
     case "cards": return "list=cards";
     case "tournament": return tournamentQuery();
     case "wc": case "gp": case "cocall": case "cocwin": case "cocsum": {
@@ -128,15 +125,13 @@ async function renderRankingsPage(workspace) {
   workspace.replaceChildren();
   const data = state.rankingData.data;
   if (!data.available || !data.available.length) {
-    workspace.innerHTML = `<p class="placeholder">${key === "jwsc" ? "No individual JWSC competition of this gender in the database."
-      : key === "cards" ? "No cards in the database (py -m sie.sanctions, also part of every update)."
+    workspace.innerHTML = `<p class="placeholder">${key === "cards" ? "No cards in the database (py -m sie.sanctions, also part of every update)."
       : "No standings in the database (py -m sie.standings)."}</p>`;
     return;
   }
   if (data.kind === "crl" || data.kind === "wrl" || data.kind === "cupseason") renderWindowList(workspace, data, key);
   else if (data.kind === "period") renderPeriodList(workspace, data);
   else if (data.kind === "season") renderSeasonList(workspace, data);
-  else if (data.kind === "jwsc") renderJwscList(workspace, data);
   else if (data.kind === "cards") {
     if (!state.regulations) await loadRegulations();   // the full article in the tooltips
     if (state.page === "rankings" && state.rankingList === key) renderCards(workspace, data);
@@ -322,7 +317,7 @@ function quotaCutBlock(cuts) {
 // Season lists (WC, GP, COC all/win/sum, FC): the quota per nation in each
 // period of the season (rankings.season_quotas); the running period marked,
 // periods not begun empty, below the places of all nations.
-function quotaPerPeriod(q, gender) {
+function quotaPerPeriod(q, gender, stateHtml = "") {
   if (!q || !q.periods.length) return "";
   const title = { WC: "WC quota per period",
     COC: gender === "W" ? "ICRL places (top 50) per period" : "COC quota per period",
@@ -335,12 +330,15 @@ function quotaPerPeriod(q, gender) {
   const projectionNote = "projection: the list after the period before with the points there are " +
     "(what drops out of the 7 periods drops, nothing new comes; JWSC places after the next JWSC: 0)";
   const cls = (i) => `num${i === q.current ? " current" : ""}${projected[i] ? " projected" : ""}`;
-  const cell = (v, i) => `<td class="${cls(i)}"${projected[i] ? ` title="${projectionNote}"` : ""}>${v ?? ""}</td>`;
+  const unknown = q.unknown || [];
+  const unknownNote = "beyond the preview: the list of the period before lies more than one year ahead";
+  const cell = (v, i) => (unknown[i] ? `<td class="${cls(i)}" title="${unknownNote}">–</td>`
+    : `<td class="${cls(i)}"${projected[i] ? ` title="${projectionNote}"` : ""}>${v ?? ""}</td>`);
   const head = q.periods.map((p, i) => `<th class="${cls(i)}" title="Period ${seasonFull(p.season)} ${p.label}` +
     `${projected[i] ? ` · ${projectionNote}` : ""}">${p.label}</th>`).join("");
-  return `<div><h4>${title}</h4><p class="crl-note">${note}${projected.some(Boolean)
+  return `<div><h4>${title}</h4>${stateHtml}<p class="crl-note">${note}${projected.some(Boolean)
     ? `; grey: ${projectionNote}` : ""}</p><table class="ranking-table crl-quota per-period"><thead><tr><th>NSA</th>${head}</tr></thead><tbody>` +
-    q.rows.map((r) => `<tr class="${favClass(r.nsa)}"><td>${rankingFlag(r.nsa)}${r.nsa}</td>${r.values.map(cell).join("")}</tr>`).join("") +
+    q.rows.filter((r) => r.values.some((v, i) => v && !unknown[i])).map((r) => `<tr class="${favClass(r.nsa)}"><td>${rankingFlag(r.nsa)}${r.nsa}</td>${r.values.map(cell).join("")}</tr>`).join("") +
     (q.other ? `<tr><td>Other</td>${q.periods.map((p, i) => cell(q.other, i)).join("")}</tr>` : "") +
     `<tr class="sum"><td>Total</td>${q.total.map((v, i) => cell(`<b>${v}</b>`, i)).join("")}</tr></tbody></table></div>`;
 }
@@ -372,13 +370,14 @@ function renderWindowList(workspace, data, key) {
     data.columns.map((c, i) => (isOpen(c) ? c.list.map((e) => eventHead(e, sortBy)).join("") : "") +
       `<th class="pts sortable period${sortBy === i ? " down" : ""}${c.season === data.season && !cupSeason ? " current" : ""}${isOpen(c) ? " opened" : ""}${blockEnd(i)}" data-sort="${i}" ` +
       `title="Period ${seasonFull(c.season)} ${c.label}: ${c.from} – ${c.to} · ${c.events} competitions · click: sort · ${isOpen(c) ? "−: hide" : "+: show"} the competitions">` +
-      `${c.events ? `<button class="crl-toggle" data-open="${c.season}|${c.period}">${isOpen(c) ? "−" : "+"}</button>` : ""}<small>${seasonShort(c.season)}</small> ${c.label}</th>`).join("") +
+      `${c.events ? `<button class="crl-toggle" data-open="${c.season}|${c.period}">${isOpen(c) ? "−" : "+"}</button>`
+        : '<span class="crl-toggle-space"></span>'}<small>${seasonShort(c.season)}</small> ${c.label}</th>`).join("") +
     `<th class="num sortable${byTotal ? " down" : ""}" data-sort="total" title="Sum of the ${cupSeason ? "season" : "7 periods"} · click: sort">Sum</th>`;
   const body = rows.map((r, index) => {
-    const out = (alloc && !r.alloc) || (quota && !r.quota) || (crl && !quota && r.rank > data.rules.top);
+    const out = (alloc && !r.alloc && !r.next) || (quota && !r.quota) || (crl && !quota && r.rank > data.rules.top);
     const cls = favClass(r.nsa, [out ? "prev" : "", alloc && r.alloc ? "qualified" : "", index === lineAt ? "q-last" : ""].filter(Boolean).join(" "));
     const first = alloc
-      ? `<td class="num">${r.alloc ? `${r.alloc}.` : r.over ? `<span class="over">${data.rules.per_nation + 1}+</span>` : ""}</td><td class="num wrl-rank">${r.rank}.</td>`
+      ? `<td class="num">${r.alloc ? `${r.alloc}.` : r.next ? `${r.next}.` : r.over ? `<span class="over">${data.rules.per_nation + 1}+</span>` : ""}</td><td class="num wrl-rank">${r.rank}.</td>`
       : `<td class="num">${r.rank}.</td>`;
     return `<tr class="${cls}">${first}${nameCell(r)}${nsaCell(r)}` +
       data.columns.map((c, i) => (isOpen(c) ? c.list.map((e) => `<td class="pts event${sortBy === `e:${e.key}` ? " sorted" : ""}">${r.events[e.key] || ""}</td>`).join("") : "") +
@@ -400,7 +399,8 @@ function renderWindowList(workspace, data, key) {
     info = [`Periods ${["WC", "GP"].includes(data.cup) ? "as the FIS lists give them (WCSL/WCAL); not yet listed: " : ""}with the dates of the rules 2026/27`,
       "Equal sums: equal rank"];
     navInfo[1] = "‹ › or the keys ← →: the season before / after";
-    side = quotaPerPeriod(data.quotas, data.gender);
+    const run = data.running;
+    side = quotaPerPeriod(data.quotas, data.gender, run ? stateLine(`${seasonFull(run.season)} ${run.label}`, run) : "");
     info.push("Right: the quota per nation valid in each period (from the list after the period before)");
   } else if (data.kind === "wrl") {
     rules = ["WRL: World Cup points (100 … 1) of the last 5 winter periods and Grand Prix points of the 2 summer periods (World Cup rules art. 4.2.1)",
@@ -411,7 +411,7 @@ function renderWindowList(workspace, data, key) {
         `a nation with ${data.rules.per_nation} is skipped and the next athlete moves up until ${data.rules.top} are reached; equal points on the last place: all of them`,
         data.top === 35 ? "Women: top 35 for joint events of men and women, top 45 for women's events (art. 4.1)" : "Plus the top 3 of the COC period and of the individual JWSC, one per nation (art. 4.1)",
         `At most ${data.gender === "W" ? 6 : 7} per nation with the additional quota (art. 4.1)`);
-      info.unshift(`Rk: place in the allocation list (green), WRL: rank in the World Ranking List; grey «${data.rules.per_nation + 1}+»: beyond the ${data.rules.per_nation} of his nation; thick line after the last place`);
+      info.unshift(`Rk: place in the allocation list (green), WRL: rank in the World Ranking List; grey «${data.rules.per_nation + 1}+»: beyond the ${data.rules.per_nation} of his nation; thick line after the last place, below it the places counted on (without green)`);
     }
     side = wcQuotaSide(data, data.gender, data.season);
   } else {
@@ -847,25 +847,6 @@ function renderCards(workspace, data) {
   };
   wireFilters(draw);
   draw();
-}
-
-function renderJwscList(workspace, data) {
-  const body = data.rows.map((r) => `<tr class="${favClass(r.nsa, r.place ? "qualified" : "")}">` +
-    `<td class="num">${r.rank}.</td>${nameCell(r, r.place ? " best" : "")}${nsaCell(r)}<td class="num">${r.total ?? ""}</td></tr>`).join("");
-  const old = data.date < new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10);
-  const section = document.createElement("section");
-  section.className = "ranking crl-page";
-  section.innerHTML = rankingHead(`Junior World Championships · ${data.gender === "W" ? "Women" : "Men"} · individual`,
-    data.available, data.date.slice(0, 4), (a) => a.label, `${longDate(data.date)} ${escapeHtml(data.place)}`, "",
-    old ? "the newest individual JWSC in the database; a newer one is missing" : "") +
-    rankingLayout(`<table class="ranking-table results-table crl-table"><thead><tr><th class="num">Rk</th><th>Name</th><th>NSA</th>` +
-      `<th class="num">Points</th></tr></thead><tbody>${body}</tbody></table>`, "",
-      rankingInfo(["World Cup rules art. 4.1: the top 3 of the individual competition of the JWSC, at most one per nation, " +
-        "a quota place for the nation (not the athlete), valid from the JWSC until the week before the next one"],
-        ["Bold and green: the best of the first 3 nations", "The individual competition: the one with the most jumpers of the event (category WJC)",
-          "‹ › or the keys ← →: the JWSC before / after"]));
-  workspace.append(section);
-  wireRankingSection(section);
 }
 
 // ---------- From and To as World Cup periods (list=elo_periods), newest first ----------

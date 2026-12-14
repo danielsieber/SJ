@@ -796,6 +796,7 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .crl-table th.event.future { color: #aaa; }
 .crl-toggle { margin-right: 3px; padding: 0 4px; font-size: 11px; line-height: 14px; border: 1px solid #bbb;
   border-radius: 3px; background: #fff; cursor: pointer; vertical-align: 1px; }
+.crl-toggle-space { display: inline-block; width: 17px; height: 15px; margin-right: 3px; vertical-align: -2px; }
 .crl-table td.name.best { font-weight: 700; }
 .crl-table .nsa-rank { margin-left: 5px; font-size: 11px; color: var(--muted); }
 .crl-table td.wrl-rank { color: var(--muted); font-size: 12px; }

@@ -489,7 +489,7 @@ def wrl(connection: sqlite3.Connection, gender: str = "M", season: int | None = 
     """The WRL after a period (World Cup and Grand Prix points of the 7
     periods) with the allocation list: «alloc» = place 1 ... top (at most 5
     per nation, the next one moves up; equal points on the last place: all),
-    «over» = beyond the 5 of his nation. Besides: the best of the first 3
+    «over» = beyond the 5 of his nation, «next» = the place counted on beyond the top. Besides: the best of the first 3
     nations of the continental cup period and of the newest individual JWSC."""
     gender = "W" if gender == "W" else "M"
     top = 35 if gender == "W" and top == 35 else 45
@@ -505,14 +505,18 @@ def wrl(connection: sqlite3.Connection, gender: str = "M", season: int | None = 
     per_nation: dict[str, int] = {}
     places = 0
     last_total = None
+    cut = False
     for row in rows:
-        if places >= top and row["total"] != last_total:
-            break
+        if not cut and places >= top and row["total"] != last_total:
+            cut = True
         if per_nation.get(row["nsa"], 0) >= WC_PER_NATION:
             row["over"] = True
             continue
         per_nation[row["nsa"]] = per_nation.get(row["nsa"], 0) + 1
         places += 1
+        if cut:
+            row["next"] = places   # beyond the top: the place he would have, counted on
+            continue
         row["alloc"] = places
         last_total = row["total"]
     coc = period_list(connection, CRL_CUPS[gender][0], gender, season, period, today)
@@ -610,6 +614,9 @@ def cup_season(connection: sqlite3.Connection, cup: str = "WC", gender: str = "M
     if not seasons:
         return _empty("cupseason", gender, cups[0])
     begun = [s for s in seasons if min(e["date"] for e in events.values() if e["period"][0] == s) <= today]
+    # the season after the newest begun one (its first competition held): a preview of its quotas
+    if begun and begun[-1] + 1 not in seasons:
+        seasons.append(begun[-1] + 1)
     if season not in seasons:
         season = begun[-1] if begun else seasons[0]
     window = [(season, p) for p in periods]
@@ -629,13 +636,18 @@ def cup_season(connection: sqlite3.Connection, cup: str = "WC", gender: str = "M
         columns.append({"season": s, "period": p, "label": ROMAN[p - 1], "from": dates(s, p)[0], "to": dates(s, p)[1],
                         "list": _event_list(events, keys, today), "events": len(keys)})
     scored = _scored(events, jumpers) & in_season
+    # the period running today, if it belongs to this list: its state above the table
+    current = next(((s, p) for s, p in window if dates(s, p)[0] <= today <= dates(s, p)[1]), None)
+    running = None
+    if current:
+        running = {"season": current[0], "label": ROMAN[current[1] - 1], **_progress(events, scored, current)}
     quotas = season_quotas(connection, "WC" if cup in ("WC", "GP") else "COC", gender, window, today, dates)
     return {"kind": "cupseason", "quotas": quotas, "gender": gender, "cup": cups[0], "part": part, "season": season,
             # a summer alone: the year (as the FIS: Grand Prix 2026)
             "available": [{"season": s, "label": str(s) if part == "sum" else f"{s}/{str(s + 1)[2:]}"}
                           for s in reversed(seasons)],
             "from": columns[0]["from"], "to": columns[-1]["to"], "columns": columns, "rows": rows,
-            "progress": {"done": len(scored), "of": len(in_season)}}
+            "progress": {"done": len(scored), "of": len(in_season)}, "running": running}
 
 
 def _before(season: int, period: int) -> tuple[int, int]:
@@ -653,6 +665,7 @@ def season_quotas(connection: sqlite3.Connection, kind: str, gender: str, period
     values: dict[str, list] = {}
     begun = []
     projected = []
+    unknown = []   # the list of the period before lies beyond the preview (one year ahead): no value
     for index, (season, period) in enumerate(periods):
         start = dates(season, period)[0]
         begun.append(start <= today)
@@ -662,6 +675,7 @@ def season_quotas(connection: sqlite3.Connection, kind: str, gender: str, period
         projected.append(start > today)
         if kind == "WC":
             data = wrl(connection, gender, *_before(season, period), today=today)
+            unknown.append((data.get("season"), data.get("period")) != _before(season, period))   # beyond the preview: the default list
             got = {}
             # JWSC places: valid until the next JWSC (a year after the last, less a week): later 0
             jwsc_date = (data.get("jwsc") or {}).get("date")
@@ -672,6 +686,7 @@ def season_quotas(connection: sqlite3.Connection, kind: str, gender: str, period
                     got[q["nsa"]] = total
         elif kind == "COC":
             data = crl(connection, gender, *_before(season, period), today=today)
+            unknown.append((data.get("season"), data.get("period")) != _before(season, period))   # beyond the preview: the default list
             if gender == "W":
                 got = {}
                 for row in data["rows"]:
@@ -680,6 +695,7 @@ def season_quotas(connection: sqlite3.Connection, kind: str, gender: str, period
             else:
                 got = {q["nsa"]: q["total"] for q in data.get("quota") or []}
         else:   # FC: this period's +1 (they count for the next COC period)
+            unknown.append(False)
             got = {a["nsa"]: 1 for a in period_list(connection, "FC", gender, season, period, today).get("wc", []) if a["place"]}
         for nsa, value in got.items():
             values.setdefault(nsa, [None] * len(periods))[index] = value
@@ -688,7 +704,7 @@ def season_quotas(connection: sqlite3.Connection, kind: str, gender: str, period
     # order: by the period running (else the first), then the others
     first = current if current is not None else 0
     rows.sort(key=lambda r: (-(r["values"][first] or 0), [-(x or 0) for x in r["values"]], r["nsa"]))
-    total = [sum(r["values"][i] or 0 for r in rows) for i in range(len(periods))]
+    total = [None if unknown[i] else sum(r["values"][i] or 0 for r in rows) for i in range(len(periods))]
     return {"kind": kind, "periods": [{"season": s, "period": p, "label": ROMAN[p - 1]} for s, p in periods],
-            "current": current, "projected": projected, "rows": rows, "total": total,
+            "current": current, "projected": projected, "unknown": unknown, "rows": rows, "total": total,
             "other": BASIC_QUOTA if kind == "COC" and gender == "M" else None}

@@ -91,7 +91,11 @@ class CrlTests(unittest.TestCase):
         self.assertEqual([(r["name"], r["total"], r["rank"]) for r in winter["rows"]], [("Y Two", 60, 1), ("X One", 20, 2)])
         summer = rankings.cup_season(connection, "COC", "M", "sum", today="2026-12-20")
         self.assertEqual([(r["name"], r["total"]) for r in summer["rows"]], [("X One", 80)])
-        self.assertEqual([a["season"] for a in summer["available"]], [2026, 2025][:len(summer["available"])])
+        # the season after the newest begun one: selectable (a preview of its quotas)
+        self.assertEqual([a["season"] for a in summer["available"]][:2], [2027, 2026])
+        self.assertEqual(summer["season"], 2026)
+        self.assertIsNone(summer["running"])   # the period running (III) is not a summer period
+        self.assertEqual((winter["running"]["season"], winter["running"]["label"]), (2026, "III"))   # 20.12.: period III
         # the quota per period: the periods to come projected (the points there are, nothing new)
         quotas = whole["quotas"]
         self.assertEqual(quotas["projected"], [False, False, False, True, True, True, True])

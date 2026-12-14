@@ -232,6 +232,9 @@ der Gruppe COC); YC mit Unter-Tabs List (sortieren, filtern) · Suspended / open
 Springer), Tooltip mit der Kartenkette und dem Red window.
 Dann: Köpfe der kleinen Tabellen sortierbar, Suspended mit Until, Timeline mit Spalten und Legende, Red window halb
 gelb/rot, Tooltip der Reihe nach mit Yellow window, Link «FIS sanctions list of …».
+Dann (2026-12-14, committet, nicht gepusht): Tab JWSC weg (Rangliste über Competition, Quote unter WC Q);
+WC Q unter Platz 45 mit Rang weiter (`next`), ohne Grün; Periodenköpfe ohne «+» gleich hoch; Saisonlisten mit
+Stand der laufenden Periode (`running`) und der nächsten Saison wählbar (Quotenvorschau, «–» jenseits eines Jahres).
 
 Offen / beim nächsten Mal:
 - Server: der nächste Import (nächtlich oder Update season) liest wegen `PARSER_VERSION` 5 alle Standings neu (ca. 10 Min.).
