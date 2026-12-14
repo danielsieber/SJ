@@ -992,7 +992,24 @@ td.name i.card { margin: 0 0 0 5px; }
 .cards-timeline { font-size: 13px; }
 .ct-row { display: flex; align-items: center; height: 24px; }
 .ct-row:hover { background: #fff6c8; }
-.ct-name { flex: 0 0 240px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-right: 8px; }
+.ct-col { flex: 0 0 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-right: 8px; }
+.ct-col.ct-name { width: 190px; }
+.ct-col.ct-nsa { width: 64px; }
+.ct-col.ct-cup { width: 44px; }
+.ct-col.ct-place { width: 100px; }
+.ct-col.ct-date { width: 48px; }
+.ct-axis .ct-col { font-weight: 600; cursor: pointer; align-self: flex-end; }
+.ct-axis .ct-col.down::after { content: " ▼"; font-size: 10px; }
+.ct-axis .ct-col.up::after { content: " ▲"; font-size: 10px; }
+.ct-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12px; color: var(--muted); margin: 0 0 8px; }
+.ct-legend i { margin-right: 4px; vertical-align: -2px; }
+.ct-key { display: inline-block; width: 22px; height: 11px; }
+.ct-key.yellow { background: #f2c200; }
+.ct-key.red { background: linear-gradient(to bottom, #f2c200 50%, #d22 50%); }
+.ct-key.yellow-red { background: linear-gradient(to bottom, #f2c200 75%, #d22 75%); }
+.ct-key.dark { background: #7a0000; }
+.ct-key.suspended { background: repeating-linear-gradient(135deg, rgba(0,0,0,.45) 0 2px, #eee 2px 5px); }
+.ct-key.today { width: 0; border-left: 1px dashed #2e8b57; height: 13px; }
 .ct-track { position: relative; flex: 1; height: 16px; background: #f1f2f5; }
 .ct-axis { height: 20px; }
 .ct-axis .ct-track { background: transparent; border-bottom: 1px solid #ccc; }
@@ -1000,10 +1017,15 @@ td.name i.card { margin: 0 0 0 5px; }
 .ct-today { position: absolute; top: -4px; bottom: -4px; border-left: 1px dashed #2e8b57; pointer-events: none; }
 .ct-seg { position: absolute; top: 2px; bottom: 2px; }
 .ct-seg.yellow { background: #f2c200; }
-.ct-seg.red { background: #d22; }
+.ct-seg.red { background: linear-gradient(to bottom, #f2c200 50%, #d22 50%); }
 .ct-seg.yellow-red { background: linear-gradient(to bottom, #f2c200 75%, #d22 75%); }
 .ct-seg.dark { background: #7a0000; }
 .ct-suspended { position: absolute; top: 0; bottom: 0;
   background: repeating-linear-gradient(135deg, rgba(0,0,0,.45) 0 2px, transparent 2px 5px); }
 .ct-mark { position: absolute; top: 1px; transform: translateX(-2px); white-space: nowrap; }
 .ct-mark i.card { box-shadow: 0 0 0 1px #fff, 0 0 0 2px #555; margin: 0 3px 0 0; height: 13px; }
+.cards-small th.ctr, .cards-small td.ctr { text-align: center; min-width: 28px; font-variant-numeric: tabular-nums; }
+.cards-small th.ctr i.card { margin: 0; }
+.sortable-small th.sortable { cursor: pointer; white-space: nowrap; }
+.sortable-small th.sortable.down::after { content: " ▼"; font-size: 10px; }
+.sortable-small th.sortable.up::after { content: " ▲"; font-size: 10px; }

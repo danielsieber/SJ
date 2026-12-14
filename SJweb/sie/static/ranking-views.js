@@ -559,7 +559,7 @@ const CARD_RULES = [
 const CARD_INFO = [
   "From the sanctions list of the FIS, fetched by every update (www.fis-ski.com › Ski Jumping › Documents › Equipment › Sanctions)",
   "Hover a row or bar: the cards of the jumper (newest first, the red window of a red card), the counted competitions of a suspension, the rule",
-  "Timeline: yellow bar = valid yellow card (12 months), red = red window, yellow with a red quarter = yellow card in a red window, " +
+  "Timeline: yellow bar = valid yellow card (12 months), half yellow half red = red window, yellow with a red quarter = yellow card in a red window, " +
     "dark red = after a second red card, hatched = suspended",
 ];
 const cardsUi = () => {
@@ -581,12 +581,14 @@ function cardStatus(c, today) {
   if (supersededDay(c)) return "→ red";
   return c.valid_until >= today ? "open" : "expired";
 }
-// The cards of a jumper, newest first: «2. RC 09.12.2026 COC Lahti – … – Red window until 08.12.2027»,
-// then the counted competitions of the suspension of the card hovered (newest first) and its rule.
+// The cards of a jumper in order: «1. YC 19.09.2026 COC Stams – … – Yellow window ends 18.09.2027»,
+// «2. RC 09.12.2026 COC Lahti – … – Red window until 08.12.2027», then the counted competitions of the
+// suspension of the card hovered (newest first) and its rule.
 function cardChainTip(card, byJumper) {
   const mine = byJumper.get(card.fis_code) || [card];
   const lines = mine.map((c, i) => `${i + 1}. ${c.card === "Red" ? "RC" : "YC"} ${cardDayLong(c.race_date)} ${c.category} ${c.place} – ` +
-    `${c.violation || ""}${c.remark ? ` (${c.remark})` : ""}${c.card === "Red" ? ` – Red window until ${cardDayLong(c.valid_until)}` : ""}`).reverse();
+    `${c.violation || ""}${c.remark ? ` (${c.remark})` : ""}${c.card === "Red" ? ` – Red window until ${cardDayLong(c.valid_until)}`
+      : supersededDay(c) ? ` – became the red card of ${cardDayLong(supersededDay(c))}` : ` – Yellow window ends ${cardDayLong(c.valid_until)}`}`);
   const parts = [`${card.name} (${card.nsa}):\n${lines.join("\n")}`];
   if (card.card === "Red" && card.suspended) {
     let games = card.suspended.split("\n").filter(Boolean);
@@ -596,6 +598,28 @@ function cardChainTip(card, byJumper) {
   }
   if (typeof articleText === "function" && card.violation) parts.push(articleText(card.violation));
   return parts.join("\n\n");
+}
+
+// A small table sorted by a click on a head (numbers by value, else text; again: the other way)
+function sortSmallTable(table) {
+  const heads = [...table.tHead.rows[0].cells];
+  heads.forEach((th, i) => {
+    th.classList.add("sortable");
+    th.title = "Click: sort";
+    th.addEventListener("click", () => {
+      // the state of this head: up (A–Z, low first), down, or not sorted yet
+      const up = th.classList.contains("down") ? false : th.classList.contains("up") ? true : null;
+      const value = (tr) => { const cell = tr.cells[i]; return cell.dataset.v ?? cell.textContent.trim(); };
+      const rows = [...table.tBodies[0].rows];
+      const numeric = rows.every((tr) => value(tr) === "" || !Number.isNaN(Number(value(tr))));
+      // first click: numbers high first, text A–Z; then the other way
+      const ascending = up === null ? !numeric : !up;
+      rows.sort((a, b) => (numeric ? Number(value(a) || 0) - Number(value(b) || 0) : String(value(a)).localeCompare(String(value(b)))) * (ascending ? 1 : -1));
+      heads.forEach((h) => h.classList.remove("up", "down"));
+      th.classList.add(ascending ? "up" : "down");
+      table.tBodies[0].append(...rows);
+    });
+  });
 }
 
 function renderCards(workspace, data) {
@@ -614,8 +638,10 @@ function renderCards(workspace, data) {
   const sub = `<nav class="tm-sub">${[["list", "List"], ["now", "Suspended / open YC"], ["rules", "Rules"], ["timeline", "Timeline"]]
     .map(([v, text]) => `<button data-view="${v}" class="${ui.view === v ? "on" : ""}">${text}</button>`).join("")}</nav>`;
   const head = `<div class="rk-head"><h3>Cards · ${data.gender === "W" ? "Women" : "Men"} · ${data.season - 1}/${String(data.season).slice(2)}</h3>` +
-    `<div class="rk-period"><small><span class="cards-count">${all.length} cards</span>, ${red} red · FIS sanctions list of ` +
-    `${longDate((data.fetched || "").slice(0, 10))}</small></div></div>`;
+    `<div class="rk-period"><small><span class="cards-count">${all.length} cards</span>, ${red} red · ` +
+    `<a href="https://www.fis-ski.com/DB/v2/download/sanctions/jp" target="_blank" rel="noopener" ` +
+    `title="FIS Sanctions Ski Jumping: the current list of the FIS (xlsx)">FIS sanctions list of ${longDate((data.fetched || "").slice(0, 10))}</a>` +
+    `</small></div></div>`;
   // the filters (List and Timeline)
   const options = (key, values, label) => `<label>${label} <select data-filter="${key}"><option value="">all</option>${values.map((v) =>
     `<option${ui.filter[key] === v ? " selected" : ""}>${escapeHtml(v)}</option>`).join("")}</select></label>`;
@@ -695,9 +721,12 @@ function renderCards(workspace, data) {
   if (ui.view === "now") {
     const suspended = all.filter((c) => c.status === "suspended");
     const open = all.filter((c) => c.status === "open");
-    const small = (rows, text) => (rows.length ? `<table class="ranking-table crl-quota cards-small"><tbody>${rows.map((c) =>
-      `<tr class="${favClass(c.nsa)}" title="${escapeHtml(cardChainTip(c, byJumper))}">${nameCell(c)}<td>${rankingFlag(c.nsa)}${c.nsa}</td>` +
-      `<td>${text(c)}</td></tr>`).join("")}</tbody></table>` : '<p class="crl-note">none</p>');
+    // small tables with heads; a click on a head sorts (data-v: the value to sort by)
+    const small = (rows, columns) => (rows.length ? `<table class="ranking-table crl-quota cards-small sortable-small"><thead><tr>` +
+      `<th>Name</th><th>NSA</th>${columns.map(([head]) => `<th>${head}</th>`).join("")}</tr></thead><tbody>${rows.map((c) =>
+      `<tr class="${favClass(c.nsa)}" title="${escapeHtml(cardChainTip(c, byJumper))}">${nameCell(c).replace("<td", `<td data-v="${escapeHtml(c.name)}"`)}` +
+      `<td data-v="${c.nsa}">${rankingFlag(c.nsa)}${c.nsa}</td>${columns.map(([, value, text]) => `<td data-v="${escapeHtml(String(value(c) ?? ""))}">${text(c)}</td>`).join("")}</tr>`)
+      .join("")}</tbody></table>` : '<p class="crl-note">none</p>');
     const nations = new Map();
     for (const c of all) {
       const n = nations.get(c.nsa) || { nsa: c.nsa, yellow: 0, red: 0 };
@@ -715,17 +744,21 @@ function renderCards(workspace, data) {
     }
     const perRule = [...rules.values()].sort((a, b) => b.n - a.n || a.key.localeCompare(b.key));
     finish(`<div class="cards-now">` +
-      `<div><h4>Suspended now (${suspended.length})</h4>${small(suspended, (c) => `${c.category} · start from ${cardDayShort(c.start_from)}`)}</div>` +
+      `<div><h4>Suspended now (${suspended.length})</h4>${small(suspended, [["Card", (c) => c.race_date, (c) => cardDayShort(c.race_date)], ["Cup", (c) => c.category, (c) => escapeHtml(c.category)],
+        ["Until", (c) => c.suspension_until, (c) => `${cardDayShort(c.suspension_until)}${(c.suspension_until || "").slice(2, 4)}`]])}</div>` +
       `<div><h4>Open yellow card (${open.length})</h4><p class="crl-note">the next card is red</p>` +
-      `${small(open, (c) => `${cardDayShort(c.race_date)} ${escapeHtml(c.category)} · until ${cardDayShort(c.valid_until)}${c.valid_until.slice(2, 4)}`)}</div>` +
-      `<div><h4>Cards per nation</h4><table class="ranking-table crl-quota cards-small"><thead><tr><th>NSA</th>` +
-      `<th class="num"><i class="card yellow-card"></i></th><th class="num"><i class="card red-card"></i></th></tr></thead><tbody>` +
-      perNation.map((n) => `<tr class="${favClass(n.nsa)}"><td>${rankingFlag(n.nsa)}${n.nsa}</td><td class="num">${n.yellow || ""}</td>` +
-        `<td class="num">${n.red || ""}</td></tr>`).join("") + "</tbody></table></div>" +
-      `<div><h4>Cards per rule</h4><table class="ranking-table crl-quota cards-small"><tbody>${perRule.map((r) =>
+      `${small(open, [["Card", (c) => c.race_date, (c) => cardDayShort(c.race_date)], ["Cup", (c) => c.category, (c) => escapeHtml(c.category)],
+        ["Until", (c) => c.valid_until, (c) => `${cardDayShort(c.valid_until)}${c.valid_until.slice(2, 4)}`]])}</div>` +
+      `<div><h4>Cards per nation</h4><table class="ranking-table crl-quota cards-small sortable-small"><thead><tr><th>NSA</th>` +
+      `<th class="ctr"><i class="card yellow-card"></i></th><th class="ctr"><i class="card red-card"></i></th></tr></thead><tbody>` +
+      perNation.map((n) => `<tr class="${favClass(n.nsa)}"><td data-v="${n.nsa}">${rankingFlag(n.nsa)}${n.nsa}</td>` +
+        `<td class="ctr" data-v="${n.yellow}">${n.yellow || ""}</td><td class="ctr" data-v="${n.red}">${n.red || ""}</td></tr>`).join("") + "</tbody></table></div>" +
+      `<div><h4>Cards per rule</h4><table class="ranking-table crl-quota cards-small sortable-small"><thead><tr><th>Rule</th><th>Text</th>` +
+      `<th class="num">Cards</th></tr></thead><tbody>${perRule.map((r) =>
         `<tr title="${escapeHtml(typeof articleText === "function" ? articleText(r.text) : r.text)}"><td>${escapeHtml(r.key)}</td>` +
-        `<td>${escapeHtml((r.text || "").replace(/^(SCE C [\d.]+|ICR [\d.]+)\s*-\s*/, "").slice(0, 44))}</td><td class="num">${r.n}</td></tr>`).join("")}` +
+        `<td>${escapeHtml((r.text || "").replace(/^(SCE C [\d.]+|ICR [\d.]+)\s*-\s*/, "").slice(0, 44))}</td><td class="num" data-v="${r.n}">${r.n}</td></tr>`).join("")}` +
       "</tbody></table></div></div>");
+    section.querySelectorAll("table.sortable-small").forEach(sortSmallTable);
     return;
   }
 
@@ -737,12 +770,23 @@ function renderCards(workspace, data) {
     return;
   }
 
-  // Timeline: one bar per jumper from his first card to the end of the last window
-  finish(filters + '<div class="cards-timeline"></div>');
+  // Timeline: one bar per jumper from his first card to the end of the last window; beside it a table
+  // Name · NSA · Cup · Place (of his newest card), the heads sort (again: the other way)
+  const legend = '<div class="ct-legend"><span><i class="ct-key yellow"></i>yellow window (12 months)</span>' +
+    '<span><i class="ct-key red"></i>red window after a red card (12 months: a second red card means 4 competitions)</span>' +
+    '<span><i class="ct-key yellow-red"></i>yellow card in a red window</span><span><i class="ct-key dark"></i>after a second red card</span>' +
+    '<span><i class="ct-key suspended"></i>suspended</span><span><i class="card yellow-card"></i><i class="card red-card"></i>the card</span>' +
+    '<span><i class="ct-key today"></i>today</span></div>';
+  finish(filters + legend + '<div class="cards-timeline"></div>');
   const box = section.querySelector(".cards-timeline");
+  if (!ui.tlSort) ui.tlSort = { key: "date", up: false };
+  const tlColumns = [["name", "Name", (l) => l[l.length - 1].name], ["nsa", "NSA", (l) => l[l.length - 1].nsa],
+    ["cup", "Cup", (l) => l[l.length - 1].category], ["place", "Place", (l) => l[l.length - 1].place], ["date", "Card", (l) => l[l.length - 1].race_date]];
   const draw = () => {
+    const get = tlColumns.find(([key]) => key === ui.tlSort.key)[2];
     const jumpers = [...byJumper.values()].filter((list) => list.some(matches))
-      .sort((a, b) => b[b.length - 1].race_date.localeCompare(a[a.length - 1].race_date));
+      .sort((a, b) => String(get(a)).localeCompare(String(get(b))) * (ui.tlSort.up ? 1 : -1) ||
+        b[b.length - 1].race_date.localeCompare(a[a.length - 1].race_date));
     setCount(jumpers.reduce((n, list) => n + list.length, 0));
     if (!jumpers.length) { box.innerHTML = '<p class="crl-note">no card with these filters</p>'; return; }
     const ms = (iso) => Date.parse(`${iso}T00:00:00Z`);
@@ -757,7 +801,9 @@ function renderCards(workspace, data) {
       ticks.push({ at: ((d.getTime() - from) / (to - from)) * 100, text: d.getUTCMonth() === 0 || !ticks.length
         ? `${String(d.getUTCMonth() + 1).padStart(2, "0")}.${String(d.getUTCFullYear()).slice(2)}` : String(d.getUTCMonth() + 1).padStart(2, "0") });
     }
-    const axis = `<div class="ct-row ct-axis"><div class="ct-name"></div><div class="ct-track">${ticks.map((t) =>
+    const heads = tlColumns.map(([key, text]) => `<span class="ct-col ct-${key} sortable${ui.tlSort.key === key ? (ui.tlSort.up ? " up" : " down") : ""}" ` +
+      `data-tsort="${key}" title="Click: sort">${text}</span>`).join("");
+    const axis = `<div class="ct-row ct-axis">${heads}<div class="ct-track">${ticks.map((t) =>
       `<span class="ct-tick" style="left:${t.at}%">${t.text}</span>`).join("")}</div></div>`;
     const bar = (list) => {
       // the state between two days where something changes
@@ -767,10 +813,9 @@ function renderCards(workspace, data) {
       const segments = [];
       for (let i = 0; i < days.length - 1; i++) {
         const [a, b] = [days[i], days[i + 1]];
-        const d = a;   // the state from a to b
-        const window = reds.filter((r) => r.race_date <= d && d < r.valid_until);
+        const window = reds.filter((r) => r.race_date <= a && a < r.valid_until);
         const second = window.some((r) => (r.red_number || 1) >= 2);
-        const yellow = list.some((c) => yellowActive(c, d));
+        const yellow = list.some((c) => yellowActive(c, a));
         const kind = second ? "dark" : yellow && window.length ? "yellow-red" : yellow ? "yellow" : window.length ? "red" : "";
         if (kind) segments.push(`<span class="ct-seg ${kind}" style="left:${x(a)}%;width:${x(b) - x(a)}%"></span>`);
       }
@@ -783,14 +828,21 @@ function renderCards(workspace, data) {
     };
     box.innerHTML = axis + jumpers.map((list) => {
       const c = list[list.length - 1];
-      return `<div class="ct-row ${favClass(c.nsa)}" title="${escapeHtml(cardChainTip(c, byJumper))}"><div class="ct-name">` +
-        `<a href="#jumper=${c.fis_code}" data-jumper="${c.fis_code}">${escapeHtml(c.name)}</a> <span class="muted">${rankingFlag(c.nsa)}${c.nsa}</span></div>` +
+      return `<div class="ct-row ${favClass(c.nsa)}" title="${escapeHtml(cardChainTip(c, byJumper))}">` +
+        `<span class="ct-col ct-name"><a href="#jumper=${c.fis_code}" data-jumper="${c.fis_code}">${escapeHtml(c.name)}</a></span>` +
+        `<span class="ct-col ct-nsa">${rankingFlag(c.nsa)}${c.nsa}</span><span class="ct-col ct-cup">${escapeHtml(c.category || "")}</span>` +
+        `<span class="ct-col ct-place">${escapeHtml(c.place || "")}</span><span class="ct-col ct-date">${cardDayShort(c.race_date)}</span>` +
         `<div class="ct-track">${bar(list)}</div></div>`;
     }).join("");
     box.querySelectorAll("a[data-jumper]").forEach((a) => a.addEventListener("click", async (event) => {
       event.preventDefault();
       await selectJumper(Number(a.dataset.jumper));
       await setPage("jumper");
+    }));
+    box.querySelectorAll("[data-tsort]").forEach((el) => el.addEventListener("click", () => {
+      const key = el.dataset.tsort;
+      ui.tlSort = { key, up: ui.tlSort.key === key ? !ui.tlSort.up : key !== "date" };
+      draw();
     }));
   };
   wireFilters(draw);

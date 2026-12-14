@@ -230,6 +230,8 @@ nächste Update die Kartenliste.
 Danach (2026-12-14, committet, nicht gepusht): Lists-Leiste kurz (WC Q, COC W/S, COC, COC Q, FC Q, YC; JWSC am Ende
 der Gruppe COC); YC mit Unter-Tabs List (sortieren, filtern) · Suspended / open YC · Rules · Timeline (Balken pro
 Springer), Tooltip mit der Kartenkette und dem Red window.
+Dann: Köpfe der kleinen Tabellen sortierbar, Suspended mit Until, Timeline mit Spalten und Legende, Red window halb
+gelb/rot, Tooltip der Reihe nach mit Yellow window, Link «FIS sanctions list of …».
 
 Offen / beim nächsten Mal:
 - Server: der nächste Import (nächtlich oder Update season) liest wegen `PARSER_VERSION` 5 alle Standings neu (ca. 10 Min.).

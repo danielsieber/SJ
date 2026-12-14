@@ -471,13 +471,16 @@ Die Seite liest die DB nur (read-only).
   (Lahti 2021: Einzel und Team in einer Mappe, der Teamdurchgang hatte einen Springer mehr).
   YC (Cards; `list=cards`, `api.cards`, `renderCards`): gelbe und rote Karten der Saison aus der Kartenliste der
   FIS (Tabelle `fis_sanction`, `sie/sanctions.py`), Unter-Tabs wie bei Elo (gespeichert in `sie.cards`):
+  Im Kopf «FIS sanctions list of <Datum>» als Link zur Liste der FIS.
   List (Spaltenköpfe sortieren, Filter Karte/What/Cup/NSA/State und Suche; Titel «x of 64 cards»),
-  Suspended / open YC (zurzeit gesperrt, offene gelbe Karte, Karten pro Nation, pro Regel), Rules (Regeln und Info),
-  Timeline (ein Balken pro Springer: gelb = gültige gelbe Karte 12 Monate, rot = Red window, gelb mit rotem
-  unterem Viertel = gelbe Karte im Red window, dunkelrot = nach der zweiten roten Karte, schraffiert = gesperrt,
-  Kartensymbole am Datum, grüne Linie = heute; Filter wie List). Tooltip (`cardChainTip`): die Karten des Springers
-  neueste zuerst («2. RC 09.12.2026 COC Lahti – … – Red window until 08.12.2027», «1. YC …»), bei Rot die gezählten
-  gesperrten Wettkämpfe (neueste zuerst), dann der vollständige Artikel.
+  Suspended / open YC (zurzeit gesperrt mit Ende der Sperre, offene gelbe Karte, Karten pro Nation, pro Regel; alle
+  mit sortierbaren Köpfen, `sortSmallTable`; Kartensymbole und Zahlen pro Nation zentriert), Rules (Regeln und Info),
+  Timeline (links Name · NSA · Cup · Place · Card der neuesten Karte, Köpfe sortieren; ein Balken pro Springer: gelb =
+  gültige gelbe Karte 12 Monate, halb gelb halb rot = Red window, gelb mit rotem unterem Viertel = gelbe Karte im Red
+  window, dunkelrot = nach der zweiten roten Karte, schraffiert = gesperrt, Kartensymbole am Datum, grüne Linie = heute;
+  Legende darüber; Filter wie List). Tooltip (`cardChainTip`): die Karten des Springers der Reihe nach («1. YC … – Yellow
+  window ends …», «– became the red card of …», «2. RC … – Red window until …»), bei Rot die gezählten gesperrten
+  Wettkämpfe (neueste zuerst), dann der vollständige Artikel.
   Namen in den kleinen Tabellen rechts öffnen die Springerseite wie links.
   Saisonlisten (WC, GP, COC/ICOC all · win · sum, FC) rechts statt dessen die Quote pro
   Periode (`rankings.season_quotas`, `quotaPerPeriod`): Spalten = Perioden der Saison,
