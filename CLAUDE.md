@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-15 (Jumper › Info, Karten 2025/26; gepusht, nicht deployt)
+Zuletzt aktualisiert: 2026-12-15 (Jumper › Info, Karten 2025/26; deployt 2a0c288)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -262,7 +262,7 @@ verpasst nennt, auch in den Köpfen; zwei am gleichen Tag über den Codex), Tool
 Namen auf der YC-Seite wie in den Listen; Levels mit Hilfslinien;
 Field · All rounds: ☆ pro Grafik (`FIELD1_CHARTS`); Quick-Buttons bei gleichem Jahrgang nach Geburtsdatum; FIS-Beispiele in der Memory (Karten-Regeln).
 
-## Jumper › Info und Karten 2025/26 (2026-12-15, gepusht 2e28334, nicht deployt)
+## Jumper › Info und Karten 2025/26 (2026-12-15, deployt 2a0c288 00:15, Eintrag b0e0814 im sieberlab-Repo, nicht gepusht)
 
 Tab Equipment heisst Info (Blöcke wie die Overview, `renderJumperInfo`): Personal (`personalBlock`, `api.jumper_personal`:
 Stammdaten, Personal Best = weitester Sprung im Wettkampfdurchgang, Schreibweisen, Nationen mit Wechseldatum, Skimarken,
