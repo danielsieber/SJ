@@ -58,7 +58,7 @@ function rankingQuery(key, gender) {
     case "fcq": return `list=period&cup=FC${when}`;
     case "fc": return `list=season&cup=FC${when}`;
     case "ac": return `list=season&cup=AC${when}`;
-    case "cards": return "list=cards";
+    case "cards": return `list=cards${when}`;
     case "tournament": return tournamentQuery();
     case "wc": case "gp": case "cocall": case "cocwin": case "cocsum": {
       const [cup, part] = CUP_SEASONS[key];
@@ -601,6 +601,40 @@ const cardsUi = () => {
 };
 const cardDayLong = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : "");
 const cardDayShort = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : "");
+// one bar of the card timeline (Lists › YC › Timeline, Jumper › Equipment): yellow window, red window,
+// yellow card in a red window (half/half), red card in a red window (dark), suspension hatched, the cards;
+// x maps a day (ISO) to a percent of the track
+const CARD_TIMELINE_LEGEND = '<div class="ct-legend"><span><i class="ct-key yellow"></i>yellow window (12 months)</span>' +
+  '<span><i class="ct-key red"></i>red window after a red card (12 months: a second red card means 4 competitions)</span>' +
+  '<span><i class="ct-key yellow-red"></i>yellow card in a red window</span><span><i class="ct-key dark"></i>red card in a red window</span>' +
+  '<span><i class="ct-key suspended"></i>suspended</span><span><i class="card yellow-card"></i><i class="card red-card"></i>the card</span>' +
+  '<span><i class="ct-key today"></i>today</span></div>';
+
+function cardTimelineBar(list, x, today) {
+  // the state between two days where something changes
+  const days = [...new Set(list.flatMap((c) => [c.race_date, c.valid_until, supersededDay(c)]).filter(Boolean))].sort();
+  const reds = list.filter((c) => c.card === "Red");
+  const yellowActive = (c, d) => c.card === "Yellow" && c.race_date <= d && d < c.valid_until && !(supersededDay(c) && supersededDay(c) <= d);
+  const segments = [];
+  for (let i = 0; i < days.length - 1; i++) {
+    const [a, b] = [days[i], days[i + 1]];
+    const window = reds.filter((r) => r.race_date <= a && a < r.valid_until);
+    const second = window.some((r) => (r.red_number || 1) >= 2);
+    const yellow = list.some((c) => yellowActive(c, a));
+    const kind = second ? "dark" : yellow && window.length ? "yellow-red" : yellow ? "yellow" : window.length ? "red" : "";
+    const lastSeg = segments[segments.length - 1];
+    if (lastSeg && lastSeg.kind === kind && lastSeg.b === a) lastSeg.b = b;   // one piece: no hairline between equal parts
+    else if (kind) segments.push({ kind, a, b });
+  }
+  const suspended = reds.filter((r) => r.start_from).map((r) =>
+    `<span class="ct-suspended" style="left:${x(r.race_date)}%;width:${Math.max(x(r.start_from) - x(r.race_date), 0.4)}%"></span>`);
+  const marks = list.map((c) => `<span class="ct-mark" style="left:${x(c.race_date)}%">${c.card === "Red"
+    ? ((c.red_number || 1) >= 2 ? '<i class="card red-card"></i><i class="card red-card"></i>' : '<i class="card red-card"></i>')
+    : '<i class="card yellow-card"></i>'}</span>`);
+  return segments.map((g) => `<span class="ct-seg ${g.kind}" style="left:${x(g.a)}%;width:${x(g.b) - x(g.a)}%"></span>`).join("") +
+    suspended.join("") + `<span class="ct-today" style="left:${x(today)}%"></span>` + marks.join("");
+}
+
 const supersededDay = (c) => {
   const found = /of (\d{2})\.(\d{2})\.(\d{4})/.exec(c.superseded_by || "");
   return found ? `${found[3]}-${found[2]}-${found[1]}` : null;
@@ -666,11 +700,14 @@ function renderCards(workspace, data) {
   section.className = "ranking crl-page cards-page";
   const sub = `<nav class="tm-sub">${[["list", "List"], ["now", "Suspended / open YC"], ["rules", "Rules"], ["timeline", "Timeline"]]
     .map(([v, text]) => `<button data-view="${v}" class="${ui.view === v ? "on" : ""}">${text}</button>`).join("")}</nav>`;
-  const head = `<div class="rk-head"><h3>Cards · ${data.gender === "W" ? "Women" : "Men"} · ${data.season - 1}/${String(data.season).slice(2)}</h3>` +
-    `<div class="rk-period"><small><span class="cards-count">${all.length} cards</span>, ${red} red · ` +
-    `<a href="https://www.fis-ski.com/DB/v2/download/sanctions/jp" target="_blank" rel="noopener" ` +
-    `title="FIS Sanctions Ski Jumping: the current list of the FIS (xlsx)">FIS sanctions list of ${longDate((data.fetched || "").slice(0, 10))}</a>` +
-    `</small></div></div>`;
+  // the season: ‹ › (2025/26 from the DSQ/NPS of the result lists, sie.cards)
+  const source = data.derived
+    ? '<span title="2025/26: every DSQ/NPS (not training) counts as a yellow card, the next one as a red card; windows to the end of period VII">from the DSQ/NPS of the result lists</span>'
+    : `<a href="https://www.fis-ski.com/DB/v2/download/sanctions/jp" target="_blank" rel="noopener" ` +
+      `title="FIS Sanctions Ski Jumping: the current list of the FIS (xlsx)">FIS sanctions list of ${longDate((data.fetched || "").slice(0, 10))}</a>`;
+  const head = rankingHead(`Cards · ${data.gender === "W" ? "Women" : "Men"}`, data.available.map((season) => ({ season })),
+    String(data.season), (a) => `${a.season - 1}/${String(a.season).slice(2)}`,
+    `<span class="cards-count">${all.length} cards</span>, ${red} red · ${source}`, "");
   // the filters (List and Timeline)
   const options = (key, values, label) => `<label>${label} <select data-filter="${key}"><option value="">all</option>${values.map((v) =>
     `<option${ui.filter[key] === v ? " selected" : ""}>${escapeHtml(v)}</option>`).join("")}</select></label>`;
@@ -813,11 +850,7 @@ function renderCards(workspace, data) {
 
   // Timeline: one bar per jumper from his first card to the end of the last window; beside it a table
   // Name · NSA · Cup · Place (of his newest card), the heads sort (again: the other way)
-  const legend = '<div class="ct-legend"><span><i class="ct-key yellow"></i>yellow window (12 months)</span>' +
-    '<span><i class="ct-key red"></i>red window after a red card (12 months: a second red card means 4 competitions)</span>' +
-    '<span><i class="ct-key yellow-red"></i>yellow card in a red window</span><span><i class="ct-key dark"></i>red card in a red window</span>' +
-    '<span><i class="ct-key suspended"></i>suspended</span><span><i class="card yellow-card"></i><i class="card red-card"></i>the card</span>' +
-    '<span><i class="ct-key today"></i>today</span></div>';
+  const legend = CARD_TIMELINE_LEGEND;
   finish(filters + legend + '<div class="cards-timeline"></div>');
   const box = section.querySelector(".cards-timeline");
   if (!ui.tlSort) ui.tlSort = { key: "date", up: false };
@@ -846,30 +879,7 @@ function renderCards(workspace, data) {
       `data-tsort="${key}" title="Click: sort">${text}</span>`).join("");
     const axis = `<div class="ct-row ct-axis">${heads}<div class="ct-track">${ticks.map((t) =>
       `<span class="ct-tick" style="left:${t.at}%">${t.text}</span>`).join("")}</div></div>`;
-    const bar = (list) => {
-      // the state between two days where something changes
-      const days = [...new Set(list.flatMap((c) => [c.race_date, c.valid_until, supersededDay(c)]).filter(Boolean))].sort();
-      const reds = list.filter((c) => c.card === "Red");
-      const yellowActive = (c, d) => c.card === "Yellow" && c.race_date <= d && d < c.valid_until && !(supersededDay(c) && supersededDay(c) <= d);
-      const segments = [];
-      for (let i = 0; i < days.length - 1; i++) {
-        const [a, b] = [days[i], days[i + 1]];
-        const window = reds.filter((r) => r.race_date <= a && a < r.valid_until);
-        const second = window.some((r) => (r.red_number || 1) >= 2);
-        const yellow = list.some((c) => yellowActive(c, a));
-        const kind = second ? "dark" : yellow && window.length ? "yellow-red" : yellow ? "yellow" : window.length ? "red" : "";
-        const lastSeg = segments[segments.length - 1];
-        if (lastSeg && lastSeg.kind === kind && lastSeg.b === a) lastSeg.b = b;   // one piece: no hairline between equal parts
-        else if (kind) segments.push({ kind, a, b });
-      }
-      const suspended = reds.filter((r) => r.start_from).map((r) =>
-        `<span class="ct-suspended" style="left:${x(r.race_date)}%;width:${Math.max(x(r.start_from) - x(r.race_date), 0.4)}%"></span>`);
-      const marks = list.map((c) => `<span class="ct-mark" style="left:${x(c.race_date)}%">${c.card === "Red"
-        ? ((c.red_number || 1) >= 2 ? '<i class="card red-card"></i><i class="card red-card"></i>' : '<i class="card red-card"></i>')
-        : '<i class="card yellow-card"></i>'}</span>`);
-      return segments.map((g) => `<span class="ct-seg ${g.kind}" style="left:${x(g.a)}%;width:${x(g.b) - x(g.a)}%"></span>`).join("") +
-        suspended.join("") + `<span class="ct-today" style="left:${x(today)}%"></span>` + marks.join("");
-    };
+    const bar = (list) => cardTimelineBar(list, x, today);
     box.innerHTML = axis + jumpers.map((list) => {
       const c = list[list.length - 1];
       return `<div class="ct-row ${favClass(c.nsa)}" title="${escapeHtml(cardChainTip(c, byJumper))}">` +

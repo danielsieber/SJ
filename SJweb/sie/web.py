@@ -7,7 +7,7 @@ Serves the page (sie/static) and the JSON API:
     /api/competition/{id}      a competition with hill, rounds and jumps
     /api/jumpers               jumpers with jumps (jumper picker)
     /api/jumper/{fis_code}     a jumper with all his jumps per event
-    /api/ranking               Lists: ?list=crl|wrl|period|season|cupseason|cards|tournament|golf|h2h|elo_history|elo_estimate&part=all|win|sum&gender=M&cup=COC&season=2026&period=3&top=45&year=2026
+    /api/ranking               Lists: ?list=crl|wrl|period|season|cupseason|cards|tournament|golf|form|h2h|elo_history|elo_estimate&part=all|win|sum&gender=M&cup=COC&season=2026&period=3&top=45&year=2026
     /api/refresh               POST starts an update (sie/update.py; ?kind=short, season or
                                homologation), GET its progress
     /login                     login page; every other page and API needs a login
@@ -148,7 +148,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         elif kind == "cupseason" and cup in ("WC", "GP", "COC", "ICOC"):
             data = read(rankings.cup_season, cup, gender, query.get("part", "all"), number("season"))
         elif kind == "cards":
-            data = read(api.cards, gender)
+            data = read(api.cards, gender, number("season"))
         elif kind == "elo_periods":   # the World Cup periods for From and To, newest first
             return JSONResponse({"periods": read(tournament.period_list, gender),
                                  "default_from": read(tournament.default_start, gender, read(tournament._last_day))})
@@ -183,6 +183,12 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             begin = begin or read(tournament.default_start, gender, until or read(tournament._last_day))
             store = lambda g, v, lists: write(tournament.store_lists, g, v, lists)
             return JSONResponse(read(golf.golf, gender, until, begin, store))
+        elif kind == "form":   # Jumper › Info › Form: his Elo and Golf rank each week of the last year
+            fis = number("fis")
+            if not fis:
+                return JSONResponse({"error": "fis missing"}, status_code=400)
+            store = lambda g, v, lists: write(tournament.store_lists, g, v, lists)
+            return JSONResponse(read(golf.jumper_form, fis, gender, store))
         elif kind in ("tournament", "h2h"):
             mode = "days" if query.get("mode") == "days" else "weeks"
             half_life = min(number("half_life") if number("half_life") is not None else

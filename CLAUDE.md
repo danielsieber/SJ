@@ -15,6 +15,12 @@ Zuletzt aktualisiert: 2026-12-14 (Karten, Elo neu, Golf; deployt d3e9a85)
 - Server sieberlab: vor jeder Arbeit die Regeln in `/srv/sieberlab` lesen
   (siehe persönliche CLAUDE.md); Deploy nur mit Rückfrage
   (`services/sie/README.md`, `update.sh`).
+- **Vor jedem Deploy lesen (Regel 2026-12-14):** Auf sieberlab nur SIE/SJ bearbeiten (`services/sie`, eigene
+  Einträge in `services/sie/deploy`, nur mit Pfad committen). Nichts von Marius oder Robin ändern, committen,
+  pushen oder aufräumen (Dienste, Skripte, Doku, gestagte/ungetrackte Dateien, Stash), ausser es wird im
+  Einzelfall ausdrücklich erlaubt (einmalig 2026-12-14: Marius' Änderungen 9523aee). Das Server-Repo hat einen
+  HTTPS-Remote ohne Zugangsdaten (so lassen); Push nur auf Wunsch über diesen PC (bare clone per SSH, mit
+  GitHub main mergen, pushen), dabei gehen fremde Commits mit: vorher fragen.
 - Die Doku der Grafiken steht in `SJweb/README.md` (Abschnitt Tabs/Diagramme).
 
 ## Letzte Arbeit (2026-12-10/11): Inputs 25–35 und Fairness (gepusht, noch nicht deployt)

@@ -737,7 +737,7 @@ function renderWorkspace() {
     : state.tab === "gate.round" ? GATE_CHARTS.length : state.tab === "field.round" ? FIELD2_CHARTS.length : null;
   chartSize(perRow);
   const jumperShown = state.page === "jumper" && Boolean(state.jumper);
-  $("#types").hidden = !(jumperShown && !["results.ranks", "results.cup", "equipment"].includes(state.jumperTab));
+  $("#types").hidden = !(jumperShown && !["results.ranks", "results.cup", "info"].includes(state.jumperTab));
   $("#groups").hidden = !jumperShown;
   document.querySelectorAll("#types .toggle").forEach((b) => b.setAttribute("aria-pressed", !state.hiddenTypes.has(b.dataset.type)));
   document.querySelectorAll("#groups .toggle").forEach((b) => b.setAttribute("aria-pressed", !state.hiddenGroups.has(b.dataset.group)));

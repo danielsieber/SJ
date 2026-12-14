@@ -731,8 +731,8 @@ def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str 
 
 
 def precompute(connection: sqlite3.Connection, log=print) -> None:
-    """After an import (the nightly update): the default Elo over time of both genders, so a visit
-    only computes the lists changed (mostly the period running)."""
+    """After an import (the nightly update): the default Elo over time of both genders and the weekly
+    lists of the last year (Jumper › Info › Form), so a visit only computes the lists changed."""
     end = _last_day(connection)
     for gender in ("M", "W"):
         began = time.perf_counter()
@@ -740,3 +740,8 @@ def precompute(connection: sqlite3.Connection, log=print) -> None:
                         store=lambda g, v, lists: store_lists(connection, g, v, lists))
         log(f"Elo over time {gender}: {h['computed']} lists computed, {h['stored']} stored ones still valid "
             f"({time.perf_counter() - began:.0f} s)")
+        # the weekly lists of the last year (Jumper › Info › Form)
+        began = time.perf_counter()
+        w = elo_history(connection, gender, DEFAULT_MODE, (date.fromisoformat(end) - timedelta(days=364)).isoformat(), end,
+                        "week", store=lambda g, v, lists: store_lists(connection, g, v, lists))
+        log(f"Elo weekly {gender}: {w['computed']} lists computed ({time.perf_counter() - began:.0f} s)")

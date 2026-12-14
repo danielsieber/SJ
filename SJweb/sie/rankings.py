@@ -42,6 +42,8 @@ import re
 import sqlite3
 from datetime import date, timedelta
 
+from . import cards as cards_module
+
 ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII"]
 # the last day of P1 ... P6 (month, day); P7 to the end of the season (April)
 PERIOD_ENDS = [(9, 13), (10, 25), (12, 20), (1, 10), (1, 31), (2, 21)]
@@ -220,20 +222,11 @@ def add_cards(connection: sqlite3.Connection, gender: str, data: dict) -> dict:
     events = [e for events in lists for e in events]
     if not events:
         return data
-    try:
-        cards = connection.execute(
-            "SELECT name, nsa, fis_code, race_date, category, place, violation, red_number, suspension_level, "
-            "suspension_count, suspension_from, suspension_until, quota_cut, quota_events, suspended FROM fis_sanction "
-            "WHERE card = 'Red' AND gender = ?", (gender,)).fetchall()
-    except sqlite3.OperationalError:
+    every = [c for c in cards_module.all_cards(connection) if c["gender"] == gender]
+    if not every:
         return data
-    try:
-        all_cards = connection.execute(
-            "SELECT fis_code, card, race_date, place, category, sanction, violation, remark, valid_until, superseded_by, red_number, "
-            "suspension_level, suspension_count, suspension_until FROM fis_sanction "
-            "WHERE gender = ? AND card IN ('Yellow', 'Red') AND fis_code IS NOT NULL ORDER BY race_date", (gender,)).fetchall()
-    except sqlite3.OperationalError:
-        all_cards = []
+    cards = [c for c in every if c["card"] == "Red"]
+    all_cards = [c for c in every if c["card"] in ("Yellow", "Red") and c["fis_code"] is not None]
     by_jumper: dict = {}
     for card in all_cards:
         by_jumper.setdefault(str(card["fis_code"]), []).append(card)

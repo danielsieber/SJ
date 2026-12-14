@@ -140,3 +140,69 @@ def golf(connection: sqlite3.Connection, gender: str = "M", until: str | None = 
         while len(_CACHE) > 8:
             _CACHE.pop(next(iter(_CACHE)))
     return result
+
+
+def _window_start(unit, end: str) -> str:
+    """The first day still in the window of the list of end (WINDOW weeks with jumping back)."""
+    now = unit(end)
+    first = date.fromisoformat(end)
+    while unit((first - timedelta(days=7)).isoformat()) > now - WINDOW and first.year > 2014:
+        first -= timedelta(days=7)
+    return first.isoformat()
+
+
+def _ranking(events: list[dict], first: str, end: str, unit) -> dict:
+    """{fis_code: rank} of the Golf list of the day end (as golf(), without the details)."""
+    now = unit(end)
+    inside = [e for e in events if first <= e["date"] <= end]
+    wc = [e["field"] for e in inside if e["cup"] == "WC" and e["field"]]
+    reference = median(wc) if wc else median([e["field"] for e in inside if e["field"]] or [1500])
+    total, weight = defaultdict(float), defaultdict(float)
+    for e in inside:
+        factor = 10 ** ((e["field"] - reference) / SCALE) if e["field"] else 0.0
+        age = now - unit(e["date"])
+        w = 1.0 if age <= FULL else max(0.0, (WINDOW - age) / (WINDOW - FULL))
+        for f, r in e["ranks"].items():
+            total[f] += w * factor * _points(r)
+            weight[f] += w
+        for f in e["quali"]:
+            weight[f] += w
+    average = {f: total[f] / min(max(weight[f], MIN_DIV), MAX_DIV) for f in total if total[f] > 0}
+    return {f: k for k, f in enumerate(sorted(average, key=lambda f: -average[f]), 1)}
+
+
+_FORM: dict = {}
+
+
+def form(connection: sqlite3.Connection, gender: str = "M", until: str | None = None, store=None) -> dict:
+    """Jumper › Info › Form: the Elo rank and the Golf rank of every jumper each Monday of the last
+    year (and the last day); the World Cup period ends for the lines."""
+    end = until or tournament._last_day(connection)
+    start = (date.fromisoformat(end) - timedelta(days=364)).isoformat()
+    key = (tournament.api._db_stamp(connection), gender, end)
+    if key[0] and key in _FORM:
+        return _FORM[key]
+    elo = tournament.elo_history(connection, gender, tournament.DEFAULT_MODE, start, end, "week", store)
+    dates = elo["dates"]
+    unit = tournament._time_units(connection, gender, "weeks")
+    first = _window_start(unit, dates[0])
+    events = _events(connection, gender, (date.fromisoformat(first) - timedelta(days=1)).isoformat(), end)
+    history = tournament.elo_history(connection, gender, tournament.DEFAULT_MODE,
+                                     (date.fromisoformat(first) - timedelta(days=150)).isoformat(), end, "period", store)
+    _field(events, history)
+    golf_ranks = [_ranking(events, _window_start(unit, d), d, unit) for d in dates]
+    result = {"kind": "form", "gender": gender, "dates": dates, "period_ends": elo["period_ends"],
+              "elo": {j["fis_code"]: j["rank"] for j in elo["jumpers"]},
+              "golf": golf_ranks, "rated": elo["rated"], "golf_rated": [len(g) for g in golf_ranks]}
+    if key[0]:
+        _FORM.clear()
+        _FORM[key] = result
+    return result
+
+
+def jumper_form(connection: sqlite3.Connection, fis_code: int, gender: str = "M", store=None) -> dict:
+    """form() for one jumper: dates, his Elo and Golf rank per date, the number ranked, the period ends."""
+    data = form(connection, gender, None, store)
+    return {"kind": "form", "gender": gender, "fis_code": fis_code, "dates": data["dates"],
+            "period_ends": data["period_ends"], "elo": data["elo"].get(fis_code, [None] * len(data["dates"])),
+            "golf": [g.get(fis_code) for g in data["golf"]], "rated": data["rated"], "golf_rated": data["golf_rated"]}

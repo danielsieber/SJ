@@ -8,9 +8,9 @@
 
 const J_SECTIONS = [["jumps", "Jumps"], ["results", "Results"], ["mycharts", "★ My charts"], ["form", "Form"],
                     ["speed", "Speed"], ["wind", "Wind"], ["distance", "Distance"], ["dgw", "DGW"], ["judges", "Judges"],
-                    ["points", "Points"], ["hills", "Hills"], ["equipment", "Equipment"]];
+                    ["points", "Points"], ["hills", "Hills"], ["info", "Info"]];
 const J_GROUPS = [["jumps", "results"], ["mycharts", "form", "speed", "wind", "distance", "dgw", "judges", "points"],
-                  ["hills", "equipment"]];
+                  ["hills", "info"]];
 const J_VIEW_NAMES = {
   all: "All", top1: "vs 1st", top10: "vs 10th", top30: "vs 30th", event: "Event", ranks: "Ranks", cup: "Cup points",
   gain: "Round gain", h2h: "Head-to-head", training: "Training → comp.", consistency: "Consistency",
@@ -28,7 +28,7 @@ const J_SECTION_VIEWS = {
 };
 // the tabs of before (and the views of the first version)
 const J_OLD = { Jumps: "jumps", Form: "form", Points: "points.top1", DGW: "dgw.event", Results: "results.ranks",
-                Speed: "speed.all", Judges: "judges.all", Hills: "hills.top1" };
+                Speed: "speed.all", Judges: "judges.all", Hills: "hills.top1", equipment: "info", Equipment: "info" };
 const J_REF = { top1: "", top10: "_10", top30: "_30" };
 
 const jumperName = () => `${state.jumper.jumper.surname || ""} ${state.jumper.jumper.firstname || ""}`;
@@ -53,7 +53,7 @@ const J_RENDER = {
   "dgw.seasons": (w) => renderSeasonBoxes(w),
   "judges.all": (w) => renderJumperChart(w, "Judges"),
   "judges.style": (w) => renderStyleBonus(w),
-  equipment: (w) => renderEquipment(w),
+  info: (w) => renderJumperInfo(w),
 };
 for (const [view, ref] of Object.entries(J_REF)) {
   J_RENDER[`speed.${view}`] = (w) => renderJumperChart(w, "Speed", ref);
@@ -807,7 +807,41 @@ function cardFromReason(reason) {
   return found ? (found[1] === "RC" ? "red-card" : "yellow-card") : "";
 }
 const cardDay = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(2, 4)}` : "");
-function renderEquipment(w) {
+// the cards of the jumper on one bar, as Lists › YC › Timeline: from 01.06.2025 (the card system, 2025/26 from
+// the DSQ/NPS of the result lists) to today + 365 days, rounded up to the next month: every window to its end.
+// 36 months on the width (a month at least 30 px), scrolls sideways when narrower, then to the right end.
+const CARD_SYSTEM_START = "2025-06-01";
+function cardTimelineHtml(cards) {
+  if (!cards.length) return "";
+  const today = new Date().toISOString().slice(0, 10);
+  const ms = (iso) => Date.parse(`${iso}T00:00:00Z`);
+  const ahead = new Date(ms(today) + 365 * 86400000);
+  const from = ms(CARD_SYSTEM_START);
+  const to = Date.UTC(ahead.getUTCFullYear(), ahead.getUTCMonth() + 1, 1);
+  const x = (iso) => Math.min(100, ((ms(iso) - from) / (to - from)) * 100);
+  const ticks = [];
+  for (let d = new Date(from); d.getTime() < to; d.setUTCMonth(d.getUTCMonth() + 1)) {
+    ticks.push({ at: ((d.getTime() - from) / (to - from)) * 100, text: d.getUTCMonth() === 0 || !ticks.length
+      ? `${String(d.getUTCMonth() + 1).padStart(2, "0")}.${String(d.getUTCFullYear()).slice(2)}` : String(d.getUTCMonth() + 1).padStart(2, "0") });
+  }
+  const list = [...cards].sort((a, b) => a.race_date.localeCompare(b.race_date));
+  const tip = cardChainLines(list).join("\n");
+  return CARD_TIMELINE_LEGEND + `<div class="cards-timeline jumper-timeline" data-months="${ticks.length}"><div class="ct-scroll">` +
+    `<div class="ct-row ct-axis"><div class="ct-track">${ticks.map((t) =>
+      `<span class="ct-tick" style="left:${t.at}%">${t.text}</span>`).join("")}</div></div>` +
+    `<div class="ct-row" title="${escapeHtml(tip)}"><div class="ct-track">${cardTimelineBar(list, x, today)}</div></div></div></div>`;
+}
+// after the layout: the width of the months (36 on the width, at least 30 px), the right end in view
+function sizeCardTimeline(root) {
+  const timeline = root.querySelector(".jumper-timeline");
+  if (!timeline) return;
+  const months = Number(timeline.dataset.months);
+  const scroll = timeline.querySelector(".ct-scroll");
+  scroll.style.width = `${Math.max(timeline.clientWidth / 36, 30) * months}px`;
+  timeline.scrollLeft = timeline.scrollWidth;
+}
+
+function renderJumperInfo(w) {
   if (!state.regulations && !state.regulationsLoading) {   // the full article in the tooltips
     state.regulationsLoading = true;
     loadRegulations().then(() => { if (state.page === "jumper") renderWorkspace(); });
@@ -887,23 +921,101 @@ function renderEquipment(w) {
     const violation = (r.card && r.card.violation) || (r.eqcr && r.eqcr.violation) || r.reason;
     return [suspended, remarks, typeof articleText === "function" ? articleText(violation) : violation].filter(Boolean).join("\n\n");
   };
-  const links = (r) => [r.rl ? `<a href="${escapeHtml(r.rl.href)}" target="_blank" rel="noopener" title="${escapeHtml(r.rl.title)}">RL</a>` : "",
-    r.eqcr && r.eqcr.url ? `<a href="${escapeHtml(r.eqcr.url)}" target="_blank" rel="noopener" title="FIS Equipment Control Report ${escapeHtml(r.eqcr.codex)}">EQCR</a>` : ""]
-    .filter(Boolean).join(" ");
-  const section = document.createElement("section");
-  section.className = "ranking equipment-page";
-  section.innerHTML = `<div class="round-title">Equipment · ${escapeHtml(name)}<span>ski brands from the result lists · ` +
-    "disqualifications (DSQ, NPS) of the result lists with the sanction of the Equipment Control Report and the card of the " +
-    "FIS sanctions list (cards from 2025/26, reset for 2026/27, valid 12 months) · hover a row: suspended competitions, remark, rule</span></div>" +
-    "<h4>Ski brands</h4>" + (periods.length
-      ? `<table class="ranking-table"><thead><tr><th>Brand</th><th>From</th><th>To</th><th class="num">Jumps</th></tr></thead><tbody>${
-        [...periods].reverse().map((p) => `<tr><td>${escapeHtml(p.brand)}</td><td>${p.from}</td><td>${p.to}</td><td class="num">${p.n}</td></tr>`).join("")}</tbody></table>`
-      : '<p class="placeholder">No ski brands in his result lists.</p>') +
-    `<h4>Disqualifications and sanctions (${rows.length})</h4>` + (rows.length
-      ? `<table class="ranking-table equipment-table"><thead><tr><th>Date</th><th>What</th><th>Event</th><th>Round / codex</th><th>PDF</th><th>Card</th><th>Reason</th></tr></thead><tbody>${
-        rows.map((r) => `<tr class="${["DSQ", "NPS"].includes(r.what) ? "out red" : ""}" title="${escapeHtml(tip(r))}"><td>${escapeHtml(r.date)}</td>` +
+  // RL and EQCR in their own columns: the buttons stand one under the other
+  const links = (r) => `<td class="pdf">${r.rl ? `<a href="${escapeHtml(r.rl.href)}" target="_blank" rel="noopener" title="${escapeHtml(r.rl.title)}">RL</a>` : ""}</td>` +
+    `<td class="pdf">${r.eqcr && r.eqcr.url ? `<a href="${escapeHtml(r.eqcr.url)}" target="_blank" rel="noopener" title="FIS Equipment Control Report ${escapeHtml(r.eqcr.codex)}">EQCR</a>` : ""}</td>`;
+  const disq = `<div class="jinfo-note">disqualifications (DSQ, NPS) of the result lists with the sanction of the Equipment Control ` +
+    "Report and the card (FIS sanctions list from 2026/27; 2025/26: every DSQ/NPS a yellow card, the next one a red card, to the end " +
+    "of period VII) · hover a row: suspended competitions, remark, rule</div>" +
+    cardTimelineHtml(state.jumper.cards || []) + (rows.length
+      ? `<table class="ranking-table equipment-table"><thead><tr><th>Date</th><th>What</th><th>Event</th><th>Round / codex</th><th>RL</th><th>EQCR</th><th>Card</th><th>Reason</th></tr></thead><tbody>${
+        rows.map((r) => `<tr class="${[["DSQ", "NPS"].includes(r.what) ? "out red" : "",
+          r.card ? (r.card.card === "Red" ? "card-rc" : "card-yc") : ""].filter(Boolean).join(" ")}" title="${escapeHtml(tip(r))}"><td>${escapeHtml(r.date)}</td>` +
           `<td class="what">${escapeHtml(r.what)} ${cell(r)}</td><td>${escapeHtml(r.event)}</td><td>${escapeHtml(r.round)}</td>` +
-          `<td class="pdf">${links(r)}</td><td class="card-text">${cardText(r)}</td><td class="violation">${reasonText(r)}</td></tr>`).join("")}</tbody></table>`
+          `${links(r)}<td class="card-text">${cardText(r)}</td><td class="violation">${reasonText(r)}</td></tr>`).join("")}</tbody></table>`
       : '<p class="placeholder">No disqualification or sanction.</p>');
-  w.append(section);
+  const page = document.createElement("div");
+  page.className = "info-page jumper-info";
+  page.innerHTML = `<div class="round-title">Info · ${escapeHtml(name)}</div>` + personalBlock(periods) +
+    '<div class="info-block jinfo-form"><div class="info-title">Form</div><div class="jinfo-body"><div class="jinfo-chart"></div></div></div>' +
+    `<div class="info-block"><div class="info-title">Disquali-<br>fications<br><small>${rows.length}</small></div><div class="jinfo-body">${disq}</div></div>`;
+  w.append(page);
+  sizeCardTimeline(page);
+  drawJumperFormRanks(page.querySelector(".jinfo-chart"));
+}
+
+// Info › Personal: the person, the spellings and nations of the result lists, ski brands, personal best,
+// the jumps and competitions in the database per cup (columns as the Overview of a competition).
+function personalBlock(periods) {
+  const j = state.jumper.jumper;
+  const p = state.jumper.personal || { names: [], nations: [], cups: [] };
+  const day = (iso) => (iso ? longDate(iso) : "");
+  const span = (a, b) => (a === b ? day(a) : `${day(a)} – ${day(b)}`);
+  const born = j.dob ? `${day(j.dob)} (${Math.floor((Date.now() - Date.parse(j.dob)) / 31557600000)})` : (j.birth_year || "");
+  const best = p.best ? `${p.best.distance} m${p.best.fall ? " (fall)" : ""}` : "";
+  const bestWhere = p.best ? `${day(p.best.date)} ${p.best.category} ${p.best.place}${p.best.hs ? ` HS${Math.round(p.best.hs)}` : ""}` : "";
+  const c0 = [[["Name", "lab"], [escapeHtml(`${j.surname || ""} ${j.firstname || ""}`)]],
+    [["NSA", "lab"], [`${rankingFlag(j.nsa)}${escapeHtml(j.nsa || "")}`]], [["FIS code", "lab"], [String(j.fis_code)]],
+    [["Born", "lab"], [born]], [["Club", "lab"], [escapeHtml(j.club || "")]],
+    [["Personal best", "lab"], [`<b>${best}</b>`]], [["", "lab"], [escapeHtml(bestWhere)]]];
+  const c1 = [[["Names in the result lists", "lab", 3]],
+    ...p.names.map((n) => [[escapeHtml(n.name)], [span(n.from, n.to)], [String(n.jumps), "num"]])];
+  if (p.nations.length > 1) {
+    c1.push([["Nations (from the first jump)", "lab", 3]],
+      ...p.nations.map((n) => [[`${rankingFlag(n.nsa)}${escapeHtml(n.nsa)}`], [span(n.from, n.to)], [String(n.jumps), "num"]]));
+  }
+  c1.push([["Ski brands", "lab", 3]], ...(periods.length ? [...periods].reverse().map((b) => [[escapeHtml(b.brand)], [span(b.from, b.to)], [String(b.n), "num"]])
+    : [[["none in the result lists"], [""], [""]]]));
+  const total = p.cups.reduce((t, c) => { ["T", "P", "Q", "W", "jumps", "comps"].forEach((k) => { t[k] = (t[k] || 0) + (c[k] || 0); }); return t; }, {});
+  const statRow = (c, label) => [[label, "lab"], ...["T", "P", "Q", "W", "jumps", "comps"].map((k) => [String(c[k] || 0), "num"]),
+    [c.from ? `${c.from.slice(0, 4)}–${c.to.slice(0, 4)}` : ""]];
+  const c2 = [[["Jumps in the database", "lab", 8]],
+    [["Cup", "lab"], ["Train.", "lab num"], ["Trial", "lab num"], ["Quali", "lab num"], ["Comp.", "lab num"], ["Jumps", "lab num"],
+     ["Comps", "lab num"], ["Years", "lab"]],
+    ...p.cups.map((c) => statRow(c, escapeHtml(c.cup))), statRow(total, "Total")];
+  return infoBlock("Personal", [c0, c1, c2], { names: ["jp0", "jp1", "jp2"] });
+}
+
+// Info › Form: his Elo rank and Golf rank each week of the last year (list=form; the first time up to a minute)
+const FORM_RANKS = {};
+async function drawJumperFormRanks(element) {
+  const j = state.jumper.jumper;
+  const key = `${j.gender || "M"}.${j.fis_code}`;
+  if (!FORM_RANKS[key]) {
+    element.innerHTML = '<p class="placeholder">Computing the weekly Elo and Golf lists (the first time up to a minute) …</p>';
+    try {
+      FORM_RANKS[key] = await (await fetch(`/api/ranking?list=form&fis=${j.fis_code}&gender=${j.gender || "M"}`)).json();
+    } catch (error) {
+      element.innerHTML = '<p class="placeholder">Form: not loaded.</p>';
+      return;
+    }
+    if (!element.isConnected) return;
+  }
+  const data = FORM_RANKS[key];
+  if (!data.dates || !data.dates.length) { element.innerHTML = '<p class="placeholder">No lists.</p>'; return; }
+  element.innerHTML = "";
+  element.style.height = "320px";
+  const chart = echarts.init(element);
+  const pairs = (ranks) => data.dates.map((d, i) => [d, ranks[i] ?? null]);
+  const ends = (data.period_ends || []).map(([d, label]) => ({ xAxis: d, label: { formatter: label.split(" ").pop() },
+    lineStyle: { color: /VII$/.test(label) ? "#555" : "#c8c8c8", width: /VII$/.test(label) ? 2 : 1, type: "solid" } }));
+  const shown = [...data.elo, ...data.golf].filter((r) => r != null);
+  chart.setOption({
+    animation: false,
+    grid: { left: 48, right: 24, top: 34, bottom: 28 },
+    legend: { top: 0, right: 24, data: ["Elo rank", "Golf rank"] },
+    tooltip: { trigger: "axis", formatter: (items) => {
+      const i = data.dates.indexOf(items[0].axisValue) >= 0 ? data.dates.indexOf(items[0].axisValue) : items[0].dataIndex;
+      return `${longDate(data.dates[i])}<br>Elo rank <b>${data.elo[i] ?? "–"}</b> of ${data.rated[i]}` +
+        `<br>Golf rank <b>${data.golf[i] ?? "–"}</b> of ${data.golf_rated[i]}`;
+    } },
+    xAxis: { type: "time", min: data.dates[0], max: data.dates[data.dates.length - 1], splitLine: { show: false } },
+    yAxis: { type: "value", inverse: true, min: 1, max: shown.length ? Math.max(10, Math.ceil(Math.max(...shown) / 10) * 10) : 10,
+      name: "Rank", nameLocation: "middle", nameGap: 32, splitLine: { lineStyle: { color: "#eee" } } },
+    series: [
+      { name: "Elo rank", type: "line", data: pairs(data.elo), symbolSize: 6, connectNulls: false, color: "#2f6fb5",
+        markLine: { silent: true, symbol: "none", data: ends, label: { fontSize: 10, color: "#777", position: "start" } } },
+      { name: "Golf rank", type: "line", data: pairs(data.golf), symbolSize: 6, connectNulls: false, color: "#2e8b57" },
+    ],
+  });
 }

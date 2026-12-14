@@ -10,7 +10,7 @@ from collections import Counter, OrderedDict, defaultdict
 from datetime import date
 from pathlib import Path
 
-from . import lists
+from . import cards as cards_module, lists
 
 ROUND_NAMES = {"T": "Training", "P": "Trial", "Q": "Qualification", "W": "Comp"}
 SINGLE_ROUNDS = ("P", "Q")
@@ -145,28 +145,26 @@ def add_round_times(connection: sqlite3.Connection, rounds: list[dict]) -> None:
 def competition_cards(connection: sqlite3.Connection, comp_id: int) -> list[dict]:
     """The FIS cards (sie.sanctions) of the jumpers of a competition: the page marks an open
     yellow or an active red card at the day of a round."""
-    try:
-        return connection.execute(
-            "SELECT fis_code, card, card_status, valid_from, valid_until, superseded_by, race_date, category, place, "
-            "violation, remark, red_number, codex FROM fis_sanction WHERE fis_code IN (SELECT DISTINCT j.fis_code FROM jump j "
-            "JOIN round r ON r.round_id = j.round_id WHERE r.comp_id = ?) ORDER BY race_date", (comp_id,)).fetchall()
-    except sqlite3.OperationalError:   # database without the table yet
-        return []
+    codes = {r["fis_code"] for r in connection.execute(
+        "SELECT DISTINCT j.fis_code FROM jump j JOIN round r ON r.round_id = j.round_id WHERE r.comp_id = ?", (comp_id,))}
+    keys = ("fis_code", "card", "card_status", "valid_from", "valid_until", "superseded_by", "race_date", "category",
+            "place", "violation", "remark", "red_number", "codex")
+    return [{k: c[k] for k in keys} for c in cards_module.all_cards(connection) if c["fis_code"] in codes]
 
 
-def cards(connection: sqlite3.Connection, gender: str = "M") -> dict:
-    """Lists › Cards: the cards of the newest season of the FIS sanctions list (sie.sanctions)."""
-    try:
-        season = connection.execute("SELECT MAX(season) AS s FROM fis_sanction").fetchone()["s"]
-    except sqlite3.OperationalError:
-        season = None
-    if not season:
+def cards(connection: sqlite3.Connection, gender: str = "M", season: int | None = None) -> dict:
+    """Lists › Cards: the cards of a season (default the newest): the FIS sanctions list (sie.sanctions),
+    2025/26 from the DSQ/NPS of the result lists (sie.cards)."""
+    every = [c for c in cards_module.all_cards(connection) if c["gender"] == gender]
+    available = sorted({c["season"] for c in every}, reverse=True)
+    if not available:
         return {"kind": "cards", "gender": gender, "available": [], "cards": []}
-    rows = connection.execute("SELECT * FROM fis_sanction WHERE season = ? AND gender = ? ORDER BY race_date DESC, name",
-                              (season, gender)).fetchall()
-    fetched = connection.execute("SELECT MAX(fetched) AS f FROM fis_sanction WHERE season = ?", (season,)).fetchone()["f"]
-    return {"kind": "cards", "gender": gender, "available": [season], "season": season, "fetched": fetched, "cards": rows,
-            "today": date.today().isoformat()}
+    season = season if season in available else available[0]
+    rows = sorted((c for c in every if c["season"] == season), key=lambda c: (c["race_date"] or "", c["name"] or ""))
+    rows.reverse()
+    fetched = max((c["fetched"] or "" for c in rows), default="") or None
+    return {"kind": "cards", "gender": gender, "available": available, "season": season, "fetched": fetched,
+            "derived": season == cards_module.DERIVED_SEASON, "cards": rows, "today": date.today().isoformat()}
 
 
 def quota_cuts(connection: sqlite3.Connection, gender: str = "M") -> list[dict]:
@@ -449,7 +447,7 @@ def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
     events.sort(key=lambda c: (c["date"] or "", c["name"]), reverse=True)
     return {"jumper": person or {"fis_code": fis_code}, "events": events,
             "sanctions": jumper_sanctions(connection, fis_code), "cards": jumper_cards(connection, fis_code),
-            "cups": jumper_cups(connection, fis_code)}
+            "cups": jumper_cups(connection, fis_code), "personal": jumper_personal(connection, fis_code)}
 
 
 def round_medians(jumps: list[dict]) -> dict:
@@ -520,11 +518,56 @@ def jumper_sanctions(connection: sqlite3.Connection, fis_code: int) -> list[dict
 
 def jumper_cards(connection: sqlite3.Connection, fis_code: int) -> list[dict]:
     """His yellow and red cards of the FIS sanctions list (sie.sanctions)."""
-    try:
-        return connection.execute("SELECT * FROM fis_sanction WHERE fis_code = ? ORDER BY race_date",
-                                  (fis_code,)).fetchall()
-    except sqlite3.OperationalError:   # database without the table yet
-        return []
+    return [c for c in cards_module.all_cards(connection) if c["fis_code"] == fis_code]
+
+
+def jumper_personal(connection: sqlite3.Connection, fis_code: int) -> dict:
+    """Jumper › Info › Personal: the spellings of the result lists, the nations in order (a change gets its
+    date: from the first jump for the new one) and the jumps and competitions per cup and type of round
+    (T training, P trial, Q qualification, W competition; jumps made, competitions with a jump made)."""
+    rows = connection.execute(
+        "SELECT j.name_pdf, j.nsa, j.status, r.date, r.round_type, r.comp_id, c.category FROM jump j "
+        "JOIN round r ON r.round_id = j.round_id JOIN competition c ON c.comp_id = r.comp_id "
+        "WHERE j.fis_code = ? ORDER BY r.date, r.round_no", (fis_code,)).fetchall()
+    # every spelling once (first and last jump, jumps); the nations as runs in order (a change: the date
+    # of the first jump for the new nation)
+    by_name: dict = {}
+    nations: list[dict] = []
+    for row in rows:
+        name = " ".join((row["name_pdf"] or "").split())
+        if name:
+            entry = by_name.setdefault(name.upper(), {"name": name, "from": row["date"], "to": row["date"], "jumps": 0})
+            entry["to"], entry["jumps"] = row["date"], entry["jumps"] + 1
+        if row["nsa"]:
+            if nations and nations[-1]["nsa"] == row["nsa"]:
+                nations[-1]["to"], nations[-1]["jumps"] = row["date"], nations[-1]["jumps"] + 1
+            else:
+                nations.append({"nsa": row["nsa"], "from": row["date"], "to": row["date"], "jumps": 1})
+    names = sorted(by_name.values(), key=lambda n: n["from"])
+    stats: dict = {}
+    for row in rows:
+        if row["status"] in NOT_JUMPED:
+            continue
+        cup = stats.setdefault(row["category"] or "?", {"T": 0, "P": 0, "Q": 0, "W": 0, "jumps": 0, "comps": set(),
+                                                         "from": row["date"], "to": row["date"]})
+        cup[row["round_type"] or "W"] = cup.get(row["round_type"] or "W", 0) + 1
+        cup["jumps"] += 1
+        cup["to"] = row["date"]
+        if row["round_type"] == "W":
+            cup["comps"].add(row["comp_id"])
+    per_cup = sorted(({"cup": k, **{x: v for x, v in c.items() if x != "comps"}, "comps": len(c["comps"])}
+                      for k, c in stats.items()), key=lambda c: -c["jumps"])
+    aliases = [r["alias"] for r in connection.execute("SELECT alias FROM jumper_alias WHERE fis_code = ? ORDER BY alias",
+                                                       (fis_code,)).fetchall()]
+    # personal best: the longest jump in a competition round (W) made, standing first (a fall only when longer:
+    # shown with the fall)
+    best = connection.execute(
+        "SELECT j.distance, j.fall, r.date, c.category, c.place, h.hs FROM jump j JOIN round r ON r.round_id = j.round_id "
+        "JOIN competition c ON c.comp_id = r.comp_id LEFT JOIN hill h ON h.hill_id = c.hill_id "
+        "WHERE j.fis_code = ? AND r.round_type = 'W' AND j.distance IS NOT NULL "
+        "AND (j.status IS NULL OR j.status NOT IN ('DNS', 'NPS', 'DSQ')) "
+        "ORDER BY j.distance DESC, j.fall IS NOT NULL AND j.fall != 0, r.date LIMIT 1", (fis_code,)).fetchone()
+    return {"names": names, "nations": nations, "cups": per_cup, "aliases": aliases, "best": best}
 
 
 def jumper_cups(connection: sqlite3.Connection, fis_code: int) -> list[dict]:
