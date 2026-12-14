@@ -808,6 +808,10 @@ function cardFromReason(reason) {
 }
 const cardDay = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(2, 4)}` : "");
 function renderEquipment(w) {
+  if (!state.regulations && !state.regulationsLoading) {   // the full article in the tooltips
+    state.regulationsLoading = true;
+    loadRegulations().then(() => { if (state.page === "jumper") renderWorkspace(); });
+  }
   const name = jumperName();
   const jumps = state.jumper.events.filter(eventShown).flatMap((event) => event.rounds.map((round) => ({ event, round, jump: round.jump,
     date: round.date || event.date }))).sort((a, b) => a.date.localeCompare(b.date));

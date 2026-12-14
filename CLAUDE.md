@@ -227,6 +227,10 @@ PDF-Links in Points › Competitions, Hills (`hillPdf`) und Elo-Duell. JWSC 2021
 Springern gewählt (`rankings._jwsc_results`). Tests SJweb 145 OK. Auf dem Server nach dem Deploy holt das
 nächste Update die Kartenliste.
 
+Danach (2026-12-14, committet, nicht gepusht): Lists-Leiste kurz (WC Q, COC W/S, COC, COC Q, FC Q, YC; JWSC am Ende
+der Gruppe COC); YC mit Unter-Tabs List (sortieren, filtern) · Suspended / open YC · Rules · Timeline (Balken pro
+Springer), Tooltip mit der Kartenkette und dem Red window.
+
 Offen / beim nächsten Mal:
 - Server: der nächste Import (nächtlich oder Update season) liest wegen `PARSER_VERSION` 5 alle Standings neu (ca. 10 Min.).
 - Port-8000-Server nach Python-Änderungen neu starten.

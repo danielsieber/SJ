@@ -459,8 +459,9 @@ Die Seite liest die DB nur (read-only).
   geladen; `sie/rankings.py`, `GET /api/ranking?list=crl|wrl|period|season|cupseason|jwsc&gender=M…`):
   Ranglisten der FIS. Oben Men · Women, darunter
   in Gruppen (runde Ecken wie Men · Women, in der oberen Leiste):
-  Men: WC · GP · WC Quota · WRL ┃ COC win · COC sum · COC all · COC Quota · CRL ┃ FC · FC Quota ┃ AC ┃ JWSC ┃ Cards ┃ Elo,
-  Women: WC · GP · WC Quota 45 · WC Quota 35 · WRL ┃ ICOC win · sum · all · ICOC Quota · ICRL ┃ FC ┃ AC ┃ JWSC ┃ Cards ┃ Elo.
+  Men: WC · GP · WC Q · WRL ┃ COC W · COC S · COC · COC Q · CRL · JWSC ┃ FC · FC Q ┃ AC ┃ YC ┃ Elo,
+  Women: WC · GP · WC Q 45 · WC Q 35 · WRL ┃ ICOC W · ICOC S · ICOC · ICOC Q · ICRL · JWSC ┃ FC ┃ AC ┃ YC ┃ Elo
+  (W = winter, S = summer, Q = quota; kurze Namen wegen des Platzes).
   Rechts bei WC, GP, WC Quota und WRL (`wcQuotaSide`): «WC quota for the next period» pro
   Nation (WRL = Plätze der Allocation List, +1 COC/ICOC-Periode, +1 JWSC, höchstens 7,
   Damen 6; `rankings.wrl` «quota»; bei WC/GP nach der neuesten begonnenen Periode),
@@ -468,11 +469,15 @@ Die Seite liest die DB nur (read-only).
   die COC-Periode (Beste der ersten 6 Nationen, die ersten 3 grün) und die JWSC.
   JWSC: der Einzelwettkampf ist der Codex mit den meisten rangierten Springern im ersten Durchgang
   (Lahti 2021: Einzel und Team in einer Mappe, der Teamdurchgang hatte einen Springer mehr).
-  Cards (`list=cards`, `api.cards`, `renderCards`): gelbe und rote Karten der Saison aus der Kartenliste
-  der FIS (Tabelle `fis_sanction`, `sie/sanctions.py`): Datum, Springer, Karte (Rot mit 1./2.), DSQ/NPS, Cup,
-  Ort, Grund mit Bemerkung, Stand (offen bis …, → Rot, Sperre und Start ab …, Quote −1); Tooltip: gesperrte
-  Wettkämpfe («counted 1 of 2»), Bemerkung, vollständiger Artikel. Rechts: zurzeit gesperrt, offene gelbe
-  Karte (die nächste ist rot), Karten pro Nation, Karten pro Regel.
+  YC (Cards; `list=cards`, `api.cards`, `renderCards`): gelbe und rote Karten der Saison aus der Kartenliste der
+  FIS (Tabelle `fis_sanction`, `sie/sanctions.py`), Unter-Tabs wie bei Elo (gespeichert in `sie.cards`):
+  List (Spaltenköpfe sortieren, Filter Karte/What/Cup/NSA/State und Suche; Titel «x of 64 cards»),
+  Suspended / open YC (zurzeit gesperrt, offene gelbe Karte, Karten pro Nation, pro Regel), Rules (Regeln und Info),
+  Timeline (ein Balken pro Springer: gelb = gültige gelbe Karte 12 Monate, rot = Red window, gelb mit rotem
+  unterem Viertel = gelbe Karte im Red window, dunkelrot = nach der zweiten roten Karte, schraffiert = gesperrt,
+  Kartensymbole am Datum, grüne Linie = heute; Filter wie List). Tooltip (`cardChainTip`): die Karten des Springers
+  neueste zuerst («2. RC 09.12.2026 COC Lahti – … – Red window until 08.12.2027», «1. YC …»), bei Rot die gezählten
+  gesperrten Wettkämpfe (neueste zuerst), dann der vollständige Artikel.
   Namen in den kleinen Tabellen rechts öffnen die Springerseite wie links.
   Saisonlisten (WC, GP, COC/ICOC all · win · sum, FC) rechts statt dessen die Quote pro
   Periode (`rankings.season_quotas`, `quotaPerPeriod`): Spalten = Perioden der Saison,
