@@ -178,11 +178,19 @@ function rankingSort() {
 }
 
 function eventHead(e, sortBy) {
+  // red cards (FIS sanctions list): the jumpers suspended here, the nations with a quota cut here
+  const suspended = e.suspended || [];
+  const cuts = Object.entries(e.quota_cuts || {});
+  const cardLines = suspended.map((c) => `${c.name} (${c.nsa}): suspended, red card ${shortDate(c.race_date)} ${c.category} ${c.place}` +
+    ` – ${c.violation || ""}`).concat(cuts.map(([nsa, n]) => `${nsa}: quota −${n} (red card)`));
+  const surname = (name) => { const last = String(name).split(" ")[0]; return last.length > 8 ? `${last.slice(0, 7)}.` : last; };
   return `<th class="pts sortable event${e.future ? " future" : ""}${sortBy === `e:${e.key}` ? " down" : ""}" data-sort="e:${e.key}" ` +
-    `title="${escapeHtml(e.place)} · ${e.date}${e.future ? " (still to come)" : ""} · click: sort">` +
+    `title="${escapeHtml(e.place)} · ${e.date}${e.future ? " (still to come)" : ""} · click: sort${cardLines.length ? `\n${escapeHtml(cardLines.join("\n"))}` : ""}">` +
     `${escapeHtml(headPlace(e.place))}<small>${shortDate(e.date)}</small>` +
     (e.pdf || e.round_id ? `<a class="rk-pdf" href="${escapeHtml(e.pdf || `/pdf/${e.round_id}/rl`)}" target="_blank" rel="noopener" ` +
-      `title="FIS result list ${escapeHtml(shortPlace(e.place))} ${shortDate(e.date)}">PDF</a>` : "") + "</th>";
+      `title="FIS result list ${escapeHtml(shortPlace(e.place))} ${shortDate(e.date)}">PDF</a>` : "") +
+    suspended.map((c) => `<span class="rk-card"><i class="card red-card"></i>${escapeHtml(surname(c.name))}</span>`).join("") +
+    cuts.map(([nsa, n]) => `<span class="rk-cut">${nsa} −${n}</span>`).join("") + "</th>";
 }
 
 // The head of a list: the title, ‹ the period (or season) › with its dates, the state in brown.
@@ -729,10 +737,21 @@ function renderCards(workspace, data) {
       .join("")}</tbody></table>` : '<p class="crl-note">none</p>');
     const nations = new Map();
     for (const c of all) {
-      const n = nations.get(c.nsa) || { nsa: c.nsa, yellow: 0, red: 0 };
+      const n = nations.get(c.nsa) || { nsa: c.nsa, yellow: 0, red: 0, cards: [] };
       n[c.card === "Red" ? "red" : "yellow"] += 1;
+      n.cards.push(c);
       nations.set(c.nsa, n);
     }
+    // tooltip: the cards of the nation, red first, each by date: «09.12.2026 COC Lahti – NAME – rule»
+    const nationTip = (n, which) => {
+      const line = (c) => `${c.card === "Red" ? "RC" : "YC"} ${cardDayLong(c.race_date)} ${c.category} ${c.place} – ${c.name} – ${c.violation || ""}`;
+      const group = (card) => n.cards.filter((c) => c.card === card).sort((a, b) => a.race_date.localeCompare(b.race_date)).map(line);
+      const red = group("Red"), yellow = group("Yellow");
+      const parts = [];
+      if (which !== "yellow" && red.length) parts.push(`Red cards ${n.nsa} (${red.length}):\n${red.join("\n")}`);
+      if (which !== "red" && yellow.length) parts.push(`Yellow cards ${n.nsa} (${yellow.length}):\n${yellow.join("\n")}`);
+      return escapeHtml(parts.join("\n\n"));
+    };
     const perNation = [...nations.values()].sort((a, b) => b.yellow + b.red - a.yellow - a.red || b.red - a.red || a.nsa.localeCompare(b.nsa));
     const article = (v) => (/^(SCE C [\d.]+|ICR [\d.]+)/.exec(v || "") || [, v || "?"])[1];
     const rules = new Map();
@@ -751,8 +770,9 @@ function renderCards(workspace, data) {
         ["Until", (c) => c.valid_until, (c) => `${cardDayShort(c.valid_until)}${c.valid_until.slice(2, 4)}`]])}</div>` +
       `<div><h4>Cards per nation</h4><table class="ranking-table crl-quota cards-small sortable-small"><thead><tr><th>NSA</th>` +
       `<th class="ctr"><i class="card yellow-card"></i></th><th class="ctr"><i class="card red-card"></i></th></tr></thead><tbody>` +
-      perNation.map((n) => `<tr class="${favClass(n.nsa)}"><td data-v="${n.nsa}">${rankingFlag(n.nsa)}${n.nsa}</td>` +
-        `<td class="ctr" data-v="${n.yellow}">${n.yellow || ""}</td><td class="ctr" data-v="${n.red}">${n.red || ""}</td></tr>`).join("") + "</tbody></table></div>" +
+      perNation.map((n) => `<tr class="${favClass(n.nsa)}"><td data-v="${n.nsa}" title="${nationTip(n, "all")}">${rankingFlag(n.nsa)}${n.nsa}</td>` +
+        `<td class="ctr" data-v="${n.yellow}"${n.yellow ? ` title="${nationTip(n, "yellow")}"` : ""}>${n.yellow || ""}</td>` +
+        `<td class="ctr" data-v="${n.red}"${n.red ? ` title="${nationTip(n, "red")}"` : ""}>${n.red || ""}</td></tr>`).join("") + "</tbody></table></div>" +
       `<div><h4>Cards per rule</h4><table class="ranking-table crl-quota cards-small sortable-small"><thead><tr><th>Rule</th><th>Text</th>` +
       `<th class="num">Cards</th></tr></thead><tbody>${perRule.map((r) =>
         `<tr title="${escapeHtml(typeof articleText === "function" ? articleText(r.text) : r.text)}"><td>${escapeHtml(r.key)}</td>` +
@@ -1085,8 +1105,8 @@ async function renderHeadToHead(section, data) {
   const [a, b] = r.names.map((n) => escapeHtml(n.split(" ")[0]));
   const bar = (p) => `<span class="tm-duel"><span style="width:${(100 * p).toFixed(1)}%"></span></span>`;
   const meetings = r.meetings.slice(0, 12).map((m) => `<tr><td>${shortDate(m.date)}</td><td>${escapeHtml(shortPlace(m.place))}</td>` +
-    `<td>${m.cup} ${m.type} <a class="rk-pdf" href="/pdf/${m.round_id}/rl" target="_blank" rel="noopener" title="FIS result list">PDF</a></td><td class="num${m.a > m.b ? " win" : ""}">${m.a.toFixed(1)}</td>` +
-    `<td class="num${m.b > m.a ? " win" : ""}">${m.b.toFixed(1)}</td></tr>`).join("");
+    `<td>${m.cup} ${m.type}</td><td><a class="rk-pdf" href="/pdf/${m.round_id}/rl" target="_blank" rel="noopener" title="FIS result list">PDF</a></td>` +
+    `<td class="ctr${m.a > m.b ? " win" : ""}">${m.a.toFixed(1)}</td><td class="ctr${m.b > m.a ? " win" : ""}">${m.b.toFixed(1)}</td></tr>`).join("");
   out.innerHTML = `<table class="tm-h2h-table"><tr><th></th><th class="num">${a}</th><th class="num">${b}</th></tr>` +
     `<tr><td>ahead in one jump</td><td class="num"><b>${pct(r.p_jump)}</b></td><td class="num">${pct(1 - r.p_jump)}</td></tr>` +
     `<tr><td colspan="3">${bar(r.p_jump)}</td></tr>` +
@@ -1095,7 +1115,7 @@ async function renderHeadToHead(section, data) {
     `<tr><td>expected points per jump</td><td class="num" colspan="2">${signed(r.points, 1)} (σ of one jump ${r.sigma})</td></tr></table>` +
     (r.count ? `<p class="rk-note">Met in ${r.count} rounds of the window: ${a} ahead ${r.ahead}×, ${b} ${r.count - r.ahead}× · ` +
       `on average ${signed(r.mean_diff, 1)} points · soft wins ${pct(r.soft)} (weighted)</p>` +
-      `<table class="tm-meet"><tr><th>Date</th><th>Place</th><th>Round</th><th class="num">${a}</th><th class="num">${b}</th></tr>${meetings}</table>`
+      `<table class="tm-meet"><tr><th>Date</th><th>Place</th><th>Round</th><th>RL</th><th class="ctr">${a}</th><th class="ctr">${b}</th></tr>${meetings}</table>`
       : '<p class="rk-note">Never met in the window: the prediction comes from the jumpers both met (Bradley-Terry).</p>');
 }
 
@@ -1175,8 +1195,8 @@ const ELO_HISTORY_VARIANTS = [
 ];
 const ELO_HISTORY_MAX = 10;
 // Levels: every rated jumper by the cup of most of their competition rounds (W, Q) in the window
-const LEVEL_COLORS = { WC: "#257de0", COC: "#f47230", FC: "#00b894", AC: "#00b894", other: "#9c9c9c" };
-const levelsOf = (data) => ["WC", "COC", data.gender === "W" ? "AC" : "FC", "other"]
+const LEVEL_COLORS = { WC: "#257de0", COC: "#f47230", FC: "#00b894", AC: "#9b6fd6", other: "#9c9c9c" };
+const levelsOf = (data) => ["WC", "COC", "FC", "AC", "other"]
   .filter((l) => data.rows.some((r) => r.level === l));
 const levelName = (l) => (l === "other" ? "other" : l);
 const eloAhead = (d) => 1 / (1 + 10 ** (-d / 400));   // chance to be ahead in one jump
@@ -1189,7 +1209,7 @@ function eloLevelsText(data) {
     `<b>${pct(eloAhead(med[levels[k]] - med[l]))}</b> of the jumps`);
   return '<div class="tm-levels-text"><p>The <b>level</b> of a jumper is the cup of most of their competition rounds ' +
     `(competition, qualification) in the window: ${levels.join(" · ")}` +
-    `${data.gender === "W" ? " (no FC for women: the Alpen Cup)" : ""}; «other»: none of them (e.g. only GP). ` +
+    `${data.gender === "W" ? " (no FC for women)" : ""}; «other»: none of them (e.g. only Grand Prix, the summer World Cup). ` +
     "Left: every rated jumper by rank and Elo, coloured by the level. Right: Elo per level " +
     "(box: the middle half, line: the median, dots: the jumpers).</p>" +
     `<p>Median Elo ${levels.map((l) => `${l} <b>${Math.round(med[l])}</b>`).join(" · ")}: ${steps.join("; ")}. ` +

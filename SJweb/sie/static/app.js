@@ -3614,7 +3614,7 @@ function renderHillsTable(workspace, name, items, ref = state.hillsRef) {
   let scale = null;
   const graphic = (cell, before = null, after = null) =>
     (cell && scale ? `<td class="dgw-parts">${dgwCellSvg(cell.stack, cell.parts, scale, before, after)}</td>` : '<td class="dgw-parts"></td>');
-  const row = (level, key, label, list, extra = "", cell = null, rowClass = "") => {
+  const row = (level, key, label, list, extra = "", cell = null, rowClass = "", pdf = "") => {
     const dgw = meanOf(list, behindDgw);
     const estimated = list.every((x) => x.round.no_gate);
     const someEstimated = !estimated && list.some((x) => x.round.no_gate && behindDgw(x) !== null);
@@ -3626,7 +3626,7 @@ function renderHillsTable(workspace, name, items, ref = state.hillsRef) {
     const caret = openable ? `<span class="caret-toggle">${open ? "&#9662;" : "&#9656;"}</span>` : "";
     return `<tr class="l${level}${openable ? " open-able" : ""}${rowClass}" data-key="${escapeHtml(key)}" ` +
       `data-rounds="${list.map((x) => x.round.round_id).join(",")}">` +
-      `<td>${caret}${label}</td><td class="num group">${list.length}</td><td class="group">${extra}</td>` +
+      `<td>${caret}${label}</td><td class="hill-pdf-cell">${pdf}</td><td class="num group">${list.length}</td><td class="group">${extra}</td>` +
       `<td class="num group">${gateWind(list, level)}</td>` +
       `<td class="num group">${meanDistance === null ? "" : fmt(meanDistance)}</td>` +
       `<td class="num"><b>${signed(points)}</b></td><td class="bar group" style="${divergingBar(points, 60)}"></td>` +
@@ -3661,16 +3661,16 @@ function renderHillsTable(workspace, name, items, ref = state.hillsRef) {
         const finalRound = (event.result_rounds || []).length
           ? eventList.find((x) => x.round.round_id === event.result_rounds[event.result_rounds.length - 1]) : null;
         const pdfRound = (finalRound || [...eventList].reverse().find((x) => x.round.source_rl) || {}).round;
-        body += row(2, eventKey, escapeHtml(event.name) + hillPdf(pdfRound), eventList, results ? `Final ${results}` : "", null,
-                    ` event g-${groupOf(event)}`);
+        body += row(2, eventKey, escapeHtml(event.name), eventList, results ? `Final ${results}` : "", null,
+                    ` event g-${groupOf(event)}`, hillPdf(pdfRound));
         if (!state.hillsOpen.has(eventKey)) continue;
         // the jumps of a competition: the red line joined from row to row
         const cells = eventList.map((x) => stackOf([x]));
         eventList.forEach((x, i) => {
-          body += row(3, `${eventKey}|${x.round.round_id}`, `${x.round.tab} ${x.round.label} · ${x.date}${hillPdf(x.round)}`, [x],
+          body += row(3, `${eventKey}|${x.round.round_id}`, `${x.round.tab} ${x.round.label} · ${x.date}`, [x],
                       `Rk ${ofText(x.jump.rank ?? x.jump.round_rank, x.round.rank_of) ?? "–"}`,
                       { own: cells[i], before: cells[i] && cells[i - 1] ? cells[i - 1].stack : null,
-                        after: cells[i] && cells[i + 1] ? cells[i + 1].stack : null });
+                        after: cells[i] && cells[i + 1] ? cells[i + 1].stack : null }, "", hillPdf(x.round));
         });
       }
     }
@@ -3681,7 +3681,7 @@ function renderHillsTable(workspace, name, items, ref = state.hillsRef) {
     `<span title="Bars: 0 at the grey line, red = behind the reference (full: 60 points, 30 m), green = ahead of it">Δ = difference to the ${refName(ref)} of the round: points, DGW [m] · bars: red = behind, green = ahead · ` +
     `grey italic / *: no gate in the list, DGW = distance · click a row: years › competitions › jumps · ` +
     `dot: normal / large / flying hill</span>${dgwToggles()}</div>` +
-    `<table class="hills-table"><thead><tr><th>Hill / year / competition / jump</th><th class="num group">Jumps</th>` +
+    `<table class="hills-table"><thead><tr><th>Hill / year / competition / jump</th><th title="FIS result list">RL</th><th class="num group">Jumps</th>` +
     `<th class="group">Events / rank</th>` +
     `<th class="num group" title="Gate / wind [m/s] of the jump">G / W</th><th class="num group">Ø Dist. [m]</th>` +
     `<th class="num" title="Difference to the ${refName(ref)} of the round: points">Ø Δ Pts</th><th class="group"></th>` +
@@ -3715,7 +3715,7 @@ function renderHillsTable(workspace, name, items, ref = state.hillsRef) {
 
 // The PDF link of a round's result list in Hills (through the server to the FIS)
 function hillPdf(round) {
-  return round && round.source_rl ? ` <a class="hill-pdf" href="/pdf/${round.round_id}/rl" target="_blank" rel="noopener" ` +
+  return round && round.source_rl ? `<a class="hill-pdf" href="/pdf/${round.round_id}/rl" target="_blank" rel="noopener" ` +
     `title="FIS result list ${escapeHtml(round.source_rl)}">PDF</a>` : "";
 }
 

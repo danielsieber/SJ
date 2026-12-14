@@ -70,9 +70,10 @@ class TournamentTests(unittest.TestCase):
         self.assertEqual(tournament.level(Counter(WC=4, COC=4), "M"), "WC")       # a tie: the higher one
         self.assertEqual(tournament.level(Counter(AC=2, FC=7), "W"), "AC")        # women: no FC level
         self.assertEqual(tournament.level(Counter(GP=6), "M"), "other")
+        self.assertEqual(tournament.level(Counter(AC=5, FC=2), "M"), "AC")        # men: the Alpen Cup a level too
         self.assertEqual(tournament.level(None, "M"), "other")
         data = tournament.tournament(self.c, "M", half_life=0, days=365, top=6, compare=0)
-        self.assertTrue(all(r["level"] in ("WC", "COC", "FC", "other") for r in data["rows"]))
+        self.assertTrue(all(r["level"] in ("WC", "COC", "FC", "AC", "other") for r in data["rows"]))
 
     def test_active_weeks(self):
         unit = tournament._time_units(self.c, "M", "weeks")

@@ -499,6 +499,9 @@ Die Seite liest die DB nur (read-only).
   Die Saison nach der neuesten begonnenen ist wählbar (‹ ›, Auswahl): ohne Wettkämpfe, rechts nur die
   Vorschau der Quoten (grau); liegt die Liste der Periode davor mehr als ein Jahr voraus, «–» (`unknown`).
   Periodenköpfe ohne Wettkämpfe halten den Platz des «+» frei (`crl-toggle-space`), gleiche Höhe.
+  Köpfe der Wettkämpfe (aufgeklappt, alle Listen): unter Datum und PDF die rot gesperrten Springer (rote Karte,
+  Wettkämpfe ihres Cups vom Kartentag bis zum Ende der Sperre; am Kartentag nur am gleichen Ort) und die
+  Quotenkürzungen rot («SLO −1», aus quota_events), Tooltip mit Karte und Verstoss (`rankings.add_cards`).
   Seitwärts scrollen: Spalten bis NSA fixiert (`freezeColumns`).
   Ist eine Periode aufgeklappt, steht nach jeder Periodensumme eine Linie (Wettkämpfe und
   Summe einer Periode ein Block). Quoten-Titel mit der Periode, in der sie gilt:
@@ -574,11 +577,11 @@ Die Seite liest die DB nur (read-only).
     «Matrix: best» und ▲▼). Erstes Rechnen ca. 3 s, dann Cache.
     Unterleiste List · Matrix · Over time · Levels (`view` in `sie.tournament`).
     Levels: Stufe pro Springer (`level` in den Zeilen von `list=tournament`, `tournament.level`): der Cup mit den
-    meisten Wettkampfdurchgängen (W, Q) im Fenster, WC · COC · FC (Frauen AC statt FC), Gleichstand die höhere,
-    sonst «other». Kurzer Text mit Median-Elo je Stufe, Chance pro Sprung (1 / (1 + 10^(−Δ/400))) und bestem
+    meisten Wettkampfdurchgängen (W, Q) im Fenster, WC · COC · FC · AC (Frauen WC · COC · AC; AC violett), Gleichstand
+    die höhere, sonst «other» (z. B. nur Grand Prix, der Weltcup im Sommer). Kurzer Text mit Median-Elo je Stufe, Chance pro Sprung (1 / (1 + 10^(−Δ/400))) und bestem
     Gesamtrang je Stufe; Grafiken Rang × Elo und Elo je Stufe (Box und Punkte), nebeneinander.
     List: Tabelle (hinter der NSA der Rang in der Nation, `nsa_rank`), rechts Head-to-head (A/B in der Tabelle): ein Sprung, zwei Sprünge,
-    Elo-Differenz, Punkte, direkte Begegnungen (neuester Tag zuerst, innerhalb eines Tages der letzte Durchgang oben, je Durchgang «PDF» der Rangliste).
+    Elo-Differenz, Punkte, direkte Begegnungen (neuester Tag zuerst, innerhalb eines Tages der letzte Durchgang oben, je Durchgang «PDF» der Rangliste in eigener Spalte RL, Punkte zentriert).
     Matrix: «Tournament of the best» mit «Matrix: best» (10–40), P(Zeile vor Spalte) =
     (beobachtet + 10 × Modell) / (Vergleiche + 10) (das Modell als 10 Pseudo-Duelle);
     Tooltip: beobachtet, Durchgänge und Gewicht im Fenster; Klick: Head-to-head rechts;

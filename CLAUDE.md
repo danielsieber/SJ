@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-14 (Karten, Equipment, PDF-Links, JWSC 2021)
+Zuletzt aktualisiert: 2026-12-14 (Karten, Lists, Elo-Stufe AC; gepusht, nicht deployt)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -216,7 +216,7 @@ Liste, neues FIS-Layout, AC/OPA-Listen, `PARSER_VERSION` 5 (nächster Import lie
 lokal schon neu importiert, Backup `db\backups\sie-before-standings-fix-2026-12-13.db`).
 FIS-Reglement 2026/27 (gelbe/rote Karten, DSQ-Arten, Jury-Tabelle) liegt in der Claude-Memory dieses PCs.
 
-## Karten, Equipment, PDF-Links, JWSC 2021 (2026-12-14, committet, nicht gepusht, nicht deployt)
+## Karten, Equipment, PDF-Links, JWSC 2021 (2026-12-14, gepusht, nicht deployt)
 
 Kartenliste der FIS (https://www.fis-ski.com/DB/v2/download/sanctions/jp, xlsx) in Tabelle `fis_sanction`
 (`sie/sanctions.py`, Update-Schritt «FIS cards», lokal importiert: 79 Karten, 8 rot). Lists › Cards (vor Elo,
@@ -232,9 +232,12 @@ der Gruppe COC); YC mit Unter-Tabs List (sortieren, filtern) · Suspended / open
 Springer), Tooltip mit der Kartenkette und dem Red window.
 Dann: Köpfe der kleinen Tabellen sortierbar, Suspended mit Until, Timeline mit Spalten und Legende, Red window halb
 gelb/rot, Tooltip der Reihe nach mit Yellow window, Link «FIS sanctions list of …».
-Dann (2026-12-14, committet, nicht gepusht): Tab JWSC weg (Rangliste über Competition, Quote unter WC Q);
+Dann (2026-12-14): Tab JWSC weg (Rangliste über Competition, Quote unter WC Q);
 WC Q unter Platz 45 mit Rang weiter (`next`), ohne Grün; Periodenköpfe ohne «+» gleich hoch; Saisonlisten mit
 Stand der laufenden Periode (`running`) und der nächsten Saison wählbar (Quotenvorschau, «–» jenseits eines Jahres).
+Dann (2026-12-14, gepusht, nicht deployt): Wettkampf-Köpfe der Listen mit gesperrten Springern (rote Karte) und
+Quotenkürzung rot «SLO −1» (`rankings.add_cards`); Cards per nation mit Tooltips (RC/YC, rot zuerst, nach Datum);
+PDF in eigener Spalte RL (Hills, Elo-Duell, Punkte zentriert); Elo › Levels: AC auch bei den Herren eigene Stufe.
 
 Offen / beim nächsten Mal:
 - Server: der nächste Import (nächtlich oder Update season) liest wegen `PARSER_VERSION` 5 alle Standings neu (ca. 10 Min.).

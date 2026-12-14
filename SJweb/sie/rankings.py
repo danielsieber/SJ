@@ -38,6 +38,7 @@ P6 to 21 Feb, P7 to the end of the season.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from datetime import date, timedelta
 
@@ -205,6 +206,49 @@ def add_pdfs(connection: sqlite3.Connection, gender: str, data: dict) -> dict:
             event["pdf"] = _pdf_link(connection, row["name"], row["source_rl"])
             event["round_id"] = row["round_id"]
     return data
+
+
+def add_cards(connection: sqlite3.Connection, gender: str, data: dict) -> dict:
+    """The red cards (FIS sanctions list) at each event in data (its columns,
+    events): e['suspended'] = the jumpers suspended there (red card, the
+    competitions of their cup from the card to the end of the suspension),
+    e['quota_cuts'] = the nations with a reduced quota there (quota_events)."""
+    lists = [c["list"] for c in data.get("columns") or []] + [data.get("events") or []]
+    events = [e for events in lists for e in events]
+    if not events:
+        return data
+    try:
+        cards = connection.execute(
+            "SELECT name, nsa, fis_code, race_date, category, place, violation, red_number, suspension_level, "
+            "suspension_count, suspension_from, suspension_until, quota_cut, quota_events FROM fis_sanction "
+            "WHERE card = 'Red' AND gender = ?", (gender,)).fetchall()
+    except sqlite3.OperationalError:
+        return data
+    for event in events:
+        cup = event["key"].split("|")[0] if "|" in event["key"] else data.get("cup")
+        cup = "COC" if cup == "ICOC" else cup
+        day = event["date"]
+        for card in cards:
+            if (card["suspension_level"] == cup and card["suspension_from"] and card["suspension_until"]
+                    and card["suspension_from"] <= day <= card["suspension_until"]
+                    # the day of the card: only the competition where he got it (a qualification there)
+                    and (day > card["race_date"] or _same_place(card["place"], event["place"]))):
+                event.setdefault("suspended", []).append({k: card[k] for k in (
+                    "name", "nsa", "fis_code", "race_date", "category", "place", "violation", "red_number",
+                    "suspension_count")})
+            if card["quota_cut"] and card["quota_events"] and cup == card["suspension_level"]:
+                found = re.findall(r"(\d\d)\.(\d\d)\.(\d{4})", card["quota_events"])
+                if found:
+                    first, last = (f"{y}-{m}-{d}" for d, m, y in (found[0], found[-1]))
+                    if first <= day <= last:
+                        cuts = event.setdefault("quota_cuts", {})
+                        cuts[card["nsa"]] = cuts.get(card["nsa"], 0) + card["quota_cut"]
+    return data
+
+
+def _same_place(a: str | None, b: str | None) -> bool:
+    first = lambda text: re.split(r"[ ,(-]", str(text or "").strip().lower())[0]
+    return bool(first(a)) and first(a) == first(b)
 
 
 def _pdf_link(connection: sqlite3.Connection, folder: str, source: str) -> str | None:

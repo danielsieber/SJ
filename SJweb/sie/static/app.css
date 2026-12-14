@@ -796,6 +796,11 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .crl-table th.event.future { color: #aaa; }
 .crl-toggle { margin-right: 3px; padding: 0 4px; font-size: 11px; line-height: 14px; border: 1px solid #bbb;
   border-radius: 3px; background: #fff; cursor: pointer; vertical-align: 1px; }
+.crl-table th.event { vertical-align: top; }
+.crl-table th.event .rk-card, .crl-table th.event .rk-cut { display: block; font-size: 10px; font-weight: 400; white-space: nowrap; }
+.crl-table th.event .rk-card { color: var(--text, #222); }
+.crl-table th.event .rk-card i.card { margin-right: 2px; vertical-align: -1px; }
+.crl-table th.event .rk-cut { color: #d22; font-weight: 600; }
 .crl-toggle-space { display: inline-block; width: 17px; height: 15px; margin-right: 3px; vertical-align: -2px; }
 .crl-table td.name.best { font-weight: 700; }
 .crl-table .nsa-rank { margin-left: 5px; font-size: 11px; color: var(--muted); }
@@ -977,7 +982,8 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .cards-table td.violation { white-space: normal; min-width: 260px; max-width: 420px; }
 .cards-table td i.card, .crl-quota i.card { margin-right: 4px; }
 td.name i.card { margin: 0 0 0 5px; }
-.hills-table a.hill-pdf { font-size: 11px; margin-left: 6px; color: var(--muted); }
+.hills-table a.hill-pdf { font-size: 11px; color: var(--muted); }
+.tm-meet td.ctr, .tm-meet th.ctr { text-align: center; font-variant-numeric: tabular-nums; }
 .hills-table a.hill-pdf:hover { color: var(--accent, #2c6fbb); }
 .tm-meet a.rk-pdf { font-size: 11px; margin-left: 4px; }
 

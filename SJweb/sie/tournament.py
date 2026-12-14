@@ -52,7 +52,7 @@ ELO_SCALE = 400 / math.log(10)
 CUP_NAMES = {"WC": "WC", "OWG": "WC", "WSC": "WC", "GP": "GP", "COC": "COC", "ICOC": "COC", "FC": "FC",
              "AC": "AC", "WJC": "JWSC", "YOG": "JWSC", "OPA": "AC", "CHI": "FC"}
 # the level of a jumper: the cup with the most competition rounds (W, Q) in the window
-LEVELS = {"M": ("WC", "COC", "FC"), "W": ("WC", "COC", "AC")}
+LEVELS = {"M": ("WC", "COC", "FC", "AC"), "W": ("WC", "COC", "AC")}
 _CACHE: "OrderedDict[tuple, dict]" = OrderedDict()
 
 
@@ -330,7 +330,7 @@ def _ranks(model: dict) -> tuple[dict, dict]:
 
 
 def level(rounds: Counter | None, gender: str) -> str:
-    """WC, COC, FC (women AC): the level with the most competition rounds, a tie the higher one;
+    """WC, COC, FC, AC (women: WC, COC, AC): the level with the most competition rounds, a tie the higher one;
     «other» without a competition round in these cups."""
     levels = LEVELS.get(gender, LEVELS["M"])
     if not rounds or not any(rounds[c] for c in levels):
