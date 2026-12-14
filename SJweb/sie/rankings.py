@@ -212,7 +212,10 @@ def add_cards(connection: sqlite3.Connection, gender: str, data: dict) -> dict:
     """The red cards (FIS sanctions list) at each event in data (its columns,
     events): e['suspended'] = the jumpers suspended there (red card, the
     competitions of their cup from the card to the end of the suspension),
-    e['quota_cuts'] = the nations with a reduced quota there (quota_events)."""
+    e['quota_cuts'] = the nations with a reduced quota there (quota_events), e['cards'] = the state of
+    the cards of each jumper with one (card_state: band and the card given there; cups of the card system:
+    WC, GP as WC, COC, FC). The FIS list matches the Sanction & Status Guide 2026/27 (checked 2026-12-14):
+    the suspension from the next competition, the quota −1 at the next World Cup stage."""
     lists = [c["list"] for c in data.get("columns") or []] + [data.get("events") or []]
     events = [e for events in lists for e in events]
     if not events:
@@ -220,18 +223,37 @@ def add_cards(connection: sqlite3.Connection, gender: str, data: dict) -> dict:
     try:
         cards = connection.execute(
             "SELECT name, nsa, fis_code, race_date, category, place, violation, red_number, suspension_level, "
-            "suspension_count, suspension_from, suspension_until, quota_cut, quota_events FROM fis_sanction "
+            "suspension_count, suspension_from, suspension_until, quota_cut, quota_events, suspended FROM fis_sanction "
             "WHERE card = 'Red' AND gender = ?", (gender,)).fetchall()
     except sqlite3.OperationalError:
         return data
+    try:
+        all_cards = connection.execute(
+            "SELECT fis_code, card, race_date, place, category, sanction, violation, remark, valid_until, superseded_by, red_number, "
+            "suspension_level, suspension_count, suspension_until FROM fis_sanction "
+            "WHERE gender = ? AND card IN ('Yellow', 'Red') AND fis_code IS NOT NULL ORDER BY race_date", (gender,)).fetchall()
+    except sqlite3.OperationalError:
+        all_cards = []
+    by_jumper: dict = {}
+    for card in all_cards:
+        by_jumper.setdefault(str(card["fis_code"]), []).append(card)
+    _event_codex(connection, gender, data, events)
+    shown = set()
     for event in events:
         cup = event["key"].split("|")[0] if "|" in event["key"] else data.get("cup")
         cup = "COC" if cup == "ICOC" else cup
         day = event["date"]
+        if cup in CARD_CUPS and day:
+            states = {f: state for f, cards in by_jumper.items() if (state := card_state(cards, day, event["place"]))}
+            if states:
+                event["cards"] = states
+                shown |= set(states)
         for card in cards:
-            if (card["suspension_level"] == cup and card["suspension_from"] and card["suspension_until"]
-                    and card["suspension_from"] <= day <= card["suspension_until"]
-                    # the day of the card: only the competition where he got it (a qualification there)
+            # every competition the FIS list names as missed (all cups); without that list: the cup of the suspension
+            # from the card to the end (the day of the card: only the competition where he got it)
+            if (_missed(card["suspended"], cup, day, event["place"], event.get("codex")) if card["suspended"] else
+                    card["suspension_level"] == ("WC" if cup == "GP" else cup) and card["suspension_from"]
+                    and card["suspension_until"] and card["suspension_from"] <= day <= card["suspension_until"]
                     and (day > card["race_date"] or _same_place(card["place"], event["place"]))):
                 event.setdefault("suspended", []).append({k: card[k] for k in (
                     "name", "nsa", "fis_code", "race_date", "category", "place", "violation", "red_number",
@@ -243,7 +265,79 @@ def add_cards(connection: sqlite3.Connection, gender: str, data: dict) -> dict:
                     if first <= day <= last:
                         cuts = event.setdefault("quota_cuts", {})
                         cuts[card["nsa"]] = cuts.get(card["nsa"], 0) + card["quota_cut"]
+    # the cards of the jumpers with a band, for the tooltip (state['active']: their indices)
+    data["card_list"] = {f: [{k: c[k] for k in ("card", "race_date", "category", "place", "sanction", "violation", "remark", "valid_until",
+                                                 "superseded_by", "red_number", "suspension_level", "suspension_count",
+                                                 "suspension_until")} for c in by_jumper[f]] for f in shown}
     return data
+
+
+CARD_CUPS = ("WC", "GP", "COC", "FC")   # the cups of the card system (GP as WC; AC not)
+
+
+def _superseded_day(text: str | None) -> str | None:
+    found = re.search(r"of (\d{2})\.(\d{2})\.(\d{4})", text or "")
+    return f"{found[3]}-{found[2]}-{found[1]}" if found else None
+
+
+def card_state(cards: list, day: str, place: str | None = None) -> dict | None:
+    """The cards of one jumper at a competition on day (as the timeline of Lists › YC):
+    band yellow (yellow window), red (red window), yellow-red (a yellow card in a red window),
+    dark (a red card in a red window); card: the card given at this competition (Yellow, Red, Red2).
+    A red card ends the yellow window of the yellow card before (both make the red card)."""
+    reds = [c for c in cards if c["card"] == "Red" and c["race_date"] <= day <= (c["valid_until"] or "")]
+    yellows = [c for c in cards if c["card"] == "Yellow" and c["race_date"] <= day <= (c["valid_until"] or "")
+               and not ((s := _superseded_day(c["superseded_by"])) and s <= day)]
+    yellow = bool(yellows)
+    band = ("dark" if any((c["red_number"] or 1) >= 2 for c in reds) else "yellow-red" if yellow and reds
+            else "yellow" if yellow else "red" if reds else "")
+    given = None
+    for c in cards:
+        # the card of this competition (a qualification the day before at the same place too)
+        late = c["category"] == "QUA" and c["race_date"] < day and (date.fromisoformat(day) - date.fromisoformat(c["race_date"])).days <= 1
+        if (c["race_date"] == day or late) and _same_place(c["place"], place):
+            given = "Yellow" if c["card"] == "Yellow" else "Red2" if (c["red_number"] or 1) >= 2 else "Red"
+    active = [i for i, c in enumerate(cards) if any(c is x for x in reds + yellows)]
+    return {"band": band, "active": active, **({"card": given} if given else {})} if band or given else None
+
+
+def _event_codex(connection: sqlite3.Connection, gender: str, data: dict, events: list) -> None:
+    """e['codex'] for two or more competitions of one cup on the same day at the same place (Lahti
+    09.12.2026: 0388, 0389), in the order of the list; the others need none."""
+    groups: dict = {}
+    for event in events:
+        cup = event["key"].split("|")[0] if "|" in event["key"] else data.get("cup")
+        cup = "COC" if cup == "ICOC" else cup
+        groups.setdefault((cup, event["date"], _first_word(event["place"])), []).append(event)
+    for (cup, day, place), group in groups.items():
+        if len(group) < 2 or not day:
+            continue
+        rows = connection.execute(
+            "SELECT DISTINCT r.codex, c.category, c.place FROM round r JOIN competition c ON c.comp_id = r.comp_id "
+            "WHERE r.date = ? AND r.round_type = 'W' AND c.gender = ? AND r.codex IS NOT NULL", (day, gender)).fetchall()
+        codices = sorted(r["codex"] for r in rows if _first_word(r["place"]) == place
+                         and {"ICOC": "COC"}.get(r["category"], r["category"]) == cup)
+        if len(codices) == len(group):
+            for event, codex in zip(group, codices):
+                event["codex"] = codex[-4:]
+
+
+def _first_word(text: str | None) -> str:
+    return re.split(r"[ ,(-]", str(text or "").strip().lower())[0]
+
+
+def _missed(text: str, cup: str, day: str, place: str | None, codex: str | None = None) -> bool:
+    """Is the competition (cup, day, place) one of the lines of a suspension of the FIS list,
+    «03.10.2026 Rasnov FC Men's Individual Normal Hill (0309) – counted 1 of 2»? Team events left out."""
+    for line in text.splitlines():
+        found = re.match(r"(\d\d)\.(\d\d)\.(\d{4}) (.+?) (WC|GP|COC|ICOC|FC|AC|OPA|WSC|OWG|SFWC|JWSC|QUA) (.*)", line.strip())
+        if not found or "Team" in found[6]:
+            continue
+        category = {"ICOC": "COC", "WSC": "WC", "OWG": "WC", "SFWC": "WC"}.get(found[5], found[5])
+        if (f"{found[3]}-{found[2]}-{found[1]}" == day and category == cup and _same_place(found[4], place)
+                and (not codex or f"({codex})" in found[6])):
+            return True
+    return False
 
 
 def _same_place(a: str | None, b: str | None) -> bool:

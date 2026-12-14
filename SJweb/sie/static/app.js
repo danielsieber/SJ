@@ -5050,9 +5050,13 @@ function cardMark(fisCode, day) {
   const yellow = mine.find((c) => c.card === "Yellow" && !supersededBefore(c));
   const card = red || yellow;
   if (!card) return "";
-  const text = `${card.card} card ${card.race_date.slice(8, 10)}.${card.race_date.slice(5, 7)}. ${card.category} ${card.place}: ${card.violation || ""}` +
-    (red ? "" : " · the next card is red");
-  return `<i class="card ${red ? "red-card" : "yellow-card"}" title="${escapeHtml(text)}"></i>`;
+  // the tooltip as in the lists: the state, then the cards of the jumper up to this day in order
+  const status = red && yellow ? "yellow card in a red window" : red ? ((red.red_number || 1) >= 2 ? "red card in a red window" : "red window")
+    : "yellow window · the next card is red";
+  const before = state.comp.cards.filter((c) => c.fis_code === fisCode && c.race_date < day);
+  const lines = typeof cardChainLines === "function" ? cardChainLines(before)
+    : [`${card.card} card ${card.race_date} ${card.category} ${card.place}: ${card.violation || ""}`];
+  return `<i class="card name-card ${red ? "red-card" : "yellow-card"}" title="${escapeHtml([status, ...lines].join("\n"))}"></i>`;
 }
 
 function cardOf(card) {

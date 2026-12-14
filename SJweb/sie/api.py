@@ -148,8 +148,8 @@ def competition_cards(connection: sqlite3.Connection, comp_id: int) -> list[dict
     try:
         return connection.execute(
             "SELECT fis_code, card, card_status, valid_from, valid_until, superseded_by, race_date, category, place, "
-            "violation, codex FROM fis_sanction WHERE fis_code IN (SELECT DISTINCT j.fis_code FROM jump j "
-            "JOIN round r ON r.round_id = j.round_id WHERE r.comp_id = ?)", (comp_id,)).fetchall()
+            "violation, remark, red_number, codex FROM fis_sanction WHERE fis_code IN (SELECT DISTINCT j.fis_code FROM jump j "
+            "JOIN round r ON r.round_id = j.round_id WHERE r.comp_id = ?) ORDER BY race_date", (comp_id,)).fetchall()
     except sqlite3.OperationalError:   # database without the table yet
         return []
 

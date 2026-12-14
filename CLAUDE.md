@@ -247,7 +247,13 @@ Elo-Standard neu: Alterung «weeks with jumping», Halbwertszeit 4, nur Wettkamp
 (`tournament.DEFAULT_MODE`, `COUNTED`, `JUMP_CAP` 0; `MODEL_VERSION` 2: gespeicherte Listen werden neu gerechnet,
 Over time beim ersten Mal langsam; auf dem Server rechnet das nächtliche Update vor). Neuer Unter-Tab Elo › Golf
 (`sie/golf.py`, Golf-Weltrangliste mit Feldstärke aus Elo, Grafik Feldstärke der Wettkämpfe, bestes Feld
-WM Trondheim 02.03.2025). Offen (gesammelt): Levels-Grafiken Hilfslinien alle 100 Elo / 10 Ränge.
+WM Trondheim 02.03.2025).
+Danach (2026-12-14, gepusht, nicht deployt): YC-Timeline nach dem FIS-Beispiel (rote Karte beendet das Yellow window davor,
+Rot, halb/halb = gelbe Karte im Red window, Dunkelrot = rote Karte im Red window); Listen: Kartensymbol statt Punkten (Karte aus anderem Cup nur als Band),
+schmales Band (WC, GP, COC, FC, nicht AC), Sperre schwarz-gelb schraffiert (alle Wettkämpfe, die die FIS-Liste als
+verpasst nennt, auch in den Köpfen; zwei am gleichen Tag über den Codex), Tooltip mit DSQ und Window
+(`rankings.card_state`, `eventCell`); Tooltip der Karten in Listen und Results wie die YC-Timeline (`cardChainLines`),
+Namen auf der YC-Seite wie in den Listen; Levels mit Hilfslinien; FIS-Beispiele in der Memory (Karten-Regeln).
 
 Offen / beim nächsten Mal:
 - Server: der nächste Import (nächtlich oder Update season) liest wegen `PARSER_VERSION` 5 alle Standings neu (ca. 10 Min.).

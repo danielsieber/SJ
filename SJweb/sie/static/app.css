@@ -807,8 +807,8 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .crl-table td.wrl-rank { color: var(--muted); font-size: 12px; }
 .crl-table th.period { white-space: nowrap; }
 .crl-note { font-size: 12px; color: var(--muted); margin: 0 0 6px; max-width: 300px; }
-.crl-table a { color: inherit; text-decoration: none; }
-.crl-table a:hover { text-decoration: underline; color: var(--accent); }
+.crl-table a, .cards-page a[data-jumper] { color: inherit; text-decoration: none; }
+.crl-table a:hover, .cards-page a[data-jumper]:hover { text-decoration: underline; color: var(--accent); }
 .crl-flag { width: 16px; height: 12px; margin-right: 5px; vertical-align: -1px; border: 1px solid #ddd; }
 .crl-side h4 { margin: 0 0 6px; font-size: 14px; }
 .crl-fc { margin-top: 12px; font-size: 13px; line-height: 1.6; }
@@ -1014,8 +1014,8 @@ td.name i.card { margin: 0 0 0 5px; }
 .ct-legend i { margin-right: 4px; vertical-align: -2px; }
 .ct-key { display: inline-block; width: 22px; height: 11px; }
 .ct-key.yellow { background: #f2c200; }
-.ct-key.red { background: linear-gradient(to bottom, #f2c200 50%, #d22 50%); }
-.ct-key.yellow-red { background: linear-gradient(to bottom, #f2c200 75%, #d22 75%); }
+.ct-key.red { background: #d22; }
+.ct-key.yellow-red { background: linear-gradient(to bottom, #f2c200 50%, #d22 50%); }
 .ct-key.dark { background: #7a0000; }
 .ct-key.suspended { background: repeating-linear-gradient(135deg, rgba(0,0,0,.45) 0 2px, #eee 2px 5px); }
 .ct-key.today { width: 0; border-left: 1px dashed #2e8b57; height: 13px; }
@@ -1026,8 +1026,8 @@ td.name i.card { margin: 0 0 0 5px; }
 .ct-today { position: absolute; top: -4px; bottom: -4px; border-left: 1px dashed #2e8b57; pointer-events: none; }
 .ct-seg { position: absolute; top: 2px; bottom: 2px; }
 .ct-seg.yellow { background: #f2c200; }
-.ct-seg.red { background: linear-gradient(to bottom, #f2c200 50%, #d22 50%); }
-.ct-seg.yellow-red { background: linear-gradient(to bottom, #f2c200 75%, #d22 75%); }
+.ct-seg.red { background: #d22; }
+.ct-seg.yellow-red { background: linear-gradient(to bottom, #f2c200 50%, #d22 50%); }
 .ct-seg.dark { background: #7a0000; }
 .ct-suspended { position: absolute; top: 0; bottom: 0;
   background: repeating-linear-gradient(135deg, rgba(0,0,0,.45) 0 2px, transparent 2px 5px); }
@@ -1038,3 +1038,15 @@ td.name i.card { margin: 0 0 0 5px; }
 .sortable-small th.sortable { cursor: pointer; white-space: nowrap; }
 .sortable-small th.sortable.down::after { content: " ▼"; font-size: 10px; }
 .sortable-small th.sortable.up::after { content: " ▲"; font-size: 10px; }
+
+/* cards in the lists: a thin band at the bottom of the cell (light, see-through), suspended hatched black-yellow */
+.crl-table td.event { position: relative; }
+.crl-table td.event[class*="cb-"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 1px; height: 6px; pointer-events: none; }
+.crl-table td.cb-yellow::after { background: rgba(242, 194, 0, .45); }
+.crl-table td.cb-red::after { background: rgba(221, 34, 34, .45); }
+.crl-table td.cb-yellow-red::after { background: linear-gradient(to bottom, rgba(242, 194, 0, .5) 50%, rgba(221, 34, 34, .5) 50%); }
+.crl-table td.cb-dark::after { background: rgba(122, 0, 0, .55); }
+.crl-table td.cb-suspended { background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, .28) 0 3px, rgba(242, 194, 0, .45) 3px 7px); }
+.crl-table td.event i.card { position: relative; z-index: 1; height: 13px; vertical-align: middle; margin: 0 1px 4px;
+  box-shadow: 0 0 0 1px #fff, 0 0 0 2px #555; }
+i.card.name-card { margin-left: 1em; }   /* an em after the name */

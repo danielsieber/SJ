@@ -210,6 +210,26 @@ function rankingHead(title, available, current, label, dates, progress, note = "
 }
 
 // The block «Rules» (what the FIS rules say) and «Info» (how to read the list).
+// A competition cell of a list: the cup points; the card given there instead (DSQ: no points), a thin band
+// at the bottom while a card is valid (as the timeline of YC), hatched where the jumper was suspended.
+const CARD_BAND_TITLE = { yellow: "yellow window", red: "red window", "yellow-red": "yellow card in a red window",
+  dark: "red card in a red window" };
+function eventCell(r, e, sortBy, data) {
+  const state = e.cards && e.cards[String(r.fis_code)];
+  const suspended = (e.suspended || []).some((c) => String(c.fis_code) === String(r.fis_code));
+  const cls = ["pts", "event", sortBy === `e:${e.key}` ? "sorted" : "", state && state.band ? `cb-${state.band}` : "",
+    suspended ? "cb-suspended" : ""].filter(Boolean).join(" ");
+  const card = state && state.card ? (state.card === "Yellow" ? '<i class="card yellow-card"></i>'
+    : state.card === "Red2" ? '<i class="card red-card"></i><i class="card red-card"></i>' : '<i class="card red-card"></i>') : "";
+  const title = [card ? `${state.card === "Yellow" ? "Yellow" : state.card === "Red2" ? "Second red" : "Red"} card here` : "",
+    state && state.band ? CARD_BAND_TITLE[state.band] : "", suspended ? "suspended" : ""].filter(Boolean).join(" · ");
+  const list = (data && data.card_list && data.card_list[String(r.fis_code)]) || [];
+  // as the YC timeline: the cards of the jumper up to this day, in order (the first one: «became the red card of …»)
+  const lines = state && list.length ? cardChainLines(list.filter((c) => c.race_date <= e.date)) : [];
+  const tip = [title, ...lines].filter(Boolean).join("\n");
+  return `<td class="${cls}"${tip ? ` title="${escapeHtml(tip)}"` : ""}>${card || r.events[e.key] || ""}</td>`;
+}
+
 function rankingInfo(rules, info) {
   const closed = JSON.parse(localStorage.getItem("sie.rankingInfoClosed") || "[]");
   const block = (key, title, items) => `<details data-info="${key}"${closed.includes(key) ? "" : " open"}><summary>${title}</summary>` +
@@ -388,7 +408,7 @@ function renderWindowList(workspace, data, key) {
       ? `<td class="num">${r.alloc ? `${r.alloc}.` : r.next ? `${r.next}.` : r.over ? `<span class="over">${data.rules.per_nation + 1}+</span>` : ""}</td><td class="num wrl-rank">${r.rank}.</td>`
       : `<td class="num">${r.rank}.</td>`;
     return `<tr class="${cls}">${first}${nameCell(r)}${nsaCell(r)}` +
-      data.columns.map((c, i) => (isOpen(c) ? c.list.map((e) => `<td class="pts event${sortBy === `e:${e.key}` ? " sorted" : ""}">${r.events[e.key] || ""}</td>`).join("") : "") +
+      data.columns.map((c, i) => (isOpen(c) ? c.list.map((e) => eventCell(r, e, sortBy, data)).join("") : "") +
         `<td class="pts${sortBy === i ? " sorted" : ""}${isOpen(c) ? " opened" : ""}${blockEnd(i)}">${r.points[i] || ""}</td>`).join("") +
       `<td class="num total${byTotal ? " sorted" : ""}">${r.total}</td></tr>`;
   }).join("");
@@ -500,7 +520,7 @@ function renderPeriodList(workspace, data) {
     `<th class="num" title="The ${data.rules.places} places: ahead of the best of the first nation without a place; the best of the other nations: behind the last place; grey: behind the best of his nation">Diff</th>`;
   const body = rows.map((r) => `<tr class="${favClass(r.nsa, r.place ? "qualified" : "")}">` +
     `<td class="num">${r.rank}.</td>${nameCell(r, r.best ? " best" : "")}${nsaCell(r)}` +
-    data.events.map((e) => `<td class="pts event${sortBy === `e:${e.key}` ? " sorted" : ""}">${r.events[e.key] || ""}</td>`).join("") +
+    data.events.map((e) => eventCell(r, e, sortBy, data)).join("") +
     `<td class="num total${sortBy === "total" ? " sorted" : ""}">${r.total}</td><td class="num diff">${diff(r)}</td></tr>`).join("");
   const periodLabel = `${seasonFull(data.season)} ${data.label}`;
   const side = `<div><h4>${fc ? "COC quota +1" : "World Cup Quota"} period ${periodAfter(data.season, data.period)}</h4>` + (data.progress.of
@@ -537,7 +557,7 @@ function renderSeasonList(workspace, data) {
   const head = '<th class="num">Rk</th><th>Name</th><th>NSA</th>' + data.events.map((e) => eventHead(e, sortBy)).join("") +
     `<th class="num sortable${sortBy === "total" ? " down" : ""}" data-sort="total" title="Sum of the season · click: sort">Sum</th>`;
   const body = rows.map((r) => `<tr class="${favClass(r.nsa)}"><td class="num">${r.rank}.</td>${nameCell(r)}${nsaCell(r)}` +
-    data.events.map((e) => `<td class="pts event${sortBy === `e:${e.key}` ? " sorted" : ""}">${r.events[e.key] || ""}</td>`).join("") +
+    data.events.map((e) => eventCell(r, e, sortBy, data)).join("") +
     `<td class="num total${sortBy === "total" ? " sorted" : ""}">${r.total}</td></tr>`).join("");
   const section = document.createElement("section");
   section.className = "ranking crl-page";
@@ -567,8 +587,9 @@ const CARD_RULES = [
 const CARD_INFO = [
   "From the sanctions list of the FIS, fetched by every update (www.fis-ski.com › Ski Jumping › Documents › Equipment › Sanctions)",
   "Hover a row or bar: the cards of the jumper (newest first, the red window of a red card), the counted competitions of a suspension, the rule",
-  "Timeline: yellow bar = valid yellow card (12 months), half yellow half red = red window, yellow with a red quarter = yellow card in a red window, " +
-    "dark red = after a second red card, hatched = suspended",
+  "Timeline: yellow = yellow window (12 months); a red card ends the yellow window of the card before (both make the red card); " +
+    "red = red window (12 months); half yellow half red = a yellow card in a red window (until the red window ends, then yellow); " +
+    "dark red = a red card in a red window (4 competitions); hatched = suspended",
 ];
 const cardsUi = () => {
   if (!state.cardsUi) {
@@ -590,14 +611,14 @@ function cardStatus(c, today) {
   return c.valid_until >= today ? "open" : "expired";
 }
 // The cards of a jumper in order: «1. YC 19.09.2026 COC Stams – … – Yellow window ends 18.09.2027»,
-// «2. RC 09.12.2026 COC Lahti – … – Red window until 08.12.2027», then the counted competitions of the
+// «2. RC 09.12.2026 COC Lahti – … – Red window ends 08.12.2027», then the counted competitions of the
 // suspension of the card hovered (newest first) and its rule.
+// one line per card of a jumper, oldest first (YC timeline and the list cells)
+const cardChainLines = (cards) => cards.map((c, i) => `${i + 1}. ${c.card === "Red" ? "RC" : "YC"} ${cardDayLong(c.race_date)} ${c.category} ${c.place} – ` +
+  `${c.violation || ""}${c.remark ? ` (${c.remark})` : ""}${c.card === "Red" ? ` – Red window ends ${cardDayLong(c.valid_until)}`
+    : supersededDay(c) ? ` – became the red card of ${cardDayLong(supersededDay(c))}` : ` – Yellow window ends ${cardDayLong(c.valid_until)}`}`);
 function cardChainTip(card, byJumper) {
-  const mine = byJumper.get(card.fis_code) || [card];
-  const lines = mine.map((c, i) => `${i + 1}. ${c.card === "Red" ? "RC" : "YC"} ${cardDayLong(c.race_date)} ${c.category} ${c.place} – ` +
-    `${c.violation || ""}${c.remark ? ` (${c.remark})` : ""}${c.card === "Red" ? ` – Red window until ${cardDayLong(c.valid_until)}`
-      : supersededDay(c) ? ` – became the red card of ${cardDayLong(supersededDay(c))}` : ` – Yellow window ends ${cardDayLong(c.valid_until)}`}`);
-  const parts = [`${card.name} (${card.nsa}):\n${lines.join("\n")}`];
+  const parts = [`${card.name} (${card.nsa}):\n${cardChainLines(byJumper.get(card.fis_code) || [card]).join("\n")}`];
   if (card.card === "Red" && card.suspended) {
     let games = card.suspended.split("\n").filter(Boolean);
     if (games.some((g) => /counted/.test(g))) games = games.filter((g) => /counted/.test(g));
@@ -794,7 +815,7 @@ function renderCards(workspace, data) {
   // Name · NSA · Cup · Place (of his newest card), the heads sort (again: the other way)
   const legend = '<div class="ct-legend"><span><i class="ct-key yellow"></i>yellow window (12 months)</span>' +
     '<span><i class="ct-key red"></i>red window after a red card (12 months: a second red card means 4 competitions)</span>' +
-    '<span><i class="ct-key yellow-red"></i>yellow card in a red window</span><span><i class="ct-key dark"></i>after a second red card</span>' +
+    '<span><i class="ct-key yellow-red"></i>yellow card in a red window</span><span><i class="ct-key dark"></i>red card in a red window</span>' +
     '<span><i class="ct-key suspended"></i>suspended</span><span><i class="card yellow-card"></i><i class="card red-card"></i>the card</span>' +
     '<span><i class="ct-key today"></i>today</span></div>';
   finish(filters + legend + '<div class="cards-timeline"></div>');
@@ -837,14 +858,17 @@ function renderCards(workspace, data) {
         const second = window.some((r) => (r.red_number || 1) >= 2);
         const yellow = list.some((c) => yellowActive(c, a));
         const kind = second ? "dark" : yellow && window.length ? "yellow-red" : yellow ? "yellow" : window.length ? "red" : "";
-        if (kind) segments.push(`<span class="ct-seg ${kind}" style="left:${x(a)}%;width:${x(b) - x(a)}%"></span>`);
+        const lastSeg = segments[segments.length - 1];
+        if (lastSeg && lastSeg.kind === kind && lastSeg.b === a) lastSeg.b = b;   // one piece: no hairline between equal parts
+        else if (kind) segments.push({ kind, a, b });
       }
       const suspended = reds.filter((r) => r.start_from).map((r) =>
         `<span class="ct-suspended" style="left:${x(r.race_date)}%;width:${Math.max(x(r.start_from) - x(r.race_date), 0.4)}%"></span>`);
       const marks = list.map((c) => `<span class="ct-mark" style="left:${x(c.race_date)}%">${c.card === "Red"
         ? ((c.red_number || 1) >= 2 ? '<i class="card red-card"></i><i class="card red-card"></i>' : '<i class="card red-card"></i>')
         : '<i class="card yellow-card"></i>'}</span>`);
-      return segments.join("") + suspended.join("") + `<span class="ct-today" style="left:${x(today)}%"></span>` + marks.join("");
+      return segments.map((g) => `<span class="ct-seg ${g.kind}" style="left:${x(g.a)}%;width:${x(g.b) - x(g.a)}%"></span>`).join("") +
+        suspended.join("") + `<span class="ct-today" style="left:${x(today)}%"></span>` + marks.join("");
     };
     box.innerHTML = axis + jumpers.map((list) => {
       const c = list[list.length - 1];
@@ -1233,6 +1257,16 @@ function drawEloLevels(section, data) {
     `Level ${levelName(r.level)} · ${Object.entries(r.cups).map(([c, n]) => `${c} ${n}`).join(" · ")} rounds`;
   const grid = { left: 56, right: 16, top: 56, bottom: 36 };
   const axis = { splitLine: { lineStyle: { color: "#e6e6e6" } } };
+  // help lines without a label: every 100 Elo (both charts), every 10 ranks (left)
+  const elos = data.rows.map((r) => r.elo);
+  const lines = (from, to, step, key) => {
+    const out = [];
+    for (let v = Math.ceil(from / step) * step; v <= to; v += step) out.push({ [key]: v });
+    return out;
+  };
+  const helpLines = (extra = []) => ({ type: "line", data: [], silent: true, markLine: { silent: true, symbol: "none",
+    label: { show: false }, lineStyle: { color: "#d0d0d0", type: "solid", width: 1 },
+    data: [...lines(Math.min(...elos), Math.max(...elos), 100, "yAxis"), ...extra] } });
   const options = {
     rank: {
       title: { text: "Rank × Elo", left: 0, top: 0, textStyle: { fontSize: 13 } },
@@ -1242,7 +1276,8 @@ function drawEloLevels(section, data) {
       yAxis: { type: "value", scale: true, ...axis },
       series: levels.map((l) => ({ name: levelName(l), type: "scatter", symbolSize: 7,
         itemStyle: { color: LEVEL_COLORS[l], borderColor: "#fff", borderWidth: 1 },
-        data: data.rows.filter((r) => r.level === l).map((r) => ({ value: [r.rank, r.elo], r })) })),
+        data: data.rows.filter((r) => r.level === l).map((r) => ({ value: [r.rank, r.elo], r })) }))
+        .concat([helpLines(lines(10, data.rows.length, 10, "xAxis"))]),
     },
     box: {
       title: { text: "Elo per level", left: 0, top: 0, textStyle: { fontSize: 13 } },
@@ -1252,7 +1287,7 @@ function drawEloLevels(section, data) {
         : tip(p.data.r)) },
       xAxis: { type: "category", data: levels.map((l) => `${levelName(l)} (${data.rows.filter((r) => r.level === l).length})`) },
       yAxis: { type: "value", scale: true, ...axis },
-      series: [{ type: "boxplot", z: 3, boxWidth: ["40%", "55%"], itemStyle: { color: "transparent", borderColor: "#555", borderWidth: 1.5 },
+      series: [helpLines(), { type: "boxplot", z: 3, boxWidth: ["40%", "55%"], itemStyle: { color: "transparent", borderColor: "#555", borderWidth: 1.5 },
         data: levels.map((l) => quartiles(data.rows.filter((r) => r.level === l).map((r) => r.elo))) },
       { type: "scatter", symbolSize: 5, z: 2,
         // spread sideways (golden ratio of the rank), so the dots of one level do not cover each other

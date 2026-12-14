@@ -341,7 +341,8 @@ Die Seite liest die DB nur (read-only).
   Wettkampf-Durchgang eines Codex; nicht bei WSC, WJC, OWG, YOG, EYOF, UVS,
   JUN, CHI und Team (gemischt oder LAD/NAT/MIX) (`cupOf`). Hinter dem Namen ein gelbes Kartensymbol, wenn er mit
   einer offenen gelben Karte springt (die nächste ist rot), ein rotes bei einer gültigen roten Karte (`cardMark`,
-  `api.competition_cards`; eine Karte vom gleichen Tag gehört zu diesem Sprung). Spalten bis YoB fixiert (`freezeColumns`, beim
+  `api.competition_cards`; eine Karte vom gleichen Tag gehört zu diesem Sprung; ein Geviert Abstand zum Namen; Tooltip wie in den Listen:
+  Zustand, dann die Karten des Springers bis zu diesem Tag der Reihe nach, `cardChainLines`). Spalten bis YoB fixiert (`freezeColumns`, beim
   Seitwärtsscrollen sichtbar); Favoriten-NSA-Zeilen hellgelb, Zeile unter der
   Maus gelb, Favorit unter der Maus kräftiger, gleich auf weissen und grauen
   Zeilen. Der Schlussrang auf der Springerseite ebenso
@@ -478,11 +479,13 @@ Die Seite liest die DB nur (read-only).
   List (Spaltenköpfe sortieren, Filter Karte/What/Cup/NSA/State und Suche; Titel «x of 64 cards»),
   Suspended / open YC (zurzeit gesperrt mit Ende der Sperre, offene gelbe Karte, Karten pro Nation, pro Regel; alle
   mit sortierbaren Köpfen, `sortSmallTable`; Kartensymbole und Zahlen pro Nation zentriert), Rules (Regeln und Info),
-  Timeline (links Name · NSA · Cup · Place · Card der neuesten Karte, Köpfe sortieren; ein Balken pro Springer: gelb =
-  gültige gelbe Karte 12 Monate, halb gelb halb rot = Red window, gelb mit rotem unterem Viertel = gelbe Karte im Red
-  window, dunkelrot = nach der zweiten roten Karte, schraffiert = gesperrt, Kartensymbole am Datum, grüne Linie = heute;
+  Timeline (links Name · NSA · Cup · Place · Card der neuesten Karte, Köpfe sortieren; ein Balken pro Springer
+  (Beispiel des FIS Sanction & Status Guide 2026/27): gelb = Yellow window 12 Monate, eine rote Karte beendet das Yellow
+  window der gelben Karte davor (beide ergeben die rote), rot = Red window 12 Monate, halb gelb halb rot = gelbe Karte im
+  Red window (bis zu dessen Ende, danach gelb), dunkelrot = rote Karte im Red window (4 Wettkämpfe), schraffiert = gesperrt,
+  gleiche Abschnitte zusammengefügt, Kartensymbole am Datum, grüne Linie = heute;
   Legende darüber; Filter wie List). Tooltip (`cardChainTip`): die Karten des Springers der Reihe nach («1. YC … – Yellow
-  window ends …», «– became the red card of …», «2. RC … – Red window until …»), bei Rot die gezählten gesperrten
+  window ends …», «– became the red card of …», «2. RC … – Red window ends …»), bei Rot die gezählten gesperrten
   Wettkämpfe (neueste zuerst), dann der vollständige Artikel.
   Namen in den kleinen Tabellen rechts öffnen die Springerseite wie links.
   Saisonlisten (WC, GP, COC/ICOC all · win · sum, FC) rechts statt dessen die Quote pro
@@ -499,9 +502,17 @@ Die Seite liest die DB nur (read-only).
   Die Saison nach der neuesten begonnenen ist wählbar (‹ ›, Auswahl): ohne Wettkämpfe, rechts nur die
   Vorschau der Quoten (grau); liegt die Liste der Periode davor mehr als ein Jahr voraus, «–» (`unknown`).
   Periodenköpfe ohne Wettkämpfe halten den Platz des «+» frei (`crl-toggle-space`), gleiche Höhe.
-  Köpfe der Wettkämpfe (aufgeklappt, alle Listen): unter Datum und PDF die rot gesperrten Springer (rote Karte,
-  Wettkämpfe ihres Cups vom Kartentag bis zum Ende der Sperre; am Kartentag nur am gleichen Ort) und die
+  Köpfe der Wettkämpfe (aufgeklappt, alle Listen): unter Datum und PDF die rot gesperrten Springer (rote Karte:
+  jeder Wettkampf, den die FIS-Liste in «Suspended» nennt, alle Cups, ohne Teamwettkämpfe, `_missed`; zwei am gleichen Tag
+  und Ort über den Codex, `_event_codex`, Lahti 09.12.2026; ohne diese Angabe die Wettkämpfe des Cups der Sperre) und die
   Quotenkürzungen rot («SLO −1», aus quota_events), Tooltip mit Karte und Verstoss (`rankings.add_cards`).
+  Karten in den Zellen (`eventCell`, `rankings.card_state`, nur Cups des Kartensystems WC, GP wie WC, COC, FC, nicht AC):
+  am Wettkampf der Karte das Kartensymbol statt Punkten (Quali am Vortag am gleichen Ort zählt dazu; eine Karte aus einem
+  anderen Cup ohne Symbol, nur das Band), unten ein
+  schmales Band (6 px, hell, durchscheinend) in der Logik der Timeline, solange eine Karte gilt (auch aus anderen Cups),
+  gesperrte Wettkämpfe schwarz-gelb schraffiert (wie die Köpfe: alle, die die FIS-Liste nennt); Tooltip: Zustand, dann wie in der YC-Timeline die
+  Karten des Springers bis zu diesem Tag der Reihe nach (`cardChainLines`, «became the red card of …», `card_list`). Die FIS-Liste stimmt mit dem Guide überein (geprüft 2026-12-14:
+  Sperre ab dem nächsten Wettkampf, Quote −1 an der nächsten WC-Station).
   Seitwärts scrollen: Spalten bis NSA fixiert (`freezeColumns`).
   Ist eine Periode aufgeklappt, steht nach jeder Periodensumme eine Linie (Wettkämpfe und
   Summe einer Periode ein Block). Quoten-Titel mit der Periode, in der sie gilt:
@@ -585,7 +596,8 @@ Die Seite liest die DB nur (read-only).
     Levels: Stufe pro Springer (`level` in den Zeilen von `list=tournament`, `tournament.level`): der Cup mit den
     meisten Wettkampfdurchgängen (W, Q) im Fenster, WC · COC · FC · AC (Frauen WC · COC · AC; AC violett), Gleichstand
     die höhere, sonst «other» (z. B. nur Grand Prix, der Weltcup im Sommer). Kurzer Text mit Median-Elo je Stufe, Chance pro Sprung (1 / (1 + 10^(−Δ/400))) und bestem
-    Gesamtrang je Stufe; Grafiken Rang × Elo und Elo je Stufe (Box und Punkte), nebeneinander.
+    Gesamtrang je Stufe; Grafiken Rang × Elo und Elo je Stufe (Box und Punkte), nebeneinander; Hilfslinien ohne
+    Beschriftung alle 100 Elo, links alle 10 Ränge.
     List: Tabelle (hinter der NSA der Rang in der Nation, `nsa_rank`), rechts Head-to-head (A/B in der Tabelle): ein Sprung, zwei Sprünge,
     Elo-Differenz, Punkte, direkte Begegnungen (neuester Tag zuerst, innerhalb eines Tages der letzte Durchgang oben, je Durchgang «PDF» der Rangliste in eigener Spalte RL, Punkte zentriert).
     Matrix: «Tournament of the best» mit «Matrix: best» (10–40), P(Zeile vor Spalte) =

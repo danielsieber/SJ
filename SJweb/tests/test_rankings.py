@@ -139,5 +139,49 @@ class CrlTests(unittest.TestCase):
         self.assertEqual(dates(2025, 6), ("2026-01-30", "2026-03-01"))
 
 
+
+class CardStateTests(unittest.TestCase):
+    """The worked example of the FIS Sanction & Status Guide 2026/27 (section 6)."""
+
+    def card(self, card, day, until, place="X", superseded=None, red=None, category="WC"):
+        return {"card": card, "race_date": day, "valid_until": until, "place": place, "category": category,
+                "superseded_by": superseded, "red_number": red}
+
+    def test_windows(self):
+        a = self.card("Yellow", "2026-07-31", "2027-07-31", superseded="Red card of 10.08.2026 (Codex 0001)")
+        b = self.card("Red", "2026-08-10", "2027-08-10", place="Bee", red=1)
+        c = self.card("Yellow", "2026-10-15", "2027-10-15", superseded="Red card of 01.08.2027 (Codex 0002)")
+        d = self.card("Red", "2027-08-01", "2028-08-01", red=2)
+        def state(day, place=None):
+            found = rankings.card_state([a, b, c, d], day, place)
+            return found and {k: v for k, v in found.items() if k != "active"}
+        self.assertEqual(state("2026-08-01"), {"band": "yellow"})
+        self.assertEqual(state("2026-08-10", "Bee"), {"band": "red", "card": "Red"})   # A ends with B
+        self.assertEqual(state("2026-11-01"), {"band": "yellow-red"})                  # C in the red window
+        self.assertEqual(state("2027-08-05"), {"band": "dark"})                        # D-I inside B
+        self.assertEqual(state("2028-09-01"), None)
+        # without D: after the red window, C alone
+        self.assertEqual(rankings.card_state([a, b, {**c, "superseded_by": None}], "2027-09-01"), {"band": "yellow", "active": [2]})
+        self.assertEqual(rankings.card_state([a, b, c, d], "2026-11-01")["active"], [1, 2])
+
+    def test_qualification_the_day_before(self):
+        q = self.card("Yellow", "2026-12-04", "2027-12-04", place="Wisla", category="QUA")
+        self.assertEqual(rankings.card_state([q], "2026-12-05", "Wisla (POL)"), {"band": "yellow", "active": [0], "card": "Yellow"})
+        self.assertEqual(rankings.card_state([q], "2026-12-06", "Wisla (POL)"), {"band": "yellow", "active": [0]})
+
+
+    def test_missed_competitions_of_the_fis_list(self):
+        text = ("03.10.2026 Rasnov FC Men's Individual Normal Hill (0309)\n"
+                "25.10.2026 Klingenthal GP Mixed Team Large Hill (0279)\n"
+                "21.11.2026 Lillehammer WC Men's Individual Large Hill (0001) – counted 2 of 2")
+        self.assertTrue(rankings._missed(text, "FC", "2026-10-03", "Rasnov (ROU)"))
+        self.assertTrue(rankings._missed(text, "WC", "2026-11-21", "Lillehammer, NOR (HS140)"))
+        self.assertFalse(rankings._missed(text, "COC", "2026-10-03", "Rasnov (ROU)"))
+        self.assertFalse(rankings._missed(text, "GP", "2026-10-25", "Klingenthal (GER)"))   # a team event
+        lahti = "09.12.2026 Lahti COC Men's Individual Normal Hill (0389) – counted 1 of 2"
+        self.assertFalse(rankings._missed(lahti, "COC", "2026-12-09", "Lahti, FIN", "0388"))   # two on one day
+        self.assertTrue(rankings._missed(lahti, "COC", "2026-12-09", "Lahti, FIN", "0389"))
+
+
 if __name__ == "__main__":
     unittest.main()
