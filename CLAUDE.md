@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-14 (Karten, Elo neu, Golf; deployt d3e9a85)
+Zuletzt aktualisiert: 2026-12-15 (Jumper › Info, Karten 2025/26; gepusht, nicht deployt)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -261,6 +261,17 @@ verpasst nennt, auch in den Köpfen; zwei am gleichen Tag über den Codex), Tool
 (`rankings.card_state`, `eventCell`); Tooltip der Karten in Listen und Results wie die YC-Timeline (`cardChainLines`),
 Namen auf der YC-Seite wie in den Listen; Levels mit Hilfslinien;
 Field · All rounds: ☆ pro Grafik (`FIELD1_CHARTS`); Quick-Buttons bei gleichem Jahrgang nach Geburtsdatum; FIS-Beispiele in der Memory (Karten-Regeln).
+
+## Jumper › Info und Karten 2025/26 (2026-12-15, gepusht 2e28334, nicht deployt)
+
+Tab Equipment heisst Info (Blöcke wie die Overview, `renderJumperInfo`): Personal (`personalBlock`, `api.jumper_personal`:
+Stammdaten, Personal Best = weitester Sprung im Wettkampfdurchgang, Schreibweisen, Nationen mit Wechseldatum, Skimarken,
+Sprünge pro Cup × T/P/Q/W), Form (`drawJumperFormRanks`, `list=form`, `golf.form`: Elo- und Golf-Rang jeden Montag des
+letzten Jahres, Periodenlinien, VII stärker; erstes Rechnen 30–60 s, nächtlich vorgerechnet in `tournament.precompute`),
+Disqualifications (Timeline 01.06.2025 bis heute + 365 Tage, 36 Monate auf die Breite, `sizeCardTimeline`; Tabelle mit
+Spalten RL/EQCR, Kartenzeilen hellgelb/hellrot, Reason breiter). `sie/cards.py`: 2025/26 jede DSQ/NPS (nicht Training)
+= gelbe Karte, die nächste = rote, bis Ende Periode VII, ohne Sperre/Quote; überall wie FIS-Karten (Lists › YC mit
+Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 
 Offen / beim nächsten Mal:
 - Server: «FIS cards» bekam beim Deploy HTTP 403 von der FIS (lokal ging es); nicht umgangen. Prüfen, ob das nächtliche
