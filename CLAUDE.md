@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-15 (Jumper › Info, Karten 2025/26; deployt 2a0c288)
+Zuletzt aktualisiert: 2026-12-15 abends (Info-Karriere, Equipment control, Elo T/P/Q/C; gepusht, Deploy siehe unten)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -272,6 +272,28 @@ Disqualifications (Timeline 01.06.2025 bis heute + 365 Tage, 36 Monate auf die B
 Spalten RL/EQCR, Kartenzeilen hellgelb/hellrot, Reason breiter). `sie/cards.py`: 2025/26 jede DSQ/NPS (nicht Training)
 = gelbe Karte, die nächste = rote, bis Ende Periode VII, ohne Sperre/Quote; überall wie FIS-Karten (Lists › YC mit
 Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
+
+## Info-Karriere, Equipment control, Elo T/P/Q/C (2026-12-15, gepusht 2b0a325–309fc55)
+
+- 2b0a325: Jumper › Info: Karriere (erster WC-Start/Punkte/Podest/Sieg mit Alter), Resultate pro Cup, Rekorde
+  (auch Max. Head-/Tailwind), Schanzen, Teamkollegen; Block «Ranking» (vorher Form) mit Stand-Zeile und zwei
+  Grafiken seit 2015 (Elo/Golf wöchentlich, WRL/CRL, Cup-Stände); `sie/cards.py`: ab 2026/27 Karten aus EQCR
+  bzw. «YC/RC» der Rangliste, wo die FIS-Liste keine hat; `sie/jumper_info.py`.
+- c744324: Overview › Equipment control: Quota cuts, Kuchen «Jumpers with a card», Aggregate oben,
+  «Suspended» pro Codex vor Disqualifications (`api.card_effects`: Quali gehört zum nächsten Wettkampf, rote
+  Karte am Event sperrt erst ab der nächsten Runde, abgeleitete 2025/26-Karten sperren nicht); WC-Quote zählt
+  nur Plätze 1–45 der Allocation List (`rankings.wrl`, `allocated`), Quota cuts nur in ihrer Periode
+  (`quota_cuts_for`); YC/RC-Symbol statt DSQ-Dreieck in allen Grafiken; YC-Timeline Saison + 12 Monate,
+  Cup = höchste Kategorie; Elo › Levels Text als Info unter den Grafiken.
+- 7a42294: Lists › Elo: Buttons T/P/Q/C (List, Matrix, Levels, Over time, Head-to-head; Standard Q+C, nicht
+  gespeichert; `tournament.round_types`, `types=`; andere Typen als eigene Variante `weeks/WQT` in `elo_list`);
+  Springerseite: T/P/Q/C grau, wo die Ansicht feste Typen nimmt (`J_TYPES_USED`).
+- 309fc55: Equipment control: rote %-Balken im Aggregate, feine Linien zwischen den Nationen-Spalten,
+  «World Cup Team» bei Teamspringen.
+- Verworfen (im Stash `stash@{0}` dieses PCs): Säulendiagramm pro Nation bei Equipment control.
+- Entschieden: «P» an der blauen Fläche nur mit Zertifikat; ohne Zertifikat Ersatz K − (HS − K) ohne Buchstaben
+  (Lahti HS130 hat kein Zertifikat in der DB).
+- Tests SJweb 148 OK.
 
 Offen / beim nächsten Mal:
 - Server: «FIS cards» bekam beim Deploy HTTP 403 von der FIS (lokal ging es); nicht umgangen. Prüfen, ob das nächtliche
