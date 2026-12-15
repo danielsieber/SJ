@@ -10,7 +10,7 @@ from collections import Counter, OrderedDict, defaultdict
 from datetime import date
 from pathlib import Path
 
-from . import cards as cards_module, lists
+from . import cards as cards_module, jumper_info, lists
 
 ROUND_NAMES = {"T": "Training", "P": "Trial", "Q": "Qualification", "W": "Comp"}
 SINGLE_ROUNDS = ("P", "Q")
@@ -447,7 +447,8 @@ def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
     events.sort(key=lambda c: (c["date"] or "", c["name"]), reverse=True)
     return {"jumper": person or {"fis_code": fis_code}, "events": events,
             "sanctions": jumper_sanctions(connection, fis_code), "cards": jumper_cards(connection, fis_code),
-            "cups": jumper_cups(connection, fis_code), "personal": jumper_personal(connection, fis_code)}
+            "cups": jumper_cups(connection, fis_code), "personal": jumper_personal(connection, fis_code),
+            "info": jumper_info.info(connection, fis_code)}
 
 
 def round_medians(jumps: list[dict]) -> dict:

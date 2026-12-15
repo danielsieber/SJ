@@ -40,7 +40,7 @@ from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Re
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from . import api, auto_lists, golf, lists, rankings, tournament, update, users
+from . import api, auto_lists, golf, jumper_info, lists, rankings, tournament, update, users
 from .db import connect
 from .paths import find_db_path, pdf_archive_directory
 
@@ -188,7 +188,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             if not fis:
                 return JSONResponse({"error": "fis missing"}, status_code=400)
             store = lambda g, v, lists: write(tournament.store_lists, g, v, lists)
-            return JSONResponse(read(golf.jumper_form, fis, gender, store))
+            return JSONResponse(read(jumper_info.history, fis, gender, store))
         elif kind in ("tournament", "h2h"):
             mode = "days" if query.get("mode") == "days" else "weeks"
             half_life = min(number("half_life") if number("half_life") is not None else

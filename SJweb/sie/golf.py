@@ -174,29 +174,32 @@ def _ranking(events: list[dict], first: str, end: str, unit) -> dict:
 _FORM: dict = {}
 
 
-def form(connection: sqlite3.Connection, gender: str = "M", until: str | None = None, store=None) -> dict:
-    """Jumper › Info › Form: the Elo rank and the Golf rank of every jumper each Monday of the last
-    year (and the last day); the World Cup period ends for the lines."""
+def form(connection: sqlite3.Connection, gender: str = "M", until: str | None = None, store=None,
+         start: str | None = None) -> dict:
+    """Jumper › Info › Form: the Elo rank and the Golf rank of every jumper each Monday from start
+    (default a year back) to the last day; the World Cup period ends for the lines."""
     end = until or tournament._last_day(connection)
-    start = (date.fromisoformat(end) - timedelta(days=364)).isoformat()
-    key = (tournament.api._db_stamp(connection), gender, end)
+    start = start or (date.fromisoformat(end) - timedelta(days=364)).isoformat()
+    key = (tournament.api._db_stamp(connection), gender, end, start)
     if key[0] and key in _FORM:
         return _FORM[key]
-    elo = tournament.elo_history(connection, gender, tournament.DEFAULT_MODE, start, end, "week", store)
+    elo = tournament.elo_history(connection, gender, tournament.DEFAULT_MODE, start, end, "week", store, limit=5000)
     dates = elo["dates"]
     unit = tournament._time_units(connection, gender, "weeks")
     first = _window_start(unit, dates[0])
     events = _events(connection, gender, (date.fromisoformat(first) - timedelta(days=1)).isoformat(), end)
     history = tournament.elo_history(connection, gender, tournament.DEFAULT_MODE,
-                                     (date.fromisoformat(first) - timedelta(days=150)).isoformat(), end, "period", store)
+                                     (date.fromisoformat(first) - timedelta(days=150)).isoformat(), end, "period", store,
+                                     limit=5000)
     _field(events, history)
     golf_ranks = [_ranking(events, _window_start(unit, d), d, unit) for d in dates]
     result = {"kind": "form", "gender": gender, "dates": dates, "period_ends": elo["period_ends"],
               "elo": {j["fis_code"]: j["rank"] for j in elo["jumpers"]},
               "golf": golf_ranks, "rated": elo["rated"], "golf_rated": [len(g) for g in golf_ranks]}
     if key[0]:
-        _FORM.clear()
         _FORM[key] = result
+        while len(_FORM) > 2:   # both genders
+            _FORM.pop(next(iter(_FORM)))
     return result
 
 

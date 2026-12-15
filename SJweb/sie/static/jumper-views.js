@@ -936,12 +936,17 @@ function renderJumperInfo(w) {
       : '<p class="placeholder">No disqualification or sanction.</p>');
   const page = document.createElement("div");
   page.className = "info-page jumper-info";
-  page.innerHTML = `<div class="round-title">Info · ${escapeHtml(name)}</div>` + personalBlock(periods) +
-    '<div class="info-block jinfo-form"><div class="info-title">Form</div><div class="jinfo-body"><div class="jinfo-chart"></div></div></div>' +
-    `<div class="info-block"><div class="info-title">Disquali-<br>fications<br><small>${rows.length}</small></div><div class="jinfo-body">${disq}</div></div>`;
+  page.innerHTML = `<div class="round-title">Info · ${escapeHtml(name)}</div>` + personalBlock(periods) + careerBlock() +
+    '<div class="info-block jinfo-form"><div class="info-title">Form</div><div class="jinfo-body"></div></div>' +
+    `<div class="info-block"><div class="info-title">Disquali-<br>fications<br><small>${rows.length}</small></div><div class="jinfo-body">${dsqSummary(rows)}${disq}</div></div>`;
   w.append(page);
+  syncInfoColumns(page);
   sizeCardTimeline(page);
-  drawJumperFormRanks(page.querySelector(".jinfo-chart"));
+  page.querySelectorAll("a[data-jumper]").forEach((link) => link.addEventListener("click", async (event) => {
+    event.preventDefault();
+    await selectJumper(Number(link.dataset.jumper));
+  }));
+  renderFormBlock(page.querySelector(".jinfo-form .jinfo-body"));
 }
 
 // Info › Personal: the person, the spellings and nations of the result lists, ski brands, personal best,
@@ -976,46 +981,242 @@ function personalBlock(periods) {
   return infoBlock("Personal", [c0, c1, c2], { names: ["jp0", "jp1", "jp2"] });
 }
 
-// Info › Form: his Elo rank and Golf rank each week of the last year (list=form; the first time up to a minute)
-const FORM_RANKS = {};
-async function drawJumperFormRanks(element) {
+// ---------- Info: his results, records, the state, the form charts ----------
+
+// his individual final results (no team events): {day, cup, final, of, event, hs, codex}
+function jumperFinals() {
+  const out = [];
+  for (const event of state.jumper.events) {
+    (event.result_rounds || []).forEach((roundId, i) => {
+      const final = (event.results || [])[i];
+      const round = event.rounds.find((r) => r.round_id === roundId);
+      if (!round || !Number.isInteger(final)) return;
+      if (event.gender === "A" || ["LAD", "NAT", "MIX"].includes(round.jump.nsa)) return;
+      out.push({ day: round.date || event.date, cup: event.category, final, event, hs: event.hill && event.hill.hs, codex: round.codex });
+    });
+  }
+  return out.sort((a, b) => a.day.localeCompare(b.day));
+}
+const eventPlace = (event) => String(event.name || "").replace(/^\d{4}-\d{2}-\d{2}\s+[MWA]\s+\S+\s+/, "");
+const ageAt = (day) => {
+  const dob = state.jumper.jumper.dob;
+  if (!dob) return "";
+  const years = (Date.parse(day) - Date.parse(dob)) / 31557600000;
+  return `${Math.floor(years)}`;
+};
+const hillClass = (hs) => (!hs ? "" : hs >= 185 ? "FH" : hs >= 110 ? "LH" : "NH");
+
+// Personal (2nd row): career milestones, best per cup, records, hills, teammates
+function careerBlock() {
+  const finals = jumperFinals();
+  const day = (iso) => (iso ? longDate(iso) : "");
+  const where = (r) => `${day(r.day)} ${escapeHtml(eventPlace(r.event))}${r.day ? ` (${ageAt(r.day)})` : ""}`;
+  const jumps = state.jumper.events.flatMap((event) => event.rounds.map((round) => ({ event, round, j: round.jump, day: round.date || event.date })))
+    .sort((a, b) => a.day.localeCompare(b.day));
+  const wc = finals.filter((r) => r.cup === "WC");
+  const firstOf = (list, test) => list.find(test);
+  const milestones = [["First jump in the database", jumps[0] && { day: jumps[0].day, event: jumps[0].event }],
+    ["First World Cup start", firstOf(wc, () => true)], ["First World Cup points", firstOf(wc, (r) => r.final <= 30)],
+    ["First World Cup podium", firstOf(wc, (r) => r.final <= 3)], ["First World Cup win", firstOf(wc, (r) => r.final === 1)]];
+  const c0 = [[["Career (age)", "lab", 2]], ...milestones.map(([label, r]) => [[label], [r ? where(r) : "–"]])];
+  // best per cup
+  const cups = {};
+  for (const r of finals) {
+    const c = cups[r.cup] || (cups[r.cup] = { starts: 0, wins: 0, podiums: 0, best: r });
+    c.starts += 1; c.wins += r.final === 1; c.podiums += r.final <= 3;
+    if (r.final < c.best.final) c.best = r;
+  }
+  const order = ["WC", "GP", "OWG", "WSC", "SFWC", "COC", "ICOC", "FC", "AC", "OPA", "WJC"];
+  const cupKeys = Object.keys(cups).sort((a, b) => ((order.indexOf(a) + 1) || 99) - ((order.indexOf(b) + 1) || 99));
+  const c1 = [[["Results", "lab", 5]], [["Cup", "lab"], ["Starts", "lab num"], ["Wins", "lab num"], ["Podiums", "lab num"], ["Best", "lab"]],
+    ...cupKeys.map((k) => { const c = cups[k]; return [[k, "lab"], [String(c.starts), "num"], [String(c.wins), "num"], [String(c.podiums), "num"],
+      [`${c.best.final}. ${day(c.best.day)} ${escapeHtml(eventPlace(c.best.event))}`]]; })];
+  // records: personal best per hill size (competition rounds), the longest training jump, top speed, best judges points
+  const made = jumps.filter((x) => x.j && x.j.distance != null && !["DSQ", "NPS", "DNS"].includes(x.j.status));
+  const longest = (list) => list.reduce((b, x) => (!b || x.j.distance > b.j.distance || (x.j.distance === b.j.distance && !x.j.fall && b.j.fall) ? x : b), null);
+  const rec = (x, value) => (x ? [[value], [`${day(x.day)} ${escapeHtml(eventPlace(x.event))}`]] : [["–"], [""]]);
+  const c2 = [[["Records", "lab", 3]]];
+  for (const size of ["NH", "LH", "FH"]) {
+    const x = longest(made.filter((y) => y.round.round_type === "W" && hillClass(y.event.hill && y.event.hill.hs) === size));
+    if (x) c2.push([[`Personal best ${size}`, "lab"], ...rec(x, `<b>${x.j.distance} m</b>${x.j.fall ? " (fall)" : ""}`)]);
+  }
+  const training = longest(made.filter((y) => y.round.round_type === "T"));
+  if (training) c2.push([["Longest training jump", "lab"], ...rec(training, `${training.j.distance} m${training.j.fall ? " (fall)" : ""}`)]);
+  const fastest = jumps.filter((x) => x.j && x.j.speed).reduce((b, x) => (!b || x.j.speed > b.j.speed ? x : b), null);
+  if (fastest) c2.push([["Top speed", "lab"], ...rec(fastest, `${fastest.j.speed} km/h`)]);
+  const style = jumps.filter((x) => x.j && x.j.jpts != null && x.round.round_type === "W").reduce((b, x) => (!b || x.j.jpts > b.j.jpts ? x : b), null);
+  if (style) c2.push([["Best judges points", "lab"], ...rec(style, `${style.j.jpts}`)]);
+  // hills: mean final rank, at least 3 results
+  const hills = {};
+  for (const r of finals) {
+    const key = eventPlace(r.event);
+    (hills[key] || (hills[key] = [])).push(r.final);
+  }
+  const mean = Object.entries(hills).filter(([, v]) => v.length >= 3).map(([k, v]) => [k, v.reduce((a, b) => a + b, 0) / v.length, v.length])
+    .sort((a, b) => a[1] - b[1]);
+  const c3 = [[["Hills (mean rank, ≥ 3 results)", "lab", 3]], ...mean.slice(0, 3).map(([k, m, n]) => [[escapeHtml(k)], [m.toFixed(1), "num"], [`${n}×`, "num"]])];
+  if (mean.length > 3) c3.push([["worst", "lab", 3]], ...mean.slice(-Math.min(3, mean.length - 3)).reverse().map(([k, m, n]) => [[escapeHtml(k)], [m.toFixed(1), "num"], [`${n}×`, "num"]]));
+  const mates = (state.jumper.info && state.jumper.info.teammates) || [];
+  c3.push([["Teammates (year ± 1, active)", "lab", 3]], ...(mates.length ? mates.map((m) => [[`<a href="#jumper=${m.fis_code}" data-jumper="${m.fis_code}">` +
+    `${escapeHtml(`${m.surname} ${m.firstname}`)}</a>`], [String(m.birth_year || ""), "num"], [""]]) : [[["none"], [""], [""]]]));
+  return infoBlock("", [c0, c1, c2, c3], { names: ["jc0", "jc1", "jc2", "jc3"] });
+}
+
+// the cards open today: «Yellow window to …», «Red window to …»
+function openWindowsText(cards) {
+  const today = new Date().toISOString().slice(0, 10);
+  const reds = cards.filter((c) => c.card === "Red" && c.valid_until >= today);
+  const yellows = cards.filter((c) => c.card === "Yellow" && c.valid_until >= today && !(supersededDay(c) && supersededDay(c) <= today));
+  const parts = [];
+  for (const c of yellows) parts.push(`<i class="card yellow-card"></i>Yellow window to ${longDate(c.valid_until)} (${longDate(c.race_date)} ${escapeHtml(c.place || "")})`);
+  for (const c of reds) parts.push(`<i class="card red-card"></i>Red window to ${longDate(c.valid_until)} (${longDate(c.race_date)} ${escapeHtml(c.place || "")})`);
+  if (yellows.length) parts.push("<b>the next yellow card is a red card</b>");
+  if (reds.length && !yellows.length) parts.push("a red card now: the second one (4 competitions)");
+  return parts.length ? parts.join(" · ") : "no open card";
+}
+
+// DSQ per season (his and the field per 100 qualification/competition jumps) and the reasons
+function dsqSummary(rows) {
+  const seasons = ((state.jumper.info && state.jumper.info.dsq) || []).filter((s) => s.dsq);
+  // the section of the equipment rules (SCE 1 skis, 2 bindings, 3 boots, 4 suit, 10–12 helmet, goggles, gloves), else words
+  const SCE = { 1: "skis", 2: "binding", 3: "boots", 4: "suit", 10: "helmet, goggles, gloves", 11: "helmet, goggles, gloves",
+    12: "helmet, goggles, gloves" };
+  const reasonOf = (text) => {
+    const section = /S\.?C\.?E\.?\s*(?:C\s*)?(\d+)/i.exec(String(text || ""));
+    if (section && SCE[Number(section[1])]) return SCE[Number(section[1])];
+    const t = String(text || "").toLowerCase();
+    return /suit|anzug|leg length|crotch|waist|permeab/.test(t) ? "suit" : /binding|wedge/.test(t) ? "binding" : /ski/.test(t) ? "skis"
+      : /boot|shoe/.test(t) ? "boots" : /helmet|goggle|glove/.test(t) ? "helmet, goggles, gloves" : /late|start|gate|signal/.test(t) ? "start"
+      : /bib/.test(t) ? "bib" : t ? "other" : "not given";
+  };
+  const reasons = {};
+  for (const r of rows.filter((x) => ["DSQ", "NPS"].includes(x.what))) {
+    const key = reasonOf((r.card && r.card.violation) || (r.eqcr && r.eqcr.violation) || r.reason);
+    reasons[key] = (reasons[key] || 0) + 1;
+  }
+  const seasonText = seasons.map((s) => `${s.season - 1}/${String(s.season).slice(2)}: <b>${s.dsq}</b> ` +
+    `<span title="per 100 qualification and competition jumps; the field ${s.field}">(${(100 * s.dsq / s.jumps).toFixed(1)} per 100, field ${s.field})</span>`).join(" · ");
+  const reasonText = Object.entries(reasons).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(" · ");
+  return `<div class="jinfo-sum"><div><b>Open now</b> ${openWindowsText(state.jumper.cards || [])}</div>` +
+    (seasonText ? `<div><b>Per season</b> ${seasonText}</div>` : "") + (reasonText ? `<div><b>Reasons</b> ${reasonText}</div>` : "") + "</div>";
+}
+
+// Form: the state at a glance, two charts (Elo / Golf; WRL, CRL, cups) with one shared slider below each
+const FORM_HISTORY = {};
+async function renderFormBlock(body) {
   const j = state.jumper.jumper;
   const key = `${j.gender || "M"}.${j.fis_code}`;
-  if (!FORM_RANKS[key]) {
-    element.innerHTML = '<p class="placeholder">Computing the weekly Elo and Golf lists (the first time up to a minute) …</p>';
+  body.innerHTML = '<div class="jinfo-state"></div><div class="jinfo-charts"><div class="jinfo-chart a"></div><div class="jinfo-chart b"></div></div>';
+  const [a, b] = body.querySelectorAll(".jinfo-chart");
+  if (!FORM_HISTORY[key]) {
+    a.innerHTML = '<p class="placeholder">Computing the weekly Elo and Golf lists since 2015 (the first time several minutes; the nightly update keeps them) …</p>';
     try {
-      FORM_RANKS[key] = await (await fetch(`/api/ranking?list=form&fis=${j.fis_code}&gender=${j.gender || "M"}`)).json();
+      FORM_HISTORY[key] = await (await fetch(`/api/ranking?list=form&fis=${j.fis_code}&gender=${j.gender || "M"}`)).json();
     } catch (error) {
-      element.innerHTML = '<p class="placeholder">Form: not loaded.</p>';
+      a.innerHTML = '<p class="placeholder">Form: not loaded.</p>';
       return;
     }
-    if (!element.isConnected) return;
+    if (!body.isConnected) return;
+    a.innerHTML = "";
   }
-  const data = FORM_RANKS[key];
-  if (!data.dates || !data.dates.length) { element.innerHTML = '<p class="placeholder">No lists.</p>'; return; }
-  element.innerHTML = "";
-  element.style.height = "320px";
-  const chart = echarts.init(element);
-  const pairs = (ranks) => data.dates.map((d, i) => [d, ranks[i] ?? null]);
-  const ends = (data.period_ends || []).map(([d, label]) => ({ xAxis: d, label: { formatter: label.split(" ").pop() },
-    lineStyle: { color: /VII$/.test(label) ? "#555" : "#c8c8c8", width: /VII$/.test(label) ? 2 : 1, type: "solid" } }));
-  const shown = [...data.elo, ...data.golf].filter((r) => r != null);
-  chart.setOption({
+  const data = FORM_HISTORY[key];
+  body.querySelector(".jinfo-state").innerHTML = formStateHtml(data);
+  if (!data.dates || !data.dates.length) { a.innerHTML = '<p class="placeholder">No lists.</p>'; return; }
+  const charts = drawFormCharts(a, b, data);
+  echarts.connect(charts);
+}
+
+function formStateHtml(data) {
+  const info = state.jumper.info || {};
+  const last = (list) => { for (let i = list.length - 1; i >= 0; i--) if (list[i] != null) return [list[i], i]; return [null, -1]; };
+  const trend = (now, before) => (now == null || before == null || now === before ? "" : now < before
+    ? `<span class="up" title="was ${before}">▲${before - now}</span>` : `<span class="down" title="was ${before}">▼${now - before}</span>`);
+  const weekly = (list, label, title) => {
+    const [r, i] = last(list || []);
+    if (r == null) return `${label} –`;
+    return `<span title="${title}">${label} <b>${r}</b>${trend(r, (list || [])[i - 4])}</span>`;
+  };
+  const listed = (pairs, label) => {
+    if (!pairs || !pairs.length) return "";
+    const [, r] = pairs[pairs.length - 1];
+    const before = pairs.length > 1 ? pairs[pairs.length - 2][1] : null;
+    return `<span title="after the last World Cup period (${longDate(pairs[pairs.length - 1][0])})">${label} <b>${r}</b>${trend(r, before)}</span>`;
+  };
+  const cups = Object.entries(data.cups || {}).map(([cup, list]) => {
+    const [dayOf, r, season] = list[list.length - 1];
+    const current = list.filter((x) => x[2] === season);
+    const before = current.length > 1 ? current[current.length - 2][1] : null;
+    return { cup, dayOf, text: `<span title="standing after ${longDate(dayOf)}">${cup} ${season.length > 4 ? `${season.slice(2, 4)}/${season.slice(7, 9)}` : season} <b>${r}.</b>${trend(r, before)}</span>` };
+  }).sort((x, y) => y.dayOf.localeCompare(x.dayOf)).slice(0, 3).map((c) => c.text);
+  const status = info.status || {};
+  const parts = [weekly(data.elo, "Elo", "Elo rank, trend over 4 weeks"), weekly(data.golf, "Golf", "Golf rank, trend over 4 weeks"),
+    listed(data.wrl, "WRL"), listed(data.crl, "CRL"), ...cups,
+    status.level ? `<span title="the cup with the most competition and qualification rounds of the last year">level <b>${status.level}</b></span>` : "",
+    status.fis ? `<span title="FIS status (Sanction & Status Guide 2026/27): ${escapeHtml(status.why || "")}">FIS status <b>${status.fis}</b></span>` : "",
+    data.best_elo ? `<span>best Elo rank <b>${data.best_elo.rank}</b> (${longDate(data.best_elo.date)})</span>` : "",
+    data.peers ? `<span title="in the newest Elo list among the jumpers born ${data.peers.year}">${data.peers.rank}. of ${data.peers.of} born ${data.peers.year}</span>` : ""];
+  return parts.filter(Boolean).join('<span class="sep">·</span>');
+}
+
+function drawFormCharts(a, b, data) {
+  const ms = (iso) => Date.parse(`${iso}T00:00:00Z`);
+  const end = ms(data.dates[data.dates.length - 1]);
+  const startView = end - 365 * 86400000;
+  // the competitions: a bar above the bottom line, a win full (5 % of the height), else the cup points
+  const finals = jumperFinals().filter((r) => r.day >= data.dates[0]);
+  const bars = finals.map((r) => [r.day, r.final <= 30 ? CUP_POINTS[r.final - 1] : 0, r.cup, r.final, eventPlace(r.event)]);
+  const barSeries = {
+    name: "Competitions", type: "custom", data: bars, encode: { x: 0 }, z: 5, tooltip: { trigger: "item",
+      formatter: (p) => `${longDate(p.value[0])} ${p.value[2]} ${escapeHtml(p.value[4])}: <b>${p.value[3]}.</b>${p.value[1] ? ` (${p.value[1]} points)` : ""}` },
+    renderItem: (params, api) => {
+      const x = api.coord([api.value(0), 1])[0];
+      const box = params.coordSys;
+      if (x < box.x || x > box.x + box.width) return null;
+      const h = Math.max(2, box.height * 0.05 * api.value(1) / 100);
+      return { type: "rect", shape: { x: x - 1.5, y: box.y + box.height - h - 1, width: 3, height: h },
+               style: { fill: CUP_COLORS[api.value(2)] || CUP_COLORS[{ OWG: "WC", WSC: "WC", SFWC: "WC", WJC: "FC" }[api.value(2)]] || "#999" } };
+    },
+  };
+  const periods = (data.period_ends || []).map(([d, label]) => ({ xAxis: d, label: { formatter: label.split(" ").pop() },
+    lineStyle: { color: /VII$/.test(label) ? "#555" : "#d0d0d0", width: /VII$/.test(label) ? 2 : 1, type: "solid" } }));
+  const base = (title) => ({
     animation: false,
-    grid: { left: 48, right: 24, top: 34, bottom: 28 },
-    legend: { top: 0, right: 24, data: ["Elo rank", "Golf rank"] },
+    title: { text: title, left: 50, top: 0, textStyle: { fontSize: 13, fontWeight: 600 } },
+    grid: { left: 50, right: 70, top: 46, bottom: 64 },
+    legend: { top: 18, left: 50, type: "scroll" },
     tooltip: { trigger: "axis", formatter: (items) => {
-      const i = data.dates.indexOf(items[0].axisValue) >= 0 ? data.dates.indexOf(items[0].axisValue) : items[0].dataIndex;
-      return `${longDate(data.dates[i])}<br>Elo rank <b>${data.elo[i] ?? "–"}</b> of ${data.rated[i]}` +
-        `<br>Golf rank <b>${data.golf[i] ?? "–"}</b> of ${data.golf_rated[i]}`;
+      const shown = items.filter((p) => p.seriesType === "line" && p.value && p.value[1] != null);
+      if (!shown.length) return "";
+      return `${longDate(new Date(items[0].axisValue).toISOString().slice(0, 10))}<br>` +
+        shown.map((p) => `${p.marker}${p.seriesName} <b>${p.value[1]}</b>`).join("<br>");
     } },
-    xAxis: { type: "time", min: data.dates[0], max: data.dates[data.dates.length - 1], splitLine: { show: false } },
-    yAxis: { type: "value", inverse: true, min: 1, max: shown.length ? Math.max(10, Math.ceil(Math.max(...shown) / 10) * 10) : 10,
-      name: "Rank", nameLocation: "middle", nameGap: 32, splitLine: { lineStyle: { color: "#eee" } } },
-    series: [
-      { name: "Elo rank", type: "line", data: pairs(data.elo), symbolSize: 6, connectNulls: false, color: "#2f6fb5",
-        markLine: { silent: true, symbol: "none", data: ends, label: { fontSize: 10, color: "#777", position: "start" } } },
-      { name: "Golf rank", type: "line", data: pairs(data.golf), symbolSize: 6, connectNulls: false, color: "#2e8b57" },
-    ],
+    xAxis: { type: "time", min: ms(data.dates[0]), max: end, splitLine: { show: false },
+      axisLabel: { align: "left", hideOverlap: true, formatter: { year: "{yyyy}", month: "{MM}", day: "" } } },
+    yAxis: { type: "log", logBase: 10, inverse: true, min: 1, name: "Rank", nameLocation: "middle", nameGap: 32,
+      splitLine: { lineStyle: { color: "#eee" } } },
+    dataZoom: [{ type: "slider", xAxisIndex: 0, startValue: startView, endValue: end, bottom: 8, height: 22, filterMode: "none",
+                 labelFormatter: (v) => longDate(new Date(v).toISOString().slice(0, 10)) },
+               { type: "inside", xAxisIndex: 0, filterMode: "none" }],
   });
+  const line = (name, points, color, extra = {}) => ({ name, type: "line", data: points, color, symbolSize: 4, connectNulls: false,
+    endLabel: { show: true, formatter: (p) => `${name} ${p.value[1]}`, fontSize: 11, color }, labelLayout: { moveOverlap: "shiftY" }, ...extra });
+  const pairs = (ranks) => data.dates.map((d, i) => [ms(d), ranks[i] ?? null]);
+  const chartA = echarts.init(a, null, { height: 340 });
+  a.style.height = "340px";
+  chartA.setOption({ ...base("Elo and Golf rank (weekly)"), series: [
+    line("Elo", pairs(data.elo), "#2f6fb5", { markLine: { silent: true, symbol: "none", data: periods, label: { fontSize: 9, color: "#888", position: "start" } } }),
+    line("Golf", pairs(data.golf), "#2e8b57"), barSeries] });
+  // WRL and CRL after each period, the cup standings after each event (a gap between seasons)
+  // the line ends with the last event of a season (a gap the day after it)
+  const seasonGaps = (list) => list.flatMap((x, i) => (i && list[i - 1][2] !== x[2]
+    ? [[ms(list[i - 1][0]) + 86400000, null], [ms(x[0]), x[1]]] : [[ms(x[0]), x[1]]]));
+  const seriesB = [line("WRL", (data.wrl || []).map(([d, r]) => [ms(d), r]), "#222",
+      { markLine: { silent: true, symbol: "none", data: periods, label: { show: false } } }),
+    line("CRL", (data.crl || []).map(([d, r]) => [ms(d), r]), "#8b5a2b", { lineStyle: { type: "dashed" } }),
+    ...Object.entries(data.cups || {}).map(([cup, list]) => line(cup, seasonGaps(list), CUP_COLORS[cup] || "#999", { step: "end", symbolSize: 3 })),
+    barSeries];
+  b.style.height = "340px";
+  const chartB = echarts.init(b, null, { height: 340 });
+  chartB.setOption({ ...base("World and Continental Ranking List, cup standings"), series: seriesB });
+  return [chartA, chartB];
 }

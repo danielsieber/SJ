@@ -645,7 +645,7 @@ def store_lists(connection: sqlite3.Connection, gender: str, variant: str, lists
 
 def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str = DEFAULT_MODE,
                 start: str | None = None, until: str | None = None, step: str = "month",
-                store=None) -> dict:
+                store=None, limit: int = MAX_HISTORY_POINTS) -> dict:
     """store(gender, variant, lists): keeps the lists computed (see store_lists); the stored lists
     with the same fingerprint are read instead of computed."""
     """Elo of every rated jumper on the 1st of each month and on the last day. The lists are chained: the median change of the
@@ -656,14 +656,14 @@ def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str 
     if not start:
         start = default_start(connection, gender, end)
     stamp = api._db_stamp(connection)
-    key = (stamp, gender, variant, start, end, step)
+    key = (stamp, gender, variant, start, end, step, limit)
     if stamp and key in _HISTORY:
         return _HISTORY[key]
     if step == "period":
-        points = period_points(connection, gender, start, end)[-MAX_HISTORY_POINTS:]
+        points = period_points(connection, gender, start, end)[-limit:]
         dates, labels = [p[0] for p in points], [p[1] for p in points]
     else:
-        dates, labels = history_dates(start, end, step)[-MAX_HISTORY_POINTS:], None
+        dates, labels = history_dates(start, end, step)[-limit:], None
     if not dates:
         return {"kind": "elo_history", "gender": gender, "variant": variant, "step": step, "dates": [],
                 "labels": [], "rated": [], "jumpers": [], "jaggedness": None, "seconds": 0}
@@ -732,7 +732,7 @@ def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str 
 
 def precompute(connection: sqlite3.Connection, log=print) -> None:
     """After an import (the nightly update): the default Elo over time of both genders and the weekly
-    lists of the last year (Jumper › Info › Form), so a visit only computes the lists changed."""
+    lists since the first round (Jumper › Info › Form), so a visit only computes the lists changed."""
     end = _last_day(connection)
     for gender in ("M", "W"):
         began = time.perf_counter()
@@ -740,8 +740,8 @@ def precompute(connection: sqlite3.Connection, log=print) -> None:
                         store=lambda g, v, lists: store_lists(connection, g, v, lists))
         log(f"Elo over time {gender}: {h['computed']} lists computed, {h['stored']} stored ones still valid "
             f"({time.perf_counter() - began:.0f} s)")
-        # the weekly lists of the last year (Jumper › Info › Form)
+        # the weekly lists since the first round (Jumper › Info › Form)
         began = time.perf_counter()
-        w = elo_history(connection, gender, DEFAULT_MODE, (date.fromisoformat(end) - timedelta(days=364)).isoformat(), end,
-                        "week", store=lambda g, v, lists: store_lists(connection, g, v, lists))
+        w = elo_history(connection, gender, DEFAULT_MODE, first_day(connection, gender), end,
+                        "week", store=lambda g, v, lists: store_lists(connection, g, v, lists), limit=5000)
         log(f"Elo weekly {gender}: {w['computed']} lists computed ({time.perf_counter() - began:.0f} s)")

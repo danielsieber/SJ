@@ -1066,3 +1066,13 @@ i.card.name-card { margin-left: 1em; }   /* an em after the name */
 .jumper-info .jinfo-note { font-size: 12px; color: var(--muted); margin: 0 0 6px; }
 .jumper-info .info-title small { font-weight: 400; color: var(--muted); }
 .jumper-info .info-col td.lab[colspan] { padding-top: 6px; }
+.jumper-info .jinfo-state { font-size: 13px; margin: 0 0 6px; line-height: 20px; }
+.jumper-info .jinfo-state .sep { color: #bbb; margin: 0 8px; }
+.jumper-info .jinfo-state .up { color: #2e8b57; font-size: 11px; margin-left: 2px; }
+.jumper-info .jinfo-state .down { color: #c0392b; font-size: 11px; margin-left: 2px; }
+.jumper-info .jinfo-charts { display: flex; gap: 16px; }
+.jumper-info .jinfo-charts .jinfo-chart { flex: 1 1 0; min-width: 380px; max-width: none; }
+.jumper-info .jinfo-sum { font-size: 13px; line-height: 20px; margin: 0 0 8px; }
+.jumper-info .jinfo-sum i.card { margin: 0 3px 0 0; vertical-align: -2px; }
+.jumper-info .info-col a[data-jumper] { color: inherit; text-decoration: none; }
+.jumper-info .info-col a[data-jumper]:hover { text-decoration: underline; }
