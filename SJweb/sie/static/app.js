@@ -748,6 +748,10 @@ function renderWorkspace() {
   const perRow = state.page !== "competition" ? null : TAB_CHARTS[state.tab] ? TAB_CHARTS[state.tab].length
     : state.tab === "gate.round" ? GATE_CHARTS.length : state.tab === "field.round" ? FIELD2_CHARTS.length : null;
   chartSize(perRow);
+  // beside the competition picker: the event on the FIS website (sie/api.py fis_event_url)
+  const fisUrl = state.page === "competition" && state.comp ? state.comp.fis_url : null;
+  $("#fis-link").hidden = !fisUrl;
+  if (fisUrl) $("#fis-link").href = fisUrl;
   const jumperShown = state.page === "jumper" && Boolean(state.jumper);
   $("#types").hidden = !(jumperShown && !["results.ranks", "results.cup", "info"].includes(state.jumperTab));
   $("#groups").hidden = !jumperShown;

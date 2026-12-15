@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-15 abends (Info-Karriere, Equipment control, Elo T/P/Q/C; gepusht, Deploy siehe unten)
+Zuletzt aktualisiert: 2026-12-15 abends (Equipment control, Elo T/P/Q/C, Link «FIS»; gepusht, noch nicht deployt)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -273,7 +273,7 @@ Spalten RL/EQCR, Kartenzeilen hellgelb/hellrot, Reason breiter). `sie/cards.py`:
 = gelbe Karte, die nächste = rote, bis Ende Periode VII, ohne Sperre/Quote; überall wie FIS-Karten (Lists › YC mit
 Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 
-## Info-Karriere, Equipment control, Elo T/P/Q/C (2026-12-15, gepusht 2b0a325–309fc55)
+## Info-Karriere, Equipment control, Elo T/P/Q/C, Link «FIS» (2026-12-15, gepusht, nicht deployt; Server noch 2a0c288)
 
 - 2b0a325: Jumper › Info: Karriere (erster WC-Start/Punkte/Podest/Sieg mit Alter), Resultate pro Cup, Rekorde
   (auch Max. Head-/Tailwind), Schanzen, Teamkollegen; Block «Ranking» (vorher Form) mit Stand-Zeile und zwei
@@ -293,7 +293,9 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Verworfen (im Stash `stash@{0}` dieses PCs): Säulendiagramm pro Nation bei Equipment control.
 - Entschieden: «P» an der blauen Fläche nur mit Zertifikat; ohne Zertifikat Ersatz K − (HS − K) ohne Buchstaben
   (Lahti HS130 hat kein Zertifikat in der DB).
-- Tests SJweb 148 OK.
+- Link «FIS» rechts der Wettkampfwahl (`api.fis_event_url`): Eventseite mit der eventid aus `calendar` (nur Saison
+  2026/27), ältere Wettkämpfe der FIS-Kalender gefiltert nach Saison und Codex.
+- Tests SJweb 149 OK.
 
 Offen / beim nächsten Mal:
 - Server: «FIS cards» bekam beim Deploy HTTP 403 von der FIS (lokal ging es); nicht umgangen. Prüfen, ob das nächtliche

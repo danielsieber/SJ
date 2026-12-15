@@ -98,7 +98,31 @@ def competition(connection: sqlite3.Connection, comp_id: int) -> dict | None:
     comp["equipment"] = equipment_control(connection, [r["codex"] for r in rounds])
     comp["cards"] = competition_cards(connection, comp_id)
     comp["card_effects"] = card_effects(connection, comp, rounds)
+    comp["fis_url"] = fis_event_url(connection, [r["codex"] for r in rounds])
     return comp
+
+
+FIS_EVENT = "https://www.fis-ski.com/DB/general/event-details.html?sectorcode=JP&eventid={eventid}&seasoncode={season}"
+FIS_CALENDAR = "https://www.fis-ski.com/DB/ski-jumping/calendar-results.html?sectorcode=JP&seasoncode={season}&racecodex={codex}"
+
+
+def fis_event_url(connection: sqlite3.Connection, codexes: list) -> str | None:
+    """The FIS page of the event: event details with the eventid of the table calendar (the season of
+    the lists), else the FIS calendar filtered by season and codex (it shows this event, one click on)."""
+    codexes = sorted({c for c in codexes if c and len(str(c)) >= 8})
+    if not codexes:
+        return None
+    marks = ",".join("?" * len(codexes))
+    try:
+        row = connection.execute(f"select eventid, season from calendar where codex in ({marks}) "
+                                 "and eventid is not null and eventid <> '' limit 1", codexes).fetchone()
+    except sqlite3.Error:
+        row = None
+    if row:
+        eventid, season = (row["eventid"], row["season"]) if isinstance(row, dict) else row
+        return FIS_EVENT.format(eventid=eventid, season=season)
+    first = str(codexes[0])
+    return FIS_CALENDAR.format(season=first[:4], codex=first[-4:])
 
 
 def card_effects(connection: sqlite3.Connection, comp: dict, rounds: list[dict]) -> dict:

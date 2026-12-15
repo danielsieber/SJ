@@ -80,6 +80,10 @@ py -m sie.web
 ```
 
 startet den Server auf http://localhost:8000 (`--port`, `--host`, `--db`).
+
+Rechts der Wettkampfwahl der Link «FIS» (nur Wettkampfseite, `api.fis_event_url`, `fis_url`): die FIS-Eventseite
+mit der eventid der Tabelle `calendar` (nur die Saison der Listen, z. B. 2026/27); ältere Wettkämpfe ohne eventid:
+der FIS-Kalender gefiltert nach Saison und Codex (`racecodex=`), dort ein Klick zum Event.
 Die Seite liest die DB nur (read-only).
 
 - Oben: Titel, Seiten-Tabs Competition / Jumper, Wettkampfauswahl

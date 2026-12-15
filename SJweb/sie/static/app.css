@@ -55,6 +55,11 @@ button:disabled { cursor: default; }
   border: 1px solid var(--bar-border); border-width: 0 1px 0 0;
   background: #fff; font-size: 17px; text-align: left;
 }
+/* right of the picker: the event on the FIS website */
+#fis-link { flex: none; align-self: stretch; display: flex; align-items: center; padding: 0 14px; border-right: 1px solid var(--bar-border);
+  color: #1f5fd6; font-weight: 600; text-decoration: none; }
+#fis-link:hover { background: #d8d8d8; text-decoration: underline; }
+#fis-link[hidden] { display: none; }
 #picker-label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .caret { color: var(--muted); font-size: 13px; }
 #picker-panel {

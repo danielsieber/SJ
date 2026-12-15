@@ -316,3 +316,18 @@ class RoundTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FisEventUrlTests(unittest.TestCase):
+    def test_event_or_calendar(self):
+        import sqlite3
+        from sie import api
+        c = sqlite3.connect(":memory:")
+        c.execute("CREATE TABLE calendar (codex TEXT PRIMARY KEY, season INTEGER, date TEXT, eventid TEXT)")
+        c.execute("INSERT INTO calendar VALUES ('2027JP0392', 2027, '2026-12-12', '63470')")
+        self.assertEqual(api.fis_event_url(c, ["2027JP0393", "2027JP0392"]),
+                         "https://www.fis-ski.com/DB/general/event-details.html?sectorcode=JP&eventid=63470&seasoncode=2027")
+        # not in the calendar (an older season): the FIS calendar filtered by season and codex
+        self.assertEqual(api.fis_event_url(c, ["2023JP3275", "2023JP3274"]),
+                         "https://www.fis-ski.com/DB/ski-jumping/calendar-results.html?sectorcode=JP&seasoncode=2023&racecodex=3274")
+        self.assertIsNone(api.fis_event_url(c, [None, ""]))
