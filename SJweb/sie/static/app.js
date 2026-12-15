@@ -5135,13 +5135,13 @@ function aggregateNations(lists) {
 
 // Rows of a nations table: % = controls / jumps, the most first, then more
 // athletes, then the NSA; in groups of `per` rows beside each other.
-function nationTable(list, per, title) {
+function nationTable(list, per, title, bars = false) {
   const sub = (text) => `<small>${text}</small>`;
   const nations = list.map((n) => ({ ...n, share: n.jumps ? Math.round((100 * n.controls) / n.jumps) : 0 }))
     .sort((a, b) => b.share - a.share || b.athletes - a.athletes || a.nsa.localeCompare(b.nsa));
   const groups = [];
   for (let i = 0; i < nations.length; i += per) groups.push(nations.slice(i, i + per));
-  const head = groups.flatMap((g, i) => [[i === 0 ? title : "", `lab${i ? " group" : ""}`],
+  const head = groups.flatMap((g, i) => [[i === 0 ? title : "", `lab${i ? " group noline" : ""}`],   // the line starts at the first nation
     [i === 0 ? sub("contr.") : "", "lab num"], [i === 0 ? sub("jumps") : "", "lab num"],
     [i === 0 ? sub("%") : "", "lab num"], [i === 0 ? sub("athl.") : "", "lab num"]]);
   // Below the last nation: the total.
@@ -5155,11 +5155,15 @@ function nationTable(list, per, title) {
   for (let r = 0; r < count; r++) {
     rows.push(groups.flatMap((g, i) => {
       const n = g[r];
-      if (!n) return [[""], [""], [""], [""], [""]];
+      // the line between the groups: through every row with a nation or the total, not below
+      const line = i && groups.some((x) => x[r]) ? "group" : i ? "group noline" : "";
+      if (!n) return [["", line], [""], [""], [""], [""]];
       // the total; nations without a control (0 %) in grey
       const t = n.total ? " total" : n.controls ? "" : " zero";
-      return [[n.total ? "Total" : `${flagIcon(n.nsa)}${escapeHtml(n.nsa)}`, `${i ? "group" : ""}${t}`],
-        [n.controls, `num${t}`], [n.jumps || "", `num${t}`], [n.jumps ? `${n.share}%` : "", `num share${t}`],
+      return [[n.total ? "Total" : `${flagIcon(n.nsa)}${escapeHtml(n.nsa)}`, `${line}${t}`],
+        // the aggregate: a red bar under the % (as the gates of the timeline, horizontal; 100 % = the whole cell)
+        [n.controls, `num${t}`], [n.jumps || "", `num${t}`],
+        [!n.jumps ? "" : bars ? `<span class="share-bar" style="--p:${n.share}%">${n.share}%</span>` : `${n.share}%`, `num share${t}`],
         [n.athletes, `num muted${t}`]];
     }));
   }
@@ -5214,7 +5218,9 @@ function renderEquipmentControl(workspace) {
   const blocks = reports.map((report, index) => {
     const summary = [
       [[`<b>${weekdayDate(report.date)}</b>` + pdfButton(report.url, `Equipment Control Report ${report.codex}`), "", 2]],
-      [T(`${escapeHtml(report.cup || "")} ${sub(escapeHtml(report.codex.slice(-4)))}`, 2)],
+      // team events: «World Cup Team» (also Super Team, Mixed Team; from the event of the report)
+      [T(`${escapeHtml(report.cup || "")}${(/(super |mixed )?team/i.exec(report.event || "") || [""])[0].replace(/^./, (c) => ` ${c.toUpperCase()}`)}` +
+        ` ${sub(escapeHtml(report.codex.slice(-4)))}`, 2)],
       [L("Rounds"), V(report.rounds ?? "?")],
       [L("Competitors / Nations"), V(`${report.competitors ?? "?"} / ${report.nation_count ?? "?"}`)],
       [L("Jumps"), V(report.jumps ?? "?")],
@@ -5250,7 +5256,7 @@ function renderEquipmentControl(workspace) {
   // at the top: the red cards at the event (left, above the summaries) and the aggregate of all reports
   // (right, above the nations of each competition)
   const per = 6;
-  const aggregate = reports.length > 1 ? [nationTable(aggregateNations(reports.map(nationsOf)), per, "Aggregate")] : [];
+  const aggregate = reports.length > 1 ? [nationTable(aggregateNations(reports.map(nationsOf)), per, "Aggregate", true)] : [];
   const top = `<div class="equipment-report equipment-top">${infoBlock("Equipment<br>control", aggregate,
     { names: ["nations aggregate"], before: equipmentCardsHtml() })}</div>`;
   section.innerHTML = top + blocks.join("");
