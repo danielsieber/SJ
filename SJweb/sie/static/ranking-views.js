@@ -963,7 +963,7 @@ const periodControls = () => '<label class="tm-ctl" title="The World Cup period 
 // the default since 2026-12-14 (backtest rating-test/training.py): weeks with jumping, half-life 4, only
 // competition and qualification, no cap;
 // ageing, half-life and window start with it on every visit, only view, best and ▲▼ are kept
-const TOURNAMENT_DEFAULT = { mode: "weeks", half_life: 4, from: "", top: 30, compare: 7, until: "", view: "list" };
+const TOURNAMENT_DEFAULT = { mode: "weeks", half_life: 4, from: "", top: 30, compare: 7, until: "", view: "list", types: "WQ" };
 const HALF_LIFE_DEFAULT = { days: 30, weeks: 4 };
 const tournamentSettings = () => {
   if (!state.tournament) {
@@ -981,8 +981,29 @@ const saveTournament = () => {
 };
 const tournamentParams = () => {
   const t = tournamentSettings();
-  return `mode=${t.mode}&half_life=${t.half_life}${t.from ? `&from=${t.from}` : ""}${t.until ? `&until=${t.until}` : ""}`;
+  return `mode=${t.mode}&half_life=${t.half_life}${t.from ? `&from=${t.from}` : ""}${t.until ? `&until=${t.until}` : ""}` +
+    `&types=${t.types}`;
 };
+// T/P/Q/C: the round types compared (List, Matrix, Levels, Over time, Head-to-head; default Q + C, not kept)
+const ELO_TYPES = [["T", "Training"], ["P", "Trial"], ["Q", "Qualification"], ["W", "Competition"]];
+const eloTypeNames = (types) => ELO_TYPES.filter(([k]) => types.includes(k)).map(([, name]) => name.toLowerCase());
+function eloTypeButtons() {
+  const t = tournamentSettings();
+  return '<span class="tm-seg tm-types" title="Rounds compared (default: Q and C)">' + ELO_TYPES.map(([k, name]) =>
+    `<button data-tmtype="${k}" class="${t.types.includes(k) ? "on" : ""}" title="${name}` +
+    `${TOURNAMENT_DEFAULT.types.includes(k) ? " (default on)" : " (default off)"}">${TYPE_LETTER[k]}</button>`).join("") + "</span>";
+}
+// a click switches the type on or off (one stays on); then onChange (draw again)
+function wireEloTypes(root, onChange) {
+  root.querySelectorAll("button[data-tmtype]").forEach((b) => b.addEventListener("click", () => {
+    const t = tournamentSettings();
+    const k = b.dataset.tmtype;
+    const next = t.types.includes(k) ? t.types.replace(k, "") : t.types + k;
+    if (!next) return;
+    t.types = ELO_TYPES.map(([x]) => x).filter((x) => next.includes(x)).join("");
+    onChange();
+  }));
+}
 function tournamentQuery() {
   const t = tournamentSettings();
   return `list=tournament&${tournamentParams()}&top=${t.top}&compare=${t.compare}`;
@@ -1016,7 +1037,7 @@ function renderTournament(workspace, data) {
       `${v === TOURNAMENT_DEFAULT[key] || (key === "half_life" && v === HALF_LIFE_DEFAULT[t.mode]) ? " (default)" : ""}</option>`).join("") +
     "</select></label>";
   const head = `<div class="rk-head"><h3>Elo · ${gender}</h3><div class="tm-ctls">` +
-    periodControls() +
+    periodControls() + (t.view === "golf" ? "" : eloTypeButtons()) +
     select("mode", "Ageing", "mode", "How the age of a round is counted: calendar days, or only weeks with jumping (no ageing in the spring break)") +
     select("half_life", "Half-life", `half_life_${t.mode}`) + select("compare", "▲▼ against") + "</div>" +
     (data.rows.length ? `<span class="rk-note">${data.start ? longDate(data.start) : ""} – ${longDate(data.until)} · ${data.rounds} rounds · ` +
@@ -1045,7 +1066,8 @@ function renderTournament(workspace, data) {
     return;
   }
   const info = rankingInfo([], [
-    "Every competition and qualification round of all cups compares each pair of jumpers in it (training and trial do not count)",
+    `Every round of all cups of the types chosen (${eloTypeNames(t.types).join(", ")}; default: competition and qualification) ` +
+      "compares each pair of jumpers in it; all types weigh the same",
     `The points difference gives a soft win: P = Φ(diff / (σ√2)), σ = ${data.sigma} points: one point ahead ≈ half a win, 20 points almost a full one`,
     `Each round weighs 0.5 ^ (age / half-life) (age in ${data.mode === "weeks" ? "weeks with jumping" : "days"}); ` +
       `window From – To: ${data.window_from ? longDate(data.window_from) : ""} – ${longDate(data.until)} (${data.days} days); ` +
@@ -1181,6 +1203,7 @@ async function renderHeadToHead(section, data) {
 
 function wireTournament(section, data) {
   const t = tournamentSettings();
+  wireEloTypes(section, () => renderWorkspace());
   fillPeriodSelects(section, data.gender, t.from || data.window_from, t.until, (from, to) => {
     t.from = from;
     t.until = to;
@@ -1434,9 +1457,9 @@ async function renderEloHistory(box, gender) {
   const step = h.step;
   // From and To shared with List and Matrix (tournamentSettings)
   const span = tournamentSettings();
-  const range = `from=${span.from || ""}&until=${span.until || ""}&step=${step}`;
+  const range = `from=${span.from || ""}&until=${span.until || ""}&step=${step}&types=${span.types}`;
   box.innerHTML = '<div class="rk-head"><h3>Elo over time</h3><div class="tm-ctls">' +
-    periodControls() +
+    periodControls() + eloTypeButtons() +
     `<label class="tm-ctl">Every <select data-eh="step">` + [["period", "WC period (last jump) (default)"], ["month", "month (1st)"], ["week", "week (Monday)"]]
       .map(([v, text]) => `<option value="${v}"${step === v ? " selected" : ""}>${text}</option>`).join("") + "</select></label>" +
     `<label class="tm-ctl">Ageing <select data-eh="variant">${ELO_HISTORY_VARIANTS.map(([v, t]) =>
@@ -1453,6 +1476,7 @@ async function renderEloHistory(box, gender) {
     reload();
   });
   box.querySelector('[data-eh="step"]').addEventListener("change", (e) => { h.step = e.target.value; reload(); });
+  wireEloTypes(box, reload);
   box.querySelector('[data-eh="fav"]').addEventListener("click", () => { h.own[gender] = false; reload(); });
   box.querySelector('[data-eh="own"]').addEventListener("click", () => { h.own[gender] = true; reload(); });
   const note = box.querySelector(".tm-hist-note");

@@ -26,6 +26,8 @@ const J_SECTION_VIEWS = {
   points: ["top1", "top10", "top30", "comps"],
   hills: ["top1", "top10", "top30"],
 };
+// Views that take fixed round types: only these buttons T/P/Q/C act (the others grey).
+const J_TYPES_USED = { "results.gain": "", "points.comps": "", "dgw.training": "", "dgw.consistency": "W" };
 // the tabs of before (and the views of the first version)
 const J_OLD = { Jumps: "jumps", Form: "form", Points: "points.top1", DGW: "dgw.event", Results: "results.ranks",
                 Speed: "speed.all", Judges: "judges.all", Hills: "hills.top1", equipment: "info", Equipment: "info" };

@@ -7,7 +7,7 @@ Serves the page (sie/static) and the JSON API:
     /api/competition/{id}      a competition with hill, rounds and jumps
     /api/jumpers               jumpers with jumps (jumper picker)
     /api/jumper/{fis_code}     a jumper with all his jumps per event
-    /api/ranking               Lists: ?list=crl|wrl|period|season|cupseason|cards|tournament|golf|form|h2h|elo_history|elo_estimate&part=all|win|sum&gender=M&cup=COC&season=2026&period=3&top=45&year=2026
+    /api/ranking               Lists: ?list=crl|wrl|period|season|cupseason|cards|tournament|golf|form|h2h|elo_history|elo_estimate&types=QC&part=all|win|sum&gender=M&cup=COC&season=2026&period=3&top=45&year=2026
     /api/refresh               POST starts an update (sie/update.py; ?kind=short, season or
                                homologation), GET its progress
     /login                     login page; every other page and API needs a login
@@ -163,12 +163,14 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             if start > until:
                 start, until = until, start
             start = max(start, first)   # too early: the first round in the database (2015)
+            types = tournament.round_types(query.get("types"))   # T/P/Q/C: the round types compared
             if kind == "elo_estimate":
-                return JSONResponse({**read(tournament.history_estimate, gender, variant, start, until, step),
+                return JSONResponse({**read(tournament.history_estimate, gender, variant, start, until, step, types),
                                      "start": start, "end": until, "last": last, "first": first})
             # the lists computed are stored in the database (elo_list): next time only the changed ones
             store = lambda g, v, lists: write(tournament.store_lists, g, v, lists)
-            data = read(tournament.elo_history, gender, variant, start, until, step, store)
+            data = read(tournament.elo_history, gender, variant, start, until, step, store,
+                        tournament.MAX_HISTORY_POINTS, types)
             nsas = {x for x in query.get("nsa", "").upper().split(",") if x}
             chosen = {int(x) for x in query.get("fis", "").split(",") if x.isdigit()}
             # all lines of the favourite NSAs and the jumpers chosen; the others only for the picker
@@ -201,12 +203,13 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             end_day = until or read(tournament._last_day)
             begin = begin or read(tournament.default_start, gender, end_day)
             days = min(max((date.fromisoformat(end_day) - date.fromisoformat(begin)).days + 1, 30), 5000)
+            types = tournament.round_types(query.get("types"))   # T/P/Q/C: the round types compared
             if kind == "h2h":
                 return JSONResponse(read(tournament.head_to_head, number("a") or 0, number("b") or 0, gender,
-                                         half_life, days, until, mode))
+                                         half_life, days, until, mode, types))
             compare = min(number("compare") if number("compare") is not None else 7, 365)
             return JSONResponse({**read(tournament.tournament, gender, half_life, days, number("top") or 30, until,
-                                        compare, mode), "window_from": begin})
+                                        compare, mode, types), "window_from": begin})
         else:
             data = read(rankings.crl, gender, number("season"), number("period"))
         if data.get("kind") != "cards":

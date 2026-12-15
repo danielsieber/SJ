@@ -382,6 +382,7 @@ svg.status-icon { display: inline-block; vertical-align: -2px; margin-right: 5px
 #groups .toggle { width: auto; padding: 0 8px; }
 /* switched on: C in the green of the competition balls, the levels in their colours (GROUP_COLORS) */
 #types .toggle[data-type="W"][aria-pressed="true"] { color: #2e8b57; }
+#types .toggle[data-type]:disabled, #types .toggle[data-type]:disabled:hover { color: #c8c8c8; background: #ececec; cursor: default; }
 #groups .toggle[data-group="AC"][aria-pressed="true"] { color: #6aa31a; }
 #groups .toggle[data-group="FC"][aria-pressed="true"] { color: #f08c00; }
 #groups .toggle[data-group="COC"][aria-pressed="true"] { color: #8b5a2b; }

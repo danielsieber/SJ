@@ -45,7 +45,21 @@ C_CAL = 0.80            # calibration of one jump (walk-forward test)
 HALF_LIFE = 4           # weeks with jumping (default of the list)
 HALF_LIFE_DAYS = 30     # the default when the age is counted in calendar days
 DEFAULT_MODE = "weeks"
-COUNTED = ("W", "Q")    # the rounds compared: competition and qualification
+COUNTED = ("W", "Q")    # the rounds compared: competition and qualification (the default; T/P/Q/C chosen in the page)
+ROUND_TYPES = "TPQW"
+
+
+def round_types(text: str | None) -> tuple:
+    """The round types chosen (letters of T, P, Q, W, also C for W) in the order W, Q, T, P; none or
+    unknown: COUNTED."""
+    chosen = {"C" if c == "W" else c for c in (text or "").upper() if c in "TPQWC"}
+    chosen = tuple(t for t in ("W", "Q", "T", "P") if ("C" if t == "W" else t) in chosen)
+    return chosen or COUNTED
+
+
+def _types_key(types: tuple) -> str:
+    """The suffix of the stored lists and the cache: none for the default."""
+    return "" if tuple(types) == COUNTED else "/" + "".join(types)
 TRAINING_WEIGHT = 0.0   # training and trial: left out (before 2026-12-14: 0.5)
 JUMP_CAP = 0            # jumps per jumper and World Cup period (0: no cap; before 2026-12-14: 20)
 PRIORITY = {"W": 0, "Q": 1, "T": 2, "P": 2}
@@ -212,11 +226,11 @@ def _plain(rows):
 
 def _model(connection: sqlite3.Connection, gender: str, end: str, days: int, half_life: int,
            mode: str = DEFAULT_MODE, rows: list | None = None, units=None, init: dict | None = None,
-           period_of=None) -> dict:
-    """rows, units, period_of: preloaded jumps (sorted by date), time units and World Cup periods
+           period_of=None, types: tuple = COUNTED) -> dict:
+    """types: the round types compared (W, Q, T, P). rows, units, period_of: preloaded jumps (sorted by date), time units and World Cup periods
     (elo_history: many lists)."""
     stamp = api._db_stamp(connection)
-    key = (stamp, gender, end, days, half_life, mode)
+    key = (stamp, gender, end, days, half_life, mode, tuple(types))
     if stamp and key in _CACHE and rows is None:
         _CACHE.move_to_end(key)
         return _CACHE[key]
@@ -239,7 +253,7 @@ def _model(connection: sqlite3.Connection, gender: str, end: str, days: int, hal
     source = (_rows(connection, gender, start, stop) if rows is None
               else rows[bisect.bisect_right(rows, start, key=_day):bisect.bisect_right(rows, stop, key=_day)])
     for round_id, day, category, fis_code, points, rtype in source:
-        if points is not None and fis_code is not None and day and rtype in COUNTED:
+        if points is not None and fis_code is not None and day and rtype in types:
             by_round[round_id].append((day, category, fis_code, float(points), rtype))
     by_round = {k: v for k, v in by_round.items() if len(v) >= 5}
     if unit is not None:
@@ -263,8 +277,7 @@ def _model(connection: sqlite3.Connection, gender: str, end: str, days: int, hal
     for r_index, k in enumerate(rounds):
         v = by_round[k]
         age = (end_day - date.fromisoformat(v[0][0])).days if unit is None else age_of[k]
-        kind = TRAINING_WEIGHT if v[0][4] in ("T", "P") else 1.0
-        weight[k] = kind * (0.5 ** (age / half_life) if half_life else 1.0)
+        weight[k] = (0.5 ** (age / half_life) if half_life else 1.0)
         for day, category, f, points, rtype in v:
             obs_j.append(ji[f]); obs_r.append(r_index); y.append(points); w0.append(weight[k])
             cups[f][CUP_NAMES.get(category, category)] += 1
@@ -343,18 +356,19 @@ def level(rounds: Counter | None, gender: str) -> str:
 
 
 def tournament(connection: sqlite3.Connection, gender: str = "M", half_life: int = HALF_LIFE, days: int = 365,
-               top: int = 30, until: str | None = None, compare: int = 7, mode: str = DEFAULT_MODE) -> dict:
+               top: int = 30, until: str | None = None, compare: int = 7, mode: str = DEFAULT_MODE,
+               types: tuple = COUNTED) -> dict:
     end = until or _last_day(connection)
-    model = _model(connection, gender, end, days, half_life, mode)
+    model = _model(connection, gender, end, days, half_life, mode, types=types)
     # the same list «compare» days before: who moved up or down
     before = {}
     if compare:
         then = (date.fromisoformat(end) - timedelta(days=compare)).isoformat()
-        before = dict(zip(("rank", "elo"), _ranks(_model(connection, gender, then, days, half_life, mode))))
+        before = dict(zip(("rank", "elo"), _ranks(_model(connection, gender, then, days, half_life, mode, types=types))))
         before["until"] = then
     names = _names(connection)
     base = {"kind": "tournament", "gender": gender, "half_life": half_life, "days": days, "mode": mode, "until": end,
-            "training_weight": TRAINING_WEIGHT, "cap": JUMP_CAP, "counted": list(COUNTED),
+            "training_weight": TRAINING_WEIGHT, "cap": JUMP_CAP, "counted": list(types),
             "available": [{"season": end, "label": end}], "rows": []}
     if not model["jumpers"]:
         return base
@@ -381,7 +395,8 @@ def tournament(connection: sqlite3.Connection, gender: str = "M", half_life: int
                      "p_first": round(1 / (1 + math.exp(-(s[i] - s[best]) / C_CAL)), 3),
                      "comparisons": round(float(N[i].sum())), "rounds": int(sum(model["cups"][f].values())),
                      "cups": dict(model["cups"][f].most_common()), "last": model["last"].get(f),
-                     "level": level(model.get("competition", {}).get(f), gender)})
+                     # the level from the competition rounds; only training or trial chosen: from these
+                     "level": level(model.get("competition", {}).get(f) or model["cups"].get(f), gender)})
         if before:
             old = before["rank"].get(f)
             rows[-1]["move"] = (old - rank) if old else None   # + up, − down, None: new in the list
@@ -430,10 +445,11 @@ def tournament(connection: sqlite3.Connection, gender: str = "M", half_life: int
 
 
 def head_to_head(connection: sqlite3.Connection, a: int, b: int, gender: str = "M", half_life: int = HALF_LIFE,
-                 days: int = 365, until: str | None = None, mode: str = DEFAULT_MODE) -> dict:
-    """Prediction and the direct meetings of two jumpers in the window."""
+                 days: int = 365, until: str | None = None, mode: str = DEFAULT_MODE,
+                 types: tuple = COUNTED) -> dict:
+    """Prediction and the direct meetings of two jumpers in the window (rounds of the types chosen)."""
     end = until or _last_day(connection)
-    model = _model(connection, gender, end, days, half_life, mode)
+    model = _model(connection, gender, end, days, half_life, mode, types=types)
     ji = model.get("ji", {})
     names = _names(connection)
     out = {"a": a, "b": b, "names": [names.get(a, (str(a),))[0], names.get(b, (str(b),))[0]]}
@@ -586,14 +602,14 @@ _PACE: dict = {}   # seconds per list on this server (gender -> moving average),
 
 
 def history_estimate(connection: sqlite3.Connection, gender: str, variant: str, start: str, end: str,
-                     step: str) -> dict:
+                     step: str, types: tuple = COUNTED) -> dict:
     """How long elo_history will take: the number of lists times the seconds per list measured on
     this server (the first time a guess); 0 if it is in the cache."""
     dates = ([p[0] for p in period_points(connection, gender, start, end)] if step == "period"
              else history_dates(start, end, step))[-MAX_HISTORY_POINTS:]
     points = len(dates)
-    key = (api._db_stamp(connection), gender, variant, start, end, step)
-    stored = len(load_lists(connection, gender, variant, dates)) if dates else 0   # if still valid: read, not computed
+    key = (api._db_stamp(connection), gender, variant, start, end, step, MAX_HISTORY_POINTS, tuple(types))
+    stored = len(load_lists(connection, gender, variant + _types_key(types), dates)) if dates else 0   # if still valid: read, not computed
     pace = _PACE.get(gender, 0.6)
     return {"points": points, "stored": stored, "seconds_per_list": round(pace, 2), "measured": gender in _PACE,
             "seconds": 0 if key in _HISTORY else round((points - stored) * pace + (2 if stored else 0)),
@@ -645,7 +661,7 @@ def store_lists(connection: sqlite3.Connection, gender: str, variant: str, lists
 
 def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str = DEFAULT_MODE,
                 start: str | None = None, until: str | None = None, step: str = "month",
-                store=None, limit: int = MAX_HISTORY_POINTS) -> dict:
+                store=None, limit: int = MAX_HISTORY_POINTS, types: tuple = COUNTED) -> dict:
     """store(gender, variant, lists): keeps the lists computed (see store_lists); the stored lists
     with the same fingerprint are read instead of computed."""
     """Elo of every rated jumper on the 1st of each month and on the last day. The lists are chained: the median change of the
@@ -656,7 +672,8 @@ def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str 
     if not start:
         start = default_start(connection, gender, end)
     stamp = api._db_stamp(connection)
-    key = (stamp, gender, variant, start, end, step, limit)
+    key = (stamp, gender, variant, start, end, step, limit, tuple(types))
+    stored_as = variant + _types_key(types)   # other round types: their own stored lists
     if stamp and key in _HISTORY:
         return _HISTORY[key]
     if step == "period":
@@ -674,17 +691,17 @@ def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str 
     units = _time_units(connection, gender, mode) if mode in ("active", "periods", "weeks") else None
     period_of = _time_units(connection, gender, "periods")
     sums = _checksums(rows)
-    stored = load_lists(connection, gender, variant, dates)
+    stored = load_lists(connection, gender, stored_as, dates)
     lists, init, new = [], None, []
     for d in dates:
         # the jumps the list reads: the window and a margin before (a period, the warm start)
         lo = bisect.bisect_right(rows, (date.fromisoformat(d) - timedelta(days=reach + 130)).isoformat(), key=_day)
         hi = bisect.bisect_right(rows, d, key=_day)
-        fingerprint = f"{MODEL_VERSION}|{HISTORY_VARIANTS[variant]}|{hi - lo}|{(sums[hi] - sums[lo]) % (1 << 61)}"
+        fingerprint = f"{MODEL_VERSION}{_types_key(types)}|{HISTORY_VARIANTS[variant]}|{hi - lo}|{(sums[hi] - sums[lo]) % (1 << 61)}"
         if d in stored and stored[d][0] == fingerprint:
             lists.append(stored[d][1])
             continue
-        model = _model(connection, gender, d, days, half_life, mode, rows, units, init, period_of)
+        model = _model(connection, gender, d, days, half_life, mode, rows, units, init, period_of, types)
         lists.append(_ranks(model))
         new.append((d, fingerprint, lists[-1]))
         if model["jumpers"]:
@@ -694,7 +711,7 @@ def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str 
         _PACE[gender] = pace if gender not in _PACE else 0.5 * (_PACE[gender] + pace)
         if store:
             try:
-                store(gender, variant, new)
+                store(gender, stored_as, new)
             except sqlite3.Error:
                 pass   # busy (an update running): computed again next time
     shift = [0.0] * len(dates)
@@ -717,6 +734,7 @@ def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str 
     jumpers = [{"fis_code": f, "name": names.get(f, ("", "", ""))[0], "nsa": names.get(f, ("", "", ""))[1],
                 "elo": series[f], "rank": ranks[f]} for f in series]
     result = {"kind": "elo_history", "gender": gender, "variant": variant, "mode": mode, "days": days,
+              "counted": list(types),
               "step": step, "labels": labels, "seconds": round(time.perf_counter() - began, 1),
               # the end of each World Cup period in the range (its last jump): lines in the chart
               "period_ends": [[d, l] for d, l, complete in period_points(connection, gender, dates[0], end) if complete],

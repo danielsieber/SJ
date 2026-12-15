@@ -751,7 +751,13 @@ function renderWorkspace() {
   const jumperShown = state.page === "jumper" && Boolean(state.jumper);
   $("#types").hidden = !(jumperShown && !["results.ranks", "results.cup", "info"].includes(state.jumperTab));
   $("#groups").hidden = !jumperShown;
-  document.querySelectorAll("#types .toggle").forEach((b) => b.setAttribute("aria-pressed", !state.hiddenTypes.has(b.dataset.type)));
+  // grey where the view takes fixed round types (J_TYPES_USED): a click would do nothing
+  const usedTypes = jumperShown && Object.hasOwn(J_TYPES_USED, state.jumperTab) ? J_TYPES_USED[state.jumperTab] : "TPQW";
+  document.querySelectorAll("#types .toggle").forEach((b) => {
+    b.setAttribute("aria-pressed", !state.hiddenTypes.has(b.dataset.type));
+    b.disabled = !usedTypes.includes(b.dataset.type);
+    b.title = TYPE_NAMES[b.dataset.type] + (b.disabled ? " (not used in this view)" : "");
+  });
   document.querySelectorAll("#groups .toggle").forEach((b) => b.setAttribute("aria-pressed", !state.hiddenGroups.has(b.dataset.group)));
   if (state.page === "jumper") {
     renderJumperPage(workspace);

@@ -568,7 +568,9 @@ Die Seite liest die DB nur (read-only).
   - FC, AC: Wertung einer Saison (FIS-Liste) mit allen Wettkämpfen.
   - Elo (Tab-Titel; intern Tournament, `sie/tournament.py`, `list=tournament`, `list=h2h&a=&b=`): Gesamtrangliste
     aller Cups aus Paarvergleichen. Jeder Wettkampf- und Qualifikationsdurchgang vergleicht jedes Paar
-    (Training und Probe zählen nicht, `COUNTED`); Punktdifferenz → weicher Sieg Φ(d / (σ√2)), Gewicht
+    (Training und Probe zählen nicht, `COUNTED`; wählbar mit den Buttons T/P/Q/C in List, Matrix, Over time,
+    Levels und im Head-to-head, `types=`, `round_types`, alle Typen gleich gewichtet; Standard Q + C, nicht gespeichert;
+    andere Typen werden live gerechnet, Over time speichert sie unter eigener Variante `weeks/WQT` in `elo_list`); Punktdifferenz → weicher Sieg Φ(d / (σ√2)), Gewicht
     0.5^(Alter/Halbwertszeit), jeder Sprung gleich (keine Obergrenze; `JUMP_CAP` = 0, `_cap` nur noch wählbar im Code).
     Bradley-Terry (MM) → Stärke; Elo auf der Schachskala (400 = 10 : 1 pro Sprung, Median 1500, Kalibrierung c = 0.8),
     ± aus der Fisher-Information gegen das Feld. ▲▼ und Δ Elo gegen die Liste von X Tagen vorher.

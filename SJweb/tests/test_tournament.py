@@ -101,6 +101,17 @@ class TournamentTests(unittest.TestCase):
         self.assertEqual(data["matrix"]["meetings"][0][5], 0)          # A and F never met
         self.assertGreater(data["matrix"]["model"][0][5], 0.8)
 
+    def test_round_types(self):
+        self.assertEqual(tournament.round_types("qc"), ("W", "Q"))
+        self.assertEqual(tournament.round_types("TPW"), ("W", "T", "P"))
+        self.assertEqual(tournament.round_types(""), tournament.COUNTED)
+        self.assertEqual(tournament.round_types("xyz"), tournament.COUNTED)
+        # no training in the data: only T chosen gives an empty list
+        data = tournament.tournament(self.c, "M", half_life=0, days=365, top=6, compare=0, types=("T",))
+        self.assertEqual((data["rows"], data["counted"]), ([], ["T"]))
+        h = tournament.head_to_head(self.c, 3, 4, "M", half_life=0, days=365, types=("T",))
+        self.assertIn("error", h)
+
     def test_head_to_head_never_met(self):
         h = tournament.head_to_head(self.c, 1, 6, "M", half_life=0, days=365)
         self.assertEqual(h["count"], 0)
