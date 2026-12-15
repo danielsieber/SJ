@@ -97,7 +97,63 @@ def competition(connection: sqlite3.Connection, comp_id: int) -> dict | None:
     add_round_times(connection, rounds)
     comp["equipment"] = equipment_control(connection, [r["codex"] for r in rounds])
     comp["cards"] = competition_cards(connection, comp_id)
+    comp["card_effects"] = card_effects(connection, comp, rounds)
     return comp
+
+
+def card_effects(connection: sqlite3.Connection, comp: dict, rounds: list[dict]) -> dict:
+    """The red cards at this event (Overview › Equipment control): the quota cuts of the nations for the
+    whole event (quota_events: the dates and the place) and per competition (codex, last 4 digits) the jumpers
+    suspended there: the competitions the FIS list names as missed (team events too); a qualification
+    belongs to the competition of its day; without that list the cup of the suspension from the card to the end."""
+    import re
+    cup = {"ICOC": "COC", "OWG": "WC", "WSC": "WC", "SFWC": "WC"}.get(comp["category"], comp["category"])
+    first = lambda text: re.split(r"[ ,(-]", str(text or "").strip().lower())[0]
+    # the codex of each report and the competition it counts for: a qualification belongs to the next
+    # competition (W) after it, also on another day; the order of the rounds
+    shown = sorted(((r["round_no"], r["date"], r["codex"], r["round_type"]) for r in rounds
+                    if r["codex"] and r["date"] and r["round_type"] in ("Q", "W")))
+    order: dict = {}
+    target: dict = {}
+    for no, day, codex, kind in shown:
+        order.setdefault(codex[-4:], no)
+        if kind == "Q":
+            main = next(((d, c) for n, d, c, k in shown if k == "W" and n > no), (day, codex))
+        else:
+            main = (day, codex)
+        target.setdefault(codex[-4:], (main[0], main[1][-4:]))
+    # 2025/26 (cards from the DSQ/NPS, sie.cards): no suspension
+    every = [c for c in cards_module.all_cards(connection) if c["gender"] == comp["gender"] and c["card"] == "Red"
+             and c.get("season") != cards_module.DERIVED_SEASON]
+    suspended: dict = {}
+    for codex, (day, main) in target.items():
+        for card in every:
+            given = str(card.get("codex") or "")[-4:]
+            if given and given in order and card["race_date"] in {d for _, d, _, _ in shown}:
+                # a red card at this event: no start in its later qualifications and competitions
+                hit = order[given] < order[codex]
+            elif card["suspended"]:
+                hit = any(f"({main})" in line and line.startswith(f"{day[8:10]}.{day[5:7]}.{day[:4]}")
+                          for line in card["suspended"].splitlines())
+            else:
+                hit = (card["suspension_level"] == ("WC" if cup == "GP" else cup) and card["suspension_from"]
+                       and card["suspension_until"] and card["suspension_from"] <= day <= card["suspension_until"]
+                       and day > card["race_date"])
+            if hit:
+                suspended.setdefault(codex, []).append({k: card[k] for k in (
+                    "name", "nsa", "fis_code", "race_date", "category", "place", "violation")})
+    days = [d for _, d, _, _ in shown]
+    cuts = [c for c in quota_cuts(connection, comp["gender"])
+            if first(comp["place"]) and first(comp["place"]) in (c["quota_events"] or "").lower()
+            and any(_in_quota_events(c["quota_events"], d) for d in days)]
+    return {"suspended": suspended, "quota_cuts": cuts}
+
+
+def _in_quota_events(text: str | None, day: str) -> bool:
+    import re
+    found = re.findall(r"(\d\d)\.(\d\d)\.(\d{4})", text or "")
+    days = [f"{y}-{m}-{d}" for d, m, y in found]
+    return bool(days) and days[0] <= day <= days[-1]
 
 
 def pdf_url(connection: sqlite3.Connection, folder: str, source: str | None) -> str | None:
@@ -535,7 +591,8 @@ def jumper_personal(connection: sqlite3.Connection, fis_code: int) -> dict:
     by_name: dict = {}
     nations: list[dict] = []
     for row in rows:
-        name = " ".join((row["name_pdf"] or "").split())
+        # «TORAZZA Emely*»: a mark of some OPA/GP lists (no legend), not a spelling
+        name = " ".join((row["name_pdf"] or "").rstrip("* ").split())
         if name:
             entry = by_name.setdefault(name.upper(), {"name": name, "from": row["date"], "to": row["date"], "jumps": 0})
             entry["to"], entry["jumps"] = row["date"], entry["jumps"] + 1

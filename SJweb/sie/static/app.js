@@ -69,6 +69,18 @@ const STATUS_SVG = {
 const statusIcon = (status) => (STATUS_MARK[status] ? `<svg class="status-icon" viewBox="0 0 16 16" width="14" height="14">` +
   `<path d="${STATUS_SVG[status]}" fill="#fff" stroke="${STATUS_MARK[status].border}" stroke-width="2.2" ` +
   'stroke-linejoin="round"/></svg>' : "");
+// The card a DSQ/NPS jump gave (FIS list; 2025/26: every DSQ/NPS, sie.cards): same jumper, day and codex
+function jumpCard(jump, round) {
+  if (!jump || !round || !["DSQ", "NPS"].includes(jump.status) || !state.comp || !(state.comp.cards || []).length) return null;
+  const code = (c) => String(c || "").slice(-4);
+  const card = state.comp.cards.find((c) => c.fis_code === jump.fis_code && c.race_date === round.date
+    && (!c.codex || !round.codex || code(c.codex) === code(round.codex)));
+  return card ? card.card : null;
+}
+// a card as a chart symbol (upright rectangle) and as an icon in lists
+const CARD_FILL = { Yellow: "#f2c200", Red: "#d01818" };
+const cardIconHtml = (card, title = "") => `<i class="card ${card === "Red" ? "red-card" : "yellow-card"}"` +
+  `${title ? ` title="${escapeHtml(title)}"` : ""}></i>`;
 const SETTINGS_KEY = "sie.settings";
 
 const state = {
@@ -924,7 +936,13 @@ function point(jump, round, value) {
   const color = POINT_OVERRIDE ? POINT_OVERRIDE.colorOf.get(jump) || "#999" : gateColor(shownGate(jump));
   const item = { value, jump, round, symbol: "circle", symbolSize: 12,
                  itemStyle: { color: sphere(color), borderColor: "#333", borderWidth: 0.6 } };
-  if (STATUS_MARK[jump.status]) {
+  const card = jumpCard(jump, round);
+  if (card) {
+    item.symbol = "roundRect";
+    item.symbolSize = [10, 14];
+    item.itemStyle = { color: CARD_FILL[card], borderColor: "#333", borderWidth: 0.8,
+      shadowBlur: 2, shadowColor: "rgba(0,0,0,0.35)", shadowOffsetY: 1 };
+  } else if (STATUS_MARK[jump.status]) {
     item.symbol = STATUS_MARK[jump.status].symbol;
     item.symbolSize = STATUS_MARK[jump.status].size;
     item.itemStyle = statusStyle(jump.status);
@@ -1520,7 +1538,9 @@ function legend(workspace, gates, last) {
     (favs.length ? `<span>${favs.map((n) => favIcon(n) + escapeHtml(n)).join(" ")} (favourite NSA)</span>` : "") +
     '<span><i class="dotted"></i>Coach request &ge; HS 95 %</span>' +
     '<span><i class="dotted red"></i>Coach request &lt; HS 95 %</span>' +
-    `<span>${statusIcon("NPS")}NPS</span><span>${statusIcon("DSQ")}DSQ</span><span>${statusIcon("DNS")}DNS</span>` +
+    `<span>${statusIcon("NPS")}NPS</span><span>${statusIcon("DSQ")}DSQ</span>` +
+    `<span title="DSQ/NPS with a yellow / red card (FIS list; 2025/26: every DSQ/NPS)">${cardIconHtml("Yellow")}YC ${cardIconHtml("Red")}RC</span>` +
+    `<span>${statusIcon("DNS")}DNS</span>` +
     (last === "trend" ? '<span><i class="line solid"></i>Trend</span>'
       : typeof last === "string" ? last
         : last === true ? '<span><i class="line"></i>Jury gate</span>' : "");
@@ -4841,7 +4861,7 @@ function moveItem(list, from, to) {
 // A block of the Info tab: the title (same width everywhere), then each
 // column as a table of its own (rows padded to the same number, a line
 // between the columns). columns: lists of rows of cells [html, class, colspan].
-function infoBlock(title, columns, { closed = false, extra = "", names = [] } = {}) {
+function infoBlock(title, columns, { closed = false, extra = "", names = [], before = "" } = {}) {
   const count = Math.max(...columns.map((c) => c.length));
   const width = (column) => (column[0] || []).reduce((n, c) => n + (c[2] || 1), 0);
   const cell = ([html, cls = "", span]) => `<td class="${cls}"${span ? ` colspan="${span}"` : ""}>${html}</td>`;
@@ -4852,7 +4872,7 @@ function infoBlock(title, columns, { closed = false, extra = "", names = [] } = 
       rows.map((row) => `<tr>${row.map(cell).join("")}</tr>`).join("") + "</tbody></table>";
   });
   return `<div class="info-block${closed ? " closed" : ""}"><div class="info-title">${title}</div>` +
-    `${tables.join("")}${extra}</div>`;
+    `${before}${tables.join("")}${extra}</div>`;
 }
 
 // Columns 2 and 3 as wide in all blocks (the third column starts below the
@@ -5152,7 +5172,8 @@ function statusList() {
   rows.sort((a, b) => a.ri - b.ri || bib(a.j) - bib(b.j));
   return '<table class="info-table sanctions"><tbody>' + rows.map(({ r, j }) =>
     `<tr class="sanction"><td><b>${r.tab}</b> ${escapeHtml(r.label)}</td>` +
-    `<td>${statusIcon(j.status)}${escapeHtml(j.status)}</td>` +
+    `<td>${(() => { const card = jumpCard(j, r); return card ? cardIconHtml(card, `${card} card`) : statusIcon(j.status); })()}` +
+    `${escapeHtml(j.status)}</td>` +
     `<td class="num">${escapeHtml(j.bib ?? "")}</td><td><b>${escapeHtml(j.name_pdf || "")}</b></td>` +
     `<td>${flagIcon(j.country)}${escapeHtml(j.country || j.nsa || "")}</td><td class="num">${j.fis_code}</td>` +
     `<td class="violation">${escapeHtml(j.dsq_reason || "")}</td></tr>`).join("") + "</tbody></table>";
@@ -5163,16 +5184,20 @@ function statusList() {
 // and the sanctions below.
 function renderEquipmentControl(workspace) {
   // In the order of the event: by the first round of each competition (codex).
-  const firstRound = (codex) => Math.min(...state.comp.rounds.filter((r) => r.codex === codex).map((r) => r.round_no), 999);
-  const reports = [...(state.comp.equipment || [])].sort((a, b) => firstRound(a.codex) - firstRound(b.codex)
-    || (a.date || "").localeCompare(b.date || ""));
+  // by day, then the first qualification/competition round (a qualification before the competition of its day)
+  const firstRound = (codex) => Math.min(...state.comp.rounds.filter((r) => r.codex === codex && ["Q", "W"].includes(r.round_type))
+    .map((r) => r.round_no), 999);
+  const reports = [...(state.comp.equipment || [])].sort((a, b) => (a.date || "").localeCompare(b.date || "")
+    || firstRound(a.codex) - firstRound(b.codex));
   const section = document.createElement("section");
   section.className = "info-tab";
   if (!reports.length) {
-    section.innerHTML = '<div class="info-block"><div class="info-title">Equipment<br>control</div>' +
+    section.innerHTML = `<div class="equipment-report equipment-top">${infoBlock("Equipment<br>control", [], { before: equipmentCardsHtml() })}</div>` +
+      '<div class="info-block"><div class="info-title"></div>' +
       `<div class="equipment-details"><p class="dialog-note">No Equipment Control Report (EQCR) in the PDF archive` +
       ` · from the result lists:</p>${statusList()}</div></div>`;
     workspace.append(section);
+    drawCardPie(section.querySelector(".eq-card-pie"));
     return;
   }
   const sub = (text) => `<small>${text}</small>`;
@@ -5191,6 +5216,12 @@ function renderEquipmentControl(workspace) {
       [L("Disqualifications"), [report.disqualifications ?? "?", `num${report.disqualifications ? " red" : ""}`]],
     ];
     const per = Math.max(summary.length - 1, 5);
+    // the jumpers suspended in this competition (red card; a qualification: those of the competition of its day)
+    const banned = ((state.comp.card_effects || {}).suspended || {})[String(report.codex).slice(-4)] || [];
+    // before the disqualifications (their red cards follow below the block)
+    summary.splice(summary.length - 1, 0, [L("Suspended"), [banned.length, `num${banned.length ? " red" : ""}`]],
+      ...banned.map((x) => [[`<span title="${escapeHtml(`red card ${longDate(x.race_date)} ${x.category} ${x.place}: ${x.violation || ""}`)}">` +
+        `<i class="card red-card"></i><b>${escapeHtml(x.name || "")}</b> ${flagIcon(x.nsa)}${escapeHtml(x.nsa || "")}</span>`, "", 2]]));
     const nationRows = nationTable(nationsOf(report), per, "Nation");
     // Each sanction, below it its remarks (smaller, indented); the general remarks at the end.
     const sanctions = report.sanctions.length ? '<table class="info-table sanctions"><tbody>' +
@@ -5207,15 +5238,77 @@ function renderEquipmentControl(workspace) {
     const notes = [["Sanction remarks", report.sanction_remarks], ["General remarks", report.remarks]]
       .filter(([, lines]) => lines && lines.length)
       .map(([what, lines]) => `<p class="dialog-note"><b>${what}:</b> ${escapeHtml(lines.join(" "))}</p>`).join("");
-    // The last competition of the event: the aggregate of all on the right.
-    const last = index === reports.length - 1 && reports.length > 1;
-    const columns = last ? [summary, nationRows, nationTable(aggregateNations(reports.map(nationsOf)), per, "Aggregate")]
-      : [summary, nationRows];
-    return `<div class="equipment-report">${infoBlock(index === 0 ? "Equipment<br>control" : "",
-      columns, { names: ["c0", "nations", "nations aggregate"] })}<div class="equipment-details">${sanctions}${notes}</div></div>`;
+    return `<div class="equipment-report">${infoBlock("", [summary, nationRows], { names: ["c0", "nations"] })}` +
+      `<div class="equipment-details">${sanctions}${notes}</div></div>`;
   });
-  section.innerHTML = blocks.join("");
+  // at the top: the red cards at the event (left, above the summaries) and the aggregate of all reports
+  // (right, above the nations of each competition)
+  const per = 6;
+  const aggregate = reports.length > 1 ? [nationTable(aggregateNations(reports.map(nationsOf)), per, "Aggregate")] : [];
+  const top = `<div class="equipment-report equipment-top">${infoBlock("Equipment<br>control", aggregate,
+    { names: ["nations aggregate"], before: equipmentCardsHtml() })}</div>`;
+  section.innerHTML = top + blocks.join("");
+  drawCardPie(section.querySelector(".eq-card-pie"));
   workspace.append(section);
+}
+
+// The jumpers of the event by their card at the last competition day: none, open yellow (yellow window), red window
+function eventCardCounts() {
+  const rounds = state.comp.rounds.filter((r) => ["W", "Q"].includes(r.round_type) && r.date);
+  const day = rounds.reduce((m, r) => (r.date > m ? r.date : m), "");
+  const codes = new Set(state.comp.rounds.flatMap((r) => r.jumps.map((j) => j.fis_code)).filter(Boolean));
+  const counts = { none: 0, yellow: 0, red: 0 };
+  const names = { yellow: [], red: [] };   // the jumpers with a card: name, NSA, their cards up to the day
+  const who = new Map();
+  state.comp.rounds.forEach((r) => r.jumps.forEach((j) => { if (j.fis_code && !who.has(j.fis_code)) who.set(j.fis_code, j); }));
+  codes.forEach((code) => {
+    const mark = day ? cardMark(code, day) : "";
+    const kind = /red-card/.test(mark) ? "red" : /yellow-card/.test(mark) ? "yellow" : "none";
+    counts[kind] += 1;
+    if (kind !== "none") {
+      const j = who.get(code);
+      // his cards still valid at the day, oldest first
+      const cards = state.comp.cards.filter((c) => c.fis_code === code && c.race_date < day && c.valid_until >= day)
+        .sort((x, y) => x.race_date.localeCompare(y.race_date))
+        .map((c) => `${c.card === "Red" ? "RC" : "YC"} ${longDate(c.race_date)} ${c.category || ""} ${c.place || ""}`);
+      names[kind].push({ name: j.name_pdf || "", nsa: j.country || j.nsa || "", cards });
+    }
+  });
+  names.yellow.sort((a, b) => a.name.localeCompare(b.name));
+  names.red.sort((a, b) => a.name.localeCompare(b.name));
+  return { day, counts, names };
+}
+
+// Overview › Equipment control, at the top left: the quota cuts and suspended jumpers of the event (red cards)
+// and a pie of the jumpers with a yellow or red card
+function equipmentCardsHtml() {
+  const effects = state.comp.card_effects || { suspended: {}, quota_cuts: [] };
+  const red = '<i class="card red-card"></i>';
+  const cuts = effects.quota_cuts.length ? '<table class="info-table eq-cards-table"><tbody>' + effects.quota_cuts.map((c) =>
+    `<tr title="${escapeHtml(`${c.name}, red card ${longDate(c.race_date)} ${c.category} ${c.place}: ${c.violation || ""}\n${c.quota_events || ""}`)}">` +
+    `<td>${red}${flagIcon(c.nsa)}${escapeHtml(c.nsa)}</td><td class="num"><b>−${c.quota_cut}</b></td>` +
+    `<td>${escapeHtml(c.name || "")}</td></tr>`).join("") +
+    "</tbody></table>" : '<p class="dialog-note">none</p>';
+  return `<div class="eq-cards"><div class="eq-cards-lists"><div class="eq-cards-head">Quota cuts</div>${cuts}</div><div class="eq-card-pie"></div></div>`;
+}
+
+function drawCardPie(box) {
+  if (!box || typeof echarts === "undefined") return;
+  const { day, counts, names } = eventCardCounts();
+  const data = [{ name: "no card", value: counts.none, itemStyle: { color: "#d9d9d9" } },
+    { name: "yellow card", value: counts.yellow, itemStyle: { color: "#e8c340" } },
+    { name: "red card", value: counts.red, itemStyle: { color: "#c8372d" } }].filter((d) => d.value);
+  const chart = echarts.init(box, null, { width: 200, height: 170 });
+  chart.setOption({ animation: false,
+    title: { text: "Jumpers with a card", subtext: day ? `at ${longDate(day)}` : "", left: "center", top: 0,
+      textStyle: { fontSize: 12 }, subtextStyle: { fontSize: 11 }, itemGap: 2 },
+    tooltip: { trigger: "item", confine: true, formatter: (p) => {
+      const list = names[{ "yellow card": "yellow", "red card": "red" }[p.name]] || [];
+      return `${p.name}: <b>${p.value}</b> (${p.percent}%)` + list.map((x) => `<br>${flagIcon(x.nsa)}<b>${escapeHtml(x.name)}</b> ` +
+        `${escapeHtml(x.nsa)} <span style="color:#777">${escapeHtml(x.cards.join(" · "))}</span>`).join("");
+    } },
+    series: [{ type: "pie", radius: ["0%", "58%"], center: ["50%", "62%"], data, label: { formatter: "{c}", fontSize: 11 },
+      labelLine: { length: 4, length2: 4 }, itemStyle: { borderColor: "#fff", borderWidth: 1 } }] });
 }
 
 // The edit dialog of a jumper or hill (item null: a new one).

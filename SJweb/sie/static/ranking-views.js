@@ -316,7 +316,7 @@ function wcQuotaSide(q, gender, season) {
   const anyJwsc = q.quota.some((x) => x.jwsc);
   const table = `<div><h4>WC quota period ${periodAfter(q.season ?? season, q.period)}</h4>${stateLine(label, q.progress)}` +
     `<table class="ranking-table crl-quota"><thead><tr><th>NSA</th>` +
-    `<th class="num" title="Places in the allocation list (top ${q.rules.top}, at most ${q.rules.per_nation} per nation)">WRL</th>` +
+    `<th class="num" title="Places in the allocation list (top ${q.rules.top}, at most ${q.rules.per_nation} per nation)">WC Q</th>` +
     (anyCoc ? `<th class="num" title="+1: the best of the first 3 nations of the ${cup} period">${cup}</th>` : "") +
     (anyJwsc ? '<th class="num" title="+1: the best of the first 3 nations of the individual JWSC">JWSC</th>' : "") +
     `<th class="num" title="World Cup quota of the next period, at most ${q.rules.max}">Quota</th></tr></thead><tbody>` +
@@ -352,7 +352,7 @@ function quotaPerPeriod(q, gender, stateHtml = "") {
     FC: "FIS Cup: +1 for the COC quota per period" }[q.kind];
   const note = { WC: "valid in the period: allocation list (WRL) + COC + JWSC after the period before",
     COC: gender === "W" ? "places in the top 50 of the ICRL after the period before (the quota itself: 8 per nation)"
-      : "valid in the period: CRL + FIS Cup after the period before, at least 4, at most 7",
+      : "valid in the period, from the lists after the period before: places in the CRL top 50 (at most 6 per nation) + 1 for the first 3 nations of the FIS Cup period; at least 4, at most 7 per nation (COC rules art. 2.3)",
     FC: "the first 3 nations of the FIS Cup period: +1 for the COC quota of the next period" }[q.kind];
   const projected = q.projected || [];
   const projectionNote = "projection: the list after the period before with the points there are " +
@@ -610,6 +610,13 @@ const CARD_TIMELINE_LEGEND = '<div class="ct-legend"><span><i class="ct-key yell
   '<span><i class="ct-key suspended"></i>suspended</span><span><i class="card yellow-card"></i><i class="card red-card"></i>the card</span>' +
   '<span><i class="ct-key today"></i>today</span></div>';
 
+// the highest cup of a jumper's cards (Lists › YC › Timeline)
+const CARD_CUP_ORDER = ["OWG", "WSC", "SFWC", "WC", "GP", "COC", "ICOC", "FC", "WJC", "AC", "OPA"];
+// QUA (a qualification of the FIS list): World Cup in winter, Grand Prix in summer (May to October)
+const cardCup = (c) => (c.category === "QUA" ? (/-(0[5-9]|10)-/.test(c.race_date || "") ? "GP" : "WC") : c.category);
+const topCup = (list) => list.map(cardCup).filter(Boolean)
+  .sort((a, b) => ((CARD_CUP_ORDER.indexOf(a) + 1) || 99) - ((CARD_CUP_ORDER.indexOf(b) + 1) || 99))[0];
+
 function cardTimelineBar(list, x, today) {
   // the state between two days where something changes
   const days = [...new Set(list.flatMap((c) => [c.race_date, c.valid_until, supersededDay(c)]).filter(Boolean))].sort();
@@ -849,13 +856,13 @@ function renderCards(workspace, data) {
   }
 
   // Timeline: one bar per jumper from his first card to the end of the last window; beside it a table
-  // Name · NSA · Cup · Place (of his newest card), the heads sort (again: the other way)
+  // Name · NSA · Place · Card (of his newest card), Cup: the highest cup of his cards; the heads sort (again: the other way)
   const legend = CARD_TIMELINE_LEGEND;
   finish(filters + legend + '<div class="cards-timeline"></div>');
   const box = section.querySelector(".cards-timeline");
   if (!ui.tlSort) ui.tlSort = { key: "date", up: false };
   const tlColumns = [["name", "Name", (l) => l[l.length - 1].name], ["nsa", "NSA", (l) => l[l.length - 1].nsa],
-    ["cup", "Cup", (l) => l[l.length - 1].category], ["place", "Place", (l) => l[l.length - 1].place], ["date", "Card", (l) => l[l.length - 1].race_date]];
+    ["cup", "Cup", (l) => String(((CARD_CUP_ORDER.indexOf(topCup(l)) + 1) || 99) + 100)], ["place", "Place", (l) => l[l.length - 1].place], ["date", "Card", (l) => l[l.length - 1].race_date]];
   const draw = () => {
     const get = tlColumns.find(([key]) => key === ui.tlSort.key)[2];
     const jumpers = [...byJumper.values()].filter((list) => list.some(matches))
@@ -864,11 +871,15 @@ function renderCards(workspace, data) {
     setCount(jumpers.reduce((n, list) => n + list.length, 0));
     if (!jumpers.length) { box.innerHTML = '<p class="crl-note">no card with these filters</p>'; return; }
     const ms = (iso) => Date.parse(`${iso}T00:00:00Z`);
+    // the whole season and 12 months after it (a card of the last competition: its window to the end):
+    // July of the season to April two years later; 2025/26 (from the DSQ/NPS): the windows end with period VII
     const first = all.reduce((m, c) => (c.race_date < m ? c.race_date : m), today);
     const last = all.reduce((m, c) => (c.valid_until > m ? c.valid_until : m), today);
-    const from = ms(`${first.slice(0, 7)}-01`);
+    const begin = `${data.season - 1}-07-01`;
+    const end = data.derived ? `${data.season}-05-01` : `${data.season + 1}-05-01`;
+    const from = ms(first < begin ? `${first.slice(0, 7)}-01` : begin);
     const lastMonth = new Date(ms(last));
-    const to = Date.UTC(lastMonth.getUTCFullYear(), lastMonth.getUTCMonth() + 1, 1);
+    const to = Math.max(ms(end), Date.UTC(lastMonth.getUTCFullYear(), lastMonth.getUTCMonth() + 1, 1));
     const x = (iso) => ((ms(iso) - from) / (to - from)) * 100;
     const ticks = [];
     for (let d = new Date(from); d.getTime() < to; d.setUTCMonth(d.getUTCMonth() + 1)) {
@@ -884,7 +895,7 @@ function renderCards(workspace, data) {
       const c = list[list.length - 1];
       return `<div class="ct-row ${favClass(c.nsa)}" title="${escapeHtml(cardChainTip(c, byJumper))}">` +
         `<span class="ct-col ct-name"><a href="#jumper=${c.fis_code}" data-jumper="${c.fis_code}">${escapeHtml(c.name)}</a></span>` +
-        `<span class="ct-col ct-nsa">${rankingFlag(c.nsa)}${c.nsa}</span><span class="ct-col ct-cup">${escapeHtml(c.category || "")}</span>` +
+        `<span class="ct-col ct-nsa">${rankingFlag(c.nsa)}${c.nsa}</span><span class="ct-col ct-cup">${escapeHtml(topCup(list) || "")}</span>` +
         `<span class="ct-col ct-place">${escapeHtml(c.place || "")}</span><span class="ct-col ct-date">${cardDayShort(c.race_date)}</span>` +
         `<div class="ct-track">${bar(list)}</div></div>`;
     }).join("");
@@ -1057,9 +1068,15 @@ function renderTournament(workspace, data) {
     return;
   }
   if (t.view === "levels") {
-    section.innerHTML = sub + head + eloLevelsText(data) +
-      '<div class="tm-hist-pair"><div class="tm-hist-chart" data-chart="rank"></div><div class="tm-hist-chart" data-chart="box"></div></div>';
+    section.innerHTML = sub + head +
+      '<div class="tm-hist-pair"><div class="tm-hist-chart" data-chart="rank"></div><div class="tm-hist-chart" data-chart="box"></div></div>' +
+      eloLevelsText(data);
     workspace.append(section);
+    section.querySelectorAll("details[data-info]").forEach((details) => details.addEventListener("toggle", () => {
+      const closed = new Set(JSON.parse(localStorage.getItem("sie.rankingInfoClosed") || "[]"));
+      if (details.open) closed.delete(details.dataset.info); else closed.add(details.dataset.info);
+      localStorage.setItem("sie.rankingInfoClosed", JSON.stringify([...closed]));
+    }));
     wireTournament(section, data);
     wireSub();
     drawEloLevels(section, data);
@@ -1250,15 +1267,16 @@ function eloLevelsText(data) {
   const best = Object.fromEntries(levels.map((l) => [l, (data.rows.find((r) => r.level === l) || {}).rank]));
   const steps = levels.slice(1).map((l, k) => `a typical ${levels[k]} jumper is ahead of a typical ${l} jumper in ` +
     `<b>${pct(eloAhead(med[levels[k]] - med[l]))}</b> of the jumps`);
-  return '<div class="tm-levels-text"><p>The <b>level</b> of a jumper is the cup of most of their competition rounds ' +
+  const items = ["The <b>level</b> of a jumper is the cup of most of their competition rounds " +
     `(competition, qualification) in the window: ${levels.join(" · ")}` +
-    `${data.gender === "W" ? " (no FC for women)" : ""}; «other»: none of them (e.g. only Grand Prix, the summer World Cup). ` +
+    `${data.gender === "W" ? " (no FC for women)" : ""}; «other»: none of them (e.g. only Grand Prix, the summer World Cup)`,
     "Left: every rated jumper by rank and Elo, coloured by the level. Right: Elo per level " +
-    "(box: the middle half, line: the median, dots: the jumpers).</p>" +
-    `<p>Median Elo ${levels.map((l) => `${l} <b>${Math.round(med[l])}</b>`).join(" · ")}: ${steps.join("; ")}. ` +
-    `Best of the level in the overall list: ${levels.slice(1).map((l) => `${l} rank ${best[l]}`).join(", ")}. ` +
+    "(box: the middle half, line: the median, dots: the jumpers)",
+    `Median Elo ${levels.map((l) => `${l} <b>${Math.round(med[l])}</b>`).join(" · ")}: ${steps.join("; ")}`,
+    `Best of the level in the overall list: ${levels.slice(1).map((l) => `${l} rank ${best[l]}`).join(", ")}`,
     "The model can only compare the levels through jumpers in the same rounds (COC jumpers in the World Cup, " +
-    "World Cup jumpers in the COC, the summer Grand Prix).</p></div>";
+    "World Cup jumpers in the COC, the summer Grand Prix)"];
+  return `<div class="rk-info tm-levels-info">${rankingInfo([], items).replace(/^<div class="rk-info">|<\/div>$/g, "")}</div>`;
 }
 
 function drawEloLevels(section, data) {

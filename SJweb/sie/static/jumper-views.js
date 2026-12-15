@@ -936,8 +936,8 @@ function renderJumperInfo(w) {
       : '<p class="placeholder">No disqualification or sanction.</p>');
   const page = document.createElement("div");
   page.className = "info-page jumper-info";
-  page.innerHTML = `<div class="round-title">Info · ${escapeHtml(name)}</div>` + personalBlock(periods) + careerBlock() +
-    '<div class="info-block jinfo-form"><div class="info-title">Form</div><div class="jinfo-body"></div></div>' +
+  page.innerHTML = `<div class="round-title">Info · ${escapeHtml(name)}</div>` + personalBlocks(periods) +
+    '<div class="info-block jinfo-form"><div class="info-title">Ranking</div><div class="jinfo-body"></div></div>' +
     `<div class="info-block"><div class="info-title">Disquali-<br>fications<br><small>${rows.length}</small></div><div class="jinfo-body">${dsqSummary(rows)}${disq}</div></div>`;
   w.append(page);
   syncInfoColumns(page);
@@ -951,7 +951,9 @@ function renderJumperInfo(w) {
 
 // Info › Personal: the person, the spellings and nations of the result lists, ski brands, personal best,
 // the jumps and competitions in the database per cup (columns as the Overview of a competition).
-function personalBlock(periods) {
+// Personal: person, names, career, teammates; 2nd row without a title: jumps in the database, results, records, hills
+function personalBlocks(periods) {
+  const career = careerColumns();
   const j = state.jumper.jumper;
   const p = state.jumper.personal || { names: [], nations: [], cups: [] };
   const day = (iso) => (iso ? longDate(iso) : "");
@@ -978,7 +980,8 @@ function personalBlock(periods) {
     [["Cup", "lab"], ["Train.", "lab num"], ["Trial", "lab num"], ["Quali", "lab num"], ["Comp.", "lab num"], ["Jumps", "lab num"],
      ["Comps", "lab num"], ["Years", "lab"]],
     ...p.cups.map((c) => statRow(c, escapeHtml(c.cup))), statRow(total, "Total")];
-  return infoBlock("Personal", [c0, c1, c2], { names: ["jp0", "jp1", "jp2"] });
+  return infoBlock("Personal", [c0, c1, career.milestones, career.mates], { names: ["jp0", "jp1", "jp2", "jp3"] }) +
+    infoBlock("", [c2, career.results, career.records, career.hills], { names: ["jc0", "jc1", "jc2", "jc3"] });
 }
 
 // ---------- Info: his results, records, the state, the form charts ----------
@@ -1006,11 +1009,11 @@ const ageAt = (day) => {
 };
 const hillClass = (hs) => (!hs ? "" : hs >= 185 ? "FH" : hs >= 110 ? "LH" : "NH");
 
-// Personal (2nd row): career milestones, best per cup, records, hills, teammates
-function careerBlock() {
+// Personal: career milestones, best per cup, records, hills, teammates (columns for personalBlocks)
+function careerColumns() {
   const finals = jumperFinals();
   const day = (iso) => (iso ? longDate(iso) : "");
-  const where = (r) => `${day(r.day)} ${escapeHtml(eventPlace(r.event))}${r.day ? ` (${ageAt(r.day)})` : ""}`;
+  const where = (r) => [[day(r.day)], [escapeHtml(eventPlace(r.event))], [r.day ? `(${ageAt(r.day)})` : "", "num"]];
   const jumps = state.jumper.events.flatMap((event) => event.rounds.map((round) => ({ event, round, j: round.jump, day: round.date || event.date })))
     .sort((a, b) => a.day.localeCompare(b.day));
   const wc = finals.filter((r) => r.cup === "WC");
@@ -1018,7 +1021,7 @@ function careerBlock() {
   const milestones = [["First jump in the database", jumps[0] && { day: jumps[0].day, event: jumps[0].event }],
     ["First World Cup start", firstOf(wc, () => true)], ["First World Cup points", firstOf(wc, (r) => r.final <= 30)],
     ["First World Cup podium", firstOf(wc, (r) => r.final <= 3)], ["First World Cup win", firstOf(wc, (r) => r.final === 1)]];
-  const c0 = [[["Career (age)", "lab", 2]], ...milestones.map(([label, r]) => [[label], [r ? where(r) : "–"]])];
+  const c0 = [[["Career (age)", "lab", 4]], ...milestones.map(([label, r]) => [[label], ...(r ? where(r) : [["–"], [""], [""]])])];
   // best per cup
   const cups = {};
   for (const r of finals) {
@@ -1028,14 +1031,14 @@ function careerBlock() {
   }
   const order = ["WC", "GP", "OWG", "WSC", "SFWC", "COC", "ICOC", "FC", "AC", "OPA", "WJC"];
   const cupKeys = Object.keys(cups).sort((a, b) => ((order.indexOf(a) + 1) || 99) - ((order.indexOf(b) + 1) || 99));
-  const c1 = [[["Results", "lab", 5]], [["Cup", "lab"], ["Starts", "lab num"], ["Wins", "lab num"], ["Podiums", "lab num"], ["Best", "lab"]],
-    ...cupKeys.map((k) => { const c = cups[k]; return [[k, "lab"], [String(c.starts), "num"], [String(c.wins), "num"], [String(c.podiums), "num"],
-      [`${c.best.final}. ${day(c.best.day)} ${escapeHtml(eventPlace(c.best.event))}`]]; })];
+  const c1 = [[["Results", "lab", 7]], [["Cup", "lab"], ["Starts", "lab mid"], ["Wins", "lab mid"], ["Podiums", "lab mid"], ["Best", "lab num"], ["", "lab"], ["", "lab"]],
+    ...cupKeys.map((k) => { const c = cups[k]; return [[k, "lab"], [String(c.starts), "mid"], [String(c.wins), "mid"], [String(c.podiums), "mid"],
+      [`${c.best.final}.`, "num"], [day(c.best.day)], [escapeHtml(eventPlace(c.best.event))]]; })];
   // records: personal best per hill size (competition rounds), the longest training jump, top speed, best judges points
   const made = jumps.filter((x) => x.j && x.j.distance != null && !["DSQ", "NPS", "DNS"].includes(x.j.status));
   const longest = (list) => list.reduce((b, x) => (!b || x.j.distance > b.j.distance || (x.j.distance === b.j.distance && !x.j.fall && b.j.fall) ? x : b), null);
-  const rec = (x, value) => (x ? [[value], [`${day(x.day)} ${escapeHtml(eventPlace(x.event))}`]] : [["–"], [""]]);
-  const c2 = [[["Records", "lab", 3]]];
+  const rec = (x, value) => (x ? [[value], [day(x.day)], [escapeHtml(eventPlace(x.event))]] : [["–"], [""], [""]]);
+  const c2 = [[["Records", "lab", 4]]];
   for (const size of ["NH", "LH", "FH"]) {
     const x = longest(made.filter((y) => y.round.round_type === "W" && hillClass(y.event.hill && y.event.hill.hs) === size));
     if (x) c2.push([[`Personal best ${size}`, "lab"], ...rec(x, `<b>${x.j.distance} m</b>${x.j.fall ? " (fall)" : ""}`)]);
@@ -1044,6 +1047,14 @@ function careerBlock() {
   if (training) c2.push([["Longest training jump", "lab"], ...rec(training, `${training.j.distance} m${training.j.fall ? " (fall)" : ""}`)]);
   const fastest = jumps.filter((x) => x.j && x.j.speed).reduce((b, x) => (!b || x.j.speed > b.j.speed ? x : b), null);
   if (fastest) c2.push([["Top speed", "lab"], ...rec(fastest, `${fastest.j.speed} km/h`)]);
+  // the strongest head- and tailwind of all his jumps (wind points in brackets)
+  const windy = jumps.filter((x) => x.j && x.j.wind != null && !["DNS"].includes(x.j.status));
+  const windText = (x) => `${x.j.wind > 0 ? "+" : "−"}${Math.abs(x.j.wind).toFixed(2)} m/s` +
+    (x.j.wpts != null ? ` <span class="muted">(${x.j.wpts > 0 ? "+" : x.j.wpts < 0 ? "−" : ""}${Math.abs(x.j.wpts).toFixed(1)} pts)</span>` : "");
+  const head = windy.reduce((b, x) => (x.j.wind > 0 && (!b || x.j.wind > b.j.wind) ? x : b), null);
+  const tail = windy.reduce((b, x) => (x.j.wind < 0 && (!b || x.j.wind < b.j.wind) ? x : b), null);
+  if (head) c2.push([["Max. headwind", "lab"], ...rec(head, windText(head))]);
+  if (tail) c2.push([["Max. tailwind", "lab"], ...rec(tail, windText(tail))]);
   const style = jumps.filter((x) => x.j && x.j.jpts != null && x.round.round_type === "W").reduce((b, x) => (!b || x.j.jpts > b.j.jpts ? x : b), null);
   if (style) c2.push([["Best judges points", "lab"], ...rec(style, `${style.j.jpts}`)]);
   // hills: mean final rank, at least 3 results
@@ -1057,9 +1068,9 @@ function careerBlock() {
   const c3 = [[["Hills (mean rank, ≥ 3 results)", "lab", 3]], ...mean.slice(0, 3).map(([k, m, n]) => [[escapeHtml(k)], [m.toFixed(1), "num"], [`${n}×`, "num"]])];
   if (mean.length > 3) c3.push([["worst", "lab", 3]], ...mean.slice(-Math.min(3, mean.length - 3)).reverse().map(([k, m, n]) => [[escapeHtml(k)], [m.toFixed(1), "num"], [`${n}×`, "num"]]));
   const mates = (state.jumper.info && state.jumper.info.teammates) || [];
-  c3.push([["Teammates (year ± 1, active)", "lab", 3]], ...(mates.length ? mates.map((m) => [[`<a href="#jumper=${m.fis_code}" data-jumper="${m.fis_code}">` +
-    `${escapeHtml(`${m.surname} ${m.firstname}`)}</a>`], [String(m.birth_year || ""), "num"], [""]]) : [[["none"], [""], [""]]]));
-  return infoBlock("", [c0, c1, c2, c3], { names: ["jc0", "jc1", "jc2", "jc3"] });
+  const c4 = [[["Teammates (year ± 1, active)", "lab", 3]], ...(mates.length ? mates.map((m) => [[`<a href="#jumper=${m.fis_code}" data-jumper="${m.fis_code}">` +
+    `${escapeHtml(`${m.surname} ${m.firstname}`)}</a>`], [String(m.birth_year || ""), "num"], [""]]) : [[["none"], [""], [""]]])];
+  return { milestones: c0, results: c1, records: c2, hills: c3, mates: c4 };
 }
 
 // the cards open today: «Yellow window to …», «Red window to …»
@@ -1101,7 +1112,7 @@ function dsqSummary(rows) {
     (seasonText ? `<div><b>Per season</b> ${seasonText}</div>` : "") + (reasonText ? `<div><b>Reasons</b> ${reasonText}</div>` : "") + "</div>";
 }
 
-// Form: the state at a glance, two charts (Elo / Golf; WRL, CRL, cups) with one shared slider below each
+// Ranking block: the state at a glance, two charts (Elo / Golf; WRL, CRL, cups) with one shared slider below each
 const FORM_HISTORY = {};
 async function renderFormBlock(body) {
   const j = state.jumper.jumper;
@@ -1113,7 +1124,7 @@ async function renderFormBlock(body) {
     try {
       FORM_HISTORY[key] = await (await fetch(`/api/ranking?list=form&fis=${j.fis_code}&gender=${j.gender || "M"}`)).json();
     } catch (error) {
-      a.innerHTML = '<p class="placeholder">Form: not loaded.</p>';
+      a.innerHTML = '<p class="placeholder">Ranking: not loaded.</p>';
       return;
     }
     if (!body.isConnected) return;
@@ -1204,7 +1215,7 @@ function drawFormCharts(a, b, data) {
   const chartA = echarts.init(a, null, { height: 340 });
   a.style.height = "340px";
   chartA.setOption({ ...base("Elo and Golf rank (weekly)"), series: [
-    line("Elo", pairs(data.elo), "#2f6fb5", { markLine: { silent: true, symbol: "none", data: periods, label: { fontSize: 9, color: "#888", position: "start" } } }),
+    line("Elo", pairs(data.elo), "#2f6fb5", { markLine: { silent: true, symbol: "none", data: periods, label: { show: false } } }),
     line("Golf", pairs(data.golf), "#2e8b57"), barSeries] });
   // WRL and CRL after each period, the cup standings after each event (a gap between seasons)
   // the line ends with the last event of a season (a gap the day after it)

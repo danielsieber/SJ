@@ -634,6 +634,7 @@ def wrl(connection: sqlite3.Connection, gender: str = "M", season: int | None = 
     season, period = chosen
     rows, columns = _window_list(events, jumpers, season, period, today, dates)
     per_nation: dict[str, int] = {}
+    allocated: dict[str, int] = {}   # places in the allocation list (the top), counted for the quota
     places = 0
     last_total = None
     cut = False
@@ -649,6 +650,7 @@ def wrl(connection: sqlite3.Connection, gender: str = "M", season: int | None = 
             row["next"] = places   # beyond the top: the place he would have, counted on
             continue
         row["alloc"] = places
+        allocated[row["nsa"]] = allocated.get(row["nsa"], 0) + 1
         last_total = row["total"]
     coc = period_list(connection, CRL_CUPS[gender][0], gender, season, period, today)
     junior = jwsc(connection, gender)
@@ -660,9 +662,9 @@ def wrl(connection: sqlite3.Connection, gender: str = "M", season: int | None = 
     most = WC_MAX[gender]
     bonus_coc = {a["nsa"]: 1 for a in coc_places}
     bonus_jwsc = {a["nsa"]: 1 for a in jwsc_places}
-    quota = [{"nsa": nsa, "wrl": per_nation.get(nsa, 0), "coc": bonus_coc.get(nsa, 0), "jwsc": bonus_jwsc.get(nsa, 0),
-              "total": min(most, per_nation.get(nsa, 0) + bonus_coc.get(nsa, 0) + bonus_jwsc.get(nsa, 0))}
-             for nsa in set(per_nation) | set(bonus_coc) | set(bonus_jwsc)]
+    quota = [{"nsa": nsa, "wrl": allocated.get(nsa, 0), "coc": bonus_coc.get(nsa, 0), "jwsc": bonus_jwsc.get(nsa, 0),
+              "total": min(most, allocated.get(nsa, 0) + bonus_coc.get(nsa, 0) + bonus_jwsc.get(nsa, 0))}
+             for nsa in set(allocated) | set(bonus_coc) | set(bonus_jwsc)]
     quota.sort(key=lambda q: (-q["total"], -q["wrl"], q["nsa"]))
     return {"kind": "wrl", "gender": gender, "cup": "WC", "season": season, "period": period, "top": top,
             "available": _labels(available), "columns": columns, "rows": rows,
@@ -779,6 +781,28 @@ def cup_season(connection: sqlite3.Connection, cup: str = "WC", gender: str = "M
                           for s in reversed(seasons)],
             "from": columns[0]["from"], "to": columns[-1]["to"], "columns": columns, "rows": rows,
             "progress": {"done": len(scored), "of": len(in_season)}, "running": running}
+
+
+def quota_cuts_for(connection: sqlite3.Connection, gender: str, cuts: list[dict], data: dict) -> list[dict]:
+    """The quota cuts (red cards) of the competitions in the period the quota
+    beside is for: WC Q / WRL after a period: the next period; season lists:
+    the season."""
+    table = _wc_periods(connection, gender)
+    span = lambda s, p: table.get((s, p)) or period_dates(s, p)
+    season, period = data.get("season"), data.get("period")
+    if season is None:
+        return []
+    if data.get("kind") == "wrl" and period:
+        start, end = span(*((season, period + 1) if period < 7 else (season + 1, 1)))
+    else:
+        start, end = span(season, 1)[0], span(season, 7)[1]
+    out = []
+    for cut in cuts:
+        found = re.findall(r"(\d\d)\.(\d\d)\.(\d{4})", cut["quota_events"] or "")
+        days = [f"{y}-{m}-{d}" for d, m, y in found]
+        if days and min(days) <= end and max(days) >= start:
+            out.append(cut)
+    return out
 
 
 def _before(season: int, period: int) -> tuple[int, int]:

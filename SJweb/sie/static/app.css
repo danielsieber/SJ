@@ -512,6 +512,7 @@ svg.status-icon { display: inline-block; vertical-align: -2px; margin-right: 5px
 .info-col td.ang + td.num { padding-left: 0; }
 .info-col td.lab, .info-table td.lab { font-weight: 600; color: #444; }
 .info-col td.num, .info-table td.num { text-align: right; }
+.info-col td.mid { text-align: center; }
 .info-col td.group { padding-left: 16px; }
 .info-col .muted { color: var(--muted); }
 .info-col small, .info-table small { font-weight: 400; color: var(--muted); }
@@ -534,6 +535,20 @@ svg.status-icon { display: inline-block; vertical-align: -2px; margin-right: 5px
 .equipment-report + .equipment-report::before { content: ""; display: block; margin: 0 0 8px 110px;
   border-top: 1px dotted #000; }   /* from column 2 on */
 .equipment-details { margin-left: 110px; }
+/* the top: red cards of the event (as wide as the summaries below) and the aggregate (above the nations) */
+.equipment-report .info-col.c0, .eq-cards { width: 500px; box-sizing: border-box; }
+.eq-cards { display: flex; gap: 10px; padding-right: 16px; }
+.eq-cards + .info-col { border-left: 1px solid #000; }
+.eq-cards + .info-col td:first-child { padding-left: 16px; }
+.eq-cards-lists { flex: 1; min-width: 0; }
+.eq-cards { font-size: 13px; }
+.eq-cards-head { font-weight: 600; color: #444; margin: 0 0 2px; }
+.eq-cards-head + .dialog-note { margin: 0 0 8px; }
+.eq-cards-table { margin-bottom: 8px; }
+.eq-cards-table td { padding: 0 6px 0 0; white-space: nowrap; }
+.eq-cards-table td i.card { margin-right: 4px; }
+.eq-card-pie { width: 200px; height: 170px; flex: none; }
+.eq-cards-table td.muted { white-space: normal; font-size: 12px; }
 .info-table.sanctions { margin-top: 6px; }
 .info-table.sanctions td { padding: 1px 8px 1px 0; }
 .info-table.sanctions tr.sanction { cursor: help; }
@@ -957,8 +972,7 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .tm-sub button { border: 0; background: transparent; padding: 5px 14px; cursor: pointer; border-bottom: 3px solid transparent; }
 .tm-sub button.on { font-weight: 600; border-bottom-color: #2e8b57; }
 .tournament h4 .tm-ctl { font-weight: normal; font-size: 13px; margin-left: 12px; }
-.tm-levels-text { max-width: 1100px; margin: 6px 0 2px; color: #333; }
-.tm-levels-text p { margin: 4px 0; }
+.tm-levels-info { max-width: 1500px; margin-top: 10px; }
 .round-row.all-rounds .chart { background: #f4f7fb; }
 .round-row.all-rounds { border-bottom: 1px solid #c8c8d0; padding-bottom: 10px; margin-bottom: 6px; }
 .chart-note { flex: none; box-sizing: border-box; width: var(--chart-width, 470px); height: var(--chart-height, 220px); display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px;
@@ -1022,7 +1036,7 @@ td.name i.card { margin: 0 0 0 5px; }
 .ct-key.yellow-red { background: linear-gradient(to bottom, #f2c200 50%, #d22 50%); }
 .ct-key.dark { background: #7a0000; }
 .ct-key.suspended { background: repeating-linear-gradient(135deg, rgba(0,0,0,.45) 0 2px, #eee 2px 5px); }
-.ct-key.today { width: 0; border-left: 1px dashed #2e8b57; height: 13px; }
+.ct-key.today { width: 0; border-left: 2px dashed #1e7a45; height: 13px; }
 .ct-track { position: relative; flex: 1; height: 16px; background: #f1f2f5; }
 /* Jumper › Equipment: one bar, wide, scrolls horizontally */
 .jumper-timeline { overflow-x: auto; max-width: 100%; margin: 0 0 12px; padding-bottom: 4px; }
@@ -1030,7 +1044,7 @@ td.name i.card { margin: 0 0 0 5px; }
 .ct-axis { height: 20px; }
 .ct-axis .ct-track { background: transparent; border-bottom: 1px solid #ccc; }
 .ct-tick { position: absolute; bottom: 2px; font-size: 11px; color: var(--muted); border-left: 1px solid #ccc; padding-left: 2px; }
-.ct-today { position: absolute; top: -4px; bottom: -4px; border-left: 1px dashed #2e8b57; pointer-events: none; }
+.ct-today { position: absolute; top: -4px; bottom: -4px; margin-left: -1px; border-left: 2px dashed #1e7a45; pointer-events: none; z-index: 2; }
 .ct-seg { position: absolute; top: 2px; bottom: 2px; }
 .ct-seg.yellow { background: #f2c200; }
 .ct-seg.red { background: #d22; }

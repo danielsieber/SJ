@@ -213,7 +213,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             data = read(rankings.add_pdfs, gender, data)   # the result list of each competition held
             data = read(rankings.add_cards, gender, data)   # red cards: suspended jumpers, quota cuts
         if data.get("kind") in ("wrl", "cupseason"):        # the WC quota beside: cuts from red cards
-            data["quota_cuts"] = read(api.quota_cuts, gender)
+            data["quota_cuts"] = read(rankings.quota_cuts_for, gender, read(api.quota_cuts, gender), data)
         return JSONResponse(data)
 
     def hill_profiles(request):
