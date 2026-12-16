@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-16 abends (Overview «Short», My charts T/P/Q/C, Golf-Punkte pro Rang; gepusht, noch nicht deployt)
+Zuletzt aktualisiert: 2026-12-16 abends (Overview «Short», My charts T/P/Q/C, Golf-Feldstärke neu; gepusht, noch nicht deployt)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -305,8 +305,11 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - My charts: T/P/Q/C in der Titelleiste statt Dropdown «Rounds» (`toggleMyType`, gespeichert); Rounds links von Info und
   Favorit, die jetzt neben den Einstellungen stehen.
 - Lists › Elo › Golf: «Points per rank: Golf and World Cup» (Kurve, Tabelle); Doppelklick gross auch bei der Feldstärke.
-- Entschieden (folgt als Nächstes): Golf-Feldstärke relativ zu den besten 30 der gleichen Elo-Liste statt absolutes Elo
-  (die ganze Skala sinkt über den Sommer; Rückblick-Test gleich gut).
+- Golf-Feldstärke neu (`golf._field`, `_starts`): beste 30 Starter minus beste 30 der Welt der gleichen Elo-Liste (nur wer
+  in den 10 Springwochen davor oder hier gestartet ist) statt absolutes Elo, weil die ganze Skala über den Sommer sinkt;
+  Sieg höchstens 100 (Weltcup Männer meist 80–99, Frauen um 85). Rückblick-Test gleich gut (M 75.2 %, W 76.4 %).
+  Offen: untere Cups (COC, FC, AC) liegen im Herbst noch höher als im Januar bis März.
+- Tests SJweb 152 OK.
 
 Offen / beim nächsten Mal:
 - Server: «FIS cards» bekam beim Deploy HTTP 403 von der FIS (lokal ging es); nicht umgangen. Prüfen, ob das nächtliche

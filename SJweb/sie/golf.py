@@ -1,24 +1,28 @@
 """Lists › Elo › Golf: a ranking list like the golf world ranking (OWGR), rolling over all cups.
 
 Per individual competition (codex; team events left out):
-  field strength  the mean Elo of its best 30 starters (Elo over time, the list of the World Cup
-                  period before the competition, chained: comparable over the time)
-  factor          10 ** ((field - reference) / 600); reference: the median field of the World Cup
-                  competitions in the window (a typical World Cup win: 100 points)
+  field strength  gap = the mean Elo of its best 30 starters - the mean Elo of the best 30 jumpers of
+                  the same list (the list of the World Cup period before the competition): 0 when the
+                  best 30 of the world all start. The best of the world: only who jumped a competition
+                  or qualification in the 10 weeks with jumping before the list, or starts here (the
+                  injured stay in the Elo list for long). Against the same list since 2026-12-16: the whole
+                  Elo scale sinks over the summer, with the absolute Elo the same World Cup field
+                  gave 168 points in March and 83 in November
+  factor          10 ** (gap / 600): the win 100 points at most (World Cup men about 80 to 99)
   points          factor * 100 * 0.92 ** (rank - 1)   (1st 100, 10th 47, 30th 8.9, 50th 1.7);
                   the qualification only (not in the competition): a competition with 0 points
 List: the competitions of the last 40 weeks with jumping (a week without jumping does not age):
 weight 1 up to 10 weeks, then linear to 0; points = sum(weight * points) / weight of the
 competitions, at least 8 and at most 30 (golf: the average, not the sum).
 Backtest (rating-test/golf.py, golf_weeks.py, 2023-07 … 2026-12, the competitions of the next 8
-weeks): 75 % of the pairs right (men; Elo 77 %), the rank changes half of Elo's.
+weeks): 75 % of the pairs right (men; Elo 77 %), the rank changes half of Elo's; the gap instead of
+the absolute Elo: 75.2 % against 75.0 % (men), 76.4 % both (women).
 """
 from __future__ import annotations
 
 import sqlite3
 from collections import defaultdict
 from datetime import date, timedelta
-from statistics import median
 
 from . import tournament
 
@@ -28,6 +32,7 @@ DECAY = 0.92         # points of rank r: 100 * DECAY ** (r - 1)
 FULL, WINDOW = 10, 40   # weeks with jumping: full weight, window
 MIN_DIV, MAX_DIV = 8, 30
 FIELD = 30           # the best starters for the field strength
+ACTIVE = 10          # weeks with jumping: who jumped in them counts for the best of the world
 _CACHE: dict = {}
 
 
@@ -70,12 +75,29 @@ def _events(connection: sqlite3.Connection, gender: str, start: str, end: str) -
     return sorted(events, key=lambda e: e["date"])
 
 
-def _field(events: list[dict], history: dict) -> None:
+def _starts(connection: sqlite3.Connection, gender: str, unit):
+    """active(day): the jumpers with a competition or qualification jump in the ACTIVE weeks with
+    jumping up to day."""
+    weeks = defaultdict(set)
+    for r in connection.execute(
+            "SELECT DISTINCT r.date, j.fis_code FROM jump j JOIN round r ON r.round_id = j.round_id "
+            "JOIN competition c ON c.comp_id = r.comp_id WHERE c.gender IN (?, 'A') AND r.round_type IN ('W', 'Q') "
+            "AND r.date IS NOT NULL AND j.fis_code IS NOT NULL AND COALESCE(j.status, '') <> 'DNS'", (gender,)):
+        r = dict(r)
+        weeks[unit(r["date"])].add(r["fis_code"])
+    return lambda day: set().union(*(weeks.get(u, ()) for u in range(unit(day) - ACTIVE + 1, unit(day) + 1)))
+
+
+def _field(events: list[dict], history: dict, active=None) -> None:
     """e['field']: mean Elo of the best FIELD starters (the list before the competition, of the day
-    e['elo_date'])."""
+    e['elo_date']); e['world']: of as many best jumpers of that list (active(day): who
+    counts besides the starters; None: all); e['gap']: field - world, at
+    most 0 (None: too few rated starters)."""
     dates = history["dates"]
     elo_at = [{j["fis_code"]: j["elo"][k] for j in history["jumpers"] if j["elo"][k] is not None} for k in range(len(dates))]
+    active_at = [set(elo) if active is None else active(d) & set(elo) for d, elo in zip(dates, elo_at)]
     for e in events:
+        e["world"] = e["gap"] = None
         k = max((i for i, d in enumerate(dates) if d < e["date"]), default=None)
         e["elo_date"] = None if k is None else dates[k]
         if k is None:
@@ -83,6 +105,15 @@ def _field(events: list[dict], history: dict) -> None:
             continue
         values = sorted((elo_at[k][f] for f in list(e["ranks"]) + list(e["quali"]) if f in elo_at[k]), reverse=True)[:FIELD]
         e["field"] = round(sum(values) / len(values)) if len(values) >= 10 else None
+        if e["field"] is not None:
+            # as many of the world as starters: a small field of the best is not above 0
+            pool = active_at[k] | {f for f in list(e["ranks"]) + list(e["quali"]) if f in elo_at[k]}
+            world = sum(sorted((elo_at[k][f] for f in pool), reverse=True)[:len(values)]) / len(values)
+            e["world"], e["gap"] = round(world), sum(values) / len(values) - world
+
+
+def _factor(e: dict) -> float:
+    return 10 ** (e["gap"] / SCALE) if e["gap"] is not None else 0.0
 
 
 def golf(connection: sqlite3.Connection, gender: str = "M", until: str | None = None, begin: str | None = None,
@@ -102,12 +133,10 @@ def golf(connection: sqlite3.Connection, gender: str = "M", until: str | None = 
     events = _events(connection, gender, (date.fromisoformat(start) - timedelta(days=1)).isoformat(), end)
     history = tournament.elo_history(connection, gender, tournament.DEFAULT_MODE,
                                      (date.fromisoformat(start) - timedelta(days=150)).isoformat(), end, "period", store)
-    _field(events, history)
-    wc = [e["field"] for e in events if e["cup"] == "WC" and e["field"] and e["date"] >= first.isoformat()]
-    reference = median(wc) if wc else median([e["field"] for e in events if e["field"]] or [1500])
+    _field(events, history, _starts(connection, gender, unit))
     total, weight, count, best = defaultdict(float), defaultdict(float), defaultdict(int), {}
     for e in events:
-        e["factor"] = 10 ** ((e["field"] - reference) / SCALE) if e["field"] else 0.0
+        e["factor"] = _factor(e)
         e["points"] = {f: e["factor"] * _points(r) for f, r in e["ranks"].items()}
         e["points"].update({f: 0.0 for f in e["quali"]})
         if e["date"] < first.isoformat():
@@ -130,12 +159,12 @@ def golf(connection: sqlite3.Connection, gender: str = "M", until: str | None = 
                      "events": count[f], "best": {"points": round(b[0], 1), "rank": b[1], "cup": b[2], "place": b[3],
                                                   "date": b[4]} if b else None})
     shown = [e for e in events if e["field"] and (not begin or e["date"] >= begin)]
-    result = {"kind": "golf", "gender": gender, "until": end, "window_start": first.isoformat(), "reference": round(reference),
+    result = {"kind": "golf", "gender": gender, "until": end, "window_start": first.isoformat(),
               "rules": {"scale": SCALE, "decay": DECAY, "full": FULL, "window": WINDOW, "min_div": MIN_DIV,
-                        "max_div": MAX_DIV, "field": FIELD},
+                        "max_div": MAX_DIV, "field": FIELD, "active": ACTIVE},
               "rows": rows,
               "events": [{"codex": e["codex"], "date": e["date"], "cup": e["cup"], "category": e["category"],
-                          "place": e["place"], "field": e["field"], "elo_date": e["elo_date"], "winner": round(e["factor"] * 100, 1),
+                          "place": e["place"], "field": e["field"], "world": e["world"], "gap": round(e["gap"]), "elo_date": e["elo_date"], "winner": round(e["factor"] * 100, 1),
                           "starters": len(e["ranks"]) + len(e["quali"])} for e in shown]}
     if key[0]:
         _CACHE[key] = result
@@ -157,11 +186,9 @@ def _ranking(events: list[dict], first: str, end: str, unit) -> dict:
     """{fis_code: rank} of the Golf list of the day end (as golf(), without the details)."""
     now = unit(end)
     inside = [e for e in events if first <= e["date"] <= end]
-    wc = [e["field"] for e in inside if e["cup"] == "WC" and e["field"]]
-    reference = median(wc) if wc else median([e["field"] for e in inside if e["field"]] or [1500])
     total, weight = defaultdict(float), defaultdict(float)
     for e in inside:
-        factor = 10 ** ((e["field"] - reference) / SCALE) if e["field"] else 0.0
+        factor = _factor(e)
         age = now - unit(e["date"])
         w = 1.0 if age <= FULL else max(0.0, (WINDOW - age) / (WINDOW - FULL))
         for f, r in e["ranks"].items():
@@ -193,7 +220,7 @@ def form(connection: sqlite3.Connection, gender: str = "M", until: str | None = 
     history = tournament.elo_history(connection, gender, tournament.DEFAULT_MODE,
                                      (date.fromisoformat(first) - timedelta(days=150)).isoformat(), end, "period", store,
                                      limit=5000)
-    _field(events, history)
+    _field(events, history, _starts(connection, gender, unit))
     golf_ranks = [_ranking(events, _window_start(unit, d), d, unit) for d in dates]
     result = {"kind": "form", "gender": gender, "dates": dates, "period_ends": elo["period_ends"],
               "elo": {j["fis_code"]: j["rank"] for j in elo["jumpers"]},

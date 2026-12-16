@@ -4575,8 +4575,8 @@ function renderShort(page) {
   shortGolf(section.querySelector(".short-golf"), comp);
 }
 
-// The Golf value of the event (sie/golf.py): what the win gives in the Golf list (a typical World
-// Cup: 100) by the strength of the field, at the day of the event; per individual competition.
+// The Golf value of the event (sie/golf.py): what the win gives in the Golf list (100: the best 30
+// of the world all start) by the strength of the field, at the day of the event; per individual competition.
 const GOLF_EVENTS = new Map();   // comp_id -> the request
 async function shortGolf(element, comp) {
   const codexes = new Set(comp.rounds.map((r) => r.codex).filter(Boolean));
@@ -4601,7 +4601,8 @@ async function shortGolf(element, comp) {
   const lists = [...new Set(events.map((e) => e.elo_date).filter(Boolean))].map(longDate);
   if (lists.length) element.closest("table").querySelector(".short-golf-elo").textContent = ` (Elo ${lists.join(", ")})`;
   element.title = events.map((e) => `${longDate(e.date)} ${e.codex.slice(-4)}: ${e.winner.toFixed(1)} points for the win · field ${e.field} ` +
-    `(mean Elo of the best ${data.rules.field} starters)`).join("\n") + `\nTypical World Cup field ${data.reference}: 100 points`;
+    `(mean Elo of the best ${data.rules.field} starters), the best of the world ${e.world}`).join("\n") +
+    `\n100 points: the best ${data.rules.field} of the world all start`;
 }
 
 // Fairness (Info): one row each for headwind, tailwind and gate: the values

@@ -1372,8 +1372,8 @@ async function renderGolf(box, gender) {
   }
   if (!box.isConnected) return;
   const r = data.rules;
-  const best = data.events.reduce((m, e) => (!m || e.field > m.field ? e : m), null);
-  const bestText = best ? `${escapeHtml(best.place)} ${longDate(best.date)} (${best.category}), field ${best.field}` : "–";
+  const best = data.events.reduce((m, e) => (!m || e.winner > m.winner ? e : m), null);
+  const bestText = best ? `${escapeHtml(best.place)} ${longDate(best.date)} (${best.category}), ${best.winner.toFixed(1)} points` : "–";
   const rows = data.rows.map((x) => `<tr class="${favClass(x.nsa)}"><td class="num">${x.rank}.</td>${nameCell(x)}${nsaCell(x)}` +
     `<td class="num"><b>${x.points.toFixed(2)}</b></td><td class="num" title="Weight of the competitions (1 = in the last ${r.full} weeks with jumping)">${x.weight.toFixed(1)}</td>` +
     `<td class="num">${x.events}</td>` +
@@ -1381,11 +1381,11 @@ async function renderGolf(box, gender) {
   const table = `<table class="ranking-table golf-table"><thead><tr><th class="num">Rk</th><th>Name</th><th>NSA</th>` +
     `<th class="num" title="Average points per competition (weighted)">Points</th><th class="num" title="Weight of the competitions: divisor at least ${r.min_div}, at most ${r.max_div}">Weight</th>` +
     `<th class="num" title="Competitions in the window">Comp.</th><th>Best competition</th></tr></thead><tbody>${rows}</tbody></table>`;
-  const side = '<div><h4>Field of the competitions</h4><p class="crl-note">mean Elo of the best ' + r.field +
-    ` starters (Elo over time, chained) · best field: <b>${bestText}</b> · double-click: big</p><div class="golf-chart"></div></div>` + golfPointsHtml(r.decay);
+  const side = '<div><h4>Field of the competitions</h4><p class="crl-note">points for the win: the best ' + r.field +
+    ` starters against the best ${r.field} of the world (100: all of them start) · best field: <b>${bestText}</b> · double-click: big</p><div class="golf-chart"></div></div>` + golfPointsHtml(r.decay);
   const info = rankingInfo([
     `Points of a competition: factor × 100 × ${r.decay} ^ (rank − 1): 1st 100, 10th 47, 30th 8.9, 50th 1.7; qualification only: a competition with 0 points`,
-    `Factor = 10 ^ ((field − ${data.reference}) / ${r.scale}): field = mean Elo of the best ${r.field} starters; ${data.reference} = the median World Cup field: a typical World Cup win gives 100`,
+    `Factor = 10 ^ ((field − world) / ${r.scale}): field = mean Elo of the best ${r.field} starters, world = mean Elo of the best ${r.field} jumpers of the same Elo list (the end of the World Cup period before) who jumped in the last ${r.active} weeks with jumping: 100 for the win when the best ${r.field} of the world all start, 80 to 99 for most World Cups of the men`,
     `Window: the last ${r.window} weeks with jumping (from ${longDate(data.window_start)}), weight 1 up to ${r.full} weeks, then less; a week without jumping does not age`,
     `List: the average, sum of weight × points ÷ weight (at least ${r.min_div}, at most ${r.max_div}): strength, not the number of competitions`,
   ], [
@@ -1404,7 +1404,7 @@ async function renderGolf(box, gender) {
   drawGolfPoints(box.querySelector(".golf-points-chart"), r.decay);
 }
 
-// Points per rank: Golf (a typical World Cup field: the win 100) beside the World Cup points (CUP_POINTS).
+// Points per rank: Golf (the best field: the win 100) beside the World Cup points (CUP_POINTS).
 const golfPoints = (rank, decay) => 100 * decay ** (rank - 1);
 function golfPointsHtml(decay) {
   const diff = (k) => golfPoints(k, decay) - (CUP_POINTS[k - 1] || 0);
@@ -1416,7 +1416,7 @@ function golfPointsHtml(decay) {
   const head = '<th class="num">Rk</th><th class="num">Golf</th><th class="num" title="World Cup points">WC</th><th class="num" title="Golf − World Cup">Diff</th>';
   const rows = ranks.slice(0, half).map((k) => `<tr>${cells(k)}<td class="gap"></td>${k + half <= ranks.length ? cells(k + half) : '<td colspan="4"></td>'}</tr>`).join("");
   const later = [35, 40, 50].map((k) => `${k}th ${golfPoints(k, decay).toFixed(1)}`).join(", ");
-  return `<div class="golf-points"><h4>Points per rank: Golf and World Cup</h4><p class="crl-note">Golf for a typical World Cup field ` +
+  return `<div class="golf-points"><h4>Points per rank: Golf and World Cup</h4><p class="crl-note">Golf when the best 30 of the world all start ` +
     `(win = 100); another field: × its points for the win ÷ 100 · each rank ${Math.round((1 - decay) * 100)} % less than the one before` +
     ` · after rank 30 the World Cup gives 0, Golf ${later} · bold: the largest difference</p>` +
     '<div class="golf-points-chart"></div>' +
@@ -1450,21 +1450,21 @@ function drawGolfPoints(element, decay) {
 function drawGolfFields(element, data, best) {
   if (!element) return;
   const cups = GOLF_CUPS.filter((c) => data.events.some((e) => e.cup === c));
-  const tip = (e) => `<b>${escapeHtml(e.place)}</b> ${longDate(e.date)} · ${e.category}<br>Field (best ${data.rules.field}): <b>${e.field}</b>` +
-    `<br>Winner: ${e.winner} points · ${e.starters} starters`;
+  const tip = (e) => `<b>${escapeHtml(e.place)}</b> ${longDate(e.date)} · ${e.category}<br>Points for the win: <b>${e.winner.toFixed(1)}</b>` +
+    `<br>Field (best ${data.rules.field}): ${e.field} · world ${e.world} (Elo ${longDate(e.elo_date)})<br>${e.starters} starters`;
   const option = {
     legend: { top: 0, left: 0, data: cups },
-    grid: { left: 52, right: 16, top: 34, bottom: 32 },
-    tooltip: { trigger: "item", formatter: (p) => tip(p.data.e) },
+    grid: { left: 40, right: 16, top: 48, bottom: 32 },
+    tooltip: { trigger: "item", formatter: (p) => tip(p.data.e || best) },
     xAxis: { type: "time", splitLine: { show: false } },
-    yAxis: { type: "value", scale: true, name: "Elo", splitLine: { lineStyle: { color: "#e6e6e6" } } },
+    yAxis: { type: "value", min: 0, max: 100, splitLine: { lineStyle: { color: "#e6e6e6" } } },
     series: cups.map((cup) => ({
       name: cup, type: "line", symbolSize: 5, showSymbol: true, connectNulls: false,
       lineStyle: { width: 1.5, color: golfColor(cup) }, itemStyle: { color: golfColor(cup) },
-      data: data.events.filter((e) => e.cup === cup).map((e) => ({ value: [e.date, e.field], e })),
+      data: data.events.filter((e) => e.cup === cup).map((e) => ({ value: [e.date, e.winner], e })),
       markPoint: best && best.cup === cup ? { symbol: "pin", symbolSize: 34, itemStyle: { color: golfColor(cup) },
         label: { fontSize: 9, formatter: "best" },
-        data: [{ coord: [best.date, best.field], value: best.field }] } : undefined,
+        data: [{ coord: [best.date, best.winner], value: best.winner }] } : undefined,
     })),
   };
   tooltipInWindow(option, element);

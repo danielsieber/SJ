@@ -328,7 +328,7 @@ Die Seite liest die DB nur (read-only).
   «flat: fair» (grün) wenn innerhalb ±, sonst «not flat» (orange). Unten
   n und die Methode.
 - Overview, zuoberst «Short» (`renderShort`): Ort, Schanze, Cup; Golf-Wert (`shortGolf`, nachgeladen über
-  `list=golf&part=events`: Punkte für den Sieg am Tag des Events, typischer Weltcup 100; bei mehreren
+  `list=golf&part=events`: Punkte für den Sieg am Tag des Events, 100 = die besten 30 der Welt am Start; bei mehreren
   Einzelwettkämpfen mit Wochentag «Sa 98.5 · So 100.0»; in Klammern das Datum der Elo-Liste, `elo_date`:
   Ende der WC-Periode davor; Tooltip mit Feldstärke); Springer / Sprünge (ohne DNS, NPS); Nationen (Tooltip: Springer pro Nation);
   Coach Requests aus Quali und Wettkampf mit Distanz ab HS 95 % / alle (Tooltip: wer);
@@ -606,14 +606,17 @@ Die Seite liest die DB nur (read-only).
     «Matrix: best» und ▲▼). Erstes Rechnen ca. 3 s, dann Cache.
     Unterleiste List · Matrix · Over time · Levels · Golf (`view` in `sie.tournament`).
     Golf (`sie/golf.py`, `list=golf&from=&until=`): Liste wie die Golf-Weltrangliste (OWGR). Pro Einzelwettkampf (Codex,
-    ohne Team) Feldstärke = mittleres Elo der besten 30 Starter (Elo over time, Liste der WC-Periode davor, verkettet);
-    Faktor 10^((Feld − Median der WC-Felder)/600); Punkte Faktor × 100 × 0.92^(Rang − 1) (1. 100, 10. 47, 30. 8.9),
+    ohne Team) Feldstärke = mittleres Elo der besten 30 Starter minus mittleres Elo der besten 30 der Welt
+    (nur wer in den 10 Springwochen davor oder hier gestartet ist, `_starts`: ohne Verletzte), beide aus der Liste
+    der WC-Periode davor (`gap`, seit 2026-12-16; vorher absolutes Elo gegen den Median der WC-Felder: die ganze
+    Elo-Skala sinkt über den Sommer, ein Weltcup gab im März 168, im November 83 Punkte). Faktor 10^(gap/600),
+    Sieg höchstens 100 (die besten 30 der Welt am Start), Weltcup Männer meist 80–99; Punkte Faktor × 100 × 0.92^(Rang − 1) (1. 100, 10. 47, 30. 8.9),
     nur Quali = Wettkampf mit 0 Punkten; Fenster 40 Springwochen, Gewicht 1 bis 10 Wochen, dann linear weniger;
     Liste = Durchschnitt (Summe Gewicht × Punkte ÷ Gewicht, mindestens 8, höchstens 30). Tabelle Rk, Name, NSA, Points,
     Weight, Comp., bester Wettkampf; rechts Grafik «Field of the competitions» (Linie pro Cup in den Cup-Farben,
-    `CUP_COLORS`, Feldstärke jedes Wettkampfs von From bis To, Pin am bestbesetzten; Doppelklick gross).
+    `CUP_COLORS`, Punkte für den Sieg jedes Wettkampfs von From bis To, Pin am bestbesetzten; Doppelklick gross).
     Darunter «Points per rank: Golf and World Cup» (`golfPointsHtml`, `drawGolfPoints`): Kurve bis Rang 50 und Tabelle
-    1–30 mit Differenz, für ein typisches WC-Feld (Sieg = 100).
+    1–30 mit Differenz, für das beste Feld (Sieg = 100).
     Rückblick-Test: Männer 75 % (Elo 77 %), Frauen 78 % (Elo 80 %), halb so viele Rangwechsel wie Elo.
     Levels: Stufe pro Springer (`level` in den Zeilen von `list=tournament`, `tournament.level`): der Cup mit den
     meisten Wettkampfdurchgängen (W, Q) im Fenster, WC · COC · FC · AC (Frauen WC · COC · AC; AC violett), Gleichstand
