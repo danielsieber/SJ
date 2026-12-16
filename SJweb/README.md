@@ -361,8 +361,8 @@ Die Seite liest die DB nur (read-only).
   einer offenen gelben Karte springt (die nächste ist rot), ein rotes bei einer gültigen roten Karte (`cardMark`,
   `api.competition_cards`; eine Karte vom gleichen Tag gehört zu diesem Sprung; ein Geviert Abstand zum Namen; Tooltip wie in den Listen:
   Zustand, dann die Karten des Springers bis zu diesem Tag der Reihe nach, `cardChainLines`). Spalten bis YoB fixiert (`freezeColumns`, beim
-  Seitwärtsscrollen sichtbar); Favoriten-NSA-Zeilen hellgelb, Zeile unter der
-  Maus gelb, Favorit unter der Maus kräftiger, gleich auf weissen und grauen
+  Seitwärtsscrollen sichtbar); Favoriten-NSA-Zeilen hellblau (`--fav-row`), Zeile unter der
+  Maus hellgelb (`--row-hover`, überall gleich, auch Favoriten), gleich auf weissen und grauen
   Zeilen. Der Schlussrang auf der Springerseite ebenso
   (`api.rank_after_cut`, Lahti: 29.); DSQ im Finaldurchgang: ab 2025/26 (1. Mai 2025, so die Cup-Stände) kein Rang, vorher Rang mit den
   Punkten der früheren Durchgänge unter den Finalisten wie in der Rangliste (`DSQ_LOSES_ALL`, Kraft
@@ -547,12 +547,12 @@ Die Seite liest die DB nur (read-only).
   Tasten ← →, Auswahl bis ein Jahr voraus: Vorschau mit leeren Punkten), Daten der
   Periode, Stand in Braun; der übrige Text rechts im Block «Rules» (Reglement mit
   Artikel) und «Info» (Lesen und Bedienen). Punkte der Perioden und Wettkämpfe
-  zentriert, Summe rechtsbündig; Namen schwarz, Favoriten-Nation auch rechts gelb.
+  zentriert, Summe rechtsbündig; Namen schwarz, Favoriten-Nation auch rechts hellblau.
   Drei Spalten: Liste · Tabellen · Rules/Info (einklappbar; unter 1600 px unter den
   Tabellen; die rechte Spalte bleibt stehen und scrollt für sich). Der Stand steht über
   der Tabelle, zu der er gehört (läuft: braun fett, fertig: «complete»); ohne Wettkämpfe
   in der Periode ein Hinweis statt Quotenplätzen. Ein Grün für «qualifiziert»; Favorit
-  und qualifiziert: grün mit gelbem Balken links. Nationenwechsel: die neueste NSA
+  und qualifiziert: grün mit blauem Balken links. Nationenwechsel: die neueste NSA
   (Springerliste, sonst neueste Wertung), nur diese. FIS-Cup-Block immer
   die ersten 6 Nationen.
   - WRL: WC- und GP-Punkte der letzten 7 Perioden (WC-Reglement Art. 4.2.1). Die
@@ -627,7 +627,7 @@ Die Seite liest die DB nur (read-only).
     Elo-Differenz, Punkte, direkte Begegnungen (neuester Tag zuerst, innerhalb eines Tages der letzte Durchgang oben, je Durchgang «PDF» der Rangliste in eigener Spalte RL, Punkte zentriert).
     Matrix: «Tournament of the best» mit «Matrix: best» (10–40), P(Zeile vor Spalte) =
     (beobachtet + 10 × Modell) / (Vergleiche + 10) (das Modell als 10 Pseudo-Duelle);
-    Tooltip: beobachtet, Durchgänge und Gewicht im Fenster; Klick: Head-to-head rechts;
+    Tooltip: «A beats B in one jump», direkte Duelle und Durchgänge im Fenster; Klick: Head-to-head rechts;
     darunter «Voting rules»: Condorcet, Zyklen, Copeland. Die Maximal lottery ist seit
     2026-12-13 entfernt.
     Over time (`list=elo_history&variant=&from=&until=&step=period|month|week`, `tournament.elo_history`):

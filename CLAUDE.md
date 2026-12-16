@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-16 abends (Overview «Short», My charts T/P/Q/C, Golf-Feldstärke neu; gepusht, noch nicht deployt)
+Zuletzt aktualisiert: 2026-12-17 (Overview «Short», My charts T/P/Q/C, Golf-Feldstärke neu, Farben der Listen; gepusht, noch nicht deployt)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -310,7 +310,10 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Sieg höchstens 100 (Weltcup Männer meist 80–99, Frauen um 85). Rückblick-Test gleich gut (M 75.2 %, W 76.4 %).
   Offen: untere Cups (COC, FC, AC) liegen im Herbst noch höher als im Januar bis März.
 - Listen: ein Design für alle, Springernamen schwarz, beim Darüberfahren unterstrichen (`a[data-jumper]` in app.css);
-  Elo › Golf im Stil der anderen Listen (Favoriten hellgelb, Rang in der Nation).
+  Elo › Golf im Stil der anderen Listen (Rang in der Nation).
+- Farben: Favoriten-NSA hellblau (`--fav-row`, auf Grün blauer Balken `--fav-bar`), Zeile unter der Maus überall hellgelb
+  (`--row-hover`, eine Regel für alle Listen, vor Grün/Zebra; Springerseite eigene Regel). Golf: «Best competition» in
+  Spalten. Tooltips: Elo › Over time «13. NAME Elo», Matrix «A beats B in one jump» mit direkten Duellen.
 - Tests SJweb 152 OK.
 
 Offen / beim nächsten Mal:

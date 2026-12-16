@@ -1107,7 +1107,7 @@ function renderTournament(workspace, data) {
   if (t.view === "matrix") {
     const side = '<div class="tm-h2h"></div>' + tournamentVotes(data);
     const main = `<div><h4>Tournament of the best ${data.matrix.fis.length} ${select("top", "Matrix: best")}</h4>` +
-      '<p class="rk-note">P(row ahead of column) in one jump · click a field: head-to-head</p><div class="tm-matrix"></div></div>';
+      '<p class="rk-note">Chance that the row beats the column in one jump · click a field: head-to-head</p><div class="tm-matrix"></div></div>';
     section.innerHTML = sub + head + rankingLayout(main, side, info);
     workspace.append(section);
     wireRankingSection(section);
@@ -1248,8 +1248,8 @@ function drawTournamentMatrix(element, data) {
         const obs = m.observed[i][j];
         // the window of the list: «the last 12 months» (or before the date chosen)
         const window_ = `${data.window_from ? longDate(data.window_from) : ""} – ${longDate(data.until)}`;
-        return `<b>${escapeHtml(m.names[i])}</b> ahead of <b>${escapeHtml(m.names[j])}</b>: ${pct(v)}<br>` + (m.meetings[i][j]
-          ? `observed ${pct(obs)} in ${m.meetings[i][j]} rounds ${window_} (weight ${m.n[i][j]})`
+        return `<b>${escapeHtml(m.names[i])}</b> beats <b>${escapeHtml(m.names[j])}</b> in one jump: <b>${pct(v)}</b><br>` + (m.meetings[i][j]
+          ? `direct duels: ${pct(obs)} (${m.meetings[i][j]} rounds, ${window_})`
           : `never met ${window_}: from the jumpers both met`);
       },
     },
@@ -1379,10 +1379,11 @@ async function renderGolf(box, gender) {
   const rows = data.rows.map((x) => `<tr class="${favClass(x.nsa)}"><td class="num">${x.rank}.</td>${nameCell(x)}${nsaCell(x)}` +
     `<td class="num"><b>${x.points.toFixed(2)}</b></td><td class="num" title="Weight of the competitions (1 = in the last ${r.full} weeks with jumping)">${x.weight.toFixed(1)}</td>` +
     `<td class="num">${x.events}</td>` +
-    `<td>${x.best ? `${x.best.points.toFixed(1)} · ${x.best.rank ? `${x.best.rank}.` : "Q"} ${x.best.cup} ${escapeHtml(shortPlace(x.best.place))} ${shortDate(x.best.date)}` : ""}</td></tr>`).join("");
+    (x.best ? `<td class="num gb-first">${x.best.points.toFixed(1)}</td><td class="num">${x.best.rank ? `${x.best.rank}.` : "Q"}</td><td>${x.best.cup}</td>` +
+      `<td>${escapeHtml(shortPlace(x.best.place))}</td><td class="num">${shortDate(x.best.date)}</td>` : '<td class="gb-first" colspan="5"></td>') + "</tr>").join("");
   const table = `<table class="ranking-table results-table crl-table golf-table"><thead><tr><th class="num">Rk</th><th>Name</th><th>NSA</th>` +
     `<th class="num" title="Average points per competition (weighted)">Points</th><th class="num" title="Weight of the competitions: divisor at least ${r.min_div}, at most ${r.max_div}">Weight</th>` +
-    `<th class="num" title="Competitions in the window">Comp.</th><th>Best competition</th></tr></thead><tbody>${rows}</tbody></table>`;
+    `<th class="num" title="Competitions in the window">Comp.</th><th class="gb-first" colspan="5" title="Points · rank (Q: only the qualification) · cup · place · date">Best competition</th></tr></thead><tbody>${rows}</tbody></table>`;
   const side = '<div><h4>Field of the competitions</h4><p class="crl-note">points for the win: the best ' + r.field +
     ` starters against the best ${r.field} of the world (100: all of them start) · best field: <b>${bestText}</b> · double-click: big</p><div class="golf-chart"></div></div>` + golfPointsHtml(r.decay);
   const info = rankingInfo([
@@ -1652,7 +1653,8 @@ function drawEloHistory(element, data, shown, key, animate) {
         const period = data.labels ? `${data.labels[k]} · ` : "";
         return `<b>${period}List of ${longDate(data.dates[k])}</b> · ${data.rated[k]} rated<br>` + rows.map(([j, i]) =>
           `<span style="display:inline-block;width:14px;border-top:2px ${i >= 8 ? "dashed" : "solid"} ${ELO_COLORS[i % 8]};margin:0 6px 3px 0"></span>` +
-          `${escapeHtml(j.name)} <b>${j.elo[k]}</b> · rank ${j.rank[k]}/${data.rated[k]}`).join("<br>") +
+          `<span style="display:inline-block;width:26px;margin-right:5px;text-align:right">${j.rank[k]}.</span>` +
+          `${escapeHtml(j.name)} <b>${j.elo[k]}</b>`).join("<br>") +
           gaps.map(([j, i]) => `<br><span style="display:inline-block;width:14px;border-top:1px dashed ${ELO_COLORS[i % 8]};` +
             `margin:0 6px 3px 0"></span><span style="color:#888">${escapeHtml(j.name)}: not rated (too few jumps in the window)</span>`).join("");
       },
