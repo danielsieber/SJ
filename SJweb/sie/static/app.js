@@ -115,7 +115,7 @@ const state = {
   hillsOpen: new Set(),      // Hills: rows opened (hill, hill|year, hill|year|event)
   tab: "gate.round",          // the view shown (VIEWS key, «results.01T», «info», «mycharts»)
   lastView: {},              // per section the view last shown (dgw: "dgw.compare")
-  myCharts: { items: [], rounds: "all", start: "last", jumper: { items: [], start: "last" } },   // My charts (server or browser); jumper: My charts of the jumper page
+  myCharts: { items: [], rounds: "TPQW", start: "last", jumper: { items: [], start: "last" } },   // My charts (server or browser); jumper: My charts of the jumper page
   myStored: "browser",       // where My charts are kept: server (logged in) or browser
   myEdit: false,             // My charts: edit mode (order, remove)
   genders: new Set(["M", "W", "A"]),
@@ -753,7 +753,8 @@ function renderWorkspace() {
   $("#fis-link").hidden = !fisUrl;
   if (fisUrl) $("#fis-link").href = fisUrl;
   const jumperShown = state.page === "jumper" && Boolean(state.jumper);
-  $("#types").hidden = !(jumperShown && !["results.ranks", "results.cup", "info"].includes(state.jumperTab));
+  const myShown = state.page === "competition" && Boolean(state.comp) && state.tab === "mycharts";
+  $("#types").hidden = !(myShown || jumperShown && !["results.ranks", "results.cup", "info"].includes(state.jumperTab));
   $("#groups").hidden = !jumperShown;
   // grey where the view takes fixed round types (J_TYPES_USED): a click would do nothing
   const usedTypes = jumperShown && Object.hasOwn(J_TYPES_USED, state.jumperTab) ? J_TYPES_USED[state.jumperTab] : "TPQW";
@@ -761,6 +762,13 @@ function renderWorkspace() {
     b.setAttribute("aria-pressed", !state.hiddenTypes.has(b.dataset.type));
     b.disabled = !usedTypes.includes(b.dataset.type);
     b.title = TYPE_NAMES[b.dataset.type] + (b.disabled ? " (not used in this view)" : "");
+    if (myShown) {   // My charts of the competition: on when a round of the type is shown
+      const of = state.comp.rounds.filter((r) => r.round_type === b.dataset.type);
+      b.disabled = !of.length;
+      b.setAttribute("aria-pressed", of.length ? of.some((r) => !state.hiddenRounds.has(r.tab))
+        : state.myCharts.rounds.includes(b.dataset.type));
+      b.title = TYPE_NAMES[b.dataset.type] + (of.length ? " (saved for My charts)" : " (not in this competition)");
+    }
   });
   document.querySelectorAll("#groups .toggle").forEach((b) => b.setAttribute("aria-pressed", !state.hiddenGroups.has(b.dataset.group)));
   if (state.page === "jumper") {
@@ -868,7 +876,7 @@ function renderRoundChips() {
   }
 }
 
-// Favourite NSAs: star left of «Rounds» (empty: none, full: at least one); the
+// Favourite NSAs: star beside the settings (empty: none, full: at least one); the
 // list shows the NSAs of the competition and the chosen ones, click toggles.
 function renderFavourites() {
   const star = $("#fav-button");
@@ -1294,7 +1302,7 @@ function toggleMaximized(element) {
 }
 
 document.addEventListener("keydown", (event) => {
-  const open = document.querySelector(".chart.maximized, .fair-chart.maximized, .hill-profile.maximized, .tm-hist-chart.maximized");
+  const open = document.querySelector(".chart.maximized, .fair-chart.maximized, .hill-profile.maximized, .tm-hist-chart.maximized, .golf-points-chart.maximized, .golf-chart.maximized");
   if (event.key === "Escape" && open) {
     toggleMaximized(open);
     if (open.redraw) open.redraw();
@@ -2370,7 +2378,8 @@ function fairData(comp, rounds) {
 // adds up), ± in metres; fair when the diff is within the ±.
 // what: «Headwind» …, unit: «m/s» / «gate»; compPts, realM, se: from fairData.
 // kind: head, tail or gate (who profits from a diff).
-function fairValues(data, what, unit, compPts, realM, se, scale, kind, n) {
+// brief (Overview › Short): only the bars, small, with n.
+function fairValues(data, what, unit, compPts, realM, se, scale, kind, n, brief = false) {
   // real: the metres rounded to 0.1 m, the points from them (2.7 m × 2 = 5.4 pts)
   const r = (v, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
   const comp = r(compPts, 2);
@@ -2396,6 +2405,9 @@ function fairValues(data, what, unit, compPts, realM, se, scale, kind, n) {
   const tone = fair ? "" : diff > 0 ? "under" : "over";
   const verdict = fair ? '<b class="fair">fair</b> <span class="muted">(diff within ±)</span>'
     : `<b class="${tone}">${tone}-compensated</b>`;
+  if (brief) {
+    return fairBars(comp, real, sePts, tone, scale, fmt, 150, n);
+  }
   const amount = `${fmt(Math.abs(diff))} pts per ${unit}`;
   const who = { head: "Jumpers with headwind", tail: "Jumpers with tailwind", gate: "Jumpers after a lower gate" }[kind];
   const effect = fair ? `Within ± ${fmt(sePts)} pts: no clear advantage or disadvantage.`
@@ -2419,8 +2431,8 @@ function fairValues(data, what, unit, compPts, realM, se, scale, kind, n) {
 // The bars above the calculation: comp (grey, dashed) and real (blue, ± as a
 // whisker), the part between them red / green when not fair; scale: the
 // points at the right end (the same for all factors).
-function fairBars(comp, real, sePts, tone, scale, fmt) {
-  const [left, width] = [36, 250];
+function fairBars(comp, real, sePts, tone, scale, fmt, width = 250, n = null) {
+  const left = 36;
   const x = (v) => left + Math.max(0, Math.min(v, scale)) / scale * width;
   const label = (y, text) => `<text x="0" y="${y}" class="lab">${text}</text>`;
   const value = (y, v, extra = "") => `<text x="${x(Math.max(comp, real + sePts)) + 6}" y="${y}">${fmt(v)}${extra}</text>`;
@@ -2432,11 +2444,11 @@ function fairBars(comp, real, sePts, tone, scale, fmt) {
     `<rect x="${left}" y="18" width="${x(real) - left}" height="11" class="real"/>` +
     (color && hi > lo ? `<rect x="${x(lo)}" y="18" width="${x(hi) - x(lo)}" height="11" fill="${color}"/>` : "") +
     (sePts > 0 ? `<path d="M${x(real - sePts)},23.5H${x(real + sePts)}M${x(real - sePts)},20V27M${x(real + sePts)},20V27" class="se"/>` : "") +
-    value(11, comp, " pts") + value(27, real, ` ± ${fmt(sePts)}`) + "</svg>";
+    value(11, comp, " pts") + value(27, real, ` ± ${fmt(sePts)}${n === null ? "" : ` · n ${n}`}`) + "</svg>";
 }
 
 // The three factors of fairData: [{ name, unit, html }] (html: the values or why not).
-function fairFactors(data) {
+function fairFactors(data, brief = false) {
   const w = data.wind;
   const g = data.gate;
   // one scale for all bars: the largest comp or real + ±, up to whole 2 pts
@@ -2449,12 +2461,12 @@ function fairFactors(data) {
   const heads = data.list.filter((e) => e.j.wind > 0).length;
   return [
     { name: "Headwind", unit: "per m/s",
-      html: w ? fairValues(data, "Headwind", "m/s", data.headPts, w.b[1], w.se[1], scale, "head", heads) : none("no fit") },
+      html: w ? fairValues(data, "Headwind", "m/s", data.headPts, w.b[1], w.se[1], scale, "head", heads, brief) : none("no fit") },
     { name: "Tailwind", unit: "per m/s",
-      html: w && data.withTail ? fairValues(data, "Tailwind", "m/s", data.tailPts, w.b[2], w.se[2], scale, "tail", data.tails)
+      html: w && data.withTail ? fairValues(data, "Tailwind", "m/s", data.tailPts, w.b[2], w.se[2], scale, "tail", data.tails, brief)
         : none(`too few tailwind jumps (${data.tails}, at least 8)`) },
     { name: "Gate", unit: "per gate",
-      html: g && data.gateM !== null ? fairValues(data, "Gate", "gate", data.gatePts, g.slope, g.se, scale, "gate", g.n)
+      html: g && data.gateM !== null ? fairValues(data, "Gate", "gate", data.gatePts, g.slope, g.se, scale, "gate", g.n, brief)
         : none(data.gateM === null ? "no gate points" : "only one gate per round") },
   ];
 }
@@ -4468,7 +4480,8 @@ function renderInfoTab(workspace) {
 }
 
 // The blocks of Overview: key, name (My charts), how drawn.
-const INFO_BLOCKS = [["timeline", "Timeline", (page) => renderTimeline(page)],
+const INFO_BLOCKS = [["short", "Short", (page) => renderShort(page)],
+                     ["timeline", "Timeline", (page) => renderTimeline(page)],
                      ["equipment", "Equipment control", (page) => renderEquipmentControl(page)],
                      ["fairness", "Fairness", (page) => renderFairness(page)],
                      ["hill", "Hill data", (page) => renderHillData(page)]];
@@ -4495,6 +4508,100 @@ function renderInfoBlock(workspace, key) {
   INFO_BLOCKS.find(([k]) => k === key)[2](page);
   syncInfoColumns(page);
   initProfiles(page);
+}
+
+// Short (Overview, at the top): the event in a few numbers; on the right the wind and
+// the gates (range, then comp / real as in Fairness, all rounds).
+function renderShort(page) {
+  const comp = state.comp;
+  const jumps = comp.rounds.flatMap((r) => r.jumps);
+  // as the timeline and the equipment control: without DNS and NPS
+  const jumped = jumps.filter((j) => !["DNS", "NPS"].includes(j.status));
+  const status = (s) => jumps.filter((j) => j.status === s);
+  const [nps, dsq] = [status("NPS"), status("DSQ")];
+  const names = [...nps, ...dsq].map((j) => `${j.status}  ${j.name_pdf || j.fis_code} ${j.nsa || ""}`.trim()).join("\n");
+  const reports = comp.equipment || [];
+  const nations = aggregateNations(reports.map(nationsOf));   // the total of «Aggregate»
+  const sum = (key) => nations.reduce((n, x) => n + (x[key] || 0), 0);
+  const [controls, checked] = [sum("controls"), sum("jumps")];
+  const range = (key) => {
+    const values = jumped.map((j) => j[key]).filter((v) => v !== null && v !== undefined);
+    return values.length ? [Math.min(...values), Math.max(...values)] : null;
+  };
+  const [wind, gates] = [range("wind"), range("gate")];
+  const L = (html) => [html, "lab"];
+  const none = '<span class="muted">–</span>';
+  // the nations with their jumpers (tooltip), the most first
+  const nsas = new Map();
+  jumped.forEach((j) => {
+    const nsa = j.country || j.nsa;
+    if (nsa) nsas.set(nsa, (nsas.get(nsa) || new Set()).add(j.fis_code));
+  });
+  const perNation = [...nsas].sort((a, b) => b[1].size - a[1].size || a[0].localeCompare(b[0]));
+  // coach requests of the qualification and the competition: successful (distance at least HS 95 %) / all
+  const coach = comp.rounds.filter((r) => ["Q", "W"].includes(r.round_type))
+    .flatMap((r) => r.jumps.filter((j) => j.coach_gate && !["DNS", "NPS"].includes(j.status)).map((j) => ({ ...j, tab: r.tab })));
+  const success = coach.filter((j) => j.coach_success === true).length;
+  const known = coach.some((j) => j.coach_success === true || j.coach_success === false);
+  const coachNames = coach.map((j) => `${j.coach_success === true ? "✓" : j.coach_success === false ? "✗" : "?"}  ${j.tab} ` +
+    `${j.name_pdf || j.fis_code} ${j.nsa || ""} · gate ${j.gate ?? "?"} (${j.gate_jury ?? "?"}) · ${j.distance ?? "–"} m`).join("\n");
+  const left = [
+    [[`<b>${escapeHtml(`${comp.place} ${comp.hill_label || ""} ${comp.category || ""}`)}</b>`, "", 2]],
+    [L('Golf <small>points for the win<span class="short-golf-elo"></span></small>'), ['<span class="short-golf muted">…</span>']],
+    [L("Jumpers / Jumps"), [`${new Set(jumped.map((j) => j.fis_code)).size} / ${jumped.length}`]],
+    [L("Nations"), [`<span title="${escapeHtml(perNation.map(([nsa, set]) => `${nsa} ${set.size}`).join("\n"))}">${perNation.length}</span>`]],
+    [L("Coach requests successful"), [`<span title="${escapeHtml(coachNames)}">${coach.length && !known ? "?" : success} / ${coach.length}</span>` +
+      (known ? ` <b>${Math.round((100 * success) / coach.length)}%</b>` : "")]],
+    [L("Equipment control"), [reports.length ? `${controls} / ${checked}` +
+      (checked ? ` <b>${Math.round((100 * controls) / checked)}%</b>` : "") : '<span class="muted">no EQCR</span>']],
+    [L("NPS / DSQ"), [`<span title="${escapeHtml(names)}"${names ? ' class="red"' : ""}>${nps.length} / ${dsq.length}</span>`]],
+  ];
+  const data = fairData(comp, comp.rounds);
+  const factors = data.error ? [] : fairFactors(data, true);
+  const factor = (i, label) => (factors[i] ? [[L(`${label} <small>${factors[i].unit}</small>`), [factors[i].html]]] : []);
+  const right = [
+    [L("Wind"), [wind ? `${signedText(wind[0], 2)} to ${signedText(wind[1], 2)} m/s` : none]],
+    ...factor(0, "Headwind"), ...factor(1, "Tailwind"),
+    [L("Gates"), [gates ? (gates[0] === gates[1] ? `${gates[0]}` : `${gates[0]} to ${gates[1]}`) : none]],
+    ...factor(2, "Gate"),
+    ...(data.error ? [[L("comp / real"), [`<span class="muted">${escapeHtml(data.error)}</span>`]]] : []),
+  ];
+  const section = document.createElement("section");
+  section.className = "info-tab";
+  section.innerHTML = infoBlock("Short", [left, right], { names: ["c0", "short-conditions"] });
+  // the rows with bars are higher: no empty rows below them
+  if (factors.length) section.querySelectorAll(".short-conditions tr").forEach((tr) => { if (!tr.textContent) tr.remove(); });
+  page.append(section);
+  shortGolf(section.querySelector(".short-golf"), comp);
+}
+
+// The Golf value of the event (sie/golf.py): what the win gives in the Golf list (a typical World
+// Cup: 100) by the strength of the field, at the day of the event; per individual competition.
+const GOLF_EVENTS = new Map();   // comp_id -> the request
+async function shortGolf(element, comp) {
+  const codexes = new Set(comp.rounds.map((r) => r.codex).filter(Boolean));
+  const days = comp.rounds.map((r) => r.date).filter(Boolean).sort();
+  let data = null;
+  if (["M", "W"].includes(comp.gender) && days.length) {
+    if (!GOLF_EVENTS.has(comp.comp_id)) {
+      GOLF_EVENTS.set(comp.comp_id, getJson(`/api/ranking?gender=${comp.gender}&list=golf&part=events&from=${days[0]}&until=${days[days.length - 1]}`));
+    }
+    try { data = await GOLF_EVENTS.get(comp.comp_id); } catch { GOLF_EVENTS.delete(comp.comp_id); }
+  }
+  const events = data ? data.events.filter((e) => codexes.has(e.codex)) : [];
+  if (!events.length) {
+    element.textContent = "–";
+    element.title = "No Golf value: only individual competitions of WC, GP, COC, FC and AC with a rated field";
+    return;
+  }
+  // several competitions: each with its weekday («Sa 98.5 · So 100.0»); beside the label the Elo list
+  element.classList.remove("muted");
+  element.innerHTML = events.map((e) => (events.length > 1 ? `${weekdayDate(e.date).slice(0, 2)} ` : "") +
+    `<b>${e.winner.toFixed(1)}</b>`).join(" · ");
+  const lists = [...new Set(events.map((e) => e.elo_date).filter(Boolean))].map(longDate);
+  if (lists.length) element.closest("table").querySelector(".short-golf-elo").textContent = ` (Elo ${lists.join(", ")})`;
+  element.title = events.map((e) => `${longDate(e.date)} ${e.codex.slice(-4)}: ${e.winner.toFixed(1)} points for the win · field ${e.field} ` +
+    `(mean Elo of the best ${data.rules.field} starters)`).join("\n") + `\nTypical World Cup field ${data.reference}: 100 points`;
 }
 
 // Fairness (Info): one row each for headwind, tailwind and gate: the values
@@ -4590,7 +4697,7 @@ async function loadMyCharts() {
   if (saved && Array.isArray(saved.items)) {
     const items = saved.items.filter((id) => typeof id === "string").map((id) => (id === "fair" ? "info.fairness" : id));
     const jumper = saved.jumper && Array.isArray(saved.jumper.items) ? saved.jumper : {};
-    state.myCharts = { items: [...new Set(items)], rounds: saved.rounds || "all",
+    state.myCharts = { items: [...new Set(items)], rounds: myRoundTypes(saved.rounds),
                        start: saved.start || "last",
                        jumper: { items: [...new Set((jumper.items || []).filter((id) => typeof id === "string"))],
                                  start: jumper.start || "last" } };
@@ -4637,16 +4744,32 @@ function starFeature(id) {
            onclick: () => toggleMyChart(id) };
 }
 
-// The rounds of My charts: all, or the competition rounds only (also for a new competition).
+// The round types of My charts, saved as letters of "TPQW" (also for a new competition);
+// saved before 2026-12-16: "all" or "comp".
+function myRoundTypes(saved) {
+  if (saved === "comp") return "W";
+  return [..."TPQW"].filter((t) => String(saved || "").includes(t)).join("") || "TPQW";
+}
 function applyMyRounds() {
   if (!state.comp) return;
-  if (state.myCharts.rounds === "comp") setRoundsQuiet("comp");
-  else if (state.myCharts.rounds === "all") state.hiddenRounds.clear();
+  const off = (r) => "TPQW".includes(r.round_type) && !state.myCharts.rounds.includes(r.round_type);
+  const hidden = state.comp.rounds.filter(off);
+  // a competition with none of the chosen types: all rounds instead of an empty page
+  state.hiddenRounds = new Set(hidden.length < state.comp.rounds.length ? hidden.map((r) => r.tab) : []);
 }
-function setRoundsQuiet(which) {
-  state.hiddenRounds = new Set(state.comp.rounds
-    .filter((r) => (which === "none") || (which === "comp" && r.round_type !== "W"))
-    .map((r) => r.tab));
+// T, P, Q, C in the title bar on My charts: the type on / off, saved; one stays on.
+function toggleMyType(type) {
+  const of = state.comp.rounds.filter((r) => r.round_type === type);
+  const on = of.some((r) => !state.hiddenRounds.has(r.tab));
+  if (on && !state.comp.rounds.some((r) => r.round_type !== type && !state.hiddenRounds.has(r.tab))) return;
+  of.forEach((r) => (on ? state.hiddenRounds.add(r.tab) : state.hiddenRounds.delete(r.tab)));
+  // saved as the buttons stand; a type this competition does not have keeps its choice
+  state.myCharts.rounds = [..."TPQW"].filter((t) => {
+    const rounds = state.comp.rounds.filter((r) => r.round_type === t);
+    return rounds.length ? rounds.some((r) => !state.hiddenRounds.has(r.tab)) : state.myCharts.rounds.includes(t);
+  }).join("");
+  saveMyCharts();
+  renderWorkspace();
 }
 
 // What an item is: { kind: "round", view, x, y, options, title } (a chart per
@@ -4794,22 +4917,12 @@ function drawAllRounds(element, rounds, all, item) {
   }
 }
 
-// The controls of My charts in the bar: edit, the rounds, what a competition opens with.
+// The controls of My charts in the bar: edit, what a competition opens with.
 function myChartsControls(right) {
   const edit = document.createElement("button");
   edit.textContent = state.myEdit ? "Done" : "Edit";
   edit.title = state.myEdit ? "Back to the report" : "Order and remove the charts";
   edit.addEventListener("click", () => { state.myEdit = !state.myEdit; renderSubtabs(); renderWorkspace(); });
-  const rounds = document.createElement("label");
-  rounds.innerHTML = 'Rounds <select><option value="all">all</option><option value="comp">competition only</option></select>';
-  const roundsSelect = rounds.querySelector("select");
-  roundsSelect.value = state.myCharts.rounds;
-  roundsSelect.addEventListener("change", () => {
-    state.myCharts.rounds = roundsSelect.value;
-    saveMyCharts();
-    applyMyRounds();
-    renderWorkspace();
-  });
   const start = document.createElement("label");
   start.innerHTML = 'Open competitions with <select><option value="last">the last view</option>' +
     '<option value="mycharts">My charts</option><option value="info">Overview</option></select>';
@@ -4819,7 +4932,7 @@ function myChartsControls(right) {
   const where = document.createElement("span");
   where.className = "hint";
   where.textContent = state.myStored === "server" ? "saved for your login" : "saved in this browser";
-  right.append(edit, rounds, start, where);
+  right.append(edit, start, where);
 }
 
 // Edit: drag to order (or ↑ ↓), ✕ removes.
@@ -5476,6 +5589,7 @@ function bindEvents() {
   document.querySelectorAll("#types .toggle").forEach((button) => {
     button.addEventListener("click", () => {
       const type = button.dataset.type;
+      if (state.page === "competition") { toggleMyType(type); return; }
       if (state.hiddenTypes.has(type)) state.hiddenTypes.delete(type); else state.hiddenTypes.add(type);
       renderWorkspace();
     });

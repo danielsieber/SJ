@@ -45,6 +45,18 @@
       <button class="toggle" data-group="SF" title="Ski flying: all competitions on a hill of HS 185 and more (switch off: the charts less distorted)">SF</button>
       <button class="toggle" data-group="WM" title="World Championships, Junior WCh, Olympics">WM</button>
     </div>
+    <div id="rounds" hidden>
+      <button id="rounds-button" aria-haspopup="listbox"><span id="rounds-label">Rounds</span> <span class="caret">&#9662;</span></button>
+      <div id="rounds-panel" hidden>
+        <div class="rounds-actions">
+          <button data-rounds="all">All</button>
+          <button data-rounds="none">None</button>
+          <button data-rounds="comp" title="Competition rounds only">Comp</button>
+        </div>
+        <div class="rounds-actions rounds-types" id="rounds-types"></div>
+        <ul id="rounds-list" role="listbox"></ul>
+      </div>
+    </div>
     <div id="info">
       <button id="info-button" title="Info: symbols and formulas"><span class="info-icon">i</span></button>
       <div id="info-panel" hidden>
@@ -115,18 +127,6 @@
       <div id="fav-panel" hidden>
         <div class="fav-head">Favourite NSA <button id="fav-clear">None</button></div>
         <ul id="fav-list" role="listbox"></ul>
-      </div>
-    </div>
-    <div id="rounds" hidden>
-      <button id="rounds-button" aria-haspopup="listbox"><span id="rounds-label">Rounds</span> <span class="caret">&#9662;</span></button>
-      <div id="rounds-panel" hidden>
-        <div class="rounds-actions">
-          <button data-rounds="all">All</button>
-          <button data-rounds="none">None</button>
-          <button data-rounds="comp" title="Competition rounds only">Comp</button>
-        </div>
-        <div class="rounds-actions rounds-types" id="rounds-types"></div>
-        <ul id="rounds-list" role="listbox"></ul>
       </div>
     </div>
     <div id="menu">

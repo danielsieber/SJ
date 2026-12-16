@@ -143,9 +143,13 @@ Die Seite liest die DB nur (read-only).
     Groups zuoberst (`allRoundsRow`, `TAB_CHARTS` mit `all`), über die angezeigten Durchgänge (Rounds-Menü);
     Grafiken ohne Aggregat: Hinweis «Per round only» (Startreihenfolge pro Durchgang bzw. Gate im Trend).
     Nicht bei Distance (rohe Distanz über Gates und Wind verzerrt) und Points.
-  - Leiste: Edit (Ziehen oder ↑ ↓, ✕ entfernt), Rounds all / competition
-    only (gilt beim Öffnen von My charts), «Open competitions with» the last
+  - Leiste: Edit (Ziehen oder ↑ ↓, ✕ entfernt), «Open competitions with» the last
     view / My charts / Overview.
+  - T/P/Q/C in der Titelleiste wie auf der Springerseite (`toggleMyType`): gespeichert
+    (`rounds`, z. B. `QW`; alt `all`/`comp` wird umgesetzt) und beim Öffnen von My charts
+    angewendet (`applyMyRounds`); mindestens ein Typ bleibt an, grau: nicht in diesem
+    Wettkampf; hat er keinen der gewählten Typen, alle Durchgänge. Einzelne Durchgänge
+    über «Rounds».
   - Gespeichert pro Login auf dem Server (Tabelle `user_prefs`,
     `GET/POST /api/prefs` mit `{key: "mycharts", value}`), ohne Login
     (`SIE_OPEN=1`) im Browser (localStorage `sie.mycharts`).
@@ -323,7 +327,15 @@ Die Seite liest die DB nur (read-only).
   «Check»: DGW − Median × Wind, Steigung Head/Tail in m per m/s mit ±,
   «flat: fair» (grün) wenn innerhalb ±, sonst «not flat» (orange). Unten
   n und die Methode.
-- Overview: jede Rubrik (Timeline, Equipment control, Fairness, Hill data)
+- Overview, zuoberst «Short» (`renderShort`): Ort, Schanze, Cup; Golf-Wert (`shortGolf`, nachgeladen über
+  `list=golf&part=events`: Punkte für den Sieg am Tag des Events, typischer Weltcup 100; bei mehreren
+  Einzelwettkämpfen mit Wochentag «Sa 98.5 · So 100.0»; in Klammern das Datum der Elo-Liste, `elo_date`:
+  Ende der WC-Periode davor; Tooltip mit Feldstärke); Springer / Sprünge (ohne DNS, NPS); Nationen (Tooltip: Springer pro Nation);
+  Coach Requests aus Quali und Wettkampf mit Distanz ab HS 95 % / alle (Tooltip: wer);
+  Equipment control (Kontrollen / Sprünge, % wie Total im Aggregate); NPS / DSQ (Tooltip: wer); rechts Wind
+  vom stärksten Rücken- bis zum stärksten Aufwind und tiefstes bis höchstes Gate, dazu comp/real für
+  Aufwind, Rückenwind und Gate als kleine Balken mit n (Sprünge) ohne Urteil (`fairValues` mit `brief`, gleiche Werte wie Fairness).
+- Overview: jede Rubrik (Short, Timeline, Equipment control, Fairness, Hill data)
   mit ☆ im Titel: als ganzer Block in My charts (`info.timeline` …,
   `INFO_BLOCKS`); «Overview ›» in My charts springt zur Rubrik.
   - Jury (nur Durchgänge mit Jurypunkten): Jurypunkte × Startposition,
@@ -600,6 +612,8 @@ Die Seite liest die DB nur (read-only).
     Liste = Durchschnitt (Summe Gewicht × Punkte ÷ Gewicht, mindestens 8, höchstens 30). Tabelle Rk, Name, NSA, Points,
     Weight, Comp., bester Wettkampf; rechts Grafik «Field of the competitions» (Linie pro Cup in den Cup-Farben,
     `CUP_COLORS`, Feldstärke jedes Wettkampfs von From bis To, Pin am bestbesetzten; Doppelklick gross).
+    Darunter «Points per rank: Golf and World Cup» (`golfPointsHtml`, `drawGolfPoints`): Kurve bis Rang 50 und Tabelle
+    1–30 mit Differenz, für ein typisches WC-Feld (Sieg = 100).
     Rückblick-Test: Männer 75 % (Elo 77 %), Frauen 78 % (Elo 80 %), halb so viele Rangwechsel wie Elo.
     Levels: Stufe pro Springer (`level` in den Zeilen von `list=tournament`, `tournament.level`): der Cup mit den
     meisten Wettkampfdurchgängen (W, Q) im Fenster, WC · COC · FC · AC (Frauen WC · COC · AC; AC violett), Gleichstand

@@ -184,7 +184,10 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             begin = query.get("from") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get("from", "")) else None
             begin = begin or read(tournament.default_start, gender, until or read(tournament._last_day))
             store = lambda g, v, lists: write(tournament.store_lists, g, v, lists)
-            return JSONResponse(read(golf.golf, gender, until, begin, store))
+            data = read(golf.golf, gender, until, begin, store)
+            if query.get("part") == "events":   # Overview › Short: only the competitions, without the list
+                data = {k: v for k, v in data.items() if k != "rows"}
+            return JSONResponse(data)
         elif kind == "form":   # Jumper › Info › Form: his Elo and Golf rank each week of the last year
             fis = number("fis")
             if not fis:

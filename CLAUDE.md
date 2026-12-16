@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-15 abends (Equipment control, Elo T/P/Q/C, Link «FIS»; gepusht, noch nicht deployt)
+Zuletzt aktualisiert: 2026-12-16 abends (Overview «Short», My charts T/P/Q/C, Golf-Punkte pro Rang; gepusht, noch nicht deployt)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -296,6 +296,17 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Link «FIS» rechts der Wettkampfwahl (`api.fis_event_url`): Eventseite mit der eventid aus `calendar` (nur Saison
   2026/27), ältere Wettkämpfe der FIS-Kalender gefiltert nach Saison und Codex.
 - Tests SJweb 149 OK.
+
+## Overview «Short», My charts T/P/Q/C, Golf-Punkte pro Rang (2026-12-16, gepusht, nicht deployt; Server noch 2a0c288)
+
+- Overview zuoberst «Short» (`renderShort`): Golf-Wert (Punkte für den Sieg, pro Wettkampftag, mit Datum der Elo-Liste;
+  `shortGolf`, `list=golf&part=events`), Jumpers/Jumps, Nations, Coach requests (nur Quali und Wettkampf), Equipment
+  control, NPS/DSQ; rechts Wind- und Gate-Bereich mit comp/real-Balken und n (`fairValues` mit `brief`).
+- My charts: T/P/Q/C in der Titelleiste statt Dropdown «Rounds» (`toggleMyType`, gespeichert); Rounds links von Info und
+  Favorit, die jetzt neben den Einstellungen stehen.
+- Lists › Elo › Golf: «Points per rank: Golf and World Cup» (Kurve, Tabelle); Doppelklick gross auch bei der Feldstärke.
+- Entschieden (folgt als Nächstes): Golf-Feldstärke relativ zu den besten 30 der gleichen Elo-Liste statt absolutes Elo
+  (die ganze Skala sinkt über den Sommer; Rückblick-Test gleich gut).
 
 Offen / beim nächsten Mal:
 - Server: «FIS cards» bekam beim Deploy HTTP 403 von der FIS (lokal ging es); nicht umgangen. Prüfen, ob das nächtliche

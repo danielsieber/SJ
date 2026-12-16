@@ -1382,7 +1382,7 @@ async function renderGolf(box, gender) {
     `<th class="num" title="Average points per competition (weighted)">Points</th><th class="num" title="Weight of the competitions: divisor at least ${r.min_div}, at most ${r.max_div}">Weight</th>` +
     `<th class="num" title="Competitions in the window">Comp.</th><th>Best competition</th></tr></thead><tbody>${rows}</tbody></table>`;
   const side = '<div><h4>Field of the competitions</h4><p class="crl-note">mean Elo of the best ' + r.field +
-    ` starters (Elo over time, chained) · best field: <b>${bestText}</b> · double-click: big</p><div class="golf-chart"></div></div>`;
+    ` starters (Elo over time, chained) · best field: <b>${bestText}</b> · double-click: big</p><div class="golf-chart"></div></div>` + golfPointsHtml(r.decay);
   const info = rankingInfo([
     `Points of a competition: factor × 100 × ${r.decay} ^ (rank − 1): 1st 100, 10th 47, 30th 8.9, 50th 1.7; qualification only: a competition with 0 points`,
     `Factor = 10 ^ ((field − ${data.reference}) / ${r.scale}): field = mean Elo of the best ${r.field} starters; ${data.reference} = the median World Cup field: a typical World Cup win gives 100`,
@@ -1401,6 +1401,50 @@ async function renderGolf(box, gender) {
     await setPage("jumper");
   }));
   drawGolfFields(box.querySelector(".golf-chart"), data, best);
+  drawGolfPoints(box.querySelector(".golf-points-chart"), r.decay);
+}
+
+// Points per rank: Golf (a typical World Cup field: the win 100) beside the World Cup points (CUP_POINTS).
+const golfPoints = (rank, decay) => 100 * decay ** (rank - 1);
+function golfPointsHtml(decay) {
+  const diff = (k) => golfPoints(k, decay) - (CUP_POINTS[k - 1] || 0);
+  const ranks = CUP_POINTS.map((_, i) => i + 1);
+  const widest = ranks.reduce((m, k) => (diff(k) > diff(m) ? k : m), 1);
+  const cells = (k) => `<td class="num">${k}.</td><td class="num"><b>${golfPoints(k, decay).toFixed(1)}</b></td>` +
+    `<td class="num">${CUP_POINTS[k - 1]}</td><td class="num${k === widest ? " widest" : ""}">${k === 1 ? "0.0" : `+${diff(k).toFixed(1)}`}</td>`;
+  const half = Math.ceil(ranks.length / 2);
+  const head = '<th class="num">Rk</th><th class="num">Golf</th><th class="num" title="World Cup points">WC</th><th class="num" title="Golf − World Cup">Diff</th>';
+  const rows = ranks.slice(0, half).map((k) => `<tr>${cells(k)}<td class="gap"></td>${k + half <= ranks.length ? cells(k + half) : '<td colspan="4"></td>'}</tr>`).join("");
+  const later = [35, 40, 50].map((k) => `${k}th ${golfPoints(k, decay).toFixed(1)}`).join(", ");
+  return `<div class="golf-points"><h4>Points per rank: Golf and World Cup</h4><p class="crl-note">Golf for a typical World Cup field ` +
+    `(win = 100); another field: × its points for the win ÷ 100 · each rank ${Math.round((1 - decay) * 100)} % less than the one before` +
+    ` · after rank 30 the World Cup gives 0, Golf ${later} · bold: the largest difference</p>` +
+    '<div class="golf-points-chart"></div>' +
+    `<table class="ranking-table golf-points-table"><thead><tr>${head}<th class="gap"></th>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function drawGolfPoints(element, decay) {
+  if (!element) return;
+  const ranks = Array.from({ length: 50 }, (_, i) => i + 1);
+  const line = (name, color, type, valueOf) => ({ name, type: "line", symbol: "none", lineStyle: { width: 2, color, type },
+    itemStyle: { color }, data: ranks.map((k) => [k, valueOf(k)]) });
+  const option = {
+    legend: { top: 0, left: 0, data: ["Golf", "World Cup"] },
+    grid: { left: 40, right: 16, top: 34, bottom: 36 },
+    tooltip: { trigger: "axis", formatter: (items) => `<b>Rank ${items[0].value[0]}</b>` +
+      items.map((p) => `<br>${p.marker}${p.seriesName}: <b>${p.seriesName === "Golf" ? p.value[1].toFixed(1) : p.value[1]}</b>`).join("") },
+    xAxis: { type: "value", min: 1, max: 50, interval: 1, name: "Rank", nameLocation: "middle", nameGap: 22, splitLine: { show: false },
+             axisTick: { show: false }, axisLabel: { formatter: (v) => (v === 1 || v % 5 === 0 ? v : "") } },
+    yAxis: { type: "value", min: 0, max: 100, splitLine: { lineStyle: { color: "#e6e6e6" } } },
+    series: [line("Golf", "#257de0", "solid", (k) => golfPoints(k, decay)),
+             line("World Cup", golfColor("WC"), "dashed", (k) => CUP_POINTS[k - 1] || 0)],
+  };
+  tooltipInWindow(option, element);
+  const chart = echarts.init(element);
+  chart.setOption(option);
+  state.charts.push(chart);
+  new ResizeObserver(() => chart.resize()).observe(element);
+  element.addEventListener("dblclick", () => toggleMaximized(element));
 }
 
 function drawGolfFields(element, data, best) {

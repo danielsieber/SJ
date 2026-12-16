@@ -158,9 +158,10 @@ button:disabled { cursor: default; }
 .chart.full { flex: none; }
 .charts.wrap { flex-wrap: wrap; align-items: flex-start; }
 /* double-click: one chart over the whole window, the page dimmed behind it */
-.chart.maximized, .fair-chart.maximized, .tm-hist-chart.maximized { position: fixed !important; inset: 16px; width: auto !important; height: auto !important; z-index: 1000;
+.chart.maximized, .fair-chart.maximized, .tm-hist-chart.maximized, .golf-points-chart.maximized, .golf-chart.maximized { position: fixed !important; inset: 16px; width: auto !important; height: auto !important; z-index: 1000;
                    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .4), 0 8px 40px rgba(0, 0, 0, .4); }
 body.has-maximized .pinned-tip { z-index: 1001; }
+body.has-maximized .crl-right { z-index: 1000; }   /* Lists: the chart above the head of the table */
 /* Jumps: double-click on a DGW graphic, the DGW chart of the event over the window */
 .dgw-overlay { position: fixed; inset: 16px; z-index: 1000; overflow: auto; padding: 4px 16px 16px;
                background: #f5f5f7; border-radius: 6px;
@@ -796,6 +797,9 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .fair-bars rect.real { fill: rgba(47,91,211,0.75); }
 .fair-bars path.se { stroke: #222; stroke-width: 1.2; fill: none; }
 .fair-sum { white-space: nowrap; }
+/* Overview › Short: small bars */
+.short-conditions .fair-bars { margin: 2px 0; }
+.short-conditions p { margin: 0; }
 
 /* Jumper page: cup points table, equipment */
 .cup-table { margin-top: 12px; max-width: 760px; }
@@ -981,7 +985,7 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .tm-hist-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)); gap: 16px; }
 .tm-hist-pair .tm-hist-chart { min-width: 0; }
 
-.tm-hist-chart.maximized { background: #fff; border-radius: 4px; margin: 0; }
+.tm-hist-chart.maximized, .golf-points-chart.maximized, .golf-chart.maximized { background: #fff; border-radius: 4px; margin: 0; }
 .tm-sub { display: flex; gap: 2px; margin: 0 0 10px; border-bottom: 1px solid #ddd; }
 .tm-sub button { border: 0; background: transparent; padding: 5px 14px; cursor: pointer; border-bottom: 3px solid transparent; }
 .tm-sub button.on { font-weight: 600; border-bottom-color: #2e8b57; }
@@ -1017,6 +1021,12 @@ td.name i.card { margin: 0 0 0 5px; }
 .hills-table a.hill-pdf { font-size: 11px; color: var(--muted); }
 .golf-chart { width: 100%; height: 360px; min-width: 420px; }
 .golf-table td { white-space: nowrap; }
+/* Elo › Golf: points per rank, Golf and World Cup */
+.golf-points-chart { width: 100%; height: 260px; min-width: 420px; }
+.golf-points-table { margin-top: 8px; }
+.golf-points-table th, .golf-points-table td { padding: 2px 12px; }
+.golf-points-table .gap { width: 24px; padding: 0; background: #f5f5f7; border: 0; }
+.golf-points-table td.widest { font-weight: 700; }
 .tm-meet td.ctr, .tm-meet th.ctr { text-align: center; font-variant-numeric: tabular-nums; }
 .hills-table a.hill-pdf:hover { color: var(--accent, #2c6fbb); }
 .tm-meet a.rk-pdf { font-size: 11px; margin-left: 4px; }

@@ -71,11 +71,13 @@ def _events(connection: sqlite3.Connection, gender: str, start: str, end: str) -
 
 
 def _field(events: list[dict], history: dict) -> None:
-    """e['field']: mean Elo of the best FIELD starters (the list before the competition)."""
+    """e['field']: mean Elo of the best FIELD starters (the list before the competition, of the day
+    e['elo_date'])."""
     dates = history["dates"]
     elo_at = [{j["fis_code"]: j["elo"][k] for j in history["jumpers"] if j["elo"][k] is not None} for k in range(len(dates))]
     for e in events:
         k = max((i for i, d in enumerate(dates) if d < e["date"]), default=None)
+        e["elo_date"] = None if k is None else dates[k]
         if k is None:
             e["field"] = None
             continue
@@ -133,7 +135,7 @@ def golf(connection: sqlite3.Connection, gender: str = "M", until: str | None = 
                         "max_div": MAX_DIV, "field": FIELD},
               "rows": rows,
               "events": [{"codex": e["codex"], "date": e["date"], "cup": e["cup"], "category": e["category"],
-                          "place": e["place"], "field": e["field"], "winner": round(e["factor"] * 100, 1),
+                          "place": e["place"], "field": e["field"], "elo_date": e["elo_date"], "winner": round(e["factor"] * 100, 1),
                           "starters": len(e["ranks"]) + len(e["quali"])} for e in shown]}
     if key[0]:
         _CACHE[key] = result
