@@ -1374,11 +1374,13 @@ async function renderGolf(box, gender) {
   const r = data.rules;
   const best = data.events.reduce((m, e) => (!m || e.winner > m.winner ? e : m), null);
   const bestText = best ? `${escapeHtml(best.place)} ${longDate(best.date)} (${best.category}), ${best.winner.toFixed(1)} points` : "–";
+  const perNsa = {};   // the rank within the nation, as in the other lists
+  data.rows.forEach((x) => { x.nsa_rank = perNsa[x.nsa] = (perNsa[x.nsa] || 0) + 1; });
   const rows = data.rows.map((x) => `<tr class="${favClass(x.nsa)}"><td class="num">${x.rank}.</td>${nameCell(x)}${nsaCell(x)}` +
     `<td class="num"><b>${x.points.toFixed(2)}</b></td><td class="num" title="Weight of the competitions (1 = in the last ${r.full} weeks with jumping)">${x.weight.toFixed(1)}</td>` +
     `<td class="num">${x.events}</td>` +
     `<td>${x.best ? `${x.best.points.toFixed(1)} · ${x.best.rank ? `${x.best.rank}.` : "Q"} ${x.best.cup} ${escapeHtml(shortPlace(x.best.place))} ${shortDate(x.best.date)}` : ""}</td></tr>`).join("");
-  const table = `<table class="ranking-table golf-table"><thead><tr><th class="num">Rk</th><th>Name</th><th>NSA</th>` +
+  const table = `<table class="ranking-table results-table crl-table golf-table"><thead><tr><th class="num">Rk</th><th>Name</th><th>NSA</th>` +
     `<th class="num" title="Average points per competition (weighted)">Points</th><th class="num" title="Weight of the competitions: divisor at least ${r.min_div}, at most ${r.max_div}">Weight</th>` +
     `<th class="num" title="Competitions in the window">Comp.</th><th>Best competition</th></tr></thead><tbody>${rows}</tbody></table>`;
   const side = '<div><h4>Field of the competitions</h4><p class="crl-note">points for the win: the best ' + r.field +

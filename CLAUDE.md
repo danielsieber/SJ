@@ -309,6 +309,8 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   in den 10 Springwochen davor oder hier gestartet ist) statt absolutes Elo, weil die ganze Skala über den Sommer sinkt;
   Sieg höchstens 100 (Weltcup Männer meist 80–99, Frauen um 85). Rückblick-Test gleich gut (M 75.2 %, W 76.4 %).
   Offen: untere Cups (COC, FC, AC) liegen im Herbst noch höher als im Januar bis März.
+- Listen: ein Design für alle, Springernamen schwarz, beim Darüberfahren unterstrichen (`a[data-jumper]` in app.css);
+  Elo › Golf im Stil der anderen Listen (Favoriten hellgelb, Rang in der Nation).
 - Tests SJweb 152 OK.
 
 Offen / beim nächsten Mal:

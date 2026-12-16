@@ -840,8 +840,8 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .crl-table td.wrl-rank { color: var(--muted); font-size: 12px; }
 .crl-table th.period { white-space: nowrap; }
 .crl-note { font-size: 12px; color: var(--muted); margin: 0 0 6px; max-width: 300px; }
-.crl-table a, .cards-page a[data-jumper] { color: inherit; text-decoration: none; }
-.crl-table a:hover, .cards-page a[data-jumper]:hover { text-decoration: underline; color: var(--accent); }
+.crl-table a { color: inherit; text-decoration: none; }
+.crl-table a:hover { text-decoration: underline; }
 .crl-flag { width: 16px; height: 12px; margin-right: 5px; vertical-align: -1px; border: 1px solid #ddd; }
 .crl-side h4 { margin: 0 0 6px; font-size: 14px; }
 .crl-fc { margin-top: 12px; font-size: 13px; line-height: 1.6; }
@@ -914,10 +914,6 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 /* Lists: the PDF link under the date of a competition column */
 .ranking-table th a.rk-pdf { display: block; margin-top: 1px; font-size: 10px; font-weight: 400; color: #1f5fd6; text-decoration: none; }
 .ranking-table th a.rk-pdf:hover { text-decoration: underline; }
-
-/* Lists: names in the small tables on the right as in the list (black, underlined on hover) */
-.crl-side td.name a { color: inherit; text-decoration: none; }
-.crl-side td.name a:hover { text-decoration: underline; color: var(--accent); }
 
 /* Lists: quota per period (season lists): the running period, the total row */
 .crl-quota.per-period th.current, .crl-quota.per-period td.current { background: #eef6f0; }
@@ -1112,5 +1108,7 @@ i.card.name-card { margin-left: 1em; }   /* an em after the name */
 .jumper-info .jinfo-charts .jinfo-chart { flex: 1 1 0; min-width: 380px; max-width: none; }
 .jumper-info .jinfo-sum { font-size: 13px; line-height: 20px; margin: 0 0 8px; }
 .jumper-info .jinfo-sum i.card { margin: 0 3px 0 0; vertical-align: -2px; }
-.jumper-info .info-col a[data-jumper] { color: inherit; text-decoration: none; }
-.jumper-info .info-col a[data-jumper]:hover { text-decoration: underline; }
+
+/* The name of a jumper is a link everywhere: black as the text, underlined under the mouse */
+a[data-jumper], .info-col a[data-jumper] { color: inherit; text-decoration: none; }
+a[data-jumper]:hover, .info-col a[data-jumper]:hover { text-decoration: underline; }
