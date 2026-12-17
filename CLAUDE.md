@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-17 (Menü Kartenliste und Server-DB gepusht, nicht deployt; Server 05a644c)
+Zuletzt aktualisiert: 2026-12-17 (Menü Kartenliste und Server-DB; auf sieberlab deployt 3bd4ced)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -382,7 +382,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Umbenannt: SJWP heisst jetzt SJP (Ski Jump Points), überall auf der Seite; intern weiter `golf`.
 - Tests SJweb 159 OK.
 
-## Menü: Kartenliste und Server-DB (2026-12-17, gepusht, nicht deployt; Server noch 05a644c)
+## Menü: Kartenliste und Server-DB (2026-12-17, deployt 3bd4ced 23:16, Eintrag ca5c7ff im sieberlab-Repo, nicht gepusht)
 
 - ☰ › Database: «FIS cards list (download)» (öffnet den FIS-Link im Browser, kein 403), «Import FIS cards list…»
   (xlsx hochladen, `/api/sanctions`; Admins, lokal ohne Login), «Get server DB» (nur lokale Seite des PCs, wie
