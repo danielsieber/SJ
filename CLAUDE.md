@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-17 (Update today/week, Jumper › Overview mit Zoom-Band, SJP, AC ohne Karten; gepusht, noch nicht deployt)
+Zuletzt aktualisiert: 2026-12-17 (Update today/week, Jumper › Overview mit Zoom-Band, SJP, AC ohne Karten; auf sieberlab deployt 05a644c)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -350,7 +350,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Neu: «FIS cards: not read (HTTP Error 403)» jetzt auch lokal (vorher nur Server); nicht umgangen.
 - Tests SJweb 155 OK, SJpdf pdf_archive 31 OK.
 
-## Update today und Update week (2026-12-17, gepusht, nicht deployt)
+## Update today und Update week (2026-12-17, deployt 05a644c 23:02, Eintrag b72d368 im sieberlab-Repo, nicht gepusht)
 
 - ☰ › Update Today (`py -m sie.update --today`, Art `today`): nur Wettkämpfe von heute; bekannte PDFs nur neu, wenn
   die Grösse bei der FIS anders ist (HEAD, `fis_pdf_archive.py --check-changes`, `changed_known`); Mappen heute bis
@@ -365,7 +365,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Umbenannt: «Update short» heisst «Update week» (intern `short`, `--short`/`--week`), «Update today» klein.
 - Tests SJweb 158 OK, SJpdf pdf_archive OK.
 
-## Jumper › Overview (2026-12-17, gepusht d04d721, nicht deployt; Server noch 2a0c288)
+## Jumper › Overview (2026-12-17, deployt 05a644c, Eintrag b72d368 im sieberlab-Repo)
 
 - Neuer Tab Overview zuvorderst (`renderJumperOverview`), Block «Ranking»: «Last 10 results» (Schlussränge der
   Einzelwettkämpfe, alle Cups, ohne Quali; Cup-Farben; Ort/Datum wie Lists-Köpfe), SJELO/SJWP-Rang der letzten
@@ -383,6 +383,9 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Tests SJweb 159 OK.
 
 Offen / beim nächsten Mal:
+- Deploy 2026-12-17 23:02 (05a644c): Karten 2026/27 aus Datei eingelesen (79, 8 rot), 123 « (n).pdf» im Server-Archiv weg
+  (109 gleich, 14 neuere FIS-Versionen, alte in `_replaced`). Fr 18.12. nachts Update season: baut die Mappen mit den 14
+  neueren PDFs neu und liest alle Standings neu (PARSER_VERSION 5). Danach prüfen (☰ › Update history).
 - Server: «FIS cards» bekam beim Deploy HTTP 403 von der FIS (lokal ging es); nicht umgangen. Prüfen, ob das nächtliche
   Update die Karten holt (`journalctl --user -u sie-update.service`); sonst Liste lokal speichern und mit
   `python -m sie.sanctions --file <xlsx>` auf dem Server einlesen.
