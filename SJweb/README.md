@@ -478,8 +478,8 @@ Die Seite liest die DB nur (read-only).
   geladen; `sie/rankings.py`, `GET /api/ranking?list=crl|wrl|period|season|cupseason|cards&gender=M…`):
   Ranglisten der FIS. Oben Men · Women, darunter
   in Gruppen (runde Ecken wie Men · Women, in der oberen Leiste):
-  Men: WC · GP · WC Q · WRL ┃ COC W · COC S · COC · COC Q · CRL ┃ FC · FC Q ┃ AC ┃ YC ┃ Elo,
-  Women: WC · GP · WC Q 45 · WC Q 35 · WRL ┃ ICOC W · ICOC S · ICOC · ICOC Q · ICRL ┃ FC ┃ AC ┃ YC ┃ Elo
+  Men: WC · GP · WC Q · WRL ┃ COC W · COC S · COC · COC Q · CRL ┃ FC · FC Q ┃ AC ┃ YC ┃ SJ Ranking,
+  Women: WC · GP · WC Q 45 · WC Q 35 · WRL ┃ ICOC W · ICOC S · ICOC · ICOC Q · ICRL ┃ FC ┃ AC ┃ YC ┃ SJ Ranking
   (W = winter, S = summer, Q = quota; kurze Namen wegen des Platzes). Kein Tab JWSC mehr (2026-12-14):
   die Rangliste steht unter Competition, die Quotenplätze unter WC Q (rechts «JWSC»).
   Rechts bei WC, GP, WC Quota und WRL (`wcQuotaSide`): «WC quota for the next period» pro
@@ -582,7 +582,11 @@ Die Seite liest die DB nur (read-only).
     III–VII (WC-Perioden der FIS-Listen), GP = I–II, COC all = alle 7, win = III–VII,
     sum = I–II (nur Sommer: Saison als Jahr, «2026»). ‹ Saison ›.
   - FC, AC: Wertung einer Saison (FIS-Liste) mit allen Wettkämpfen.
-  - Elo (Tab-Titel; intern Tournament, `sie/tournament.py`, `list=tournament`, `list=h2h&a=&b=`): Gesamtrangliste
+  - Namen seit 2026-12-17: Tab «SJ Ranking» (vorher Elo), die Wertung SJELO (Ski Jump Elo, vorher Elo), der Unter-Tab
+    SJWP (Ski Jump World Points, vorher Golf), Info heisst Calculation (drei Stufen und ein Vergleich mit Schach-Elo und
+    der Golf-Weltrangliste OWGR, `ELO_INFO`). Im Code, in Adressen und Einstellungen bleiben `tournament`, `elo`, `golf`.
+    Unten steht noch Elo/Golf für SJELO/SJWP.
+  - SJELO (Tab-Titel SJ Ranking; intern Tournament, `sie/tournament.py`, `list=tournament`, `list=h2h&a=&b=`): Gesamtrangliste
     aller Cups aus Paarvergleichen. Jeder Wettkampf- und Qualifikationsdurchgang vergleicht jedes Paar
     (Training und Probe zählen nicht, `COUNTED`; wählbar mit den Buttons T/P/Q/C in List, Matrix, Over time,
     Levels und im Head-to-head, `types=`, `round_types`, alle Typen gleich gewichtet; Standard Q + C, nicht gespeichert;
@@ -604,7 +608,8 @@ Die Seite liest die DB nur (read-only).
     Fenster läuft von From bis To (`from=`, `window_from`). Alterung, Halbwertszeit, From und To gelten nur für den
     Besuch, beim nächsten Öffnen wieder der Standard (`sie.tournament` speichert nur Ansicht,
     «Matrix: best» und ▲▼). Erstes Rechnen ca. 3 s, dann Cache.
-    Unterleiste List · Matrix · Over time · Levels · Golf (`view` in `sie.tournament`).
+    Unterleiste List · Matrix · Over time · Levels · Golf · Info (`view` in `sie.tournament`; Info: Elo und Golf
+    erklärt in drei Stufen, schnell · detailliert · für Mathematiker, `ELO_INFO`, nur Text).
     Golf (`sie/golf.py`, `list=golf&from=&until=`): Liste wie die Golf-Weltrangliste (OWGR). Pro Einzelwettkampf (Codex,
     ohne Team) Feldstärke = mittleres Elo der besten 30 Starter minus mittleres Elo der besten 30 der Welt
     (nur wer in den 10 Springwochen davor oder hier gestartet ist, `_starts`: ohne Verletzte), beide aus der Liste

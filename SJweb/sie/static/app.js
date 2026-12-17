@@ -4547,7 +4547,7 @@ function renderShort(page) {
     `${j.name_pdf || j.fis_code} ${j.nsa || ""} · gate ${j.gate ?? "?"} (${j.gate_jury ?? "?"}) · ${j.distance ?? "–"} m`).join("\n");
   const left = [
     [[`<b>${escapeHtml(`${comp.place} ${comp.hill_label || ""} ${comp.category || ""}`)}</b>`, "", 2]],
-    [L('Golf <small>points for the win<span class="short-golf-elo"></span></small>'), ['<span class="short-golf muted">…</span>']],
+    [L('SJWP <small>points for the win<span class="short-golf-elo"></span></small>'), ['<span class="short-golf muted">…</span>']],
     [L("Jumpers / Jumps"), [`${new Set(jumped.map((j) => j.fis_code)).size} / ${jumped.length}`]],
     [L("Nations"), [`<span title="${escapeHtml(perNation.map(([nsa, set]) => `${nsa} ${set.size}`).join("\n"))}">${perNation.length}</span>`]],
     [L("Coach requests successful"), [`<span title="${escapeHtml(coachNames)}">${coach.length && !known ? "?" : success} / ${coach.length}</span>` +
@@ -4591,7 +4591,7 @@ async function shortGolf(element, comp) {
   const events = data ? data.events.filter((e) => codexes.has(e.codex)) : [];
   if (!events.length) {
     element.textContent = "–";
-    element.title = "No Golf value: only individual competitions of WC, GP, COC, FC and AC with a rated field";
+    element.title = "No SJWP value: only individual competitions of WC, GP, COC, FC and AC with a rated field";
     return;
   }
   // several competitions: each with its weekday («Sa 98.5 · So 100.0»); beside the label the Elo list
@@ -4599,9 +4599,9 @@ async function shortGolf(element, comp) {
   element.innerHTML = events.map((e) => (events.length > 1 ? `${weekdayDate(e.date).slice(0, 2)} ` : "") +
     `<b>${e.winner.toFixed(1)}</b>`).join(" · ");
   const lists = [...new Set(events.map((e) => e.elo_date).filter(Boolean))].map(longDate);
-  if (lists.length) element.closest("table").querySelector(".short-golf-elo").textContent = ` (Elo ${lists.join(", ")})`;
+  if (lists.length) element.closest("table").querySelector(".short-golf-elo").textContent = ` (SJELO ${lists.join(", ")})`;
   element.title = events.map((e) => `${longDate(e.date)} ${e.codex.slice(-4)}: ${e.winner.toFixed(1)} points for the win · field ${e.field} ` +
-    `(mean Elo of the best ${data.rules.field} starters), the best of the world ${e.world}`).join("\n") +
+    `(mean SJELO of the best ${data.rules.field} starters), the best of the world ${e.world}`).join("\n") +
     `\n100 points: the best ${data.rules.field} of the world all start`;
 }
 

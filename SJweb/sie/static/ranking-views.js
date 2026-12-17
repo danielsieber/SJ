@@ -16,10 +16,10 @@
 const RANKING_TABS = {
   M: [[["wc", "WC"], ["gp", "GP"], ["wc45", "WC Q"], ["wrl", "WRL"]],
       [["cocwin", "COC W"], ["cocsum", "COC S"], ["cocall", "COC"], ["cocq", "COC Q"], ["coc", "CRL"]],
-      [["fc", "FC"], ["fcq", "FC Q"]], [["ac", "AC"]], [["cards", "YC"]], [["tournament", "Elo"]]],
+      [["fc", "FC"], ["fcq", "FC Q"]], [["ac", "AC"]], [["cards", "YC"]], [["tournament", "SJ Ranking"]]],
   W: [[["wc", "WC"], ["gp", "GP"], ["wc45", "WC Q 45"], ["wc35", "WC Q 35"], ["wrl", "WRL"]],
       [["cocwin", "ICOC W"], ["cocsum", "ICOC S"], ["cocall", "ICOC"], ["icocq", "ICOC Q"], ["icoc", "ICRL"]],
-      [["fc", "FC"]], [["ac", "AC"]], [["cards", "YC"]], [["tournament", "Elo"]]],
+      [["fc", "FC"]], [["ac", "AC"]], [["cards", "YC"]], [["tournament", "SJ Ranking"]]],
 };
 // season standings by periods: cup and periods (/api/ranking?list=cupseason)
 const CUP_SEASONS = { wc: ["WC", "win"], gp: ["GP", "sum"], cocall: ["COC", "all"], cocwin: ["COC", "win"], cocsum: ["COC", "sum"] };
@@ -40,7 +40,7 @@ const RANKING_TITLES = {
   cocwin: "Continental Cup winter of a season: periods III–VII, every season from 0",
   cocsum: "Continental Cup summer of a season: periods I–II, every season from 0",
   cards: "Yellow and red cards of the season (FIS sanctions list): suspensions, quota cuts, cards per nation and rule",
-  tournament: "Overall rating of all cups from the pairwise comparisons of every round (Bradley-Terry, Elo scale)",
+  tournament: "SJ Ranking: SJELO (Ski Jump Elo) and SJWP (Ski Jump World Points). Overall rating of all cups from the pairwise comparisons of every round (Bradley-Terry, chess Elo scale)",
 };
 // the same list for the other gender
 const RANKING_SWAP = { coc: "icoc", icoc: "coc", cocq: "icocq", icocq: "cocq", wc35: "wc45", fcq: "fc" };
@@ -1036,7 +1036,7 @@ function renderTournament(workspace, data) {
     TOURNAMENT_CHOICES[choices].map(([v, text]) => `<option value="${v}"${String(t[key]) === String(v) ? " selected" : ""}>${text}` +
       `${v === TOURNAMENT_DEFAULT[key] || (key === "half_life" && v === HALF_LIFE_DEFAULT[t.mode]) ? " (default)" : ""}</option>`).join("") +
     "</select></label>";
-  const head = `<div class="rk-head"><h3>Elo · ${gender}</h3><div class="tm-ctls">` +
+  const head = `<div class="rk-head"><h3>SJELO · ${gender}</h3><div class="tm-ctls">` +
     periodControls() + (t.view === "golf" ? "" : eloTypeButtons()) +
     select("mode", "Ageing", "mode", "How the age of a round is counted: calendar days, or only weeks with jumping (no ageing in the spring break)") +
     select("half_life", "Half-life", `half_life_${t.mode}`) + select("compare", "▲▼ against") + "</div>" +
@@ -1044,13 +1044,19 @@ function renderTournament(workspace, data) {
       `${data.jumpers} jumpers · σ ${data.sigma} pts per jump</span>` : "") + "</div>";
   const section = document.createElement("section");
   section.className = "ranking crl-page tournament";
-  const sub = `<nav class="tm-sub">${[["list", "List"], ["matrix", "Matrix"], ["history", "Over time"], ["levels", "Levels"], ["golf", "Golf"]].map(([v, text]) =>
+  const sub = `<nav class="tm-sub">${[["list", "List"], ["matrix", "Matrix"], ["history", "Over time"], ["levels", "Levels"], ["golf", "SJWP"], ["info", "Calculation"]].map(([v, text]) =>
     `<button data-view="${v}" class="${t.view === v ? "on" : ""}">${text}</button>`).join("")}</nav>`;
   const wireSub = () => section.querySelectorAll(".tm-sub button").forEach((b) => b.addEventListener("click", () => {
     t.view = b.dataset.view;
     saveTournament();
     renderWorkspace();
   }));
+  if (t.view === "info") {
+    section.innerHTML = sub + ELO_INFO;
+    workspace.append(section);
+    wireSub();
+    return;
+  }
   if (t.view === "history") {
     section.innerHTML = sub + '<div class="tm-history"></div>';
     workspace.append(section);
@@ -1073,8 +1079,8 @@ function renderTournament(workspace, data) {
       `window From – To: ${data.window_from ? longDate(data.window_from) : ""} – ${longDate(data.until)} (${data.days} days); ` +
       "weeks with jumping: a week without jumping does not age (no change in the spring break); every jump counts the same",
     "Bradley-Terry on the soft wins: a strength per jumper, also for pairs that never met (through the jumpers in between)",
-    "Elo: on the chess scale (400 more = 10 : 1 per jump), median of the list 1500; ± standard error",
-    `▲▼ and Δ Elo: against the list of ${data.compare ? longDate(data.compare_until) : "–"} (same settings)`,
+    "SJELO: on the chess scale (400 more = 10 : 1 per jump), median of the list 1500; ± standard error",
+    `▲▼ and Δ SJELO: against the list of ${data.compare ? longDate(data.compare_until) : "–"} (same settings)`,
     "pts: expected points per jump against the first (linear model points = jumper + round)",
     `Matrix: per pair (observed soft wins + ${data.k} × model) / (comparisons + ${data.k}); never met: the model`,
     "Default chosen by a backtest (the lists since July 2023 against the competitions of the next 8 weeks, 1.3 million pairs): " +
@@ -1126,9 +1132,9 @@ function renderTournament(workspace, data) {
     `<td class="tm-pick"><button data-pick="a" title="Head-to-head: A">A</button><button data-pick="b" title="Head-to-head: B">B</button></td></tr>`).join("");
   const table = '<table class="ranking-table results-table crl-table tm-table"><thead><tr>' +
     '<th class="num">Rk</th><th title="Against the list of «▲▼ against» days before">▲▼</th><th>Name</th><th>NSA</th>' +
-    '<th class="num" title="Elo on the chess scale: 400 more = odds 10 : 1 per jump; median of the list 1500">Elo</th>' +
+    '<th class="num" title="SJELO on the chess scale: 400 more = odds 10 : 1 per jump; median of the list 1500">SJELO</th>' +
     '<th class="num" title="Standard error">±</th>' +
-    (data.compare ? `<th class="num" title="Elo change against ${longDate(data.compare_until)}">Δ Elo</th>` : "") +
+    (data.compare ? `<th class="num" title="SJELO change against ${longDate(data.compare_until)}">Δ SJELO</th>` : "") +
     '<th class="num" title="Chance to be ahead of the first in one jump">vs 1st</th>' +
     '<th class="num" title="Expected points per jump against the first (linear model)">pts</th>' +
     '<th class="num" title="Rounds in the window">Rds</th><th>Cups (rounds)</th><th class="num">Last</th>' +
@@ -1193,7 +1199,7 @@ async function renderHeadToHead(section, data) {
     `<tr><td>ahead in one jump</td><td class="num"><b>${pct(r.p_jump)}</b></td><td class="num">${pct(1 - r.p_jump)}</td></tr>` +
     `<tr><td colspan="3">${bar(r.p_jump)}</td></tr>` +
     `<tr><td>ahead after two jumps</td><td class="num"><b>${pct(r.p_comp)}</b></td><td class="num">${pct(1 - r.p_comp)}</td></tr>` +
-    `<tr><td>Elo difference</td><td class="num" colspan="2">${signed(r.elo_diff)} ± ${r.elo_se}</td></tr>` +
+    `<tr><td>SJELO difference</td><td class="num" colspan="2">${signed(r.elo_diff)} ± ${r.elo_se}</td></tr>` +
     `<tr><td>expected points per jump</td><td class="num" colspan="2">${signed(r.points, 1)} (σ of one jump ${r.sigma})</td></tr></table>` +
     (r.count ? `<p class="rk-note">Met in ${r.count} rounds of the window: ${a} ahead ${r.ahead}×, ${b} ${r.count - r.ahead}× · ` +
       `on average ${signed(r.mean_diff, 1)} points · soft wins ${pct(r.soft)} (weighted)</p>` +
@@ -1293,9 +1299,9 @@ function eloLevelsText(data) {
   const items = ["The <b>level</b> of a jumper is the cup of most of their competition rounds " +
     `(competition, qualification) in the window: ${levels.join(" · ")}` +
     `${data.gender === "W" ? " (no FC for women)" : ""}; «other»: none of them (e.g. only Grand Prix, the summer World Cup)`,
-    "Left: every rated jumper by rank and Elo, coloured by the level. Right: Elo per level " +
+    "Left: every rated jumper by rank and SJELO, coloured by the level. Right: SJELO per level " +
     "(box: the middle half, line: the median, dots: the jumpers)",
-    `Median Elo ${levels.map((l) => `${l} <b>${Math.round(med[l])}</b>`).join(" · ")}: ${steps.join("; ")}`,
+    `Median SJELO ${levels.map((l) => `${l} <b>${Math.round(med[l])}</b>`).join(" · ")}: ${steps.join("; ")}`,
     `Best of the level in the overall list: ${levels.slice(1).map((l) => `${l} rank ${best[l]}`).join(", ")}`,
     "The model can only compare the levels through jumpers in the same rounds (COC jumpers in the World Cup, " +
     "World Cup jumpers in the COC, the summer Grand Prix)"];
@@ -1304,7 +1310,7 @@ function eloLevelsText(data) {
 
 function drawEloLevels(section, data) {
   const levels = levelsOf(data);
-  const tip = (r) => `<b>${escapeHtml(r.name)}</b> ${escapeHtml(r.nsa || "")}<br>Rank ${r.rank} · Elo ${r.elo} ±${r.se}<br>` +
+  const tip = (r) => `<b>${escapeHtml(r.name)}</b> ${escapeHtml(r.nsa || "")}<br>Rank ${r.rank} · SJELO ${r.elo} ±${r.se}<br>` +
     `Level ${levelName(r.level)} · ${Object.entries(r.cups).map(([c, n]) => `${c} ${n}`).join(" · ")} rounds`;
   const grid = { left: 56, right: 16, top: 56, bottom: 36 };
   const axis = { splitLine: { lineStyle: { color: "#e6e6e6" } } };
@@ -1320,7 +1326,7 @@ function drawEloLevels(section, data) {
     data: [...lines(Math.min(...elos), Math.max(...elos), 100, "yAxis"), ...extra] } });
   const options = {
     rank: {
-      title: { text: "Rank × Elo", left: 0, top: 0, textStyle: { fontSize: 13 } },
+      title: { text: "Rank × SJELO", left: 0, top: 0, textStyle: { fontSize: 13 } },
       legend: { top: 24, left: 0, data: levels.map(levelName) },
       grid, tooltip: { trigger: "item", formatter: (p) => tip(p.data.r) },
       xAxis: { type: "value", min: 0, max: data.rows.length, name: "Rank", nameLocation: "middle", nameGap: 24, ...axis },
@@ -1331,7 +1337,7 @@ function drawEloLevels(section, data) {
         .concat([helpLines(lines(10, data.rows.length, 10, "xAxis"))]),
     },
     box: {
-      title: { text: "Elo per level", left: 0, top: 0, textStyle: { fontSize: 13 } },
+      title: { text: "SJELO per level", left: 0, top: 0, textStyle: { fontSize: 13 } },
       grid, tooltip: { trigger: "item", formatter: (p) => (p.seriesType === "boxplot"
         ? `<b>${p.name}</b><br>Median ${Math.round(p.data[3])}<br>Middle half ${Math.round(p.data[2])} – ${Math.round(p.data[4])}` +
           `<br>Range ${Math.round(p.data[1])} – ${Math.round(p.data[5])}`
@@ -1388,13 +1394,13 @@ async function renderGolf(box, gender) {
     ` starters against the best ${r.field} of the world (100: all of them start) · best field: <b>${bestText}</b> · double-click: big</p><div class="golf-chart"></div></div>` + golfPointsHtml(r.decay);
   const info = rankingInfo([
     `Points of a competition: factor × 100 × ${r.decay} ^ (rank − 1): 1st 100, 10th 47, 30th 8.9, 50th 1.7; qualification only: a competition with 0 points`,
-    `Factor = 10 ^ ((field − world) / ${r.scale}): field = mean Elo of the best ${r.field} starters, world = mean Elo of the best ${r.field} jumpers of the same Elo list (the end of the World Cup period before) who jumped in the last ${r.active} weeks with jumping: 100 for the win when the best ${r.field} of the world all start, 80 to 99 for most World Cups of the men`,
+    `Factor = 10 ^ ((field − world) / ${r.scale}): field = mean SJELO of the best ${r.field} starters, world = mean SJELO of the best ${r.field} jumpers of the same SJELO list (the end of the World Cup period before) who jumped in the last ${r.active} weeks with jumping: 100 for the win when the best ${r.field} of the world all start, 80 to 99 for most World Cups of the men`,
     `Window: the last ${r.window} weeks with jumping (from ${longDate(data.window_start)}), weight 1 up to ${r.full} weeks, then less; a week without jumping does not age`,
     `List: the average, sum of weight × points ÷ weight (at least ${r.min_div}, at most ${r.max_div}): strength, not the number of competitions`,
   ], [
     "Like the golf world ranking (OWGR): points by the rank and the strength of the field, rolling, the average per competition",
-    "Backtest 2023-07 … 2026-12 (the competitions of the next 8 weeks): 75 % of the pairs right for men (Elo 77 %), 78 % for women (Elo 80 %); half the rank changes of Elo",
-    "Elo: how strong a jumper is now; Golf: what he achieved, in points per competition, easy to explain",
+    "Backtest 2023-07 … 2026-12 (the competitions of the next 8 weeks): 75 % of the pairs right for men (SJELO 77 %), 78 % for women (SJELO 80 %); half the rank changes of SJELO",
+    "SJELO: how strong a jumper is now; SJWP: what he achieved, in points per competition, easy to explain",
   ]);
   box.innerHTML = `<p class="rk-note">List of ${longDate(data.until)} · ${data.rows.length} jumpers · ${data.events.length} competitions in the chart</p>` +
     rankingLayout(table, side, info);
@@ -1416,12 +1422,12 @@ function golfPointsHtml(decay) {
   const cells = (k) => `<td class="num">${k}.</td><td class="num"><b>${golfPoints(k, decay).toFixed(1)}</b></td>` +
     `<td class="num">${CUP_POINTS[k - 1]}</td><td class="num${k === widest ? " widest" : ""}">${k === 1 ? "0.0" : `+${diff(k).toFixed(1)}`}</td>`;
   const half = Math.ceil(ranks.length / 2);
-  const head = '<th class="num">Rk</th><th class="num">Golf</th><th class="num" title="World Cup points">WC</th><th class="num" title="Golf − World Cup">Diff</th>';
+  const head = '<th class="num">Rk</th><th class="num">SJWP</th><th class="num" title="World Cup points">WC</th><th class="num" title="SJWP − World Cup">Diff</th>';
   const rows = ranks.slice(0, half).map((k) => `<tr>${cells(k)}<td class="gap"></td>${k + half <= ranks.length ? cells(k + half) : '<td colspan="4"></td>'}</tr>`).join("");
   const later = [35, 40, 50].map((k) => `${k}th ${golfPoints(k, decay).toFixed(1)}`).join(", ");
-  return `<div class="golf-points"><h4>Points per rank: Golf and World Cup</h4><p class="crl-note">Golf when the best 30 of the world all start ` +
+  return `<div class="golf-points"><h4>Points per rank: SJWP and World Cup</h4><p class="crl-note">SJWP when the best 30 of the world all start ` +
     `(win = 100); another field: × its points for the win ÷ 100 · each rank ${Math.round((1 - decay) * 100)} % less than the one before` +
-    ` · after rank 30 the World Cup gives 0, Golf ${later} · bold: the largest difference</p>` +
+    ` · after rank 30 the World Cup gives 0, SJWP ${later} · bold: the largest difference</p>` +
     '<div class="golf-points-chart"></div>' +
     `<table class="ranking-table golf-points-table"><thead><tr>${head}<th class="gap"></th>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -1432,14 +1438,14 @@ function drawGolfPoints(element, decay) {
   const line = (name, color, type, valueOf) => ({ name, type: "line", symbol: "none", lineStyle: { width: 2, color, type },
     itemStyle: { color }, data: ranks.map((k) => [k, valueOf(k)]) });
   const option = {
-    legend: { top: 0, left: 0, data: ["Golf", "World Cup"] },
+    legend: { top: 0, left: 0, data: ["SJWP", "World Cup"] },
     grid: { left: 40, right: 16, top: 34, bottom: 36 },
     tooltip: { trigger: "axis", formatter: (items) => `<b>Rank ${items[0].value[0]}</b>` +
-      items.map((p) => `<br>${p.marker}${p.seriesName}: <b>${p.seriesName === "Golf" ? p.value[1].toFixed(1) : p.value[1]}</b>`).join("") },
+      items.map((p) => `<br>${p.marker}${p.seriesName}: <b>${p.seriesName === "SJWP" ? p.value[1].toFixed(1) : p.value[1]}</b>`).join("") },
     xAxis: { type: "value", min: 1, max: 50, interval: 1, name: "Rank", nameLocation: "middle", nameGap: 22, splitLine: { show: false },
              axisTick: { show: false }, axisLabel: { formatter: (v) => (v === 1 || v % 5 === 0 ? v : "") } },
     yAxis: { type: "value", min: 0, max: 100, splitLine: { lineStyle: { color: "#e6e6e6" } } },
-    series: [line("Golf", "#257de0", "solid", (k) => golfPoints(k, decay)),
+    series: [line("SJWP", "#257de0", "solid", (k) => golfPoints(k, decay)),
              line("World Cup", golfColor("WC"), "dashed", (k) => CUP_POINTS[k - 1] || 0)],
   };
   tooltipInWindow(option, element);
@@ -1454,7 +1460,7 @@ function drawGolfFields(element, data, best) {
   if (!element) return;
   const cups = GOLF_CUPS.filter((c) => data.events.some((e) => e.cup === c));
   const tip = (e) => `<b>${escapeHtml(e.place)}</b> ${longDate(e.date)} · ${e.category}<br>Points for the win: <b>${e.winner.toFixed(1)}</b>` +
-    `<br>Field (best ${data.rules.field}): ${e.field} · world ${e.world} (Elo ${longDate(e.elo_date)})<br>${e.starters} starters`;
+    `<br>Field (best ${data.rules.field}): ${e.field} · world ${e.world} (SJELO ${longDate(e.elo_date)})<br>${e.starters} starters`;
   const option = {
     legend: { top: 0, left: 0, data: cups },
     grid: { left: 40, right: 16, top: 48, bottom: 32 },
@@ -1505,7 +1511,7 @@ async function renderEloHistory(box, gender) {
   // From and To shared with List and Matrix (tournamentSettings)
   const span = tournamentSettings();
   const range = `from=${span.from || ""}&until=${span.until || ""}&step=${step}&types=${span.types}`;
-  box.innerHTML = '<div class="rk-head"><h3>Elo over time</h3><div class="tm-ctls">' +
+  box.innerHTML = '<div class="rk-head"><h3>SJELO over time</h3><div class="tm-ctls">' +
     periodControls() + eloTypeButtons() +
     `<label class="tm-ctl">Every <select data-eh="step">` + [["period", "WC period (last jump) (default)"], ["month", "month (1st)"], ["week", "week (Monday)"]]
       .map(([v, text]) => `<option value="${v}"${step === v ? " selected" : ""}>${text}</option>`).join("") + "</select></label>" +
@@ -1584,7 +1590,7 @@ async function renderEloHistory(box, gender) {
     (data.step === "period" ? "the last jump of each World Cup period (the one running: the last update) · "
       : `on the first day, ${data.step === "week" ? "every Monday" : "on the 1st of each month"} and on the last day · `) +
     `${escapeHtml(variantText)} · lists chained (median change of the jumpers rated in both 0, the last one as in the list) · ` +
-    `mean change of the best 50 from one list to the next: <b>${data.jaggedness}</b> Elo · gap: not rated (too few jumps)` +
+    `mean change of the best 50 from one list to the next: <b>${data.jaggedness}</b> SJELO · gap: not rated (too few jumps)` +
     (data.seconds ? ` · calculated in ${data.seconds} s` : "");
   if (own && !shown.length) { box.querySelector(".tm-hist-note").textContent = "Add jumpers with the field above."; return; }
   const draw = (animate) => {
@@ -1640,7 +1646,7 @@ function drawEloHistory(element, data, shown, key, animate) {
       lineStyle: l.endsWith(" VII") ? { color: "#8a8a8a", width: 1.5, type: "solid" } : { color: "#d0d0d0", width: 1, type: "solid" } })) };
   const option = {
     animationDuration: animate ? 8000 : 0, animationEasing: "linear",
-    title: { text: isRank ? "Rank in the overall list" : "Elo", left: 0, top: 0, textStyle: { fontSize: 13 } },
+    title: { text: isRank ? "Rank in the overall list" : "SJELO", left: 0, top: 0, textStyle: { fontSize: 13 } },
     legend: { top: 22, left: 0, itemWidth: 22, itemHeight: 3, data: shown.map((j) => j.name) },
     grid: { left: 52, right, top: 22 + 22 * legendRows + 30, bottom: 30 },
     tooltip: {
@@ -1664,7 +1670,7 @@ function drawEloHistory(element, data, shown, key, animate) {
       axisLabel: { hideOverlap: true }, axisTick: { show: false } },
     yAxis: isRank
       ? { type: "log", inverse: true, min: 1, logBase: 10, ...axisTitle("Rank", "start"), splitLine: { lineStyle: { color: "#e6e6e6" } } }
-      : { type: "value", scale: true, ...axisTitle("Elo", "end"), splitLine: { lineStyle: { color: "#e6e6e6" } } },
+      : { type: "value", scale: true, ...axisTitle("SJELO", "end"), splitLine: { lineStyle: { color: "#e6e6e6" } } },
     series: shown.map((j, i) => ({
       name: j.name, type: "line", data: j[key].map((v, k) => [data.dates[k], v]), connectNulls: false, symbol: "none",
       ...(i === 0 ? { markLine: periodLines } : {}),
@@ -1693,3 +1699,97 @@ function drawEloHistory(element, data, shown, key, animate) {
     element.addEventListener("dblclick", () => toggleMaximized(element));
   }
 }
+
+// SJ Ranking › Calculation: SJELO and SJWP explained three times, then against chess Elo and the golf ranking: quickly, in detail, for a mathematician
+const ELO_INFO = `
+<div class="elo-info">
+<section><h4>Quickly</h4>
+<p><b>SJELO</b> (Ski Jump Elo): every jump is a small duel against everybody else in the same round. Who lands ahead of someone takes
+points from him, who lands behind gives some away. Beating a strong jumper brings a lot, beating a weak one little.
+Old jumps count less and less. SJELO says: <i>how strong is he right now?</i></p>
+<p><b>SJWP</b> (Ski Jump World Points): like the golf world ranking. Every competition gives points by the rank, a strong field more than a weak
+one: a World Cup win against all the best 100 points, a Continental Cup win maybe 30. The list is the average of the
+last months. SJWP says: <i>what has he achieved lately, and against whom?</i></p>
+<p class="elo-info-sum">SJELO measures strength from all the duels; SJWP counts results, weighted by the strength of the field.</p>
+</section>
+<section><h4>In detail</h4>
+<p><b>SJELO</b></p>
+<ul>
+<li><b>Which jumps</b>: every qualification and competition round of all cups (WC, GP, COC, FC, AC); training and trial
+not (the buttons T/P/Q/C change that).</li>
+<li><b>Pairs</b>: in each round every jumper is compared with every other one. The points difference makes a <i>soft</i>
+win of it: 1 point ahead is hardly more than a draw, 20 points almost a full win. A lucky gust does not decide everything.</li>
+<li><b>Ageing</b>: the weight of a round halves every 4 weeks with jumping. Weeks without jumping do not count, so nothing
+fades in the spring break.</li>
+<li><b>One scale for all cups</b>: jumpers who never met are compared through the ones both of them met, so a COC jumper
+and a World Cup jumper stand on the same scale.</li>
+<li><b>Chess scale</b>: 400 more means 10 : 1 per jump; the middle of the list is 1500.</li>
+</ul>
+<p><b>SJWP</b></p>
+<ol>
+<li><b>Field strength</b>: per competition the mean SJELO of the best 30 starters, against the best 30 of the world in
+the same SJELO list. The world: only who started in the last 10 weeks with jumping (no injured).</li>
+<li><b>Points for the win</b>: 100 when the best 30 of the world all start; every 600 SJELO less in the field divides by 10.
+World Cup men usually 80–99, COC about 30.</li>
+<li><b>Points per rank</b>: each rank 8 % less than the one before: 10th 47 % of the winner, 30th 9 %, 50th 1.7 %.</li>
+<li><b>List</b>: the competitions of the last 40 weeks with jumping, the last 10 weeks in full, then less and less. The
+list shows the <i>average</i>, not the sum, divided by at least 8 competitions: two wins alone do not make a leader.</li>
+</ol>
+<p>SJWP is our own list: not the World Ranking List (WRL) of the FIS and not World Cup points.</p>
+</section>
+<section><h4>For a mathematician</h4>
+<p><b>SJELO = Bradley-Terry on soft results</b></p>
+<ul>
+<li><b>Soft win</b> of i over j in round r with points x<sub>i</sub>, x<sub>j</sub>:
+s<sub>ij</sub> = Φ((x<sub>i</sub> − x<sub>j</sub>) / (σ√2)), σ ≈ 12.7 points, the standard deviation of one jump from the
+linear model <i>points = jumper + round</i>. So s<sub>ij</sub> = P(i ahead of j) when both jumps scatter normally
+around their strength.</li>
+<li><b>Weights</b>: w<sub>r</sub> = 0.5<sup>a<sub>r</sub> / h</sup>, half-life h = 4, the age a<sub>r</sub> counted in
+weeks with jumping only.</li>
+<li><b>Model</b>: P(i ahead of j) = 1 / (1 + e<sup>−(θ<sub>i</sub> − θ<sub>j</sub>)</sup>); the θ maximise the
+weighted log-likelihood with the s<sub>ij</sub> as targets (cross-entropy with soft labels). The comparison graph is
+connected, so pairs that never met are defined too.</li>
+<li><b>SJELO</b> = 1500 + (400 / ln 10) · (θ − median θ), with ± standard error; rated from 25 weighted comparisons.</li>
+<li><b>Matrix</b>: shrinks the observed pairs towards the model: P<sub>ij</sub> = (W<sub>ij</sub> + K · P<sub>model</sub>)
+/ (N<sub>ij</sub> + K), K = 10.</li>
+<li><b>Parameters</b> by a backtest since 07.2023: each list predicts the pairs of the competitions of the next 8 weeks
+(log-loss, share right); about 77 % of the pairs right (men).</li>
+</ul>
+<p><b>SJWP = weighted mean with a field factor</b></p>
+<ul>
+<li><b>Field factor</b> of competition e, against the SJELO list L at the end of the World Cup period before:
+gap<sub>e</sub> = mean SJELO (top 30 starters) − mean SJELO (top 30 active of L), f<sub>e</sub> = 10<sup>gap<sub>e</sub> / 600</sup> ≤ 1.
+The same list matters: the whole SJELO level sinks over the summer; with the absolute SJELO the same field gave fewer
+points in November than in March.</li>
+<li><b>Points</b>: p<sub>e</sub>(rank) = 100 · f<sub>e</sub> · 0.92<sup>rank − 1</sup>.</li>
+<li><b>List</b>: weight v<sub>e</sub> = 1 up to 10 weeks with jumping, then linear to 0 at 40 weeks;
+G = Σ v<sub>e</sub> p<sub>e</sub> / clamp(Σ v<sub>e</sub>, 8, 30). The lower bound punishes few starts, the upper
+one keeps many starts from diluting.</li>
+<li><b>Properties</b>: in the backtest a bit weaker at predicting pairs than SJELO (75 % against 77 %), but half the
+changes from week to week, and explainable without statistics: it rewards results, not the strength behind them.</li>
+</ul>
+</section>
+<section><h4>Against the originals</h4>
+<p><b>SJELO and chess Elo</b>. The same: the scale (400 more = 10 : 1) and the logistic curve.</p>
+<table class="elo-info-table"><thead><tr><th></th><th>Chess Elo</th><th>SJELO</th></tr></thead><tbody>
+<tr><td>Calculation</td><td>a step after each game: new = old + K · (result − expected)</td><td>the whole list estimated anew each time from all rounds of the window</td></tr>
+<tr><td>Order</td><td>matters: the same games in another order give other numbers</td><td>does not matter</td></tr>
+<tr><td>Result</td><td>win, draw, loss (1, ½, 0)</td><td>a soft win from the points difference</td></tr>
+<tr><td>Opponents</td><td>one per game</td><td>everybody in the round: 50 jumpers = 49 duels per jump</td></tr>
+<tr><td>Forgetting</td><td>never; old games only fade because later ones overwrite them</td><td>on purpose: half-life 4 weeks with jumping</td></tr>
+<tr><td>A break</td><td>the rating stays frozen, even for years</td><td>who does not jump loses weight and drops out of the list</td></tr>
+<tr><td>Middle of the scale</td><td>drifts over the years</td><td>median always 1500</td></tr>
+</tbody></table>
+<p class="elo-info-sum">Chess Elo is a running account; SJELO a snapshot, estimated afresh from the last months.</p>
+<p><b>SJWP and the golf world ranking (OWGR)</b>. The same: points by rank, more for a strong field, the average and not
+the sum, older events first in full and then linearly less.</p>
+<table class="elo-info-table"><thead><tr><th></th><th>OWGR (golf)</th><th>SJWP</th></tr></thead><tbody>
+<tr><td>Window</td><td>2 years, about the first 13 weeks in full</td><td>40 weeks with jumping, the first 10 in full</td></tr>
+<tr><td>Divisor</td><td>at least about 40, at most about 52 events</td><td>at least 8, at most 30 competitions</td></tr>
+<tr><td>Field strength</td><td>from its own ranking, over the whole field</td><td>from SJELO: the best 30 starters against the best 30 of the world</td></tr>
+<tr><td>Most for a win</td><td>a major gives more than 100</td><td>100, when the best 30 of the world all start</td></tr>
+</tbody></table>
+<p class="elo-info-sum">The main difference: the OWGR measures the field with itself; SJWP measures it with SJELO, a yardstick
+that does not reward the results themselves.</p>
+</section>
+</div>`;

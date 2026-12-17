@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-17 (Overview «Short», My charts T/P/Q/C, Golf-Feldstärke neu, Farben der Listen; gepusht, noch nicht deployt)
+Zuletzt aktualisiert: 2026-12-17 (Overview «Short», My charts T/P/Q/C, Golf-Feldstärke neu, Farben der Listen, SJELO/SJWP; gepusht, noch nicht deployt)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -314,9 +314,14 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Farben: Favoriten-NSA hellblau (`--fav-row`, auf Grün blauer Balken `--fav-bar`), Zeile unter der Maus überall hellgelb
   (`--row-hover`, eine Regel für alle Listen, vor Grün/Zebra; Springerseite eigene Regel). Golf: «Best competition» in
   Spalten. Tooltips: Elo › Over time «13. NAME Elo», Matrix «A beats B in one jump» mit direkten Duellen.
+- Namen (2026-12-17): Lists-Tab Elo heisst «SJ Ranking», Elo → SJELO (Ski Jump Elo), Golf → SJWP (Ski Jump World Points),
+  Unter-Tab Info → Calculation (`ELO_INFO`: schnell · detailliert · für Mathematiker · Vergleich mit Schach-Elo und OWGR;
+  OWGR-Zahlen aus dem Gedächtnis, nicht nachgeschlagen). Intern bleiben `tournament`, `elo`, `golf`.
 - Tests SJweb 152 OK.
 
 Offen / beim nächsten Mal:
+- Idee (2026-12-17, nicht begonnen): Springerseite, Grafik «Form» mit den letzten 10 Rängen (welche Ränge: nur
+  Wettkampf oder auch Quali, alle Cups?).
 - Server: «FIS cards» bekam beim Deploy HTTP 403 von der FIS (lokal ging es); nicht umgangen. Prüfen, ob das nächtliche
   Update die Karten holt (`journalctl --user -u sie-update.service`); sonst Liste lokal speichern und mit
   `python -m sie.sanctions --file <xlsx>` auf dem Server einlesen.

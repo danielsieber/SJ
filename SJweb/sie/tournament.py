@@ -756,10 +756,10 @@ def precompute(connection: sqlite3.Connection, log=print) -> None:
         began = time.perf_counter()
         h = elo_history(connection, gender, DEFAULT_MODE, default_start(connection, gender, end), end, "period",
                         store=lambda g, v, lists: store_lists(connection, g, v, lists))
-        log(f"Elo over time {gender}: {h['computed']} lists computed, {h['stored']} stored ones still valid "
+        log(f"SJELO over time {gender}: {h['computed']} lists computed, {h['stored']} stored ones still valid "
             f"({time.perf_counter() - began:.0f} s)")
         # the weekly lists since the first round (Jumper › Info › Form)
         began = time.perf_counter()
         w = elo_history(connection, gender, DEFAULT_MODE, first_day(connection, gender), end,
                         "week", store=lambda g, v, lists: store_lists(connection, g, v, lists), limit=5000)
-        log(f"Elo weekly {gender}: {w['computed']} lists computed ({time.perf_counter() - began:.0f} s)")
+        log(f"SJELO weekly {gender}: {w['computed']} lists computed ({time.perf_counter() - began:.0f} s)")

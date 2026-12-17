@@ -1122,7 +1122,7 @@ async function renderFormBlock(body) {
   body.innerHTML = '<div class="jinfo-state"></div><div class="jinfo-charts"><div class="jinfo-chart a"></div><div class="jinfo-chart b"></div></div>';
   const [a, b] = body.querySelectorAll(".jinfo-chart");
   if (!FORM_HISTORY[key]) {
-    a.innerHTML = '<p class="placeholder">Computing the weekly Elo and Golf lists since 2015 (the first time several minutes; the nightly update keeps them) …</p>';
+    a.innerHTML = '<p class="placeholder">Computing the weekly SJELO and SJWP lists since 2015 (the first time several minutes; the nightly update keeps them) …</p>';
     try {
       FORM_HISTORY[key] = await (await fetch(`/api/ranking?list=form&fis=${j.fis_code}&gender=${j.gender || "M"}`)).json();
     } catch (error) {
@@ -1162,12 +1162,12 @@ function formStateHtml(data) {
     return { cup, dayOf, text: `<span title="standing after ${longDate(dayOf)}">${cup} ${season.length > 4 ? `${season.slice(2, 4)}/${season.slice(7, 9)}` : season} <b>${r}.</b>${trend(r, before)}</span>` };
   }).sort((x, y) => y.dayOf.localeCompare(x.dayOf)).slice(0, 3).map((c) => c.text);
   const status = info.status || {};
-  const parts = [weekly(data.elo, "Elo", "Elo rank, trend over 4 weeks"), weekly(data.golf, "Golf", "Golf rank, trend over 4 weeks"),
+  const parts = [weekly(data.elo, "SJELO", "SJELO rank, trend over 4 weeks"), weekly(data.golf, "SJWP", "SJWP rank, trend over 4 weeks"),
     listed(data.wrl, "WRL"), listed(data.crl, "CRL"), ...cups,
     status.level ? `<span title="the cup with the most competition and qualification rounds of the last year">level <b>${status.level}</b></span>` : "",
     status.fis ? `<span title="FIS status (Sanction & Status Guide 2026/27): ${escapeHtml(status.why || "")}">FIS status <b>${status.fis}</b></span>` : "",
-    data.best_elo ? `<span>best Elo rank <b>${data.best_elo.rank}</b> (${longDate(data.best_elo.date)})</span>` : "",
-    data.peers ? `<span title="in the newest Elo list among the jumpers born ${data.peers.year}">${data.peers.rank}. of ${data.peers.of} born ${data.peers.year}</span>` : ""];
+    data.best_elo ? `<span>best SJELO rank <b>${data.best_elo.rank}</b> (${longDate(data.best_elo.date)})</span>` : "",
+    data.peers ? `<span title="in the newest SJELO list among the jumpers born ${data.peers.year}">${data.peers.rank}. of ${data.peers.of} born ${data.peers.year}</span>` : ""];
   return parts.filter(Boolean).join('<span class="sep">·</span>');
 }
 
@@ -1216,9 +1216,9 @@ function drawFormCharts(a, b, data) {
   const pairs = (ranks) => data.dates.map((d, i) => [ms(d), ranks[i] ?? null]);
   const chartA = echarts.init(a, null, { height: 340 });
   a.style.height = "340px";
-  chartA.setOption({ ...base("Elo and Golf rank (weekly)"), series: [
-    line("Elo", pairs(data.elo), "#2f6fb5", { markLine: { silent: true, symbol: "none", data: periods, label: { show: false } } }),
-    line("Golf", pairs(data.golf), "#2e8b57"), barSeries] });
+  chartA.setOption({ ...base("SJELO and SJWP rank (weekly)"), series: [
+    line("SJELO", pairs(data.elo), "#2f6fb5", { markLine: { silent: true, symbol: "none", data: periods, label: { show: false } } }),
+    line("SJWP", pairs(data.golf), "#2e8b57"), barSeries] });
   // WRL and CRL after each period, the cup standings after each event (a gap between seasons)
   // the line ends with the last event of a season (a gap the day after it)
   const seasonGaps = (list) => list.flatMap((x, i) => (i && list[i - 1][2] !== x[2]

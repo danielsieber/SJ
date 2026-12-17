@@ -318,12 +318,12 @@ class UpdateJob:
             connection = db.connect(self.db_path)
             try:
                 found = auto_lists.run(connection, self.archive, self.log.append)
-                self.log.append("── Elo over time ──")
+                self.log.append("── SJELO over time ──")
                 from . import tournament
                 try:   # the default lists stored: a visit only computes the period running
                     tournament.precompute(connection, self.log.append)
                 except Exception as error:   # not worth stopping the update
-                    self.log.append(f"Elo over time not stored: {error!r}")
+                    self.log.append(f"SJELO over time not stored: {error!r}")
             finally:
                 connection.close()
             self.missing = missing_jumpers(self.db_path)
