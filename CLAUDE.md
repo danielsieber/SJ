@@ -319,12 +319,16 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   OWGR-Zahlen aus dem Gedächtnis, nicht nachgeschlagen). Intern bleiben `tournament`, `elo`, `golf`.
 - Tests SJweb 152 OK.
 
-## Speed × Distanz ± Wind (2026-12-17, gepusht, nicht deployt; Server noch 2a0c288)
+## Speed × Distanz ± Wind, Gate-Trend, Short in Metern (2026-12-17, gepusht, nicht deployt; Server noch 2a0c288)
 
 - Distance › Per round: dritte Grafik Speed × «Distance ± wind» (`dw` in `api.add_dgw` = Distanz + Windpunkte ÷
   Meterwert, ohne Gate; Trend «(D±W)/Speed» in m per km/h, auch «All rounds»).
 - Tooltip: unter DGW grau «Distance + gate» und «Distance ± wind»; in «All rounds»-Grafiken der Durchgang zuoberst
   (`multiTip` mit `withRound`). Der Durchgang («01T») steht jetzt in jeder Grafik einer Zeile, auch der ersten (`makeChart`).
+- Gate × Speed mit Trend «Speed/Gate: +0.42 km/h per gate» (`gateSpeedSlope`, Methode wie `api.add_speed_deviation`) und
+  Zeile «All rounds» zuoberst mit der Steigung des Wettkampfs (`speed_slope`).
+- Overview › Short (`shortEffects`): Spalte 3 Wind mit «Distance per m/s headwind/tailwind» unter den Faktoren, Spalte 4
+  Gates/Gate, feine Linie, dann Speed per gate · Distance per gate · Distance per km/h (reale Steigungen aus Fairness).
 - Tests SJweb 152 OK.
 
 Offen / beim nächsten Mal:

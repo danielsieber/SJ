@@ -337,6 +337,10 @@ Die Seite liest die DB nur (read-only).
   Equipment control (Kontrollen / Sprünge, % wie Total im Aggregate); NPS / DSQ (Tooltip: wer); rechts Wind
   vom stärksten Rücken- bis zum stärksten Aufwind und tiefstes bis höchstes Gate, dazu comp/real für
   Aufwind, Rückenwind und Gate als kleine Balken mit n (Sprünge) ohne Urteil (`fairValues` mit `brief`, gleiche Werte wie Fairness).
+  Spalte 3 Wind, Spalte 4 Gates; Wind-Faktoren darunter die Meter, feine Linie vor Tailwind und vor Speed (Speed, Distance per gate, Distance per km/h)
+  (2026-12-17, `shortEffects`): Speed per gate (`speed_slope`, wie «Speed ± gate trend»), Distance per gate
+  (reale Gate-Steigung aus Fairness, Wind herausgerechnet), Distance per km/h (die beiden geteilt) und Distance per
+  m/s headwind / tailwind (reale Wind-Steigungen aus Fairness in Metern, Gate herausgerechnet; Rückenwind negativ).
 - Overview: jede Rubrik (Short, Timeline, Equipment control, Fairness, Hill data)
   mit ☆ im Titel: als ganzer Block in My charts (`info.timeline` …,
   `INFO_BLOCKS`); «Overview ›» in My charts springt zur Rubrik.
@@ -386,7 +390,12 @@ Die Seite liest die DB nur (read-only).
   Ziffer: 0 schwarz, 1 braun, 2 rot …); NPS weisse Raute und DSQ Dreieck auf
   dem Gate des Springers davor; Coach Request gepunkteter Kreis (grün ≥ HS
   95 %, rot darunter); Favorit-NSA als Flaggenkugel mit Kürzel (im Mixed-Team
-  die eigene NSA des Springers). Legende fix oben.
+  die eigene NSA des Springers). Legende fix oben. Gate × Speed mit Trend
+  «Speed/Gate: +0.42 km/h per gate» (2026-12-17, `gateSpeedSlope`: Median-Speed
+  je Gate, Steigung zwischen zwei Gates, gewichteter Median wie
+  `api.add_speed_deviation`; Linie durch den Median-Pegel); zuoberst «All rounds»
+  mit der Steigung des Wettkampfs (`speed_slope`, «(competition)»), die anderen
+  beiden Grafiken nur pro Durchgang.
 - Tooltip: Speed, Gate (Jury-Gate und Coach Request: grün erfolgreich, sonst
   die verpassten Punkte rot), Wind, Distanz (% HS), Jury, Roundpoints und DGW
   mit Punkten und Rang «7/20»: Speed und Distanz unter den Springern des

@@ -1643,6 +1643,21 @@ function renderGateTab(workspace) {
   const maxStart = Math.max(1, ...state.comp.rounds.flatMap((r) => r.jumps.map((j) => j.order || 0)));
   legend(workspace, gates, true);
   const distanceRange = axisSpec("distance", state.comp.rounds.flatMap(jumpedOf), true).range;
+  // All rounds on top: Gate × Speed with the gate trend of the competition; the others per round only
+  const shown = state.comp.rounds.filter((r) => !state.hiddenRounds.has(r.tab) && jumpedOf(r).length);
+  if (shown.length > 1) {
+    const elements = allRoundsRow(workspace, shown, GATE_CHARTS.length);
+    GATE_CHARTS.forEach(([which], i) => {
+      if (which === "speed") {
+        elements[i].dataset.chartId = `gate.round.${which}`;
+        drawAllRounds(elements[i], shown, null, { kind: "gate", which });
+      } else {
+        elements[i].className = "chart-note";
+        elements[i].textContent = which === "order" ? "Per round only: each round has its own start order."
+          : "Per round only: across the rounds the wind would mix into the gates.";
+      }
+    });
+  }
   for (const round of state.comp.rounds) {
     if (state.hiddenRounds.has(round.tab)) continue;
     const jumps = round.jumps.filter((j) => j.order !== null && shownGate(j) !== null);
@@ -1712,7 +1727,44 @@ function gateByValue(element, round, jumps, gateMin, gateMax, key, range) {
   option.series = scatterSeries(shown, round, (j) => [q.value(j), j.gate + offset.get(j)]);
   option.series.push(medianSeries(groupValues(shown, (j) => j.gate, q.value), (gate) => gate, gateColor));
   if (key === "distance") option.series.push(distanceBands("x", [min, max]));
+  if (key === "speed") {   // the gate trend: km/h per gate, line through the median level
+    const slope = round.tab === "All" ? state.comp.speed_slope : gateSpeedSlope([shown]);
+    const gates = [...new Set(shown.map((j) => j.gate))].sort((a, b) => a - b);
+    if (slope !== null && slope !== undefined && gates.length > 1) {
+      const level = median(shown.map((j) => j.speed - slope * j.gate));
+      option.series.unshift({ type: "line", data: [gates[0], gates[gates.length - 1]].map((g) => [level + slope * g, g]),
+                              symbol: "none", silent: true, z: 1, lineStyle: { color: "#555", width: 1 } });
+      option.titleExtra = slopeText("Speed/Gate", slope, "km/h per gate", true) + (round.tab === "All" ? " (competition)" : "");
+    }
+  }
   makeChart(element, option);
+}
+
+// Speed per gate as api.add_speed_deviation: per round (a list of jumps) the
+// median speed of each gate, between two gates the slope, their median weighted
+// by the jumps of both gates (temperature and track of the rounds stay out).
+function gateSpeedSlope(rounds) {
+  const pairs = [];
+  for (const jumps of rounds) {
+    const byGate = new Map();
+    for (const j of jumps) {
+      if (j.speed === null || j.speed === undefined || j.gate === null) continue;
+      if (!byGate.has(j.gate)) byGate.set(j.gate, []);
+      byGate.get(j.gate).push(j.speed);
+    }
+    const gates = [...byGate.keys()].sort((a, b) => a - b);
+    gates.forEach((low, i) => gates.slice(i + 1).forEach((high) => pairs.push(
+      [(median(byGate.get(high)) - median(byGate.get(low))) / (high - low), byGate.get(low).length * byGate.get(high).length])));
+  }
+  pairs.sort((a, b) => a[0] - b[0]);
+  const total = pairs.reduce((sum, [, w]) => sum + w, 0);
+  if (!total) return null;
+  let running = 0;
+  for (const [slope, weight] of pairs) {
+    running += weight;
+    if (running >= total / 2) return slope;
+  }
+  return pairs[pairs.length - 1][0];
 }
 
 // ---------- median markers ----------
@@ -4569,20 +4621,54 @@ function renderShort(page) {
   const data = fairData(comp, comp.rounds);
   const factors = data.error ? [] : fairFactors(data, true);
   const factor = (i, label) => (factors[i] ? [[L(`${label} <small>${factors[i].unit}</small>`), [factors[i].html]]] : []);
-  const right = [
+  // column 3 the wind, column 4 the gate; each factor with its metres below,
+  // a fine line between the groups (sep)
+  const effects = shortEffects(comp, data);
+  const sep = (rows) => rows.map((row, i) => (i ? row : row.map(([html, cls = "", span]) => [html, `${cls} sep`, span])));
+  const windCol = [
     [L("Wind"), [wind ? `${signedText(wind[0], 2)} to ${signedText(wind[1], 2)} m/s` : none]],
-    ...factor(0, "Headwind"), ...factor(1, "Tailwind"),
+    ...factor(0, "Headwind"), ...effects.head,
+    ...sep([...factor(1, "Tailwind"), ...effects.tail]),
+    ...(data.error ? [[L("comp / real"), [`<span class="muted">${escapeHtml(data.error)}</span>`]]] : []),
+  ];
+  const gateCol = [
     [L("Gates"), [gates ? (gates[0] === gates[1] ? `${gates[0]}` : `${gates[0]} to ${gates[1]}`) : none]],
     ...factor(2, "Gate"),
-    ...(data.error ? [[L("comp / real"), [`<span class="muted">${escapeHtml(data.error)}</span>`]]] : []),
+    ...sep(effects.speed),
   ];
   const section = document.createElement("section");
   section.className = "info-tab";
-  section.innerHTML = infoBlock("Short", [left, right], { names: ["c0", "short-conditions"] });
+  section.innerHTML = infoBlock("Short", [left, windCol, gateCol], { names: ["c0", "short-conditions", "short-conditions"] });
   // the rows with bars are higher: no empty rows below them
   if (factors.length) section.querySelectorAll(".short-conditions tr").forEach((tr) => { if (!tr.textContent) tr.remove(); });
   page.append(section);
   shortGolf(section.querySelector(".short-golf"), comp);
+}
+
+// Short: what one m/s and one gate bring, in metres (2026-12-17). Wind and gate:
+// the real slopes of Fairness (the other taken out; tailwind per m/s of tailwind);
+// speed: the gate trend of the competition (speed_slope, as «Speed ± gate trend»);
+// distance per km/h: distance per gate ÷ speed per gate (the speed a gate gives).
+function shortEffects(comp, data) {
+  const L = (html) => [html, "lab"];
+  const has = (v) => v !== null && v !== undefined && Number.isFinite(v);
+  const line = (label, value, title) => [[L(`Distance <small>${label}</small>`), [`<span title="${title}">${value}</span>`]]];
+  const w = !data.error && data.wind;
+  const speed = comp.speed_slope;
+  const metres = !data.error && data.gate && data.gateM !== null ? data.gate.slope : null;
+  const out = { head: [], tail: [], gate: [], speed: [] };
+  if (w && has(w.b[1])) out.head = line("per m/s headwind", `${signedText(w.b[1], 1)} m`, "The real headwind slope of Fairness in metres (gate taken out)");
+  if (w && data.withTail && has(w.b[2])) out.tail = line("per m/s tailwind", `${signedText(-w.b[2], 1)} m`, "The real tailwind slope of Fairness in metres (gate taken out)");
+  if (has(metres)) out.gate = line("per gate", `${signedText(metres, 1)} m`, "The real gate slope of Fairness in metres (wind taken out)");
+  if (!has(speed)) out.speed = out.gate;
+  else {
+    out.speed.push([L("Speed <small>per gate</small>"), [`<span title="Median speed of each gate per round, the slope between two gates, their weighted median (all rounds)">${signedText(speed, 2)} km/h</span>`]]);
+    if (has(metres)) out.speed.push(...out.gate);   // speed and distance of a gate, then their ratio
+    if (has(metres) && Math.abs(speed) >= 0.05) {
+      out.speed.push(...line("per km/h", `${signedText(metres / speed, 1)} m`, "Distance per gate ÷ speed per gate: the metres of the speed a gate gives"));
+    }
+  }
+  return out;
 }
 
 // The Golf value of the event (sie/golf.py): what the win gives in the Golf list (100: the best 30
