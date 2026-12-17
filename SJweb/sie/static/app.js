@@ -2468,7 +2468,7 @@ function fairValues(data, what, unit, compPts, realM, se, scale, kind, n, brief 
   const verdict = fair ? '<b class="fair">fair</b> <span class="muted">(diff within ±)</span>'
     : `<b class="${tone}">${tone}-compensated</b>`;
   if (brief) {
-    return fairBars(comp, real, sePts, tone, scale, fmt, 150, n);
+    return fairBars(comp, real, sePts, tone, scale, fmt, 110, n);   // Short: narrow (as wide as the timeline)
   }
   const amount = `${fmt(Math.abs(diff))} pts per ${unit}`;
   const who = { head: "Jumpers with headwind", tail: "Jumpers with tailwind", gate: "Jumpers after a lower gate" }[kind];
@@ -4634,11 +4634,11 @@ function renderShort(page) {
   const gateCol = [
     [L("Gates"), [gates ? (gates[0] === gates[1] ? `${gates[0]}` : `${gates[0]} to ${gates[1]}`) : none]],
     ...factor(2, "Gate"),
-    ...sep(effects.speed),
+    ...effects.speed,
   ];
   const section = document.createElement("section");
   section.className = "info-tab";
-  section.innerHTML = infoBlock("Short", [left, windCol, gateCol], { names: ["c0", "short-conditions", "short-conditions"] });
+  section.innerHTML = infoBlock("Short", [left, windCol, gateCol], { names: ["short-main", "short-conditions", "short-conditions"] });
   // the rows with bars are higher: no empty rows below them
   if (factors.length) section.querySelectorAll(".short-conditions tr").forEach((tr) => { if (!tr.textContent) tr.remove(); });
   page.append(section);
@@ -4660,10 +4660,9 @@ function shortEffects(comp, data) {
   if (w && has(w.b[1])) out.head = line("per m/s headwind", `${signedText(w.b[1], 1)} m`, "The real headwind slope of Fairness in metres (gate taken out)");
   if (w && data.withTail && has(w.b[2])) out.tail = line("per m/s tailwind", `${signedText(-w.b[2], 1)} m`, "The real tailwind slope of Fairness in metres (gate taken out)");
   if (has(metres)) out.gate = line("per gate", `${signedText(metres, 1)} m`, "The real gate slope of Fairness in metres (wind taken out)");
-  if (!has(speed)) out.speed = out.gate;
-  else {
+  out.speed.push(...out.gate);   // distance and speed of a gate, then their ratio
+  if (has(speed)) {
     out.speed.push([L("Speed <small>per gate</small>"), [`<span title="Median speed of each gate per round, the slope between two gates, their weighted median (all rounds)">${signedText(speed, 2)} km/h</span>`]]);
-    if (has(metres)) out.speed.push(...out.gate);   // speed and distance of a gate, then their ratio
     if (has(metres) && Math.abs(speed) >= 0.05) {
       out.speed.push(...line("per km/h", `${signedText(metres / speed, 1)} m`, "Distance per gate ÷ speed per gate: the metres of the speed a gate gives"));
     }

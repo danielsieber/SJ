@@ -14,7 +14,8 @@ hills is split into one folder per hill size ('... LH HS109', see
 split_hills.py). archive_xlsx.py renames the folders like their workbook
 ('2017-02-04 M COC Erzurum HS109'), so an event's folder is found by the codex
 of its PDFs ('2017JP3951'); only a new event gets a folder named as above.
-A PDF whose link is in pdf_links.csv of any folder is not downloaded again,
+A PDF whose link is in pdf_links.csv of any folder is not downloaded again
+(compared without the host: the FIS moved its files to assets.fis-ski.com),
 so an interrupted run continues where it stopped and a later run of the
 current season only adds new PDFs. An event whose codexes are all in
 Ausgeschlossen.csv of the archive (column Codex, e.g. 2026JP3195: a deleted
@@ -164,8 +165,8 @@ class ArchiveIndex:
                     self.add_folder(folder)
 
     def add_folder(self, folder: Path) -> None:
-        for url in read_links(folder):
-            self.folder_of_link[url] = folder
+        for url in read_links(folder):   # by the link without its host (pdf_links.link_key)
+            self.folder_of_link[pdf_links.link_key(url)] = folder
         for pdf in folder.glob("*.pdf"):
             codex = codex_of(pdf)
             if codex is not None and names_its_folder(pdf):
@@ -217,7 +218,7 @@ def archive_event(
         found = Counter(folder for codex in codexes for folder in index.programme_folders.get(codex, ())
                         if folder.is_dir() and folder_gender(folder) in (None, gender))
     folder = found.most_common(1)[0][0] if found else output_directory / folder_name(event)
-    missing = [attachment for url, attachment in event.attachments.items() if url not in index.folder_of_link]
+    missing = [attachment for url, attachment in event.attachments.items() if pdf_links.link_key(url) not in index.folder_of_link]
     problems = []
     added = 0
     touched: set[Path] = set()
@@ -234,7 +235,7 @@ def archive_event(
         destination = _downloader._unique_path(target, filename)
         destination.write_bytes(content)
         pdf_links.append_row(target, destination.name, attachment.url)
-        index.folder_of_link[attachment.url] = target
+        index.folder_of_link[pdf_links.link_key(attachment.url)] = target
         if codex and names_its_folder(destination):
             index.folder_of_codex.setdefault(codex, target)
         touched.add(target)

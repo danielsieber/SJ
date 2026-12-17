@@ -329,7 +329,15 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Zeile «All rounds» zuoberst mit der Steigung des Wettkampfs (`speed_slope`).
 - Overview › Short (`shortEffects`): Spalte 3 Wind mit «Distance per m/s headwind/tailwind» unter den Faktoren, Spalte 4
   Gates/Gate, feine Linie, dann Speed per gate · Distance per gate · Distance per km/h (reale Steigungen aus Fairness).
-- Tests SJweb 152 OK.
+- Short danach: Gate-Spalte Gates · Gate · Distance per gate · Speed per gate · Distance per km/h ohne Linie; linke Spalte
+  nicht mehr auf 500 px gesetzt (`short-main`), Balken 110 px: Short so breit wie die Timeline.
+- SJpdf: Die FIS hat ihre PDF-Links von www.fis-ski.com auf assets.fis-ski.com umgestellt (gleiche IDs); das Archiv lud
+  darum alles im Fenster doppelt («… (2).pdf»). Links werden jetzt ohne Host verglichen (`pdf_links.link_key`, auch
+  `fis_season_check`). Lokal aufgeräumt (104 Kopien weg, 8 neuere FIS-Versionen übernommen, alte in
+  `C:\Daten\Skijumping\Web\pdf-archive-backup-2026-12-17`); EQCR Notodden Sa 0395/0397 nachgeladen und importiert
+  (DB-Kopie `db\backups\sie-before-eqcr-notodden-2026-12-17.db`). Auf dem Server bis zum Deploy: das nächtliche Update
+  lädt im Fenster doppelt; nach dem Deploy dort die « (2)»-Dateien ebenso aufräumen (nur SIE-Archiv).
+- Tests SJweb 152 / SJpdf 150 OK.
 
 Offen / beim nächsten Mal:
 - Idee (2026-12-17, nicht begonnen): Springerseite, Grafik «Form» mit den letzten 10 Rängen (welche Ränge: nur

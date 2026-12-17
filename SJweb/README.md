@@ -337,7 +337,7 @@ Die Seite liest die DB nur (read-only).
   Equipment control (Kontrollen / Sprünge, % wie Total im Aggregate); NPS / DSQ (Tooltip: wer); rechts Wind
   vom stärksten Rücken- bis zum stärksten Aufwind und tiefstes bis höchstes Gate, dazu comp/real für
   Aufwind, Rückenwind und Gate als kleine Balken mit n (Sprünge) ohne Urteil (`fairValues` mit `brief`, gleiche Werte wie Fairness).
-  Spalte 3 Wind, Spalte 4 Gates; Wind-Faktoren darunter die Meter, feine Linie vor Tailwind und vor Speed (Speed, Distance per gate, Distance per km/h)
+  Spalte 3 Wind, Spalte 4 Gates; Wind-Faktoren darunter die Meter, feine Linie vor Tailwind; unter Gate Distance per gate, Speed per gate, Distance per km/h
   (2026-12-17, `shortEffects`): Speed per gate (`speed_slope`, wie «Speed ± gate trend»), Distance per gate
   (reale Gate-Steigung aus Fairness, Wind herausgerechnet), Distance per km/h (die beiden geteilt) und Distance per
   m/s headwind / tailwind (reale Wind-Steigungen aus Fairness in Metern, Gate herausgerechnet; Rückenwind negativ).

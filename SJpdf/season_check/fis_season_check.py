@@ -145,7 +145,7 @@ class Fetcher:
         self._last_request = 0.0
 
     def get(self, url: str) -> bytes:
-        local_file = self.local_files.get(url)
+        local_file = self.local_files.get(_link_key(url))
         if local_file is not None and local_file.is_file():
             return local_file.read_bytes()
         cache_file = self.cache_directory / hashlib.sha1(url.encode()).hexdigest()
@@ -332,6 +332,14 @@ class SeasonData:
     problems: list[str] = field(default_factory=list)
 
 
+def _link_key(url: str) -> str:
+    """A FIS link without its host (as pdf_links.link_key): the FIS moved its
+    PDFs from www.fis-ski.com to assets.fis-ski.com with the same ids."""
+    from urllib.parse import urlsplit
+    parts = urlsplit(url.strip())
+    return (parts.path + (f"?{parts.query}" if parts.query else "")).lower() if parts.path else url.strip().lower()
+
+
 def archive_links(archive_directory: Path | None) -> dict[str, Path]:
     """{FIS link: PDF} of all event folders of the PDF archive (pdf_links.csv)."""
     links: dict[str, Path] = {}
@@ -341,7 +349,7 @@ def archive_links(archive_directory: Path | None) -> dict[str, Path]:
         with links_file.open(encoding="utf-8-sig", newline="") as handle:
             for row in csv.DictReader(handle):
                 if row.get("url") and row.get("pdf"):
-                    links[row["url"]] = links_file.parent / row["pdf"]
+                    links[_link_key(row["url"])] = links_file.parent / row["pdf"]
     return links
 
 

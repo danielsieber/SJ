@@ -106,6 +106,21 @@ class ArchiveEventTests(unittest.TestCase):
             _folder, added, _problems = archive.archive_event(event, output, again, log=lambda m: None)
             self.assertEqual((added, again.urls), (0, []))
 
+    def test_link_on_another_host_is_the_same_pdf(self):
+        # 2026-12: the FIS moved its PDFs from www.fis-ski.com to assets.fis-ski.com (same id)
+        old = "https://www.fis-ski.com/DB/v2/download/competition-attachment/abc.pdf"
+        new = "https://assets.fis-ski.com/DB/v2/download/competition-attachment/abc.pdf"
+        event = archive.Event(2027, 1, [record("0471", date(2027, 3, 14))], "COC", {new: Attachment(new)})
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            folder = output / "2027-03-14 M COC Zakopane HS140"
+            folder.mkdir()
+            (folder / "2027JP0471RL.pdf").write_bytes(b"%PDF")
+            (folder / "pdf_links.csv").write_text(f"pdf,url\n2027JP0471RL.pdf,{old}\n", encoding="utf-8-sig")
+            downloader = FakeDownloader()
+            _folder, added, _problems = archive.archive_event(event, output, downloader, log=lambda m: None)
+            self.assertEqual((added, downloader.urls), (0, []))
+
     def test_renamed_folder_is_found_by_codex(self):
         # archive_xlsx renamed the folder like its workbook; a new PDF of the
         # event joins it instead of a new folder with the calendar name.

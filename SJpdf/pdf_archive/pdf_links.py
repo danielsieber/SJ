@@ -10,9 +10,17 @@ from __future__ import annotations
 
 import csv
 from pathlib import Path
+from urllib.parse import urlsplit
 
 LINKS_FILENAME = "pdf_links.csv"
 HEADERS = ("pdf", "url")
+
+
+def link_key(url: str) -> str:
+    """A FIS link without its host: the same PDF when the FIS moves its files
+    (www.fis-ski.com -> assets.fis-ski.com, 2026-12, same attachment id)."""
+    parts = urlsplit(url.strip())
+    return (parts.path + (f"?{parts.query}" if parts.query else "")).lower() if parts.path else url.strip().lower()
 
 
 def read_rows(folder: Path) -> list[dict[str, str]]:
