@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-17 (Overview «Short», My charts T/P/Q/C, Golf-Feldstärke neu, Farben der Listen, SJELO/SJWP; gepusht, noch nicht deployt)
+Zuletzt aktualisiert: 2026-12-17 (SJELO/SJWP, Speed × Distanz ± Wind, Tooltip mit Durchgang; gepusht, noch nicht deployt)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -317,6 +317,14 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Namen (2026-12-17): Lists-Tab Elo heisst «SJ Ranking», Elo → SJELO (Ski Jump Elo), Golf → SJWP (Ski Jump World Points),
   Unter-Tab Info → Calculation (`ELO_INFO`: schnell · detailliert · für Mathematiker · Vergleich mit Schach-Elo und OWGR;
   OWGR-Zahlen aus dem Gedächtnis, nicht nachgeschlagen). Intern bleiben `tournament`, `elo`, `golf`.
+- Tests SJweb 152 OK.
+
+## Speed × Distanz ± Wind (2026-12-17, gepusht, nicht deployt; Server noch 2a0c288)
+
+- Distance › Per round: dritte Grafik Speed × «Distance ± wind» (`dw` in `api.add_dgw` = Distanz + Windpunkte ÷
+  Meterwert, ohne Gate; Trend «(D±W)/Speed» in m per km/h, auch «All rounds»).
+- Tooltip: unter DGW grau «Distance + gate» und «Distance ± wind»; in «All rounds»-Grafiken der Durchgang zuoberst
+  (`multiTip` mit `withRound`). Der Durchgang («01T») steht jetzt in jeder Grafik einer Zeile, auch der ersten (`makeChart`).
 - Tests SJweb 152 OK.
 
 Offen / beim nächsten Mal:

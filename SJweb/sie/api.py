@@ -858,11 +858,13 @@ def add_round_points(jumps: list[dict]) -> None:
 
 def add_dgw(jumps: list[dict], hill: dict | None) -> None:
     """DGW in metres (0.1 m): distance + (10 - gate) x points per gate (DGW) / meter value
-    + wind points / meter value."""
+    + wind points / meter value. dw: distance + wind points / meter value (no gate)."""
     meter = hill and hill["pts_per_m"]
     per_gate = hill and hill["pts_gate_dgw"]
     for jump in jumps:
-        jump["dgw"] = jump["dg"] = None
+        jump["dgw"] = jump["dg"] = jump["dw"] = None
+        if meter and jump["distance"] is not None and jump["status"] not in NOT_JUMPED:
+            jump["dw"] = round(jump["distance"] + (jump["wpts"] or 0.0) / meter, 1) + 0.0
         if (meter and per_gate is not None and jump["distance"] is not None
                 and jump["gate"] is not None and jump["status"] not in NOT_JUMPED):
             distance_gate = jump["distance"] + (DGW_BASE_GATE - jump["gate"]) * per_gate / meter

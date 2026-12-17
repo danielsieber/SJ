@@ -256,6 +256,8 @@ class RoundTests(unittest.TestCase):
         peier = self.jumps[5]
         self.assertEqual(peier["dgw"], 100.4)                   # 100.389, 0.1 m
         self.assertEqual(peier["dg"], 99.1)                     # without the wind
+        self.assertEqual(peier["dw"], round(peier["distance"] + peier["wpts"] / 1.8, 1))  # without the gate
+        self.assertIsNone(self.jumps[3]["dw"])
         self.assertIsNone(self.jumps[3]["dgw"])                 # NPS
         self.assertEqual([j["wind_rank"] for j in self.jumps],  # 1 = most wind points
                          [4, 2, None, None, 5, 1, None, 3])

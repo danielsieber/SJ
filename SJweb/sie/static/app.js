@@ -1084,6 +1084,9 @@ function tooltip(jump, round, hill = null, head = null) {
     rows.push('<tr class="gap"><td colspan="3"></td></tr>');
     row("DGW", fmt(jump.dgw), rankText(jump.dgw_rank, jump.dgw_rank_of));
   }
+  // the corrected distances of the charts (m): without the wind, without the gate
+  if (jump.dg !== null && jump.dg !== undefined) row('<span class="muted">Distance + gate</span>', `<span class="muted">${fmt(jump.dg)}</span>`);
+  if (jump.dw !== null && jump.dw !== undefined) row('<span class="muted">Distance ± wind</span>', `<span class="muted">${fmt(jump.dw)}</span>`);
   if (jump.status) row(escapeHtml(jump.status), escapeHtml(jump.dsq_reason || ""), "", "status");
 
   const start = `Start ${jump.order ?? "–"} (start list ${jump.start_order ?? "–"}) · Bib ${escapeHtml(jump.bib ?? "–")}`;
@@ -1105,6 +1108,7 @@ const QUANTITIES = {
   distance: { name: "Distance [m]", value: (j) => j.distance, step: 5 },
   wind:     { name: "Wind [m/s]", value: (j) => j.wind, step: 0.5 },
   dg:       { name: "Distance + Gate [m]", value: (j) => j.dg, step: 5 },
+  dw:       { name: "Distance ± wind [m]", value: (j) => j.dw, step: 5 },
   dgw:      { name: "DGW [m]", value: (j) => j.dgw, step: 5 },
   jpts:     { name: "Judges points", value: (j) => j.jpts, step: 1 },
   rpts:     { name: "Round points", value: (j) => j.rpts, step: 5 },
@@ -1123,7 +1127,8 @@ const TAB_CHARTS = {
   "wind.round": [["order", "wind", { connect: true, sigma: "m/s" }],
                  ["distance", "wind", { trend: true, inverse: true, slope: "Distance/Wind", unit: "m per m/s" }],
                  ["dg", "wind", { trend: true, inverse: true, slope: "(D+G)/Wind", unit: "m per m/s", all: true }]],
-  "distance.round": [["order", "distance", { connect: true }], ["points", "lines"]],
+  "distance.round": [["order", "distance", { connect: true }], ["points", "lines"],
+                     ["dw", "speed", { trend: true, inverse: true, slope: "(D±W)/Speed", unit: "m per km/h", bands: "x", all: true }]],
   "distance.groups": [["distance", "nsa", { median: true }], ["distance", "year", { median: true }]],
   "dgw.round": [["order", "dgw"], ["dgw", "wind", { trend: true, inverse: true, slope: "DGW/Wind", unit: "m per m/s", all: true }]],
   "dgw.groups": [["dgw", "nsa", { median: true, bands: "x", all: true }],
@@ -1267,8 +1272,13 @@ function jumpKey(item) {
   return `${r.round_id ?? r.tab ?? r.label ?? ""}|${j.fis_code ?? j.name ?? ""}|${j.bib ?? ""}`;
 }
 
-function multiTip(items, one) {
-  if (items.length < 2) return one(items[0]);
+// withRound: the round on top also for one jump (charts of all rounds)
+function multiTip(items, one, withRound = false) {
+  if (items.length < 2) {
+    const item = items[0];
+    return withRound && item && item.round && !item.tip
+      ? `<div class="round">${item.round.tab} ${escapeHtml(item.round.label)}</div>${one(item)}` : one(item);
+  }
   return `<div class="tip-multi">${items.map((item) => `<div>${item.tip || !item.round ? one(item)
     : `<div class="round">${item.round.tab} ${escapeHtml(item.round.label)}</div>${one(item)}`}</div>`).join("")}</div>`;
 }
@@ -1456,19 +1466,18 @@ function scrollPage(element, event) {
 }
 
 function makeChart(element, option) {
-  // Round («01T») over the 2nd, 3rd … chart of a row: the round title is only
-  // above the first one and is gone when the row is scrolled sideways.
+  // Round («01T») in every chart of a row (also the first one, 2026-12-17): the
+  // round title above the row is gone when the row is scrolled sideways.
   // titleExtra (slope, σ): in the chart after the round, so it is also in the
   // full window and the PNG.
   const row = element.closest(".round-row");
   const extra = option.titleExtra;
   delete option.titleExtra;
-  // «All rounds»: «All» over every chart of the row (the first one may sit beside a note)
-  const second = row && row.dataset.round && (row.classList.contains("all-rounds") || element !== row.querySelector(".chart"));
-  if ((second || extra) && !option.title) {
+  const inRow = row && row.dataset.round;
+  if ((inRow || extra) && !option.title) {
     // «\n» in the extra text: a second line (each line its own rich block)
     const lines = extra ? extra.split("\n").map((line) => `{s|${line}}`).join("\n") : "";
-    const text = [second ? row.dataset.round : "", lines].filter(Boolean).join("  ");
+    const text = [inRow ? row.dataset.round : "", lines].filter(Boolean).join("  ");
     option.title = { text, left: option.grid.left, top: 4,
                      textStyle: { fontSize: 12, fontWeight: 600, color: "#333",
                                   rich: { s: { fontSize: 11, fontWeight: 400, color: "#444" } } } };
@@ -1481,8 +1490,9 @@ function makeChart(element, option) {
   // several jumps at the same place: all of them in the tooltip
   const one = option.tooltip && option.tooltip.formatter;
   if (typeof one === "function" && (!option.tooltip.trigger || option.tooltip.trigger === "item")) {
+    const allRounds = !!POINT_OVERRIDE;   // drawAllRounds: name the round of each jump
     option.tooltip.formatter = (params) => (params.data && (params.data.jump || params.data.tip)
-      ? multiTip(itemsAt(chart, params), (data) => one({ ...params, data, value: data.value }))
+      ? multiTip(itemsAt(chart, params), (data) => one({ ...params, data, value: data.value }), allRounds)
       : one(params));
   }
   chart.setOption(option);
@@ -4684,7 +4694,7 @@ function renderFairCheckSection(workspace) {
 // (/api/prefs «mycharts»), without a login in the browser.
 const MY_KEY = "sie.mycharts";
 const STAR_PATH = "path://M12,2 L14.9,8.6 L22,9.3 L16.6,14 L18.2,21 L12,17.3 L5.8,21 L7.4,14 L2,9.3 L9.1,8.6 Z";
-const KEY_NAMES = { order: "Start order", wind: "Wind", distance: "Distance", dg: "D+G", dgw: "DGW", speed: "Speed",
+const KEY_NAMES = { order: "Start order", wind: "Wind", distance: "Distance", dg: "D+G", dw: "D±W", dgw: "DGW", speed: "Speed",
                     tas: "TAS", jpts: "Judges", rpts: "Round points", nsa: "NSA", year: "Year of birth", ski: "Ski brand" };
 
 async function loadMyCharts() {

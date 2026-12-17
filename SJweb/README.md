@@ -216,7 +216,9 @@ Die Seite liest die DB nur (read-only).
     Distanz + Gate («(D+G)/Wind»)
   - Distance: Distanz × Startposition (mit Verbindungslinie), Wind × Distanz
     mit blauen Linien gleicher Distanz- plus Windpunkte (Hover: Linie und Wert
-    fett, die anderen blass; Gatepunkte als Diamant, ÷ Meterwert), NSA × Distanz,
+    fett, die anderen blass; Gatepunkte als Diamant, ÷ Meterwert), Speed × Distanz
+    ± Wind (2026-12-17: `dw` = Distanz + Windpunkte ÷ Meterwert, ohne Gate; Trend
+    «(D±W)/Speed» in m per km/h, P/K/HS-Flächen, auch «All rounds»), NSA × Distanz,
     Jahrgang × Distanz (je mit Median-Strich in Dunkelgrau, ohne Trend)
   - D1 / P1 / DGW1: Durchgänge verglichen, eine Zeile pro Durchgang mit Box
     (mittlere Hälfte), Median und 10–90 %; Distanz / Roundpoints / DGW. In
