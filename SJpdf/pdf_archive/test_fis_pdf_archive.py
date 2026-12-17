@@ -26,6 +26,10 @@ class FakeDownloader:
         self.urls.append(url)
         return f"2027JP{url[-4:]}RL.pdf", b"%PDF-1.4 test"
 
+    def size(self, url):
+        self.urls.append(f"HEAD {url}")
+        return len(b"%PDF-1.4 test")
+
 
 class ExcludedTests(unittest.TestCase):
     def test_event_of_excluded_codexes_is_skipped(self):
@@ -154,6 +158,29 @@ class ArchiveEventTests(unittest.TestCase):
             self.assertEqual([p.read_bytes() for p in old], [b"%PDF-1.4 old"])
             self.assertFalse(any(" (2)" in p.name for p in folder.iterdir()))
 
+    def test_known_pdfs_of_the_day_are_checked_by_size(self):
+        # Update today: a known PDF of today whose size changed at the FIS is downloaded
+        # again (and replaces the old one); same size or another day: not touched
+        url, other = "https://new/x0471", "https://new/x0470"
+        event = archive.Event(2027, 1, [record("0471", date(2027, 3, 14))], "COC",
+                              {url: Attachment(url), other: Attachment(other)},
+                              {url: date(2027, 3, 14), other: date(2027, 3, 13)})
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            folder = self._folder_with(output, b"%PDF-1.4 older", url=url)
+            downloader = FakeDownloader()
+            index = archive.ArchiveIndex(output)
+            # the one of 13.03. is not known: downloaded as a new PDF anyway
+            _f, added, _p = archive.archive_event(event, output, downloader, lambda m: None, index,
+                                                  check=(date(2027, 3, 14), date(2027, 3, 14)))
+            self.assertEqual(downloader.urls, [f"HEAD {url}", other, url])   # first the checks, then the downloads
+            self.assertEqual((folder / "2027JP0471RL.pdf").read_bytes(), b"%PDF-1.4 test")
+            # same size now: only the HEAD request
+            again = FakeDownloader()
+            archive.archive_event(event, output, again, lambda m: None, archive.ArchiveIndex(output),
+                                  check=(date(2027, 3, 14), date(2027, 3, 14)))
+            self.assertEqual(again.urls, [f"HEAD {url}"])
+
     def test_renamed_folder_is_found_by_codex(self):
         # archive_xlsx renamed the folder like its workbook; a new PDF of the
         # event joins it instead of a new folder with the calendar name.
@@ -195,7 +222,7 @@ class ArchiveEventTests(unittest.TestCase):
             self.assertFalse((women / "2027JP0318RL.pdf").exists())
 
     def test_window_events(self):
-        # Update short: the events with a competition in the window, and the
+        # Update week: the events with a competition in the window, and the
         # events of the FIS calendar that the table calendar does not know
         import sqlite3
         with tempfile.TemporaryDirectory() as directory:

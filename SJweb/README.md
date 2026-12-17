@@ -742,7 +742,7 @@ die Units des laufenden Stands neu.
   bewusst in der Lock-Datei ändern.
 - Nächtliches Update: `sie-update.timer` startet `py -m sie.update --nightly`
   jede Nacht zu einer zufälligen Zeit zwischen 01:13 und 06:54: «Update
-  short», freitags «Update season». «Update short»: die Events von heute
+  short», freitags «Update season». «Update week»: die Events von heute
   −3 bis +3 Tage (fehlte eine Nacht: ab dem Tag des letzten Updates), auch die
   Mappen nur dieser Event-Ordner (`archive_xlsx.py --start/--end`), nicht
   der ganzen Saison. Nur ein Update aufs Mal (Sperrdatei
@@ -750,12 +750,29 @@ die Units des laufenden Stands neu.
   `journalctl --user -u sie-update.service`.
 - Vollständigkeit (2026-12-17): Hat ein Wettkampf der letzten 14 Tage noch keine Resultate (im FIS-Kalender,
   kein Durchgang in der DB) oder keinen Equipment-Control-Bericht (Durchgang W in WC, GP, COC, ICOC, FC, OWG,
-  WSC, SFWC), beginnt das Fenster von «Update short» an seinem Tag (`update.late_items`), bis er da ist oder
+  WSC, SFWC), beginnt das Fenster von «Update week» an seinem Tag (`update.late_items`), bis er da ist oder
   14 Tage vorbei sind. Die FIS lädt solche Berichte oft Tage später hoch (Notodden 12.12.2026).
 - SJpdf-Archiv: Links werden ohne Host verglichen (die FIS zog im Dez. 2026 von www.fis-ski.com nach
   assets.fis-ski.com um). Eine gleiche Datei unter neuem Link wird nicht nochmals gespeichert (nur der Link);
   eine neuere FIS-Version (korrigierte Liste, neue Standings) ersetzt die alte, die alte kommt in den
   Unterordner `_replaced` des Event-Ordners (die Mappen lesen ihn nicht). Kein « (2).pdf» mehr.
+- Namen (2026-12-17): «Update short» heisst jetzt «Update week» (intern weiter `short`, `--short` oder `--week`),
+  «Update today» klein wie die anderen.
+- Nachtprüfungen (2026-12-17, jedes «Update week»): bekannte PDFs des Fensters werden per Grösse (HEAD) geprüft
+  und bei einer Änderung neu geladen (Korrekturen der FIS unter gleichem Link, `--check-changes`); Event-Ordner,
+  deren letzte Mappe «Fehler» ergab (`xlsx_log.csv`), werden neu versucht, auch ausserhalb des Fensters
+  (`archive_xlsx.py --retry-failed`); nach dem Import prüft `update.window_check` die Wettkämpfe des Fensters bis
+  gestern (Q/W-Sprünge ohne Weite und Status = nur teilweise gelesen) und die DB (`PRAGMA quick_check`). Alles als
+  Warnung im Lauf («Workbook failed», «Incomplete», «Database check»). Nur in der Nacht (`--nightly`) zuerst der
+  FIS-Kalender (ca. 3 Min.: verschobene, abgesagte, neue Wettkämpfe). Lokal 17.12.: 3'49", 2 neuere FIS-Versionen
+  (PROG Engelberg, Val di Fiemme) erkannt.
+- «Update today» (2026-12-17, ☰ › Update today, `py -m sie.update --today`, nur von Hand): nur die
+  Wettkämpfe von heute, auf Tempo ausgelegt. Neue PDFs werden geholt; PDFs, die schon im Archiv sind, nur
+  wenn ihre Grösse bei der FIS anders ist (eine HEAD-Anfrage pro PDF, 0.5 s Abstand; die FIS gibt kein Datum
+  und kein ETag, `fis_pdf_archive.py --check-changes`). Mappen der Event-Ordner von heute bis heute + 6 Tage
+  (ein Ordner heisst nach dem letzten Tag seines Events; unveränderte bleiben), Import des Geänderten. Ohne
+  Kalender, FIS-Karten und SJELO-Vorrechnen. Ohne Wettkampf ca. 25 s; ein Tag wie Titisee/Ruka 13.12. (30
+  bekannte PDFs) im Archiv-Schritt ca. 30 s.
 - Läufe: Jeder Lauf (Seite und Timer) steht in der Tabelle `update_run` (die letzten 300): Start, Art,
   Benutzer, Fenster, Dauer pro Schritt, neue PDFs, Zusammenfassung, Warnungen («PDF saved a second time»,
   «Newer FIS version», «FIS cards: not read», «Still missing at the FIS», Abbruch eines Schritts) und die

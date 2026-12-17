@@ -63,6 +63,17 @@ class ListsChangedTests(unittest.TestCase):
             self.assertFalse(archive_xlsx._up_to_date(workbook, [pdf], xlsm))
 
 
+class FailedFoldersTests(unittest.TestCase):
+    def test_only_the_last_attempt_counts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            archive_xlsx._log_row(output, ("t1", 2027, "A", "", "Fehler", 0, 0, 0, "offen"))
+            archive_xlsx._log_row(output, ("t1", 2027, "B", "", "Fehler", 0, 0, 0, "offen"))
+            archive_xlsx._log_row(output, ("t2", 2027, "B", "b.xlsx", "neu", 0, 0, 0, ""))
+            archive_xlsx._log_row(output, ("t2", 2027, "C", "", "keine Resultate", 0, 0, 0, ""))
+            self.assertEqual(archive_xlsx.failed_folders(output), {"A"})
+
+
 class FolderTests(unittest.TestCase):
     def test_seasons_from_the_download_log_and_folder_without_results(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -84,7 +95,7 @@ class FolderTests(unittest.TestCase):
 
 
     def test_only_folders_in_the_date_window(self):
-        # SJweb Update short: only the event folders of the last and next days
+        # SJweb Update week: only the event folders of the last and next days
         with tempfile.TemporaryDirectory() as directory:
             archive = Path(directory)
             for name in ("2026-12-05 M WC Wisla HS134", "2026-12-09 M COC Lahti HS100", "2026-12-14 M WC Engelberg HS140"):

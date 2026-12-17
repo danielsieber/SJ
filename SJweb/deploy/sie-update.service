@@ -1,5 +1,5 @@
 [Unit]
-Description=SIE - nightly update (Update short; Fridays Update season), new jumpers and hills into the lists
+Description=SIE - nightly update (Update week; Fridays Update season), new jumpers and hills into the lists
 RequiresMountsFor=/mnt/storage
 
 [Service]

@@ -84,7 +84,7 @@ def archive_rows(archive: Path, counts: dict | None = None, log=print, paths: li
     first workbook); a round found in two workbooks only once
     (duplicate_jump_ids). counts gets workbooks, rows and skipped. Used by
     merge (the big xlsx) and by the SIE import straight into the database;
-    paths: only these workbooks (Update short: the ones just written)."""
+    paths: only these workbooks (Update week: the ones just written)."""
     counts = {} if counts is None else counts
     counts.update(workbooks=0, rows=0, skipped=0)
     paths = workbooks(archive) if paths is None else paths

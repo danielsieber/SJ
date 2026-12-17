@@ -143,6 +143,40 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(update.run_warning("FIS cards", "FIS cards: not read (HTTP Error 403: Forbidden)"),
                          "FIS cards: not read (HTTP Error 403: Forbidden)")
         self.assertIsNone(update.run_warning("Import", "FIS cards: not read"))
+        self.assertEqual(update.run_warning("Workbooks", "[3/7] 2026-12-12 W ICOC Notodden HS98: Fehler x.xlsx ist offen"),
+                         "Workbook failed: 2026-12-12 W ICOC Notodden HS98: x.xlsx ist offen")
+        self.assertIsNone(update.run_warning("Workbooks", "[2/7] 2026-12-19 M AC Seefeld NH: keine Resultate kein RL-PDF"))
+
+    def test_nightly_loads_the_calendar(self):
+        self.set_last_update("2026-12-01T20:35:10")
+        connection = db.connect(self.path)
+        db.set_meta(connection, "lists_master", "db")
+        connection.commit()
+        connection.close()
+        with mock.patch.object(update, "date", wraps=date) as today:
+            today.today.return_value = date(2026, 12, 4)
+            night = update.UpdateJob(self.path, Path("/a"), "nightly", 2027, kind="short")
+            page = update.UpdateJob(self.path, Path("/a"), "daniel", 2027, kind="short")
+        self.assertEqual(night.steps[0]["label"], "Calendar")
+        self.assertNotIn("Calendar", [s["label"] for s in page.steps])   # by hand: fast
+
+    def test_window_check(self):
+        connection = db.connect(self.path)
+        connection.execute("INSERT INTO competition(comp_id, name, date, category) VALUES (2, 'n', '2026-12-12', 'ICOC')")
+        connection.execute("INSERT INTO round(round_id, comp_id, jump_id, round_type, date, codex) "
+                           "VALUES (2, 2, 'n 06C', 'W', '2026-12-12', '2027JP0395')")
+        connection.execute("INSERT INTO round(round_id, comp_id, jump_id, round_type, date, codex) "
+                           "VALUES (3, 2, 'n 05T', 'T', '2026-12-12', '2027JP0395')")
+        for round_id, distance, status in ((2, 95.5, None), (2, None, None), (2, None, "DNS"), (3, None, None)):
+            connection.execute("INSERT INTO jump(round_id, fis_code, distance, status) VALUES (?, ?, ?, ?)",
+                               (round_id, f"{round_id}{distance}{status}", distance, status))
+        connection.commit()
+        connection.close()
+        # one jump of the competition without distance and status; training rounds are not checked
+        self.assertEqual(update.window_check(self.path, date(2026, 12, 10), date(2026, 12, 16), date(2026, 12, 13)),
+                         ["Incomplete: 2027JP0395 W 12.12.: 1 jumps without distance or status"])
+        # the day itself is not checked yet (it may still run)
+        self.assertEqual(update.window_check(self.path, date(2026, 12, 10), date(2026, 12, 16), date(2026, 12, 12)), [])
 
     def test_runs_are_stored(self):
         job = self.job(step("FIS cards", "print('FIS cards: not read (HTTP Error 403)')"))
@@ -169,11 +203,24 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual([s["label"] for s in job.steps], ["FIS PDFs 01.12. – 07.12.", "Workbooks", "Import", "FIS cards"])
         self.assertIn("--start", job.steps[0]["argv"])
         # the workbooks only of the event folders in the window, not of the whole season
-        self.assertEqual(job.steps[1]["argv"][-4:], ["--start", "2026-12-01", "--end", "2026-12-07"])
+        self.assertEqual(job.steps[1]["argv"][-5:], ["--start", "2026-12-01", "--end", "2026-12-07", "--retry-failed"])
+        self.assertEqual(job.steps[0]["argv"][-1], "--check-changes")   # known PDFs: changed at the FIS?
         self.assertEqual(job.steps[2]["argv"][-2:], ["--changed-since", job.started])
         self.assertEqual(job.status()["window"], ["2026-12-01", "2026-12-07"])
         # «Update DB» of an older page: the season
         self.assertEqual(update.UpdateJob(self.path, Path("/a"), kind="db").kind, "season")
+
+    def test_today_steps(self):
+        # Update today: only today, known PDFs checked by size, no FIS cards, no last update needed
+        with mock.patch.object(update, "date", wraps=date) as today:
+            today.today.return_value = date(2026, 12, 19)
+            job = update.UpdateJob(self.path, Path("/a"), "daniel", 2027, kind="today")
+        self.assertEqual((job.kind, job.window), ("today", (date(2026, 12, 19), date(2026, 12, 19))))
+        self.assertEqual([s["label"] for s in job.steps], ["FIS PDFs 19.12.", "Workbooks", "Import"])
+        self.assertEqual(job.steps[0]["argv"][-5:], ["--end", "2026-12-19", "--db", str(self.path), "--check-changes"])
+        # event folders are named after their last day: a few days ahead
+        self.assertEqual(job.steps[1]["argv"][-4:], ["--start", "2026-12-19", "--end", "2026-12-25"])
+        self.assertEqual(job.status()["title"], "Update today")
 
     def test_short_without_last_update_is_the_season(self):
         job = update.UpdateJob(self.path, Path("/a"), kind="short")

@@ -261,6 +261,20 @@ def build_folder(
     return FolderResult(folder, "neu", workbook, warnings)
 
 
+def failed_folders(output_directory: Path) -> set[str]:
+    """Folders whose last workbook attempt ended with «Fehler» (xlsx_log.csv):
+    tried again by --retry-failed, also outside the date window."""
+    log_file = output_directory / LOG_FILENAME
+    if not log_file.is_file():
+        return set()
+    last: dict[str, str] = {}
+    with log_file.open(encoding="utf-8-sig", newline="") as handle:
+        for row in csv.reader(handle, delimiter=";"):
+            if len(row) > 4:
+                last[row[2]] = row[4]
+    return {folder for folder, status in last.items() if status == "Fehler"}
+
+
 def _log_row(output_directory: Path, values) -> None:
     log_file = output_directory / LOG_FILENAME
     new_file = not log_file.is_file()
@@ -277,15 +291,20 @@ def build_archive(
     listen_file: Path | None = SJ_LISTEN_FILE,
     force: bool = False,
     log: Callable[[str], None] = print,
-    window: tuple[str, str] | None = None,
+    window: tuple[str, str] | None = None, retry_failed: bool = False,
 ) -> list[FolderResult]:
     """Workbooks of all folders (of the given seasons) of the archive;
     ``window`` (first, last ISO date): only the folders whose date (start of
-    the name) lies in it (SJweb Update short)."""
+    the name) lies in it (SJweb Update week)."""
     season_of = folder_seasons(archive_directory)
     wanted = set(seasons) if seasons else None
+    failed = failed_folders(archive_directory) if retry_failed else set()
+    if failed:
+        log(f"Ordner mit Fehler beim letzten Versuch, neu versucht: {', '.join(sorted(failed))}")
 
     def chosen(name: str) -> bool:
+        if name in failed and (wanted is None or season_of.get(name) in wanted):
+            return True
         return (wanted is None or season_of.get(name) in wanted) and (
             window is None or (re.match(r"\d{4}-\d{2}-\d{2}", name) is not None
                                and window[0] <= name[:10] <= window[1]))
@@ -336,10 +355,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--force", action="store_true", help="auch aktuelle xlsx neu schreiben")
     parser.add_argument("--start", help="nur Ordner ab diesem Datum (JJJJ-MM-TT, Datum am Anfang des Namens)")
     parser.add_argument("--end", help="nur Ordner bis zu diesem Datum (JJJJ-MM-TT)")
+    parser.add_argument("--retry-failed", action="store_true",
+                        help="dazu die Ordner, deren letzter Versuch «Fehler» ergab (xlsx_log.csv), auch ausserhalb des Fensters")
     args = parser.parse_args(argv)
     seasons = parse_seasons(args.season) if args.season else None
     window = (args.start or "0000-00-00", args.end or "9999-99-99") if args.start or args.end else None
-    build_archive(args.archive, seasons, args.listen, args.force, window=window)
+    build_archive(args.archive, seasons, args.listen, args.force, window=window, retry_failed=args.retry_failed)
     return 0
 
 

@@ -1,4 +1,4 @@
-"""«Update short» and «Update season»: the chain from FIS to the page, as a
+"""«Update week» and «Update season»: the chain from FIS to the page, as a
 background job (one at a time, started on the page).
 
 «Update season» (kind 'season') checks the whole current FIS season:
@@ -9,7 +9,7 @@ background job (one at a time, started on the page).
 3. Workbooks   pdf_archive/archive_xlsx.py           -> pdf2xlsx xlsx per event folder
 4. Import      python -m sie.importer --archive      -> jumps into the DB
 
-«Update short» (kind 'short') only the events with a competition from
+«Update week» (kind 'short'; called «Update short» until 17.12.2026) only the events with a competition from
 today less 3 days up to today plus 3 days (earlier when the last update is
 older: from its day on; and events new in the FIS calendar): no calendar
 step, the PDFs of these events, the workbooks of the event folders in this
@@ -18,6 +18,20 @@ and changes of the calendar come with «Update season». Late documents: a
 competition of the last 14 days whose results or equipment control report are
 still missing (the FIS uploads some days later) moves the start of the window
 back to it (`late_items`), until they come or 14 days have passed.
+Known PDFs of the window are downloaded again when their size at the FIS changed
+(corrections under the same link), event folders whose last workbook failed are
+tried again (also outside the window), and after the import the window is
+checked (`window_check`: rounds read in part, SQLite quick_check); all as
+warnings of the run. The night (`--nightly`) also loads the FIS calendar first
+(about 3 minutes; moved, cancelled or new competitions).
+
+«Update today» (kind 'today', by hand, made for speed): only the competitions of
+today. New PDFs are downloaded; PDFs already in the archive only when their size
+at the FIS changed (one HEAD request each, `--check-changes`). The workbooks of
+the event folders from today to today + 6 days (a folder is named after the
+last day of its event; only those with new PDFs are made again), the import of
+what changed. No FIS cards, no SJELO precompute (a visit computes the running
+period).
 
 Every run is stored in the table update_run (steps with seconds, warnings:
 a PDF saved twice, an older PDF replaced by a newer FIS version, FIS cards not
@@ -31,8 +45,8 @@ Only one update runs at a time (lock file next to the database), also
 between the page and the nightly timer.
 
     py -m sie.update            # Update season in the terminal
-    py -m sie.update --short    # Update short
-    py -m sie.update --nightly  # the timer: Update season on Fridays, else Update short
+    py -m sie.update --short    # Update week
+    py -m sie.update --nightly  # the timer: Update season on Fridays, else Update week
 
 «Update homologations» (kind 'homologation') runs sie.homologation the same
 way: the FIS homologations and their certificates into the table homologation.
@@ -97,6 +111,40 @@ def lists_in_database(db_path: Path) -> bool:
     return bool(row) and row[0] == "db"
 
 
+def calendar_step(db_path: Path, season: int) -> dict:
+    return {"label": "Calendar", "cwd": SJPDF_DIRECTORY, "argv": [
+        sys.executable, "-u", str(SJPDF_DIRECTORY / "raceid_crawler" / "fis_raceid_crawler.py"),
+        "--season", str(season), "--output", str(db_path)]}
+
+
+def window_check(db_path: Path, start: date, end: date, today: date | None = None) -> list[str]:
+    """After the import, the competitions of the window before today: qualification and
+    competition rounds with jumps that have neither a status nor a distance (a list read
+    only in part). Missing results and reports: late_items. Then SQLite quick_check."""
+    today = today or date.today()
+    last = min(end, today - timedelta(days=1)).isoformat()
+    warnings = []
+    try:
+        connection = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True)
+        try:
+            for codex, kind, day, count in connection.execute(
+                    "SELECT r.codex, r.round_type, COALESCE(r.date, c.date), COUNT(*) FROM jump j "
+                    "JOIN round r ON r.round_id = j.round_id JOIN competition c ON c.comp_id = r.comp_id "
+                    "WHERE r.round_type IN ('Q', 'W') AND COALESCE(j.status, '') = '' AND j.distance IS NULL "
+                    "AND COALESCE(r.date, c.date) BETWEEN ? AND ? GROUP BY r.round_id ORDER BY 3, 1",
+                    (start.isoformat(), last)):
+                warnings.append(f"Incomplete: {codex} {kind} {day[8:10]}.{day[5:7]}.: {count} jumps "
+                                "without distance or status")
+            check = [row[0] for row in connection.execute("PRAGMA quick_check")]
+            if check != ["ok"]:
+                warnings.append("Database check: " + "; ".join(check[:5]))
+        finally:
+            connection.close()
+    except sqlite3.Error as error:
+        warnings.append(f"Database check: {error}")
+    return warnings
+
+
 LATE_DAYS = timedelta(days=14)   # late documents: competitions of the last 14 days
 # cups with an equipment control report per competition (not AC, WJC)
 EQCR_CUPS = ("WC", "GP", "COC", "ICOC", "FC", "OWG", "WSC", "SFWC")
@@ -131,13 +179,15 @@ def late_items(db_path: Path, today: date | None = None) -> list[tuple[str, str,
     return sorted(set(items))
 
 
-KINDS = {"short": "Update short", "season": "Update season", "homologation": "Update homologations"}
-SHORT_BEFORE = timedelta(days=3)   # Update short: from today less 3 days (or the last update) …
+KINDS = {"today": "Update today", "short": "Update week", "season": "Update season",
+         "homologation": "Update homologations"}
+TODAY_FOLDERS = timedelta(days=6)   # Update today: event folders named up to 6 days later
+SHORT_BEFORE = timedelta(days=3)   # Update week: from today less 3 days (or the last update) …
 SHORT_AFTER = timedelta(days=3)    # … to today plus 3 days (an update every night)
 
 
 def short_window(db_path: Path, today: date | None = None) -> tuple[date, date] | None:
-    """The time window of Update short; None without a last update (then
+    """The time window of Update week; None without a last update (then
     the whole season) or when it would reach into the season before."""
     today = today or date.today()
     try:
@@ -162,23 +212,41 @@ def short_window(db_path: Path, today: date | None = None) -> tuple[date, date] 
 
 
 def steps(db_path: Path, archive: Path, season: int, kind: str = "season", window=None,
-          since: str | None = None) -> list[dict]:
+          since: str | None = None, nightly: bool = False) -> list[dict]:
     py = sys.executable
     if kind == "homologation":
         return [{"label": "Homologations", "cwd": SJWEB_DIRECTORY, "argv": [
             py, "-u", "-m", "sie.homologation", "--db", str(db_path)]}]
     sjpdf = SJPDF_DIRECTORY
-    if kind == "short" and window:
-        start, end = window
+    if kind == "today" and window:
+        day = window[0]
         return [
-            {"label": f"FIS PDFs {start:%d.%m.} – {end:%d.%m.}", "cwd": sjpdf, "argv": [
+            {"label": f"FIS PDFs {day:%d.%m.}", "cwd": sjpdf, "argv": [
                 py, "-u", str(sjpdf / "pdf_archive" / "fis_pdf_archive.py"),
                 "--from", str(season), "--to", str(season), "--output", str(archive),
-                "--start", start.isoformat(), "--end", end.isoformat(), "--db", str(db_path)]},
+                "--start", day.isoformat(), "--end", day.isoformat(), "--db", str(db_path), "--check-changes"]},
             {"label": "Workbooks", "cwd": sjpdf, "argv": [
                 py, "-u", str(sjpdf / "pdf_archive" / "archive_xlsx.py"),
                 "--season", str(season), "--archive", str(archive),
-                "--start", start.isoformat(), "--end", end.isoformat()]},
+                "--start", day.isoformat(), "--end", (day + TODAY_FOLDERS).isoformat()]},
+            {"label": "Import", "cwd": SJWEB_DIRECTORY, "argv": [
+                py, "-u", "-m", "sie.importer", "--db", str(db_path), "--archive", str(archive),
+                "--skip-listen", "--changed-since", since]},
+        ]
+    if kind == "short" and window:
+        start, end = window
+        # the night: the FIS calendar too (moved, cancelled or new competitions; about 3 minutes)
+        calendar = [calendar_step(db_path, season)] if nightly and lists_in_database(db_path) else []
+        return calendar + [
+            {"label": f"FIS PDFs {start:%d.%m.} – {end:%d.%m.}", "cwd": sjpdf, "argv": [
+                py, "-u", str(sjpdf / "pdf_archive" / "fis_pdf_archive.py"),
+                "--from", str(season), "--to", str(season), "--output", str(archive),
+                "--start", start.isoformat(), "--end", end.isoformat(), "--db", str(db_path),
+                "--check-changes"]},   # known PDFs again when their size at the FIS changed
+            {"label": "Workbooks", "cwd": sjpdf, "argv": [
+                py, "-u", str(sjpdf / "pdf_archive" / "archive_xlsx.py"),
+                "--season", str(season), "--archive", str(archive),
+                "--start", start.isoformat(), "--end", end.isoformat(), "--retry-failed"]},
             {"label": "Import", "cwd": SJWEB_DIRECTORY, "argv": [
                 py, "-u", "-m", "sie.importer", "--db", str(db_path), "--archive", str(archive),
                 "--skip-listen", "--changed-since", since]},
@@ -186,9 +254,7 @@ def steps(db_path: Path, archive: Path, season: int, kind: str = "season", windo
         ]
     result = []
     if lists_in_database(db_path):
-        result.append({"label": "Calendar", "cwd": sjpdf, "argv": [
-            py, "-u", str(sjpdf / "raceid_crawler" / "fis_raceid_crawler.py"),
-            "--season", str(season), "--output", str(db_path)]})
+        result.append(calendar_step(db_path, season))
     result += [
         {"label": "FIS PDFs", "cwd": sjpdf, "argv": [
             py, "-u", str(sjpdf / "pdf_archive" / "fis_pdf_archive.py"),
@@ -280,7 +346,7 @@ class RunLock:
 
 
 def nightly_kind(today: date | None = None) -> str:
-    """The timer: Update season on Fridays, else Update short."""
+    """The timer: Update season on Fridays, else Update week."""
     return "season" if (today or date.today()).weekday() == 4 else "short"
 
 
@@ -296,14 +362,15 @@ class UpdateJob:
         self.kind = kind if kind in KINDS else "season"
         self.season = season or current_season()
         self.started = datetime.now().replace(microsecond=0).isoformat()
-        self.window = short_window(self.db_path) if self.kind == "short" else None
+        self.window = (short_window(self.db_path) if self.kind == "short"
+                       else (date.today(), date.today()) if self.kind == "today" else None)
         self.late = late_items(self.db_path) if self.kind == "short" and self.window else []
         self.warnings: list[str] = []
         if self.kind == "short" and not self.window:
             self.kind = "season"   # no last update (or a new season): the whole season
         self.steps = [dict(step, state="waiting", seconds=None)
                       for step in steps(self.db_path, self.archive, self.season, self.kind, self.window,
-                                        self.started)]
+                                        self.started, nightly=user == "nightly")]
         self.log: deque[str] = deque(maxlen=LOG_LINES)
         self.finished: str | None = None
         self.ok: bool | None = None
@@ -373,12 +440,13 @@ class UpdateJob:
             connection = db.connect(self.db_path)
             try:
                 found = auto_lists.run(connection, self.archive, self.log.append)
-                self.log.append("── SJELO over time ──")
-                from . import tournament
-                try:   # the default lists stored: a visit only computes the period running
-                    tournament.precompute(connection, self.log.append)
-                except Exception as error:   # not worth stopping the update
-                    self.log.append(f"SJELO over time not stored: {error!r}")
+                if self.kind != "today":   # Update today: for speed (a visit computes the running period)
+                    self.log.append("── SJELO over time ──")
+                    from . import tournament
+                    try:   # the default lists stored: a visit only computes the period running
+                        tournament.precompute(connection, self.log.append)
+                    except Exception as error:   # not worth stopping the update
+                        self.log.append(f"SJELO over time not stored: {error!r}")
             finally:
                 connection.close()
             self.missing = missing_jumpers(self.db_path)
@@ -400,6 +468,8 @@ class UpdateJob:
             still = [f"{codex} {what}" for _d, codex, what in self.late if (codex, what) in now_late]
             if still:
                 self.warnings.append("Still missing at the FIS: " + ", ".join(still))
+            if self.window:   # what came in: complete? (and the database file sound)
+                self.warnings += window_check(self.db_path, *self.window)
             self.new_pdfs = sum(len(pdfs) for pdfs in new_pdfs.values())
             if self.warnings:
                 self.summary += f" ⚠ {len(self.warnings)} warning{'' if len(self.warnings) == 1 else 's'}."
@@ -431,6 +501,7 @@ class UpdateJob:
 
 
 # Warnings from the output of a step (kept with the run).
+WORKBOOK_ERROR = re.compile(r"^\[\d+/\d+\] (?P<folder>.+?)(?: -> .+?)?: Fehler ?(?P<message>.*)$")
 DOUBLE_PDF = re.compile(r"^  \d{4}-\d{2}-\d{2} .+?: \S.* \(\d+\)\.pdf$", re.IGNORECASE)
 
 
@@ -440,6 +511,10 @@ def run_warning(label: str, line: str) -> str | None:
             return f"PDF saved a second time: {line.strip()}"
         if line.startswith("  replaced older version: "):
             return f"Newer FIS version: {line.strip().removeprefix('replaced older version: ')}"
+    if label == "Workbooks":
+        failed = WORKBOOK_ERROR.match(line)
+        if failed:
+            return f"Workbook failed: {failed['folder']}: {failed['message']}"
     if label == "FIS cards" and line.startswith("FIS cards: not read"):
         return line.strip()
     return None
@@ -519,17 +594,19 @@ class Updater:
 def main(argv: list[str] | None = None) -> int:
     import argparse
     parser = argparse.ArgumentParser(description="SIE: FIS -> archive -> workbooks -> database")
-    parser.add_argument("--short", action="store_true", help="Update short (time window) instead of the season")
+    parser.add_argument("--short", "--week", dest="short", action="store_true",
+                        help="Update week (time window; kind 'short', called «Update short» until 17.12.2026) instead of the season")
+    parser.add_argument("--today", action="store_true", help="Update today: only the competitions of today (fast)")
     parser.add_argument("--nightly", action="store_true",
-                        help="the timer: Update season on Fridays, else Update short")
+                        help="the timer: Update season on Fridays, else Update week")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):   # Windows console into a file: cp1252 cannot write «──»
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    kind = nightly_kind() if args.nightly else "short" if args.short else "season"
+    kind = nightly_kind() if args.nightly else "today" if args.today else "short" if args.short else "season"
     job = UpdateJob(find_db_path(), pdf_archive_directory(), user="nightly" if args.nightly else None, kind=kind)
     print(f"{KINDS[job.kind]} ({datetime.now():%a %d.%m.%Y %H:%M})", flush=True)
     if job.window:
-        print(f"Update short: {job.window[0]} – {job.window[1]}")
+        print(f"{KINDS[job.kind]}: {job.window[0]} – {job.window[1]}")
     job.log = _Printer()
     job.run()
     print(job.summary)

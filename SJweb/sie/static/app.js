@@ -287,14 +287,14 @@ function showLastUpdate() {
   $("#last-update").textContent =
     `Last update: ${state.lastUpdate.replace("T", " ")} (${age(state.lastUpdate)})`;
 }
-// «Update short» and «Update season»: FIS calendar → new PDFs → workbooks → import, as a job on the
+// «Update week» and «Update season»: FIS calendar → new PDFs → workbooks → import, as a job on the
 // server (sie/update.py). The popup follows its steps and output; a running
 // job is shown again when the popup is opened later.
 const STEP_ICONS = { waiting: "○", running: "◐", done: "✓", error: "✗" };
 
 async function updateDatabase(kind = "short") {
   closePanels();
-  $("#update-title").textContent = { homologation: "Update homologations", season: "Update season" }[kind] || "Update short";
+  $("#update-title").textContent = { homologation: "Update homologations", season: "Update season", today: "Update today" }[kind] || "Update week";
   $("#update-status").className = "";
   $("#update-status").textContent = "Starting …";
   $("#update-steps").replaceChildren();
@@ -319,7 +319,8 @@ function showUpdate(job) {
   if (job.title) $("#update-title").textContent = job.title;
   const day = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
   const what = job.kind === "homologation" ? "Homologations"
-    : job.window ? `Events ${day(job.window[0])} – ${day(job.window[1])}` : `Season ${job.season}`;
+    : job.window ? (job.window[0] === job.window[1] ? `Competitions of ${day(job.window[0])}`
+      : `Events ${day(job.window[0])} – ${day(job.window[1])}`) : `Season ${job.season}`;
   status.textContent = job.running
     ? `${what}: running since ${(job.started || "").slice(11, 16)}${others} …`
     : (job.summary || "Done.");
@@ -368,7 +369,7 @@ async function loadUpdateRuns() {
     const warnings = run.warnings || [];
     const result = run.ok === null ? "…" : run.ok ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>';
     return `<tr><td>${result}</td><td>${day(run.started)}</td>` +
-      `<td>${escapeHtml({ short: "short", season: "season", homologation: "homol." }[run.kind] || run.kind || "")}</td>` +
+      `<td>${escapeHtml({ today: "today", short: "week", season: "season", homologation: "homol." }[run.kind] || run.kind || "")}</td>` +
       `<td>${escapeHtml(run.user || "terminal")}</td>` +
       `<td${late ? ` class="warn" title="${escapeHtml(`Late documents (window from their day):\n${late}`)}"` : ""}>${run.window_start ? `${short(run.window_start)} – ${short(run.window_end)}` : "season"}</td>` +
       `<td title="${escapeHtml(steps)}">${run.seconds === null || run.seconds === undefined ? "–" : duration(run.seconds)}</td>` +
@@ -5809,6 +5810,7 @@ function bindEvents() {
 
   $("#refresh").addEventListener("click", () => updateDatabase("season"));
   $("#refresh-short").addEventListener("click", () => updateDatabase("short"));
+  $("#refresh-today").addEventListener("click", () => updateDatabase("today"));
   $("#refresh-homologations").addEventListener("click", () => updateDatabase("homologation"));
   $("#update-history").addEventListener("click", showUpdateHistory);
   $("#update-close").addEventListener("click", () => $("#update-dialog").close());

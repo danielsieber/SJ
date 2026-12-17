@@ -350,6 +350,21 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Neu: «FIS cards: not read (HTTP Error 403)» jetzt auch lokal (vorher nur Server); nicht umgangen.
 - Tests SJweb 155 OK, SJpdf pdf_archive 31 OK.
 
+## Update today und Update week (2026-12-17, committet, nicht gepusht, nicht deployt)
+
+- ☰ › Update Today (`py -m sie.update --today`, Art `today`): nur Wettkämpfe von heute; bekannte PDFs nur neu, wenn
+  die Grösse bei der FIS anders ist (HEAD, `fis_pdf_archive.py --check-changes`, `changed_known`); Mappen heute bis
+  +6 Tage; ohne Kalender, Karten, SJELO-Vorrechnen. Lokal: ohne Wettkampf 25 s, 13.12. (30 PDFs) Archiv-Schritt 28 s.
+- Server sieberlab (Stand 17.12. 20:27): 2a0c288, 122 « (2)»-PDFs seit 15.12. (nicht in der DB), 0 Karten 2026/27.
+  Deploy-Plan (update.sh, Kartenliste aus `Downloads\jp-2027-sanctions-list-export-2026-12-17-20-22-43.xlsx`,
+  Aufräumen, Eintrag) vorgelegt, noch nicht freigegeben. Freitag nachts läuft dort Update season.
+- Update short mit Nachtprüfungen: Grössenprüfung im ganzen Fenster, Mappen mit «Fehler» neu (`--retry-failed`),
+  `window_check` (Q/W ohne Weite/Status, `PRAGMA quick_check`), nachts zuerst Kalender (ca. 3 Min.). Lokal
+  `--nightly` 17.12.: 3'49", 2 neuere PROG erkannt (alte in `_replaced`). DB-Kopie
+  `db\backups\sie-before-nightly-checks-2026-12-17.db`.
+- Umbenannt: «Update short» heisst «Update week» (intern `short`, `--short`/`--week`), «Update today» klein.
+- Tests SJweb 158 OK, SJpdf pdf_archive OK.
+
 Offen / beim nächsten Mal:
 - Idee (2026-12-17, nicht begonnen): Springerseite, Grafik «Form» mit den letzten 10 Rängen (welche Ränge: nur
   Wettkampf oder auch Quali, alle Cups?).

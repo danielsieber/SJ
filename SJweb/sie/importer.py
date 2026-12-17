@@ -35,7 +35,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="die grosse FIS-Ranglisten 2016-27.xlsx einlesen (wie früher)")
     parser.add_argument("--changed-since", metavar="ZEIT",
                         help="nur die Event-Ordner, deren xlsx seit dieser Zeit (JJJJ-MM-TTThh:mm:ss) "
-                             "geschrieben wurde (Update short)")
+                             "geschrieben wurde (Update week)")
     parser.add_argument("--skip-listen", action="store_true")
     parser.add_argument("--skip-ranglisten", action="store_true")
     parser.add_argument("--lists-from-xlsm", action="store_true",
@@ -68,7 +68,7 @@ def main(argv: list[str] | None = None) -> int:
                 if path is None:   # straight from the event folders of the PDF archive
                     archive = args.archive or paths.pdf_archive_directory()
                     books = archive_workbooks(archive)
-                    if args.changed_since:   # Update short: only the workbooks just written
+                    if args.changed_since:   # Update week: only the workbooks just written
                         since = datetime.fromisoformat(args.changed_since).timestamp()
                         books = [book for book in books if book.stat().st_mtime >= since]
                         print(f"Geänderte Event-Ordner seit {args.changed_since}: "

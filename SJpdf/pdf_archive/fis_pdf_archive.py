@@ -41,8 +41,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(PROJECT_ROOT / "season_check"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from urllib.error import HTTPError, URLError  # noqa: E402
+from urllib.request import Request, urlopen  # noqa: E402
+
 from fis_web import (  # noqa: E402
     REQUEST_DELAY_SECONDS,
+    USER_AGENT,
     calendar_events,
     calendar_url,
     current_season,
@@ -79,6 +83,7 @@ class Event:
     records: list[dict] = field(default_factory=list)
     category_2: str = ""
     attachments: dict[str, object] = field(default_factory=dict)  # url -> attachment
+    attachment_dates: dict[str, date] = field(default_factory=dict)  # url -> day of its competition
 
     @property
     def last_date(self) -> date:
@@ -108,7 +113,7 @@ def folder_name(event: Event) -> str:
 def season_events(season: int, fetcher: Fetcher, log: Callable[[str], None] = print,
                   eventids: set[str] | None = None, calendar_html: str | None = None) -> list[Event]:
     """All events (EventNr) of a season with the PDF links of their
-    competitions; with eventids only those FIS events (Update short)."""
+    competitions; with eventids only those FIS events (Update week)."""
     records = []
     attachments_by_codex: dict[str, list] = defaultdict(list)
     events = calendar_events(calendar_html or fetcher.text(calendar_url(season)))
@@ -128,6 +133,7 @@ def season_events(season: int, fetcher: Fetcher, log: Callable[[str], None] = pr
         event.records.append(record)
         for attachment in attachments_by_codex.get(record["codex"], ()):
             event.attachments.setdefault(attachment.url, attachment)
+            event.attachment_dates.setdefault(attachment.url, record["date"])
     return [grouped[number] for number in sorted(grouped)]
 
 
@@ -157,6 +163,7 @@ class ArchiveIndex:
 
     def __init__(self, directory: Path):
         self.folder_of_link: dict[str, Path] = {}
+        self.file_of_link: dict[str, Path] = {}   # link_key -> the PDF in the archive
         self.folder_of_codex: dict[str, Path] = {}
         self.programme_folders: dict[str, set[Path]] = defaultdict(set)   # codex -> folders with its PROG
         if directory.is_dir():
@@ -165,8 +172,9 @@ class ArchiveIndex:
                     self.add_folder(folder)
 
     def add_folder(self, folder: Path) -> None:
-        for url in read_links(folder):   # by the link without its host (pdf_links.link_key)
+        for url, pdf in read_links(folder).items():   # by the link without its host (pdf_links.link_key)
             self.folder_of_link[pdf_links.link_key(url)] = folder
+            self.file_of_link[pdf_links.link_key(url)] = folder / pdf
         for pdf in folder.glob("*.pdf"):
             codex = codex_of(pdf)
             if codex is not None and names_its_folder(pdf):
@@ -200,13 +208,51 @@ class PdfDownloader:
             raise ValueError(f"kein gültiges PDF: {url}")
         return filename, content
 
+    def size(self, url: str) -> int | None:
+        """The size of a PDF at the FIS (HEAD request, Content-Length; the FIS gives
+        no date or ETag); None when it does not answer. Shorter delay than a download."""
+        wait = HEAD_DELAY_SECONDS - (time.monotonic() - self._last_request)
+        if wait > 0:
+            time.sleep(wait)
+        try:
+            request = Request(url, method="HEAD", headers={"User-Agent": USER_AGENT})
+            with urlopen(request, timeout=30) as response:
+                length = response.headers.get("Content-Length")
+                return int(length) if length and length.isdigit() else None
+        except (HTTPError, URLError, TimeoutError, ValueError):
+            return None
+        finally:
+            self._last_request = time.monotonic()
+
+
+HEAD_DELAY_SECONDS = 0.5   # between HEAD requests (only the size; Update today)
+
 
 REPLACED_DIRECTORY = "_replaced"   # older versions of a PDF the FIS replaced, inside the event folder
 
 
+def changed_known(event: Event, index: "ArchiveIndex", downloader: PdfDownloader,
+                  days: tuple[date, date], log=print) -> list:
+    """Known PDFs of the competitions on these days whose size at the FIS differs from
+    the archive (the FIS replaces a PDF under the same link): to be downloaded again."""
+    changed, checked = [], 0
+    for url, attachment in event.attachments.items():
+        day = event.attachment_dates.get(url)
+        local = index.file_of_link.get(pdf_links.link_key(url))
+        if day is None or not (days[0] <= day <= days[1]) or local is None or not local.is_file():
+            continue
+        checked += 1
+        size = downloader.size(url)
+        if size is not None and size != local.stat().st_size:
+            changed.append(attachment)
+    if checked:
+        log(f"  {checked} known PDFs checked ({days[0]:%d.%m.}" + (f" – {days[1]:%d.%m.}" if days[1] != days[0] else "") + f"): {len(changed)} changed")
+    return changed
+
+
 def archive_event(
     event: Event, output_directory: Path, downloader: PdfDownloader, log=print,
-    index: ArchiveIndex | None = None,
+    index: ArchiveIndex | None = None, check: tuple[date, date] | None = None,
 ) -> tuple[Path, int, list[str]]:
     """Download the missing PDFs of an event; return (folder, new PDFs, problems).
 
@@ -222,6 +268,8 @@ def archive_event(
                         if folder.is_dir() and folder_gender(folder) in (None, gender))
     folder = found.most_common(1)[0][0] if found else output_directory / folder_name(event)
     missing = [attachment for url, attachment in event.attachments.items() if pdf_links.link_key(url) not in index.folder_of_link]
+    if check:   # Update today: known PDFs of these days again when the FIS changed them
+        missing += changed_known(event, index, downloader, check, log)
     problems = []
     added = 0
     touched: set[Path] = set()
@@ -254,6 +302,7 @@ def archive_event(
         destination.write_bytes(content)
         pdf_links.append_row(target, destination.name, attachment.url)
         index.folder_of_link[pdf_links.link_key(attachment.url)] = target
+        index.file_of_link[pdf_links.link_key(attachment.url)] = destination
         if codex and names_its_folder(destination):
             index.folder_of_codex.setdefault(codex, target)
         touched.add(target)
@@ -308,7 +357,7 @@ def window_eventids(database: Path, season: int, start: date, end: date, calenda
 
 def archive_seasons(
     first: int, last: int, output_directory: Path, fetcher: Fetcher | None = None, log=print,
-    window: tuple[date, date, Path] | None = None,
+    window: tuple[date, date, Path] | None = None, check_changes: bool = False,
 ) -> None:
     """Newest season first, so the most recent events are there first."""
     output_directory.mkdir(parents=True, exist_ok=True)
@@ -320,7 +369,7 @@ def archive_seasons(
         # current season get new PDFs: always read fresh.
         season_fetcher = fetcher or Fetcher(log=log, use_cache=season < current_season())
         eventids = html = None
-        if window:   # Update short: only the events of the time window
+        if window:   # Update week: only the events of the time window
             start, end, database = window
             html = season_fetcher.text(calendar_url(season))
             eventids = window_eventids(database, season, start, end, [eventid for eventid, _ in calendar_events(html)])
@@ -332,7 +381,8 @@ def archive_seasons(
                 continue  # no PDFs at FIS (yet)
             if is_excluded(event, excluded):
                 continue  # deleted on purpose (Ausgeschlossen.csv)
-            folder, added, problems = archive_event(event, output_directory, downloader, log, index)
+            folder, added, problems = archive_event(event, output_directory, downloader, log, index,
+                                                    check=window[:2] if window and check_changes else None)
             total_new += added
             if added or problems:
                 _log_row(output_directory, (
@@ -358,6 +408,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="nur Events mit einem Wettkampf ab diesem Tag (JJJJ-MM-TT, mit --end und --db)")
     parser.add_argument("--end", type=date.fromisoformat, help="… bis zu diesem Tag")
     parser.add_argument("--db", type=Path, help="SIE-Datenbank mit der Tabelle calendar (für --start/--end)")
+    parser.add_argument("--check-changes", action="store_true",
+                        help="bekannte PDFs der Wettkämpfe von --start bis --end per Grösse (HEAD) prüfen, geänderte neu laden")
     args = parser.parse_args(argv)
     if args.first > args.last:
         parser.error("--from muss kleiner oder gleich --to sein")
@@ -366,7 +418,9 @@ def main(argv: list[str] | None = None) -> int:
         if not (args.start and args.end and args.db):
             parser.error("--start, --end und --db gehören zusammen")
         window = (args.start, args.end, args.db)
-    archive_seasons(args.first, args.last, args.output, window=window)
+    if args.check_changes and not window:
+        parser.error("--check-changes nur mit --start/--end")
+    archive_seasons(args.first, args.last, args.output, window=window, check_changes=args.check_changes)
     print(f"Fertig: {args.output}")
     return 0
 
