@@ -40,7 +40,7 @@ const RANKING_TITLES = {
   cocwin: "Continental Cup winter of a season: periods III–VII, every season from 0",
   cocsum: "Continental Cup summer of a season: periods I–II, every season from 0",
   cards: "Yellow and red cards of the season (FIS sanctions list): suspensions, quota cuts, cards per nation and rule",
-  tournament: "SJ Ranking: SJELO (Ski Jump Elo) and SJWP (Ski Jump World Points). Overall rating of all cups from the pairwise comparisons of every round (Bradley-Terry, chess Elo scale)",
+  tournament: "SJ Ranking: SJELO (Ski Jump Elo) and SJP (Ski Jump Points). Overall rating of all cups from the pairwise comparisons of every round (Bradley-Terry, chess Elo scale)",
 };
 // the same list for the other gender
 const RANKING_SWAP = { coc: "icoc", icoc: "coc", cocq: "icocq", icocq: "cocq", wc35: "wc45", fcq: "fc" };
@@ -1044,7 +1044,7 @@ function renderTournament(workspace, data) {
       `${data.jumpers} jumpers · σ ${data.sigma} pts per jump</span>` : "") + "</div>";
   const section = document.createElement("section");
   section.className = "ranking crl-page tournament";
-  const sub = `<nav class="tm-sub">${[["list", "List"], ["matrix", "Matrix"], ["history", "Over time"], ["levels", "Levels"], ["golf", "SJWP"], ["info", "Calculation"]].map(([v, text]) =>
+  const sub = `<nav class="tm-sub">${[["list", "List"], ["matrix", "Matrix"], ["history", "Over time"], ["levels", "Levels"], ["golf", "SJP"], ["info", "Calculation"]].map(([v, text]) =>
     `<button data-view="${v}" class="${t.view === v ? "on" : ""}">${text}</button>`).join("")}</nav>`;
   const wireSub = () => section.querySelectorAll(".tm-sub button").forEach((b) => b.addEventListener("click", () => {
     t.view = b.dataset.view;
@@ -1400,7 +1400,7 @@ async function renderGolf(box, gender) {
   ], [
     "Like the golf world ranking (OWGR): points by the rank and the strength of the field, rolling, the average per competition",
     "Backtest 2023-07 … 2026-12 (the competitions of the next 8 weeks): 75 % of the pairs right for men (SJELO 77 %), 78 % for women (SJELO 80 %); half the rank changes of SJELO",
-    "SJELO: how strong a jumper is now; SJWP: what he achieved, in points per competition, easy to explain",
+    "SJELO: how strong a jumper is now; SJP: what he achieved, in points per competition, easy to explain",
   ]);
   box.innerHTML = `<p class="rk-note">List of ${longDate(data.until)} · ${data.rows.length} jumpers · ${data.events.length} competitions in the chart</p>` +
     rankingLayout(table, side, info);
@@ -1422,12 +1422,12 @@ function golfPointsHtml(decay) {
   const cells = (k) => `<td class="num">${k}.</td><td class="num"><b>${golfPoints(k, decay).toFixed(1)}</b></td>` +
     `<td class="num">${CUP_POINTS[k - 1]}</td><td class="num${k === widest ? " widest" : ""}">${k === 1 ? "0.0" : `+${diff(k).toFixed(1)}`}</td>`;
   const half = Math.ceil(ranks.length / 2);
-  const head = '<th class="num">Rk</th><th class="num">SJWP</th><th class="num" title="World Cup points">WC</th><th class="num" title="SJWP − World Cup">Diff</th>';
+  const head = '<th class="num">Rk</th><th class="num">SJP</th><th class="num" title="World Cup points">WC</th><th class="num" title="SJP − World Cup">Diff</th>';
   const rows = ranks.slice(0, half).map((k) => `<tr>${cells(k)}<td class="gap"></td>${k + half <= ranks.length ? cells(k + half) : '<td colspan="4"></td>'}</tr>`).join("");
   const later = [35, 40, 50].map((k) => `${k}th ${golfPoints(k, decay).toFixed(1)}`).join(", ");
-  return `<div class="golf-points"><h4>Points per rank: SJWP and World Cup</h4><p class="crl-note">SJWP when the best 30 of the world all start ` +
+  return `<div class="golf-points"><h4>Points per rank: SJP and World Cup</h4><p class="crl-note">SJP when the best 30 of the world all start ` +
     `(win = 100); another field: × its points for the win ÷ 100 · each rank ${Math.round((1 - decay) * 100)} % less than the one before` +
-    ` · after rank 30 the World Cup gives 0, SJWP ${later} · bold: the largest difference</p>` +
+    ` · after rank 30 the World Cup gives 0, SJP ${later} · bold: the largest difference</p>` +
     '<div class="golf-points-chart"></div>' +
     `<table class="ranking-table golf-points-table"><thead><tr>${head}<th class="gap"></th>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -1438,14 +1438,14 @@ function drawGolfPoints(element, decay) {
   const line = (name, color, type, valueOf) => ({ name, type: "line", symbol: "none", lineStyle: { width: 2, color, type },
     itemStyle: { color }, data: ranks.map((k) => [k, valueOf(k)]) });
   const option = {
-    legend: { top: 0, left: 0, data: ["SJWP", "World Cup"] },
+    legend: { top: 0, left: 0, data: ["SJP", "World Cup"] },
     grid: { left: 40, right: 16, top: 34, bottom: 36 },
     tooltip: { trigger: "axis", formatter: (items) => `<b>Rank ${items[0].value[0]}</b>` +
-      items.map((p) => `<br>${p.marker}${p.seriesName}: <b>${p.seriesName === "SJWP" ? p.value[1].toFixed(1) : p.value[1]}</b>`).join("") },
+      items.map((p) => `<br>${p.marker}${p.seriesName}: <b>${p.seriesName === "SJP" ? p.value[1].toFixed(1) : p.value[1]}</b>`).join("") },
     xAxis: { type: "value", min: 1, max: 50, interval: 1, name: "Rank", nameLocation: "middle", nameGap: 22, splitLine: { show: false },
              axisTick: { show: false }, axisLabel: { formatter: (v) => (v === 1 || v % 5 === 0 ? v : "") } },
     yAxis: { type: "value", min: 0, max: 100, splitLine: { lineStyle: { color: "#e6e6e6" } } },
-    series: [line("SJWP", "#257de0", "solid", (k) => golfPoints(k, decay)),
+    series: [line("SJP", "#257de0", "solid", (k) => golfPoints(k, decay)),
              line("World Cup", golfColor("WC"), "dashed", (k) => CUP_POINTS[k - 1] || 0)],
   };
   tooltipInWindow(option, element);
@@ -1700,17 +1700,17 @@ function drawEloHistory(element, data, shown, key, animate) {
   }
 }
 
-// SJ Ranking › Calculation: SJELO and SJWP explained three times, then against chess Elo and the golf ranking: quickly, in detail, for a mathematician
+// SJ Ranking › Calculation: SJELO and SJP explained three times, then against chess Elo and the golf ranking: quickly, in detail, for a mathematician
 const ELO_INFO = `
 <div class="elo-info">
 <section><h4>Quickly</h4>
 <p><b>SJELO</b> (Ski Jump Elo): every jump is a small duel against everybody else in the same round. Who lands ahead of someone takes
 points from him, who lands behind gives some away. Beating a strong jumper brings a lot, beating a weak one little.
 Old jumps count less and less. SJELO says: <i>how strong is he right now?</i></p>
-<p><b>SJWP</b> (Ski Jump World Points): like the golf world ranking. Every competition gives points by the rank, a strong field more than a weak
+<p><b>SJP</b> (Ski Jump Points): like the golf world ranking. Every competition gives points by the rank, a strong field more than a weak
 one: a World Cup win against all the best 100 points, a Continental Cup win maybe 30. The list is the average of the
-last months. SJWP says: <i>what has he achieved lately, and against whom?</i></p>
-<p class="elo-info-sum">SJELO measures strength from all the duels; SJWP counts results, weighted by the strength of the field.</p>
+last months. SJP says: <i>what has he achieved lately, and against whom?</i></p>
+<p class="elo-info-sum">SJELO measures strength from all the duels; SJP counts results, weighted by the strength of the field.</p>
 </section>
 <section><h4>In detail</h4>
 <p><b>SJELO</b></p>
@@ -1725,7 +1725,7 @@ fades in the spring break.</li>
 and a World Cup jumper stand on the same scale.</li>
 <li><b>Chess scale</b>: 400 more means 10 : 1 per jump; the middle of the list is 1500.</li>
 </ul>
-<p><b>SJWP</b></p>
+<p><b>SJP</b></p>
 <ol>
 <li><b>Field strength</b>: per competition the mean SJELO of the best 30 starters, against the best 30 of the world in
 the same SJELO list. The world: only who started in the last 10 weeks with jumping (no injured).</li>
@@ -1735,7 +1735,7 @@ World Cup men usually 80–99, COC about 30.</li>
 <li><b>List</b>: the competitions of the last 40 weeks with jumping, the last 10 weeks in full, then less and less. The
 list shows the <i>average</i>, not the sum, divided by at least 8 competitions: two wins alone do not make a leader.</li>
 </ol>
-<p>SJWP is our own list: not the World Ranking List (WRL) of the FIS and not World Cup points.</p>
+<p>SJP is our own list: not the World Ranking List (WRL) of the FIS and not World Cup points.</p>
 </section>
 <section><h4>For a mathematician</h4>
 <p><b>SJELO = Bradley-Terry on soft results</b></p>
@@ -1755,7 +1755,7 @@ connected, so pairs that never met are defined too.</li>
 <li><b>Parameters</b> by a backtest since 07.2023: each list predicts the pairs of the competitions of the next 8 weeks
 (log-loss, share right); about 77 % of the pairs right (men).</li>
 </ul>
-<p><b>SJWP = weighted mean with a field factor</b></p>
+<p><b>SJP = weighted mean with a field factor</b></p>
 <ul>
 <li><b>Field factor</b> of competition e, against the SJELO list L at the end of the World Cup period before:
 gap<sub>e</sub> = mean SJELO (top 30 starters) − mean SJELO (top 30 active of L), f<sub>e</sub> = 10<sup>gap<sub>e</sub> / 600</sup> ≤ 1.
@@ -1781,15 +1781,15 @@ changes from week to week, and explainable without statistics: it rewards result
 <tr><td>Middle of the scale</td><td>drifts over the years</td><td>median always 1500</td></tr>
 </tbody></table>
 <p class="elo-info-sum">Chess Elo is a running account; SJELO a snapshot, estimated afresh from the last months.</p>
-<p><b>SJWP and the golf world ranking (OWGR)</b>. The same: points by rank, more for a strong field, the average and not
+<p><b>SJP and the golf world ranking (OWGR)</b>. The same: points by rank, more for a strong field, the average and not
 the sum, older events first in full and then linearly less.</p>
-<table class="elo-info-table"><thead><tr><th></th><th>OWGR (golf)</th><th>SJWP</th></tr></thead><tbody>
+<table class="elo-info-table"><thead><tr><th></th><th>OWGR (golf)</th><th>SJP</th></tr></thead><tbody>
 <tr><td>Window</td><td>2 years, about the first 13 weeks in full</td><td>40 weeks with jumping, the first 10 in full</td></tr>
 <tr><td>Divisor</td><td>at least about 40, at most about 52 events</td><td>at least 8, at most 30 competitions</td></tr>
 <tr><td>Field strength</td><td>from its own ranking, over the whole field</td><td>from SJELO: the best 30 starters against the best 30 of the world</td></tr>
 <tr><td>Most for a win</td><td>a major gives more than 100</td><td>100, when the best 30 of the world all start</td></tr>
 </tbody></table>
-<p class="elo-info-sum">The main difference: the OWGR measures the field with itself; SJWP measures it with SJELO, a yardstick
+<p class="elo-info-sum">The main difference: the OWGR measures the field with itself; SJP measures it with SJELO, a yardstick
 that does not reward the results themselves.</p>
 </section>
 </div>`;

@@ -6,11 +6,11 @@
 // («speed.top10») or a section alone («jumps», «form»). Loaded before app.js
 // (uses its functions and state only when called).
 
-const J_SECTIONS = [["jumps", "Jumps"], ["results", "Results"], ["mycharts", "★ My charts"], ["form", "Form"],
+const J_SECTIONS = [["overview", "Overview"], ["jumps", "Jumps"], ["results", "Results"], ["mycharts", "★ My charts"], ["form", "Form"],
                     ["speed", "Speed"], ["wind", "Wind"], ["distance", "Distance"], ["dgw", "DGW"], ["judges", "Judges"],
-                    ["points", "Points"], ["hills", "Hills"], ["info", "Info"]];
-const J_GROUPS = [["jumps", "results"], ["mycharts", "form", "speed", "wind", "distance", "dgw", "judges", "points"],
-                  ["hills", "info"]];
+                    ["points", "Points"], ["hills", "Hills"]];
+const J_GROUPS = [["overview", "jumps", "results"], ["mycharts", "form", "speed", "wind", "distance", "dgw", "judges", "points"],
+                  ["hills"]];
 const J_VIEW_NAMES = {
   all: "All", top1: "vs 1st", top10: "vs 10th", top30: "vs 30th", event: "Event", ranks: "Ranks", cup: "Cup points",
   gain: "Round gain", h2h: "Head-to-head", training: "Training → comp.", consistency: "Consistency",
@@ -30,7 +30,8 @@ const J_SECTION_VIEWS = {
 const J_TYPES_USED = { "results.gain": "", "points.comps": "", "dgw.training": "", "dgw.consistency": "W" };
 // the tabs of before (and the views of the first version)
 const J_OLD = { Jumps: "jumps", Form: "form", Points: "points.top1", DGW: "dgw.event", Results: "results.ranks",
-                Speed: "speed.all", Judges: "judges.all", Hills: "hills.top1", equipment: "info", Equipment: "info" };
+                Speed: "speed.all", Judges: "judges.all", Hills: "hills.top1", equipment: "overview", Equipment: "overview",
+                info: "overview" };   // Info: now in Overview (2026-12-17)
 const J_REF = { top1: "", top10: "_10", top30: "_30" };
 
 const jumperName = () => `${state.jumper.jumper.surname || ""} ${state.jumper.jumper.firstname || ""}`;
@@ -55,7 +56,8 @@ const J_RENDER = {
   "dgw.seasons": (w) => renderSeasonBoxes(w),
   "judges.all": (w) => renderJumperChart(w, "Judges"),
   "judges.style": (w) => renderStyleBonus(w),
-  info: (w) => renderJumperInfo(w),
+  overview: (w) => renderJumperInfo(w),
+  info: (w) => renderJumperInfo(w),   // My charts saved with Info
 };
 for (const [view, ref] of Object.entries(J_REF)) {
   J_RENDER[`speed.${view}`] = (w) => renderJumperChart(w, "Speed", ref);
@@ -937,9 +939,11 @@ function renderJumperInfo(w) {
           `${links(r)}<td class="card-text">${cardText(r)}</td><td class="violation">${reasonText(r)}</td></tr>`).join("")}</tbody></table>`
       : '<p class="placeholder">No disqualification or sanction.</p>');
   const page = document.createElement("div");
-  page.className = "info-page jumper-info";
-  page.innerHTML = `<div class="round-title">Info · ${escapeHtml(name)}</div>` + personalBlocks(periods) +
-    '<div class="info-block jinfo-form"><div class="info-title">Ranking</div><div class="jinfo-body"></div></div>' +
+  page.className = "info-page jumper-info jumper-overview";
+  page.innerHTML = `<div class="round-title">Overview · ${escapeHtml(name)}</div>` + personalBlocks(periods) +
+    '<div class="info-block jov-ranking"><div class="info-title">Ranking</div><div class="jinfo-body"><div class="jinfo-state"></div>' +
+    '<div class="jov-charts"><div class="jov-chart last10"></div><div class="jov-chart lists"></div><div class="jov-chart ranks"></div>' +
+    '<div class="jov-chart points"></div><div class="jov-zoom" title="Drag or widen: the time of the three charts"></div></div></div></div>' +
     `<div class="info-block"><div class="info-title">Disquali-<br>fications<br><small>${rows.length}</small></div><div class="jinfo-body">${dsqSummary(rows)}${disq}</div></div>`;
   w.append(page);
   syncInfoColumns(page);
@@ -948,7 +952,9 @@ function renderJumperInfo(w) {
     event.preventDefault();
     await selectJumper(Number(link.dataset.jumper));
   }));
-  renderFormBlock(page.querySelector(".jinfo-form .jinfo-body"));
+  drawLastResults(page.querySelector(".last10"));
+  drawPeriodLists(page.querySelector(".ranks"), page.querySelector(".lists"), page.querySelector(".points"),
+                  page.querySelector(".jov-zoom"));
 }
 
 // Info › Personal: the person, the spellings and nations of the result lists, ski brands, personal best,
@@ -1114,31 +1120,250 @@ function dsqSummary(rows) {
     (seasonText ? `<div><b>Per season</b> ${seasonText}</div>` : "") + (reasonText ? `<div><b>Reasons</b> ${reasonText}</div>` : "") + "</div>";
 }
 
-// Ranking block: the state at a glance, two charts (Elo / Golf; WRL, CRL, cups) with one shared slider below each
-const FORM_HISTORY = {};
-async function renderFormBlock(body) {
+// ---------- Overview › Ranking: the last 10 results, SJELO/SJP and the ranking lists of the last 7 periods ----------
+const JOV_HEIGHT = 330;   // room for the vertical place names below
+const cupColor = (cup) => CUP_COLORS[cup] || CUP_COLORS[{ OWG: "WC", WSC: "WC", SFWC: "WC", WJC: "FC", ICOC: "ICOC" }[cup]] || "#999";
+// «Lahti HS100» -> «Lahti» (the place as in the heads of Lists)
+const resultPlace = (event) => eventPlace(event).replace(/\s+(HS\s?\d+|[NLF]H|K\d+)$/i, "");
+const jovChart = (box) => {   // double-click: big (Escape or double-click again: back)
+  box.style.height = `${JOV_HEIGHT}px`;
+  const chart = echarts.init(box);
+  new ResizeObserver(() => chart.resize()).observe(box);
+  box.addEventListener("dblclick", () => toggleMaximized(box));
+  return chart;
+};
+const jovTitle = (text) => ({ text, left: 0, top: 0, textStyle: { fontSize: 13, fontWeight: 600 } });
+
+// The last 10 final results (individual competitions, all cups): rank over the competitions, the points in cup colours
+function drawLastResults(box) {
+  const finals = jumperFinals().slice(-10);
+  if (!finals.length) { box.innerHTML = '<p class="placeholder">No results.</p>'; return; }
+  const chart = jovChart(box);
+  const worst = Math.max(...finals.map((r) => r.final));
+  const cups = [...new Set(finals.map((r) => r.cup))];
+  chart.setOption({
+    animation: false,
+    title: jovTitle("Last 10 results"),
+    grid: { left: 50, right: 12, top: 50, bottom: 92 },
+    legend: { top: 20, left: 0, itemWidth: 10, itemHeight: 10, data: cups.map((c) => ({ name: c, icon: "circle", itemStyle: { color: cupColor(c) } })),
+      selectedMode: false },
+    tooltip: { trigger: "item", formatter: (p) => {
+      if (p.seriesType !== "scatter") return "";
+      const r = finals[p.dataIndex];
+      return `${longDate(r.day)} ${r.cup} ${escapeHtml(eventPlace(r.event))}<br>Rank <b>${r.final}</b>${r.final <= 30 && ["WC", "GP", "COC", "FC", "AC"].includes(r.cup) ? ` (${CUP_POINTS[r.final - 1]} cup points)` : ""}`;
+    } },
+    xAxis: { type: "category", data: finals.map((r) => `{p|${headPlace(resultPlace(r.event))}} {d|${shortDate(r.day)}}`),
+      axisTick: { alignWithLabel: true }, axisLabel: { interval: 0, rotate: 90, rich: { p: { fontSize: 11, fontWeight: 600 },
+        d: { fontSize: 10, color: "#777" } } } },
+    yAxis: { type: "value", inverse: true, min: 1, max: worst <= 10 ? 10 : worst <= 30 ? 30 : Math.ceil(worst / 10) * 10,
+      name: "Rank", nameLocation: "middle", nameGap: 34, splitLine: { lineStyle: { color: "#eee" } } },
+    series: [
+      // a fine line in the cup colour only between results of the same cup: solid from one to the next,
+      // dashed over results of other cups in between (COC – WC – COC)
+      ...cups.flatMap((c) => {
+        const at = finals.map((r, i) => (r.cup === c ? i : -1)).filter((i) => i >= 0);
+        const solid = { name: c, type: "line", data: finals.map((r) => (r.cup === c ? r.final : null)), connectNulls: false,
+          showSymbol: false, silent: true, z: 1, lineStyle: { color: cupColor(c), width: 1.2 }, itemStyle: { color: cupColor(c) } };
+        const gaps = at.slice(1).map((j, k) => [at[k], j]).filter(([i, j]) => j - i > 1).map(([i, j]) => ({
+          name: c, type: "line", data: finals.map((r, x) => (x === i || x === j ? r.final : null)), connectNulls: true,
+          showSymbol: false, silent: true, z: 1, lineStyle: { color: cupColor(c), width: 1.2, type: "dashed" }, itemStyle: { color: cupColor(c) } }));
+        return [solid, ...gaps];
+      }),
+      // the results: points in the cup colour, the rank above (white halo, moved apart when they touch)
+      { name: "Rank", type: "scatter", z: 3, data: finals.map((r) => ({ value: r.final, itemStyle: { color: cupColor(r.cup) } })),
+        symbolSize: 9, label: { show: true, position: "top", distance: 4, fontSize: 10, color: "#333",
+          textBorderColor: "#fff", textBorderWidth: 3 }, labelLayout: { moveOverlap: "shiftY" } }],
+  });
+}
+
+// Weekly over the last 7 World Cup periods and now (as Info › Ranking): the SJELO and SJP ranks, WRL/CRL/cup
+// standings, the SJELO and SJP points. The value at the end of each period is a bigger filled point.
+async function drawPeriodLists(rankBox, listBox, pointBox, zoomBox) {
+  rankBox.innerHTML = '<p class="placeholder">Loading SJELO and SJP …</p>';
+  const data = await loadFormHistory();
+  if (!rankBox.isConnected) return;
+  rankBox.innerHTML = "";
+  const state_ = rankBox.closest(".jinfo-body") && rankBox.closest(".jinfo-body").querySelector(".jinfo-state");
+  if (state_ && data) state_.innerHTML = formStateHtml(data);
+  if (!data || !data.dates || !data.dates.length) {
+    rankBox.innerHTML = '<p class="placeholder">No lists.</p>';
+    if (zoomBox) zoomBox.remove();
+    return;
+  }
+  const span = periodSpan(data);
+  const ELO = "#2f6fb5", WP = "#2e8b57";
+  const endLabel = (color, digits = 0) => ({ show: true, fontSize: 12, fontWeight: 600, color,
+    formatter: (p) => (p.value[1] == null ? "" : digits ? p.value[1].toFixed(digits) : `${p.value[1]}`) });
+  const weekly = (name, values, color, extra = {}) => ({ name, type: "line", color, symbolSize: 2, connectNulls: false,
+    lineStyle: { width: 1.5 }, data: data.dates.map((d, i) => [jovMs(d), values[i] ?? null]),
+    endLabel: endLabel(color, extra.digits), labelLayout: { moveOverlap: "shiftY" }, ...extra, digits: undefined, weekly: true });
+  const charts = [];
+  charts.push(jovTimeChart(rankBox, "SJELO and SJP rank (weekly)", span,
+    [weekly("SJELO", data.elo || [], ELO), weekly("SJP", data.golf || [], WP)]));
+  // WRL, CRL after each period, the cup standings after each event (a gap between seasons)
+  const listed = (name, pairs, color, extra = {}) => ({ name, type: "line", color, symbolSize: 3, step: "end",
+    lineStyle: { width: 1.5, ...(extra.lineStyle || {}) }, endLabel: endLabel(color), labelLayout: { moveOverlap: "shiftY" },
+    data: pairs });
+  const seasonGaps = (list) => list.flatMap((x, i) => (i && list[i - 1][2] !== x[2]
+    ? [[jovMs(list[i - 1][0]) + 86400000, null], [jovMs(x[0]), x[1]]] : [[jovMs(x[0]), x[1]]]));
+  charts.push(jovTimeChart(listBox, "WRL, CRL and cup standings", span, [
+    listed("WRL", (data.wrl || []).map(([d, r]) => [jovMs(d), r]), "#222"),
+    listed("CRL", (data.crl || []).map(([d, r]) => [jovMs(d), r]), "#8b5a2b", { lineStyle: { type: "dashed" } }),
+    ...Object.entries(data.cups || {}).map(([cup, list]) => listed(cup, seasonGaps(list), cupColor(cup)))]
+    .filter((x) => x.data.some(([, v]) => v != null))));
+  // the points: SJELO on the left axis, SJP on the right one
+  const round1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
+  charts.push(jovTimeChart(pointBox, "SJELO and SJP points (weekly)", span,
+    [weekly("SJELO", data.elo_points || [], ELO), weekly("SJP", (data.golf_points || []).map(round1), WP, { yAxisIndex: 1, digits: 1 })],
+    { points: true, yAxis: [
+      { type: "value", scale: true, name: "SJELO", nameTextStyle: { color: ELO }, axisLabel: { color: ELO }, splitLine: { lineStyle: { color: "#eee" } } },
+      { type: "value", scale: true, name: "SJP", nameTextStyle: { color: WP }, axisLabel: { color: WP }, splitLine: { show: false } }] }));
+  jovZoomBand(zoomBox, span, charts.filter(Boolean), data.dates.map((d, i) => [jovMs(d), (data.elo_points || [])[i] ?? null]));
+}
+
+const jovMs = (iso) => Date.parse(`${iso}T00:00:00Z`);
+const jovIso = (ms) => new Date(ms).toISOString().slice(0, 10);
+// The whole history (first … end, for the band) and the window shown at first: the last 7 World Cup periods and now,
+// from the end of the period before them to the newest list
+function periodSpan(data) {
+  const ends = data.period_ends || [];
+  const last = data.dates[data.dates.length - 1];
+  const start = ends.length > 7 ? ends[ends.length - 8][0] : data.dates[0];
+  return { first: jovMs(data.dates[0]), start: jovMs(start), end: jovMs(last), last, periods: ends };
+}
+
+// The value of a line at the end of a period: weekly lists the first week from the end on (as Lists), a standing
+// (step line) the last value up to the end
+function periodValue(line, end) {
+  if (line.weekly) return line.data.find(([t, v]) => v != null && t >= end && t <= end + 10 * 86400000) || null;
+  // a cup standing between two seasons (the gap) has no value
+  const before = line.data.filter(([t]) => t <= end);
+  const value = before.length ? before[before.length - 1][1] : null;
+  return value == null ? null : [end, value];
+}
+
+// A line cut to the window: weekly values inside it; a standing (step line) also from the window start on with the
+// value it had then
+function jovClip(line, from, to) {
+  const inside = line.data.filter(([t]) => t >= from && t <= to);
+  if (line.weekly) return inside;
+  const before = line.data.filter(([t]) => t < from);
+  const held = before.length ? before[before.length - 1][1] : null;
+  return held == null ? inside : [[from, held], ...inside];
+}
+
+// A chart over a window of the history (moved by the band below, jovZoomBand): rank axis (1 on top; log beyond 60),
+// or the given axes (points); a line at each period end, labelled below the axis (many periods: only the season at
+// VII), «now» at the right end; the values at the period ends as bigger filled points (same name: legend and tooltip
+// as the line); double-click: big. Returns { draw(from, to) } or null.
+function jovTimeChart(box, title, span, lines, options = {}) {
+  if (!lines.length) { box.innerHTML = '<p class="placeholder">No ranking lists.</p>'; return null; }
+  // below the axis: the end of the line on the rank axis (1 on top), its start on a points axis
+  const label = (text) => ({ show: true, position: options.yAxis ? "start" : "end", distance: 6, formatter: text, fontSize: 10, color: "#666", lineHeight: 12 });
+  box.style.height = `${JOV_HEIGHT}px`;
+  const chart = echarts.init(box);
+  let selected = {};   // legend choices survive moving the window
+  chart.on("legendselectchanged", (e) => { selected = e.selected; });
+  const draw = (from, to) => {
+    const all = span.periods.filter(([d]) => jovMs(d) >= from && jovMs(d) <= to);
+    // many periods (more than about a season and a half): only the season ends (VII), labelled with the season
+    const crowded = all.length > 9;
+    const inside = crowded ? all.filter(([, l]) => String(l).endsWith(" VII")) : all;
+    // the winter periods lie close together in time: the season only under the first period and under I
+    const marks = inside.map(([d, l], k) => {
+      const [season, roman] = String(l).split(" ");
+      const short = season ? `${season.slice(2, 4)}/${season.slice(5, 7)}` : "";
+      // many seasons: about 5 labels, counted from the newest
+      const step = Math.ceil(inside.length / 5);
+      const text = crowded ? ((inside.length - 1 - k) % step === 0 ? `{p|${short}}` : "")
+        : `{p|${roman || ""}}${season && (k === 0 || roman === "I") ? `\n${short}` : ""}`;
+      return { xAxis: jovMs(d), lineStyle: { color: roman === "VII" ? "#888" : "#d8d8d8", width: roman === "VII" ? 1.5 : 1, type: "solid" },
+               label: label(text) };
+    });
+    const atEnd = to >= span.end - 86400000;
+    marks.push({ xAxis: to, lineStyle: { color: "transparent" },
+                 label: label(atEnd ? `{p|now}\n${shortDate(span.last)}` : shortDate(jovIso(to))) });
+    const clipped = lines.map((x) => ({ ...x, data: jovClip(x, from, to) }));
+    const series = clipped.map((x, k) => ({ ...x, weekly: undefined, ...(k ? {} : { markLine: { silent: true, symbol: "none", data: marks,
+      label: { rich: { p: { fontSize: 11, fontWeight: 600, color: "#333", lineHeight: 14 } } } } }) }));
+    const ends = inside.map(([d]) => jovMs(d));
+    for (const x of lines) {
+      const dots = ends.map((e) => periodValue(x, e)).filter(Boolean);
+      if (dots.length) series.push({ name: x.name, type: "scatter", color: x.color, yAxisIndex: x.yAxisIndex || 0, z: 4,
+        symbolSize: crowded ? 6 : 8, itemStyle: { borderColor: "#fff", borderWidth: 1.5 }, data: dots, tooltip: { show: false },
+        emphasis: { disabled: true } });
+    }
+    // ranks up to 60 on a linear axis, beyond (weaker jumpers, WRL) a log axis
+    const worst = Math.max(1, ...clipped.flatMap((x) => x.data.filter(([, v]) => v != null).map(([, v]) => v)));
+    const rankAxis = { ...(worst > 60 ? { type: "log", logBase: 10 } : { type: "value", minInterval: 1 }), inverse: true, min: 1,
+      name: "Rank", nameLocation: "middle", nameGap: 36, splitLine: { lineStyle: { color: "#eee" } } };
+    chart.setOption({
+      animation: false, title: jovTitle(title),
+      legend: { top: 20, left: 0, type: "scroll", data: lines.map((x) => x.name), selected },
+      grid: { left: 52, right: options.points ? 52 : 40, top: options.points ? 72 : 50, bottom: 92 },
+      tooltip: { trigger: "axis", formatter: (items) => {
+        const seen = new Set();
+        const shown = items.filter((p) => p.seriesType === "line" && p.value && p.value[1] != null && !seen.has(p.seriesName) && seen.add(p.seriesName));
+        return shown.length ? `${longDate(jovIso(items[0].axisValue))}<br>` +
+          shown.map((p) => `${p.marker}${p.seriesName} <b>${p.value[1]}</b>`).join("<br>") : "";
+      } },
+      xAxis: { type: "time", min: from, max: to, axisLabel: { show: false }, axisTick: { show: false }, splitLine: { show: false } },
+      yAxis: options.yAxis || rankAxis,
+      series,
+    }, true);
+  };
+  draw(span.start, span.end);
+  new ResizeObserver(() => chart.resize()).observe(box);
+  box.addEventListener("dblclick", () => toggleMaximized(box));
+  return { draw };
+}
+
+// One band below the three time charts: drag or widen it, all three show the same time (start: the last 7 periods)
+function jovZoomBand(box, span, charts, shadow) {
+  if (!box) return;
+  if (!charts.length || span.first >= span.end) { box.remove(); return; }
+  const chart = echarts.init(box);
+  const day = (ms) => { const d = jovIso(ms); return `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(2, 4)}`; };
+  chart.setOption({
+    animation: false, grid: { left: 60, right: 60, top: 0, height: 1 },
+    xAxis: { type: "time", min: span.first, max: span.end, show: false }, yAxis: { type: "value", scale: true, show: false },
+    series: [{ type: "line", data: shadow, showSymbol: false, silent: true, lineStyle: { opacity: 0 } }],
+    dataZoom: [{ type: "slider", xAxisIndex: 0, filterMode: "none", startValue: span.start, endValue: span.end,
+                 left: 60, right: 60, top: 4, height: 24, brushSelect: false, labelFormatter: (v) => day(v) }],
+  });
+  new ResizeObserver(() => chart.resize()).observe(box);
+  let pending = false;
+  chart.on("datazoom", () => {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      const z = chart.getOption().dataZoom[0];
+      const width = span.end - span.first;
+      const from = span.first + width * z.start / 100, to = span.first + width * z.end / 100;
+      for (const c of charts) c.draw(from, to);
+    });
+  });
+}
+
+// the weekly SJELO/SJP history of the jumper (shared by Overview and Info › Ranking)
+async function loadFormHistory() {
   const j = state.jumper.jumper;
   const key = `${j.gender || "M"}.${j.fis_code}`;
-  body.innerHTML = '<div class="jinfo-state"></div><div class="jinfo-charts"><div class="jinfo-chart a"></div><div class="jinfo-chart b"></div></div>';
-  const [a, b] = body.querySelectorAll(".jinfo-chart");
   if (!FORM_HISTORY[key]) {
-    a.innerHTML = '<p class="placeholder">Computing the weekly SJELO and SJWP lists since 2015 (the first time several minutes; the nightly update keeps them) …</p>';
     try {
       FORM_HISTORY[key] = await (await fetch(`/api/ranking?list=form&fis=${j.fis_code}&gender=${j.gender || "M"}`)).json();
     } catch (error) {
-      a.innerHTML = '<p class="placeholder">Ranking: not loaded.</p>';
-      return;
+      return null;
     }
-    if (!body.isConnected) return;
-    a.innerHTML = "";
   }
-  const data = FORM_HISTORY[key];
-  body.querySelector(".jinfo-state").innerHTML = formStateHtml(data);
-  if (!data.dates || !data.dates.length) { a.innerHTML = '<p class="placeholder">No lists.</p>'; return; }
-  const charts = drawFormCharts(a, b, data);
-  echarts.connect(charts);
+  return FORM_HISTORY[key];
 }
 
+const FORM_HISTORY = {};
+
+// Overview › Ranking: the state at a glance above the charts (SJELO/SJP with the trend over 4 weeks, WRL, CRL,
+// cup standings, level, FIS status, best SJELO rank, rank among his year of birth)
 function formStateHtml(data) {
   const info = state.jumper.info || {};
   const last = (list) => { for (let i = list.length - 1; i >= 0; i--) if (list[i] != null) return [list[i], i]; return [null, -1]; };
@@ -1162,74 +1387,11 @@ function formStateHtml(data) {
     return { cup, dayOf, text: `<span title="standing after ${longDate(dayOf)}">${cup} ${season.length > 4 ? `${season.slice(2, 4)}/${season.slice(7, 9)}` : season} <b>${r}.</b>${trend(r, before)}</span>` };
   }).sort((x, y) => y.dayOf.localeCompare(x.dayOf)).slice(0, 3).map((c) => c.text);
   const status = info.status || {};
-  const parts = [weekly(data.elo, "SJELO", "SJELO rank, trend over 4 weeks"), weekly(data.golf, "SJWP", "SJWP rank, trend over 4 weeks"),
+  const parts = [weekly(data.elo, "SJELO", "SJELO rank, trend over 4 weeks"), weekly(data.golf, "SJP", "SJP rank, trend over 4 weeks"),
     listed(data.wrl, "WRL"), listed(data.crl, "CRL"), ...cups,
     status.level ? `<span title="the cup with the most competition and qualification rounds of the last year">level <b>${status.level}</b></span>` : "",
     status.fis ? `<span title="FIS status (Sanction & Status Guide 2026/27): ${escapeHtml(status.why || "")}">FIS status <b>${status.fis}</b></span>` : "",
     data.best_elo ? `<span>best SJELO rank <b>${data.best_elo.rank}</b> (${longDate(data.best_elo.date)})</span>` : "",
     data.peers ? `<span title="in the newest SJELO list among the jumpers born ${data.peers.year}">${data.peers.rank}. of ${data.peers.of} born ${data.peers.year}</span>` : ""];
   return parts.filter(Boolean).join('<span class="sep">·</span>');
-}
-
-function drawFormCharts(a, b, data) {
-  const ms = (iso) => Date.parse(`${iso}T00:00:00Z`);
-  const end = ms(data.dates[data.dates.length - 1]);
-  const startView = end - 365 * 86400000;
-  // the competitions: a bar above the bottom line, a win full (5 % of the height), else the cup points
-  const finals = jumperFinals().filter((r) => r.day >= data.dates[0]);
-  const bars = finals.map((r) => [r.day, r.final <= 30 ? CUP_POINTS[r.final - 1] : 0, r.cup, r.final, eventPlace(r.event)]);
-  const barSeries = {
-    name: "Competitions", type: "custom", data: bars, encode: { x: 0 }, z: 5, tooltip: { trigger: "item",
-      formatter: (p) => `${longDate(p.value[0])} ${p.value[2]} ${escapeHtml(p.value[4])}: <b>${p.value[3]}.</b>${p.value[1] ? ` (${p.value[1]} points)` : ""}` },
-    renderItem: (params, api) => {
-      const x = api.coord([api.value(0), 1])[0];
-      const box = params.coordSys;
-      if (x < box.x || x > box.x + box.width) return null;
-      const h = Math.max(2, box.height * 0.05 * api.value(1) / 100);
-      return { type: "rect", shape: { x: x - 1.5, y: box.y + box.height - h - 1, width: 3, height: h },
-               style: { fill: CUP_COLORS[api.value(2)] || CUP_COLORS[{ OWG: "WC", WSC: "WC", SFWC: "WC", WJC: "FC" }[api.value(2)]] || "#999" } };
-    },
-  };
-  const periods = (data.period_ends || []).map(([d, label]) => ({ xAxis: d, label: { formatter: label.split(" ").pop() },
-    lineStyle: { color: /VII$/.test(label) ? "#555" : "#d0d0d0", width: /VII$/.test(label) ? 2 : 1, type: "solid" } }));
-  const base = (title) => ({
-    animation: false,
-    title: { text: title, left: 50, top: 0, textStyle: { fontSize: 13, fontWeight: 600 } },
-    grid: { left: 50, right: 70, top: 46, bottom: 64 },
-    legend: { top: 18, left: 50, type: "scroll" },
-    tooltip: { trigger: "axis", formatter: (items) => {
-      const shown = items.filter((p) => p.seriesType === "line" && p.value && p.value[1] != null);
-      if (!shown.length) return "";
-      return `${longDate(new Date(items[0].axisValue).toISOString().slice(0, 10))}<br>` +
-        shown.map((p) => `${p.marker}${p.seriesName} <b>${p.value[1]}</b>`).join("<br>");
-    } },
-    xAxis: { type: "time", min: ms(data.dates[0]), max: end, splitLine: { show: false },
-      axisLabel: { align: "left", hideOverlap: true, formatter: { year: "{yyyy}", month: "{MM}", day: "" } } },
-    yAxis: { type: "log", logBase: 10, inverse: true, min: 1, name: "Rank", nameLocation: "middle", nameGap: 32,
-      splitLine: { lineStyle: { color: "#eee" } } },
-    dataZoom: [{ type: "slider", xAxisIndex: 0, startValue: startView, endValue: end, bottom: 8, height: 22, filterMode: "none",
-                 labelFormatter: (v) => longDate(new Date(v).toISOString().slice(0, 10)) },
-               { type: "inside", xAxisIndex: 0, filterMode: "none" }],
-  });
-  const line = (name, points, color, extra = {}) => ({ name, type: "line", data: points, color, symbolSize: 4, connectNulls: false,
-    endLabel: { show: true, formatter: (p) => `${name} ${p.value[1]}`, fontSize: 11, color }, labelLayout: { moveOverlap: "shiftY" }, ...extra });
-  const pairs = (ranks) => data.dates.map((d, i) => [ms(d), ranks[i] ?? null]);
-  const chartA = echarts.init(a, null, { height: 340 });
-  a.style.height = "340px";
-  chartA.setOption({ ...base("SJELO and SJWP rank (weekly)"), series: [
-    line("SJELO", pairs(data.elo), "#2f6fb5", { markLine: { silent: true, symbol: "none", data: periods, label: { show: false } } }),
-    line("SJWP", pairs(data.golf), "#2e8b57"), barSeries] });
-  // WRL and CRL after each period, the cup standings after each event (a gap between seasons)
-  // the line ends with the last event of a season (a gap the day after it)
-  const seasonGaps = (list) => list.flatMap((x, i) => (i && list[i - 1][2] !== x[2]
-    ? [[ms(list[i - 1][0]) + 86400000, null], [ms(x[0]), x[1]]] : [[ms(x[0]), x[1]]]));
-  const seriesB = [line("WRL", (data.wrl || []).map(([d, r]) => [ms(d), r]), "#222",
-      { markLine: { silent: true, symbol: "none", data: periods, label: { show: false } } }),
-    line("CRL", (data.crl || []).map(([d, r]) => [ms(d), r]), "#8b5a2b", { lineStyle: { type: "dashed" } }),
-    ...Object.entries(data.cups || {}).map(([cup, list]) => line(cup, seasonGaps(list), CUP_COLORS[cup] || "#999", { step: "end", symbolSize: 3 })),
-    barSeries];
-  b.style.height = "340px";
-  const chartB = echarts.init(b, null, { height: 340 });
-  chartB.setOption({ ...base("World and Continental Ranking List, cup standings"), series: seriesB });
-  return [chartA, chartB];
 }

@@ -4,7 +4,7 @@ noted «DSQ»: here every DSQ/NPS of that season (qualification, trial round, co
 training) counts as a yellow card, the next one while a yellow card is open as a red card (it
 ends the yellow one; a red card while a red window runs is the second red card). All windows of
 2025/26 end with World Cup period VII of the season; no suspension, no quota cut (the FIS gave
-none). The rows have the columns of fis_sanction (season 2026 = 2025/26).
+none). Not in the Alpen Cup (AC, no FIS competition: a DSQ there is no card). The rows have the columns of fis_sanction (season 2026 = 2025/26).
 
 From 2026/27 the FIS list counts. A card it does not have (the list not fetched, or not yet in it)
 comes from the Equipment Control Report («Yellow Card …», «Red Card …») or else from the DSQ reason of
@@ -19,6 +19,8 @@ import sqlite3
 from datetime import date
 
 DERIVED_SEASON = 2026            # the FIS season 2025/26
+# no FIS competitions: no yellow or red cards there, a DSQ is only a DSQ (Daniel, 2026-12-17)
+NO_CARDS = ("AC",)
 DERIVED_FROM = "2025-04-01"      # after the season 2024/25
 DERIVED_UNTIL = "2026-03-31"     # without period VII in the database
 COLUMNS = ("season", "fis_code", "name", "gender", "nsa", "sanction", "violation", "remark", "race_date", "category",
@@ -56,8 +58,9 @@ def derived(connection: sqlite3.Connection) -> list[dict]:
         "c.gender, c.name AS comp, p.surname, p.firstname FROM round r JOIN jump j ON j.round_id = r.round_id "
         "JOIN competition c ON c.comp_id = r.comp_id LEFT JOIN jumper p ON p.fis_code = j.fis_code "
         "WHERE r.date >= ? AND r.date <= ? AND j.status IN ('DSQ', 'NPS') AND r.round_type != 'T' "
-        "AND j.fis_code IS NOT NULL ORDER BY j.fis_code, r.date, r.round_no",
-        (DERIVED_FROM, max(ends.values()))))
+        f"AND j.fis_code IS NOT NULL AND COALESCE(c.category, '') NOT IN ({','.join('?' * len(NO_CARDS))}) "
+        "ORDER BY j.fis_code, r.date, r.round_no",
+        (DERIVED_FROM, max(ends.values()), *NO_CARDS)))
     today = date.today().isoformat()
     out, seen, state = [], set(), {}
     for x in rows:
@@ -98,8 +101,9 @@ def _marked(connection: sqlite3.Connection) -> list[dict]:
         "SELECT j.fis_code, j.status, j.dsq_reason, j.nsa, r.date, r.codex, r.round_type, c.category, c.place, c.gender, "
         "c.name AS comp, p.surname, p.firstname FROM round r JOIN jump j ON j.round_id = r.round_id "
         "JOIN competition c ON c.comp_id = r.comp_id LEFT JOIN jumper p ON p.fis_code = j.fis_code "
-        "WHERE r.date >= ? AND j.status IN ('DSQ', 'NPS') AND j.fis_code IS NOT NULL ORDER BY r.date, r.round_no",
-        (LIST_FROM,)))
+        "WHERE r.date >= ? AND j.status IN ('DSQ', 'NPS') AND j.fis_code IS NOT NULL "
+        f"AND COALESCE(c.category, '') NOT IN ({','.join('?' * len(NO_CARDS))}) ORDER BY r.date, r.round_no",
+        (LIST_FROM, *NO_CARDS)))
     by_codex = {}
     for x in rows:
         by_codex.setdefault((x["fis_code"], x["codex"]), x)

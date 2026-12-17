@@ -809,7 +809,7 @@ function renderWorkspace() {
   if (fisUrl) $("#fis-link").href = fisUrl;
   const jumperShown = state.page === "jumper" && Boolean(state.jumper);
   const myShown = state.page === "competition" && Boolean(state.comp) && state.tab === "mycharts";
-  $("#types").hidden = !(myShown || jumperShown && !["results.ranks", "results.cup", "info"].includes(state.jumperTab));
+  $("#types").hidden = !(myShown || jumperShown && !["results.ranks", "results.cup", "info", "overview"].includes(state.jumperTab));
   $("#groups").hidden = !jumperShown;
   // grey where the view takes fixed round types (J_TYPES_USED): a click would do nothing
   const usedTypes = jumperShown && Object.hasOwn(J_TYPES_USED, state.jumperTab) ? J_TYPES_USED[state.jumperTab] : "TPQW";
@@ -1367,7 +1367,7 @@ function toggleMaximized(element) {
 }
 
 document.addEventListener("keydown", (event) => {
-  const open = document.querySelector(".chart.maximized, .fair-chart.maximized, .hill-profile.maximized, .tm-hist-chart.maximized, .golf-points-chart.maximized, .golf-chart.maximized");
+  const open = document.querySelector(".chart.maximized, .fair-chart.maximized, .hill-profile.maximized, .tm-hist-chart.maximized, .golf-points-chart.maximized, .golf-chart.maximized, .jov-chart.maximized");
   if (event.key === "Escape" && open) {
     toggleMaximized(open);
     if (open.redraw) open.redraw();
@@ -4664,7 +4664,7 @@ function renderShort(page) {
     `${j.name_pdf || j.fis_code} ${j.nsa || ""} · gate ${j.gate ?? "?"} (${j.gate_jury ?? "?"}) · ${j.distance ?? "–"} m`).join("\n");
   const left = [
     [[`<b>${escapeHtml(`${comp.place} ${comp.hill_label || ""} ${comp.category || ""}`)}</b>`, "", 2]],
-    [L('SJWP <small>points for the win<span class="short-golf-elo"></span></small>'), ['<span class="short-golf muted">…</span>']],
+    [L('SJP <small>points for the win<span class="short-golf-elo"></span></small>'), ['<span class="short-golf muted">…</span>']],
     [L("Jumpers / Jumps"), [`${new Set(jumped.map((j) => j.fis_code)).size} / ${jumped.length}`]],
     [L("Nations"), [`<span title="${escapeHtml(perNation.map(([nsa, set]) => `${nsa} ${set.size}`).join("\n"))}">${perNation.length}</span>`]],
     [L("Coach requests successful"), [`<span title="${escapeHtml(coachNames)}">${coach.length && !known ? "?" : success} / ${coach.length}</span>` +
@@ -4741,7 +4741,7 @@ async function shortGolf(element, comp) {
   const events = data ? data.events.filter((e) => codexes.has(e.codex)) : [];
   if (!events.length) {
     element.textContent = "–";
-    element.title = "No SJWP value: only individual competitions of WC, GP, COC, FC and AC with a rated field";
+    element.title = "No SJP value: only individual competitions of WC, GP, COC, FC and AC with a rated field";
     return;
   }
   // several competitions: each with its weekday («Sa 98.5 · So 100.0»); beside the label the Elo list

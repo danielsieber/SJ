@@ -40,5 +40,17 @@ class FieldTests(unittest.TestCase):
         self.assertEqual(golf._factor(events[2]), 0.0)   # no list before
 
 
+class StandingTests(unittest.TestCase):
+    def test_rank_and_points(self):
+        # Jumper › Overview: the points of the list besides the rank
+        events = [event("2026-11-01", range(30))]
+        golf._field(events, history(0))
+        unit = lambda day: 0
+        standing = golf._standing(events, "2026-10-01", "2026-11-02", unit)
+        self.assertEqual(standing[0][0], 1)
+        self.assertGreater(standing[0][1], standing[1][1])
+        self.assertEqual(golf._ranking(events, "2026-10-01", "2026-11-02", unit), {f: r for f, (r, _p) in standing.items()})
+
+
 if __name__ == "__main__":
     unittest.main()

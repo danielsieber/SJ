@@ -160,7 +160,7 @@ button:disabled { cursor: default; }
 .chart.full { flex: none; }
 .charts.wrap { flex-wrap: wrap; align-items: flex-start; }
 /* double-click: one chart over the whole window, the page dimmed behind it */
-.chart.maximized, .fair-chart.maximized, .tm-hist-chart.maximized, .golf-points-chart.maximized, .golf-chart.maximized { position: fixed !important; inset: 16px; width: auto !important; height: auto !important; z-index: 1000;
+.chart.maximized, .fair-chart.maximized, .tm-hist-chart.maximized, .golf-points-chart.maximized, .golf-chart.maximized, .jov-chart.maximized { position: fixed !important; inset: 16px; width: auto !important; height: auto !important; z-index: 1000;
                    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .4), 0 8px 40px rgba(0, 0, 0, .4); }
 body.has-maximized .pinned-tip { z-index: 1001; }
 body.has-maximized .crl-right { z-index: 1000; }   /* Lists: the chart above the head of the table */
@@ -994,7 +994,7 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .tm-hist-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)); gap: 16px; }
 .tm-hist-pair .tm-hist-chart { min-width: 0; }
 
-.tm-hist-chart.maximized, .golf-points-chart.maximized, .golf-chart.maximized { background: #fff; border-radius: 4px; margin: 0; }
+.tm-hist-chart.maximized, .golf-points-chart.maximized, .golf-chart.maximized, .jov-chart.maximized { background: #fff; border-radius: 4px; margin: 0; }
 .tm-sub { display: flex; gap: 2px; margin: 0 0 10px; border-bottom: 1px solid #ddd; }
 .tm-sub button { border: 0; background: transparent; padding: 5px 14px; cursor: pointer; border-bottom: 3px solid transparent; }
 .tm-sub button.on { font-weight: 600; border-bottom-color: #2e8b57; }
@@ -1138,3 +1138,8 @@ a[data-jumper]:hover, .info-col a[data-jumper]:hover { text-decoration: underlin
 .elo-info-table th, .elo-info-table td { border-bottom: 1px solid #e2e2e6; padding: 3px 6px; text-align: left; vertical-align: top; }
 .elo-info-table th { background: #e9e9ee; }
 .elo-info-table td:first-child { font-weight: 600; white-space: nowrap; }
+/* Jumper › Overview: block Ranking with three charts side by side */
+.jumper-overview .jov-charts { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.jumper-overview .jov-chart { min-width: 0; overflow: hidden; }
+.info-page.jumper-overview { overflow-y: hidden; }
+.jumper-overview .jov-zoom { grid-column: 2 / 5; height: 34px; margin-top: -10px; }   /* below the three time charts */   /* no inner vertical scrollbar */

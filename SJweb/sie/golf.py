@@ -184,6 +184,11 @@ def _window_start(unit, end: str) -> str:
 
 def _ranking(events: list[dict], first: str, end: str, unit) -> dict:
     """{fis_code: rank} of the Golf list of the day end (as golf(), without the details)."""
+    return {f: rank for f, (rank, _points) in _standing(events, first, end, unit).items()}
+
+
+def _standing(events: list[dict], first: str, end: str, unit) -> dict:
+    """{fis_code: (rank, points)} of the Golf list of the day end."""
     now = unit(end)
     inside = [e for e in events if first <= e["date"] <= end]
     total, weight = defaultdict(float), defaultdict(float)
@@ -197,7 +202,7 @@ def _ranking(events: list[dict], first: str, end: str, unit) -> dict:
         for f in e["quali"]:
             weight[f] += w
     average = {f: total[f] / min(max(weight[f], MIN_DIV), MAX_DIV) for f in total if total[f] > 0}
-    return {f: k for k, f in enumerate(sorted(average, key=lambda f: -average[f]), 1)}
+    return {f: (k, round(average[f], 2)) for k, f in enumerate(sorted(average, key=lambda f: -average[f]), 1)}
 
 
 _FORM: dict = {}
@@ -221,10 +226,12 @@ def form(connection: sqlite3.Connection, gender: str = "M", until: str | None = 
                                      (date.fromisoformat(first) - timedelta(days=150)).isoformat(), end, "period", store,
                                      limit=5000)
     _field(events, history, _starts(connection, gender, unit))
-    golf_ranks = [_ranking(events, _window_start(unit, d), d, unit) for d in dates]
+    standings = [_standing(events, _window_start(unit, d), d, unit) for d in dates]
+    golf_ranks = [{f: r for f, (r, _p) in s.items()} for s in standings]
     result = {"kind": "form", "gender": gender, "dates": dates, "period_ends": elo["period_ends"],
               "elo": {j["fis_code"]: j["rank"] for j in elo["jumpers"]},
-              "golf": golf_ranks, "rated": elo["rated"], "golf_rated": [len(g) for g in golf_ranks]}
+              "elo_points": {j["fis_code"]: j["elo"] for j in elo["jumpers"]},   # Jumper › Overview
+              "golf": golf_ranks, "golf_points": [{f: p for f, (_r, p) in s.items()} for s in standings], "rated": elo["rated"], "golf_rated": [len(g) for g in golf_ranks]}
     if key[0]:
         _FORM[key] = result
         while len(_FORM) > 2:   # both genders

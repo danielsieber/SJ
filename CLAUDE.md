@@ -365,9 +365,24 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Umbenannt: «Update short» heisst «Update week» (intern `short`, `--short`/`--week`), «Update today» klein.
 - Tests SJweb 158 OK, SJpdf pdf_archive OK.
 
+## Jumper › Overview (2026-12-17, committet, nicht gepusht, nicht deployt)
+
+- Neuer Tab Overview zuvorderst (`renderJumperOverview`), Block «Ranking»: «Last 10 results» (Schlussränge der
+  Einzelwettkämpfe, alle Cups, ohne Quali; Cup-Farben; Ort/Datum wie Lists-Köpfe), SJELO/SJWP-Rang der letzten
+  7 WC-Perioden + jetzt (Endzahl = aktueller Rang), Punkte (links SJELO, rechts SJWP). Server: `list=form` liefert
+  zusätzlich `elo_points`, `golf_points` (`golf._standing`). Erstes Laden der Wochenlisten wie im Info-Tab langsam
+  (lokal ca. 1 Min.). Erledigt damit die Idee «Form mit den letzten 10 Rängen».
+- Overview danach: Last 10 mit Cup-Linien (gestrichelt über andere Cups), Rang-Grafik wöchentlich (`jovTimeChart`), Spalte 5
+  WRL/CRL/Cup-Stände über die gleichen 7 Perioden. Dann: Reihenfolge Last 10 · WRL/CRL/Cups · Rang weekly · Punkte
+  weekly; Periodenende als grösserer Punkt (`periodValue`); Doppelklick gross.
+- Tab Info aufgelöst: Overview = Personal · Ranking (Stand-Zeile + 4 Grafiken) · Disqualifications; Info-Grafiken
+  seit 2015 (`renderFormBlock`) entfernt; AC-DSQ ohne Karte (`cards.NO_CARDS`, Studer Noah: Szczyrk 31.01.26 gelb statt rot); alte Links/My charts «info» → overview.
+- Unter den drei Zeitgrafiken ein gemeinsames Zoom-Band (`jovZoomBand`, synchron, Start letzte 7 Perioden, ganz seit
+  2015; bei vielen Perioden nur Saisonenden VII). Reihenfolge Last 10 · WRL/CRL/Cups · Rang weekly · Punkte weekly.
+- Umbenannt: SJWP heisst jetzt SJP (Ski Jump Points), überall auf der Seite; intern weiter `golf`.
+- Tests SJweb 159 OK.
+
 Offen / beim nächsten Mal:
-- Idee (2026-12-17, nicht begonnen): Springerseite, Grafik «Form» mit den letzten 10 Rängen (welche Ränge: nur
-  Wettkampf oder auch Quali, alle Cups?).
 - Server: «FIS cards» bekam beim Deploy HTTP 403 von der FIS (lokal ging es); nicht umgangen. Prüfen, ob das nächtliche
   Update die Karten holt (`journalctl --user -u sie-update.service`); sonst Liste lokal speichern und mit
   `python -m sie.sanctions --file <xlsx>` auf dem Server einlesen.

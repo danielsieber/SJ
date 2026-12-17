@@ -422,9 +422,25 @@ Die Seite liest die DB nur (read-only).
   Ranglisten ohne Name, NSA, YoB, dafür Round; Ränge als «Rang/von», Balken im
   Vergleich zum Besten des Durchgangs.
 - Jumper-Seite «Was × Wie» wie die Wettkampfseite (`sie/static/jumper-views.js`,
-  geladen vor app.js). Leiste «Was» in Gruppen: Jumps · Results ┃ ★ My charts ·
-  Form · Speed · Wind · Distance · DGW · Judges · Points ┃ Hills · Info;
-  darunter «Wie». Rechts in der Leiste «Wie», vor «☆ My charts», die Quick-Buttons
+  geladen vor app.js). Leiste «Was» in Gruppen: Overview · Jumps · Results ┃ ★ My charts ·
+  Form · Speed · Wind · Distance · DGW · Judges · Points ┃ Hills;
+  darunter «Wie». Overview (2026-12-17, `renderJumperInfo`; der Tab Info ist darin aufgegangen, alte Links und
+  My charts «info» führen dorthin): Personal (zwei Zeilen) · Ranking · Disqualifications. Vom Block «Ranking» des
+  alten Info-Tabs bleibt die Stand-Zeile über den Grafiken (`formStateHtml`); die Grafiken seit 2015 entfallen.
+  Unter den drei Zeitgrafiken ein gemeinsames Zoom-Band (`jovZoomBand`): ziehen oder breiter machen, alle drei zeigen die
+  gleiche Zeit (Start: letzte 7 Perioden, ganz: seit dem ersten Sprung); jede Grafik zeichnet nur ihr Fenster
+  (`jovClip`, y-Achse passend), bei mehr als 9 Perioden nur die Saisonenden VII mit etwa 5 Saisonnamen.
+  Karten: Alpen Cup (AC) ist kein FIS-Wettbewerb, eine DSQ dort ist keine gelbe/rote Karte (`cards.NO_CARDS`). Block «Ranking» mit vier Grafiken (Last 10 mit
+  senkrechter Ort/Datum-Beschriftung):
+  «Last 10 results» (die letzten 10 Schlussränge, Einzelwettkämpfe aller Cups, ohne Quali und Team; Punkte in
+  Cup-Farben, feine Linien nur zwischen Resultaten des gleichen Cups, gestrichelt über andere Cups hinweg; x-Achse
+  Ort und Datum wie die Wettkampf-Köpfe der Lists, `drawLastResults`), SJELO- und SJP-Rang wöchentlich über die
+  letzten 7 WC-Perioden und jetzt (wie Info › Ranking, Linien an den Periodenenden, am Linienende der aktuelle Rang;
+  `jovTimeChart`, `periodSpan`), WRL, CRL und Cup-Stände über die gleiche Zeit (Spalte vor SJELO/SJP-Rang) und die Punkte wöchentlich (links
+  SJELO, rechts SJP; `drawPeriodLists`; Daten `list=form` mit `elo_points`/`golf_points`, `golf._standing`). Der
+  Wert am Ende jeder Periode ist ein grösserer gefüllter Punkt mit weissem Rand (`periodValue`: Wochenlisten die
+  erste Woche ab dem Periodenende, Stände der letzte Wert bis dahin, keiner zwischen zwei Saisons eines Cups).
+  Rang-Achse bis 60 linear, darüber logarithmisch. Doppelklick: Grafik gross (Escape: zurück). Rechts in der Leiste «Wie», vor «☆ My charts», die Quick-Buttons
   (`teamButtons`): die Springer der Favoriten-NSA im gewählten Wettkampf (auch nur
   Training), nach NSA, die Ältesten zuerst (Jahrgang, bei gleichem Jahrgang das Geburtsdatum `dob`); Kreis in der Farbe ihrer Linie (DGW,
   Compare rounds, `favouriteColors`) mit Kurzname, abgewählt heller; Hover (`teamTip`):
@@ -594,9 +610,9 @@ Die Seite liest die DB nur (read-only).
     sum = I–II (nur Sommer: Saison als Jahr, «2026»). ‹ Saison ›.
   - FC, AC: Wertung einer Saison (FIS-Liste) mit allen Wettkämpfen.
   - Namen seit 2026-12-17: Tab «SJ Ranking» (vorher Elo), die Wertung SJELO (Ski Jump Elo, vorher Elo), der Unter-Tab
-    SJWP (Ski Jump World Points, vorher Golf), Info heisst Calculation (drei Stufen und ein Vergleich mit Schach-Elo und
+    SJP (Ski Jump Points; vorher Golf, bis 17.12.2026 SJWP), Info heisst Calculation (drei Stufen und ein Vergleich mit Schach-Elo und
     der Golf-Weltrangliste OWGR, `ELO_INFO`). Im Code, in Adressen und Einstellungen bleiben `tournament`, `elo`, `golf`.
-    Unten steht noch Elo/Golf für SJELO/SJWP.
+    Unten steht noch Elo/Golf für SJELO/SJP.
   - SJELO (Tab-Titel SJ Ranking; intern Tournament, `sie/tournament.py`, `list=tournament`, `list=h2h&a=&b=`): Gesamtrangliste
     aller Cups aus Paarvergleichen. Jeder Wettkampf- und Qualifikationsdurchgang vergleicht jedes Paar
     (Training und Probe zählen nicht, `COUNTED`; wählbar mit den Buttons T/P/Q/C in List, Matrix, Over time,

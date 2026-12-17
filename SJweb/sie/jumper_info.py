@@ -177,6 +177,9 @@ def history(connection: sqlite3.Connection, fis_code: int, gender: str = "M", st
     peer = (peers.index(last[fis_code]) + 1, len(peers)) if fis_code in last and mine else None
     return {"kind": "form", "gender": gender, "fis_code": fis_code, "dates": data["dates"], "period_ends": data["period_ends"],
             "elo": elo, "golf": golf_ranks, "rated": data["rated"], "golf_rated": data["golf_rated"],
+            # the points of the same lists (Jumper › Overview: SJELO and SJP points per period)
+            "elo_points": data.get("elo_points", {}).get(fis_code, [None] * len(data["dates"])),
+            "golf_points": [g.get(fis_code) for g in data.get("golf_points", [{}] * len(data["dates"]))],
             "wrl": lists["wrl"].get(fis_code, []), "crl": lists["crl"].get(fis_code, []),
             "cups": cup_ranks(connection, fis_code, gender),
             "best_elo": {"rank": best[0], "date": best[1]} if best else None,
