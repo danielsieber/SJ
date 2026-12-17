@@ -339,6 +339,17 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   lädt im Fenster doppelt; nach dem Deploy dort die « (2)»-Dateien ebenso aufräumen (nur SIE-Archiv).
 - Tests SJweb 152 / SJpdf 150 OK.
 
+## Update: Vollständigkeit und Läufe (2026-12-17, gepusht, nicht deployt)
+
+- (a) SJpdf-Archiv: gleiche Datei unter neuem Link nur Link nachführen; neuere FIS-Version ersetzt die alte, alte nach
+  `_replaced` im Event-Ordner. Kein « (2).pdf» mehr.
+- (b) `update.late_items`: Wettkämpfe der letzten 14 Tage ohne Resultate (Kalender) oder ohne EQCR (W-Durchgang in
+  WC/GP/COC/ICOC/FC/OWG/WSC/SFWC) ziehen den Start von «Update short» auf ihren Tag zurück.
+- (e) Tabelle `update_run` (300 Läufe, Seite und Timer) mit Schritten, Warnungen, verspäteten Dokumenten;
+  ☰ › Update history (`/api/update-runs`, Admins). Lokal getestet: Update short 17.12. 20:00, 12 neue PDFs, 1'20".
+- Neu: «FIS cards: not read (HTTP Error 403)» jetzt auch lokal (vorher nur Server); nicht umgangen.
+- Tests SJweb 155 OK, SJpdf pdf_archive 31 OK.
+
 Offen / beim nächsten Mal:
 - Idee (2026-12-17, nicht begonnen): Springerseite, Grafik «Form» mit den letzten 10 Rängen (welche Ränge: nur
   Wettkampf oder auch Quali, alle Cups?).

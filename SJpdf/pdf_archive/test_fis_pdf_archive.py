@@ -121,6 +121,39 @@ class ArchiveEventTests(unittest.TestCase):
             _folder, added, _problems = archive.archive_event(event, output, downloader, log=lambda m: None)
             self.assertEqual((added, downloader.urls), (0, []))
 
+    def _folder_with(self, output, content, url="https://old/0471"):
+        folder = output / "2027-03-14 M COC Zakopane HS140"
+        folder.mkdir()
+        (folder / "2027JP0471RL.pdf").write_bytes(content)
+        (folder / "pdf_links.csv").write_text(f"pdf,url\n2027JP0471RL.pdf,{url}\n", encoding="utf-8-sig")
+        return folder
+
+    def test_same_pdf_under_a_new_link_is_not_saved_again(self):
+        event = archive.Event(2027, 1, [record("0471", date(2027, 3, 14))], "COC",
+                              {"https://new/x0471": Attachment("https://new/x0471")})
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            folder = self._folder_with(output, b"%PDF-1.4 test")
+            lines = []
+            _folder, added, _problems = archive.archive_event(event, output, FakeDownloader(), log=lines.append)
+            self.assertEqual(added, 0)
+            self.assertEqual(sorted(p.name for p in folder.iterdir()), ["2027JP0471RL.pdf", "pdf_links.csv"])
+            self.assertEqual(archive.read_links(folder), {"https://new/x0471": "2027JP0471RL.pdf"})
+            self.assertIn("same PDF, new link", lines[0])
+
+    def test_newer_version_replaces_the_old_one(self):
+        event = archive.Event(2027, 1, [record("0471", date(2027, 3, 14))], "COC",
+                              {"https://new/x0471": Attachment("https://new/x0471")})
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            folder = self._folder_with(output, b"%PDF-1.4 old")
+            _folder, added, _problems = archive.archive_event(event, output, FakeDownloader(), log=lambda m: None)
+            self.assertEqual(added, 1)
+            self.assertEqual((folder / "2027JP0471RL.pdf").read_bytes(), b"%PDF-1.4 test")
+            old = list((folder / archive.REPLACED_DIRECTORY).iterdir())
+            self.assertEqual([p.read_bytes() for p in old], [b"%PDF-1.4 old"])
+            self.assertFalse(any(" (2)" in p.name for p in folder.iterdir()))
+
     def test_renamed_folder_is_found_by_codex(self):
         # archive_xlsx renamed the folder like its workbook; a new PDF of the
         # event joins it instead of a new folder with the calendar name.

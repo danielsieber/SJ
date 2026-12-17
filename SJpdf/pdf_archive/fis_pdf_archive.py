@@ -201,6 +201,9 @@ class PdfDownloader:
         return filename, content
 
 
+REPLACED_DIRECTORY = "_replaced"   # older versions of a PDF the FIS replaced, inside the event folder
+
+
 def archive_event(
     event: Event, output_directory: Path, downloader: PdfDownloader, log=print,
     index: ArchiveIndex | None = None,
@@ -232,7 +235,22 @@ def archive_event(
         codex = codex_of(Path(filename))
         target = index.folder_of_codex.get(codex, folder) if codex else folder
         target.mkdir(parents=True, exist_ok=True)
-        destination = _downloader._unique_path(target, filename)
+        existing = target / filename
+        if existing.is_file() and existing.read_bytes() == content:
+            # the same PDF under a new link (the FIS moved its files): only the link
+            pdf_links.append_row(target, existing.name, attachment.url)
+            index.folder_of_link[pdf_links.link_key(attachment.url)] = target
+            log(f"  same PDF, new link: {target.name}: {existing.name}")
+            continue
+        if existing.is_file():
+            # a newer version from the FIS (corrected list, new standings): it replaces
+            # the old one, which goes to _replaced (not read by the workbooks)
+            replaced = target / REPLACED_DIRECTORY
+            replaced.mkdir(exist_ok=True)
+            old = _downloader._unique_path(replaced, f"{existing.stem} {date.today():%Y-%m-%d}{existing.suffix}")
+            existing.replace(old)
+            log(f"  replaced older version: {target.name}: {existing.name} (old one in {REPLACED_DIRECTORY})")
+        destination = existing
         destination.write_bytes(content)
         pdf_links.append_row(target, destination.name, attachment.url)
         index.folder_of_link[pdf_links.link_key(attachment.url)] = target

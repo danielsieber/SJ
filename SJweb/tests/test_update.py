@@ -111,6 +111,55 @@ class UpdateTests(unittest.TestCase):
         connection.close()
         self.assertIsNone(update.short_window(self.path, date(2026, 7, 3)))
 
+    def add_late(self):
+        """A competition of 12.12. without its report, a calendar entry of 10.12. without results."""
+        connection = db.connect(self.path)
+        connection.execute("INSERT INTO competition(comp_id, name, date, category) VALUES (2, 'n', '2026-12-12', 'ICOC')")
+        connection.execute("INSERT INTO round(round_id, comp_id, jump_id, round_type, date, codex) "
+                           "VALUES (2, 2, 'n 06C', 'W', '2026-12-12', '2027JP0395')")
+        connection.execute("INSERT INTO round(round_id, comp_id, jump_id, round_type, date, codex) "
+                           "VALUES (3, 2, 'n 04C', 'W', '2026-12-11', '2027JP0394')")
+        connection.execute("INSERT INTO equipment_control(codex, folder, file) VALUES ('2027JP0394', 'n', 'x.pdf')")
+        connection.execute("INSERT INTO calendar(codex, season, date) VALUES ('2027JP0390', 2027, '2026-12-10')")
+        connection.execute("INSERT INTO calendar(codex, season, date) VALUES ('2027JP0395', 2027, '2026-12-12')")
+        connection.commit()
+        connection.close()
+
+    def test_late_documents(self):
+        self.add_late()
+        self.assertEqual(update.late_items(self.path, date(2026, 12, 17)), [
+            ("2026-12-10", "2027JP0390", "results"), ("2026-12-12", "2027JP0395", "equipment control")])
+        # more than 14 days ago: no longer
+        self.assertEqual(update.late_items(self.path, date(2026, 12, 27)), [])
+        # the window starts at the first late one
+        self.set_last_update("2026-12-16T20:00:00", calendar=False)
+        self.assertEqual(update.short_window(self.path, date(2026, 12, 17)), (date(2026, 12, 10), date(2026, 12, 20)))
+
+    def test_warnings_of_a_run(self):
+        self.assertIsNone(update.run_warning("FIS PDFs", "  2026-12-12 W ICOC Notodden HS98: 2027JP0395RL.pdf"))
+        self.assertIn("second time", update.run_warning("FIS PDFs", "  2026-12-12 W ICOC Notodden HS98: 2027JP0395RL (2).pdf"))
+        self.assertIn("Newer FIS version", update.run_warning(
+            "FIS PDFs 10.12. – 20.12.", "  replaced older version: 2026-12-13 M COC Ruka HS142: 2027JP0392STC.pdf (old one in _replaced)"))
+        self.assertEqual(update.run_warning("FIS cards", "FIS cards: not read (HTTP Error 403: Forbidden)"),
+                         "FIS cards: not read (HTTP Error 403: Forbidden)")
+        self.assertIsNone(update.run_warning("Import", "FIS cards: not read"))
+
+    def test_runs_are_stored(self):
+        job = self.job(step("FIS cards", "print('FIS cards: not read (HTTP Error 403)')"))
+        job.run()
+        runs = update.recent_runs(self.path)
+        self.assertEqual(len(runs), 1)
+        run = runs[0]
+        self.assertEqual((run["kind"], run["user"], run["ok"]), ("season", "daniel", True))
+        self.assertEqual(run["steps"][0]["label"], "FIS cards")
+        self.assertEqual(run["warnings"], ["FIS cards: not read (HTTP Error 403)"])
+        self.assertIn("⚠ 1 warning", run["summary"])
+        # an error is stored too
+        job = self.job(step("A", "import sys; sys.exit(2)"))
+        job.started = "2099-01-01T00:00:00"
+        job.run()
+        self.assertEqual(update.recent_runs(self.path)[0]["ok"], False)
+
     def test_short_steps_and_fallback(self):
         self.set_last_update("2026-12-01T20:35:10")
         with mock.patch.object(update, "date", wraps=date) as today:

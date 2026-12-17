@@ -300,6 +300,8 @@ async function updateDatabase(kind = "short") {
   $("#update-steps").replaceChildren();
   $("#update-output").textContent = "";
   $("#update-missing").replaceChildren();
+  $("#update-runs").replaceChildren();
+  $("#update-dialog").classList.remove("history");
   $("#update-dialog").showModal();
   try {
     showUpdate(await getJson(`/api/refresh?kind=${kind}`, { method: "POST" }));
@@ -338,12 +340,64 @@ function showUpdate(job) {
       if (!$("#update-dialog").open) return;
       try { showUpdate(await getJson("/api/refresh")); } catch (error) { status.textContent = error.message; }
     }, 1500);
-  } else if (job.ok && job.kind === "homologation") {
-    delete state.lists.hills;   // the hill list shows the homologations
-    if (state.page === "lists" && state.listKind === "hills") loadList("hills", true);
-  } else if (job.ok) {
-    reloadCompetitions();
+  } else {
+    if (job.finished && state.updateRunsShown !== job.finished) {   // finished: the history with this run
+      state.updateRunsShown = job.finished;
+      loadUpdateRuns();
+    }
+    if (job.ok && job.kind === "homologation") {
+      delete state.lists.hills;   // the hill list shows the homologations
+      if (state.page === "lists" && state.listKind === "hills") loadList("hills", true);
+    } else if (job.ok) {
+      reloadCompetitions();
+    }
   }
+}
+
+// The last updates (table update_run): page and nightly timer; warnings in orange below the summary.
+async function loadUpdateRuns() {
+  const box = $("#update-runs");
+  let runs = [];
+  try { runs = (await getJson("/api/update-runs")).runs || []; } catch (error) { box.textContent = error.message; return; }
+  if (!runs.length) { box.innerHTML = '<h4>Last updates</h4><p class="muted">No update stored yet.</p>'; return; }
+  const day = (iso) => (iso ? `${["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][new Date(iso).getDay()]} ${iso.slice(8, 10)}.${iso.slice(5, 7)}. ${iso.slice(11, 16)}` : "");
+  const short = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : "");
+  const rows = runs.map((run) => {
+    const steps = (run.steps || []).map((s) => `${s.label}: ${s.seconds ?? "–"} s (${s.state})`).join("\n");
+    const late = (run.late || []).map(([d, codex, what]) => `${codex} ${short(d)} ${what}`).join("\n");
+    const warnings = run.warnings || [];
+    const result = run.ok === null ? "…" : run.ok ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>';
+    return `<tr><td>${result}</td><td>${day(run.started)}</td>` +
+      `<td>${escapeHtml({ short: "short", season: "season", homologation: "homol." }[run.kind] || run.kind || "")}</td>` +
+      `<td>${escapeHtml(run.user || "terminal")}</td>` +
+      `<td${late ? ` class="warn" title="${escapeHtml(`Late documents (window from their day):\n${late}`)}"` : ""}>${run.window_start ? `${short(run.window_start)} – ${short(run.window_end)}` : "season"}</td>` +
+      `<td title="${escapeHtml(steps)}">${run.seconds === null || run.seconds === undefined ? "–" : duration(run.seconds)}</td>` +
+      `<td>${run.new_pdfs ?? "–"}</td>` +
+      `<td class="sum">${escapeHtml(run.summary || "")}` +
+      (warnings.length ? `<ul class="warn-list">${warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join("")}</ul>` : "") + "</td></tr>";
+  });
+  box.innerHTML = '<h4>Last updates</h4><table><thead><tr><th></th><th>Started</th><th>Kind</th><th>By</th><th>Window</th>' +
+    `<th>Time</th><th>PDFs</th><th>Result</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
+}
+
+// 85 s -> 1'25"
+const duration = (seconds) => `${Math.floor(seconds / 60)}'${String(seconds % 60).padStart(2, "0")}"`;
+
+// ☰ › Update history: the last runs (and a running one), without starting an update.
+async function showUpdateHistory() {
+  closePanels();
+  const dialog = $("#update-dialog");
+  dialog.classList.add("history");
+  $("#update-title").textContent = "Update history";
+  $("#update-status").className = "";
+  $("#update-status").textContent = "";
+  $("#update-missing").replaceChildren();
+  dialog.showModal();
+  try {
+    const job = await getJson("/api/refresh");
+    if (job.running) { dialog.classList.remove("history"); showUpdate(job); }
+  } catch (error) { /* only the history */ }
+  loadUpdateRuns();
 }
 
 function renderMissingJumpers(missing) {
@@ -5756,6 +5810,7 @@ function bindEvents() {
   $("#refresh").addEventListener("click", () => updateDatabase("season"));
   $("#refresh-short").addEventListener("click", () => updateDatabase("short"));
   $("#refresh-homologations").addEventListener("click", () => updateDatabase("homologation"));
+  $("#update-history").addEventListener("click", showUpdateHistory);
   $("#update-close").addEventListener("click", () => $("#update-dialog").close());
 
   // New window size: charts drawn again in the new size (3 x 3 per screen).

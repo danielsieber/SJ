@@ -748,6 +748,19 @@ die Units des laufenden Stands neu.
   der ganzen Saison. Nur ein Update aufs Mal (Sperrdatei
   `update.lock` neben der DB), auch zwischen Seite und Timer. Protokoll:
   `journalctl --user -u sie-update.service`.
+- Vollständigkeit (2026-12-17): Hat ein Wettkampf der letzten 14 Tage noch keine Resultate (im FIS-Kalender,
+  kein Durchgang in der DB) oder keinen Equipment-Control-Bericht (Durchgang W in WC, GP, COC, ICOC, FC, OWG,
+  WSC, SFWC), beginnt das Fenster von «Update short» an seinem Tag (`update.late_items`), bis er da ist oder
+  14 Tage vorbei sind. Die FIS lädt solche Berichte oft Tage später hoch (Notodden 12.12.2026).
+- SJpdf-Archiv: Links werden ohne Host verglichen (die FIS zog im Dez. 2026 von www.fis-ski.com nach
+  assets.fis-ski.com um). Eine gleiche Datei unter neuem Link wird nicht nochmals gespeichert (nur der Link);
+  eine neuere FIS-Version (korrigierte Liste, neue Standings) ersetzt die alte, die alte kommt in den
+  Unterordner `_replaced` des Event-Ordners (die Mappen lesen ihn nicht). Kein « (2).pdf» mehr.
+- Läufe: Jeder Lauf (Seite und Timer) steht in der Tabelle `update_run` (die letzten 300): Start, Art,
+  Benutzer, Fenster, Dauer pro Schritt, neue PDFs, Zusammenfassung, Warnungen («PDF saved a second time»,
+  «Newer FIS version», «FIS cards: not read», «Still missing at the FIS», Abbruch eines Schritts) und die
+  verspäteten Dokumente. ☰ › Update history (Admins, `/api/update-runs`) zeigt sie; nach einem Update
+  steht die Liste unter dem Fortschritt.
 - Neue Springer und Schanzen eines Updates kommen von selbst in die Listen
   (`sie/auto_lists.py`, Benutzer «update» im Änderungsprotokoll): Springer mit
   Name, NSA, Geschlecht, Geburtsdatum, Club und Ski aus den Arbeitsmappen der

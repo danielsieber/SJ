@@ -14,7 +14,15 @@ today less 3 days up to today plus 3 days (earlier when the last update is
 older: from its day on; and events new in the FIS calendar): no calendar
 step, the PDFs of these events, the workbooks of the event folders in this
 window, and only those that changed are imported. Corrections older than the window
-and changes of the calendar come with «Update season».
+and changes of the calendar come with «Update season». Late documents: a
+competition of the last 14 days whose results or equipment control report are
+still missing (the FIS uploads some days later) moves the start of the window
+back to it (`late_items`), until they come or 14 days have passed.
+
+Every run is stored in the table update_run (steps with seconds, warnings:
+a PDF saved twice, an older PDF replaced by a newer FIS version, FIS cards not
+read, documents still missing); ☰ › Update history shows the last runs, also
+those of the nightly timer.
 
 Each step runs as its own Python process; its output is kept for the
 progress popup. Afterwards new jumpers and hills go into the lists by
@@ -32,6 +40,7 @@ way: the FIS homologations and their certificates into the table homologation.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import sqlite3
@@ -88,6 +97,40 @@ def lists_in_database(db_path: Path) -> bool:
     return bool(row) and row[0] == "db"
 
 
+LATE_DAYS = timedelta(days=14)   # late documents: competitions of the last 14 days
+# cups with an equipment control report per competition (not AC, WJC)
+EQCR_CUPS = ("WC", "GP", "COC", "ICOC", "FC", "OWG", "WSC", "SFWC")
+
+
+def late_items(db_path: Path, today: date | None = None) -> list[tuple[str, str, str]]:
+    """Competitions before today, at most 14 days back, whose documents are still
+    missing: (date, codex, what) with what «results» (in the FIS calendar, no
+    round in the DB) or «equipment control» (a competition round of a cup with
+    reports, no report). Sorted by date."""
+    today = today or date.today()
+    first, before = (today - LATE_DAYS).isoformat(), today.isoformat()
+    items: list[tuple[str, str, str]] = []
+    try:
+        connection = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True)
+        try:
+            items += [(d, codex, "results") for d, codex in connection.execute(
+                "SELECT date, codex FROM calendar WHERE season = ? AND date >= ? AND date < ? "
+                "AND codex NOT IN (SELECT codex FROM round WHERE codex IS NOT NULL)",
+                (current_season(today), first, before))]
+            marks = ",".join("?" * len(EQCR_CUPS))
+            items += [(d, codex, "equipment control") for d, codex in connection.execute(
+                "SELECT MIN(COALESCE(r.date, c.date)), r.codex FROM round r JOIN competition c ON c.comp_id = r.comp_id "
+                f"WHERE r.round_type = 'W' AND c.category IN ({marks}) AND r.codex IS NOT NULL "
+                "AND COALESCE(r.date, c.date) >= ? AND COALESCE(r.date, c.date) < ? "
+                "AND r.codex NOT IN (SELECT codex FROM equipment_control) GROUP BY r.codex",
+                (*EQCR_CUPS, first, before))]
+        finally:
+            connection.close()
+    except sqlite3.Error:   # a table missing (new database): nothing late
+        return []
+    return sorted(set(items))
+
+
 KINDS = {"short": "Update short", "season": "Update season", "homologation": "Update homologations"}
 SHORT_BEFORE = timedelta(days=3)   # Update short: from today less 3 days (or the last update) …
 SHORT_AFTER = timedelta(days=3)    # … to today plus 3 days (an update every night)
@@ -109,8 +152,10 @@ def short_window(db_path: Path, today: date | None = None) -> tuple[date, date] 
         return None
     if not row or not row[0] or not calendar:
         return None
-    # nightly: today less 3 days; a missed night: from the day of the last update on
-    start = min(today - SHORT_BEFORE, datetime.fromisoformat(row[0]).date())
+    # nightly: today less 3 days; a missed night: from the day of the last update on;
+    # late documents of the last 14 days: from their day on
+    start = min(today - SHORT_BEFORE, datetime.fromisoformat(row[0]).date(),
+                *(date.fromisoformat(d) for d, _codex, _what in late_items(db_path, today)))
     if current_season(start) != current_season(today):
         return None
     return start, today + SHORT_AFTER
@@ -252,6 +297,8 @@ class UpdateJob:
         self.season = season or current_season()
         self.started = datetime.now().replace(microsecond=0).isoformat()
         self.window = short_window(self.db_path) if self.kind == "short" else None
+        self.late = late_items(self.db_path) if self.kind == "short" and self.window else []
+        self.warnings: list[str] = []
         if self.kind == "short" and not self.window:
             self.kind = "season"   # no last update (or a new season): the whole season
         self.steps = [dict(step, state="waiting", seconds=None)
@@ -282,9 +329,13 @@ class UpdateJob:
             for step in self.steps:
                 step["state"] = "skipped"
             self.finished = datetime.now().replace(microsecond=0).isoformat()
+            save_run(self)
             return
         try:
             before = counts(self.db_path)
+            if self.late:
+                self.log.append("Late documents (the window starts at the first): " + ", ".join(
+                    f"{codex} {d[8:10]}.{d[5:7]}. {what}" for d, codex, what in self.late))
             for step in self.steps:
                 step["state"] = "running"
                 self.log.append(f"── {step['label']} ──")
@@ -296,6 +347,9 @@ class UpdateJob:
                     line = line.rstrip()
                     if line:
                         self.log.append(line)
+                        warning = run_warning(step["label"], line)
+                        if warning:
+                            self.warnings.append(warning)
                         found = NEW_PDF.match(line) if step["label"].startswith("FIS PDFs") else None
                         if found:
                             new_pdfs.setdefault(found["folder"], []).append(found["pdf"])
@@ -305,6 +359,7 @@ class UpdateJob:
                     step["state"] = "error"
                     self.ok = False
                     self.summary = f"{step['label']} stopped with an error (exit code {code})."
+                    self.warnings.append(self.summary)
                     return
                 step["state"] = "done"
             after = counts(self.db_path)
@@ -340,6 +395,17 @@ class UpdateJob:
             for line in ending:
                 self.log.append(line)
             self.summary += f" {ending[-1]}."
+            # late documents that did not come with this run either
+            now_late = {(codex, what) for _d, codex, what in late_items(self.db_path)}
+            still = [f"{codex} {what}" for _d, codex, what in self.late if (codex, what) in now_late]
+            if still:
+                self.warnings.append("Still missing at the FIS: " + ", ".join(still))
+            self.new_pdfs = sum(len(pdfs) for pdfs in new_pdfs.values())
+            if self.warnings:
+                self.summary += f" ⚠ {len(self.warnings)} warning{'' if len(self.warnings) == 1 else 's'}."
+                self.log.append("── Warnings ──")
+                for warning in self.warnings:
+                    self.log.append(warning)
         except Exception as error:   # shown in the popup instead of a silent thread death
             self.ok = False
             self.summary = f"Error: {error}"
@@ -348,6 +414,8 @@ class UpdateJob:
             lock.release()
             self.process = None
             self.finished = datetime.now().replace(microsecond=0).isoformat()
+            self.seconds = round(time.perf_counter() - begun)
+            save_run(self)
 
     def status(self, since: int = 0) -> dict:
         lines = list(self.log)
@@ -357,8 +425,74 @@ class UpdateJob:
             "window": [d.isoformat() for d in self.window] if self.window else None,
             "started": self.started, "finished": self.finished, "summary": self.summary,
             "steps": [{"label": s["label"], "state": s["state"], "seconds": s["seconds"]} for s in self.steps],
-            "log": lines[-60:], "missing": self.missing,
+            "log": lines[-60:], "missing": self.missing, "warnings": self.warnings,
+            "late": [{"date": d, "codex": codex, "what": what} for d, codex, what in self.late],
         }
+
+
+# Warnings from the output of a step (kept with the run).
+DOUBLE_PDF = re.compile(r"^  \d{4}-\d{2}-\d{2} .+?: \S.* \(\d+\)\.pdf$", re.IGNORECASE)
+
+
+def run_warning(label: str, line: str) -> str | None:
+    if label.startswith("FIS PDFs"):
+        if DOUBLE_PDF.match(line):
+            return f"PDF saved a second time: {line.strip()}"
+        if line.startswith("  replaced older version: "):
+            return f"Newer FIS version: {line.strip().removeprefix('replaced older version: ')}"
+    if label == "FIS cards" and line.startswith("FIS cards: not read"):
+        return line.strip()
+    return None
+
+
+RUNS_KEPT = 300
+RUN_TABLE = """CREATE TABLE IF NOT EXISTS update_run (
+    started TEXT PRIMARY KEY, finished TEXT, kind TEXT, user TEXT, window_start TEXT, window_end TEXT,
+    ok INTEGER, seconds INTEGER, new_pdfs INTEGER, summary TEXT, steps TEXT, warnings TEXT, late TEXT)"""
+
+
+def save_run(job: "UpdateJob") -> None:
+    """The run into the table update_run (the last 300 kept); an error here never stops an update."""
+    try:
+        connection = sqlite3.connect(job.db_path, timeout=30)
+        try:
+            connection.execute(RUN_TABLE)
+            connection.execute(
+                "INSERT OR REPLACE INTO update_run VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (job.started, job.finished, job.kind, job.user,
+                 job.window[0].isoformat() if job.window else None, job.window[1].isoformat() if job.window else None,
+                 None if job.ok is None else int(job.ok), getattr(job, "seconds", None), getattr(job, "new_pdfs", None),
+                 job.summary, json.dumps([{"label": s["label"], "state": s["state"], "seconds": s["seconds"]}
+                                          for s in job.steps]),
+                 json.dumps(job.warnings), json.dumps([list(item) for item in job.late])))
+            connection.execute("DELETE FROM update_run WHERE started NOT IN "
+                               "(SELECT started FROM update_run ORDER BY started DESC LIMIT ?)", (RUNS_KEPT,))
+            connection.commit()
+        finally:
+            connection.close()
+    except sqlite3.Error as error:
+        job.log.append(f"Run not stored: {error!r}")
+
+
+def recent_runs(db_path: Path, limit: int = 30) -> list[dict]:
+    """The last runs, newest first (☰ › Update history)."""
+    try:
+        connection = sqlite3.connect(f"file:{Path(db_path).as_posix()}?mode=ro", uri=True)
+        try:
+            rows = connection.execute("SELECT * FROM update_run ORDER BY started DESC LIMIT ?", (limit,)).fetchall()
+            names = [d[0] for d in connection.execute("SELECT * FROM update_run LIMIT 0").description]
+        finally:
+            connection.close()
+    except sqlite3.Error:   # no run stored yet
+        return []
+    runs = []
+    for row in rows:
+        run = dict(zip(names, row))
+        for key in ("steps", "warnings", "late"):
+            run[key] = json.loads(run[key] or "[]")
+        run["ok"] = None if run["ok"] is None else bool(run["ok"])
+        runs.append(run)
+    return runs
 
 
 class Updater:
@@ -389,6 +523,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--nightly", action="store_true",
                         help="the timer: Update season on Fridays, else Update short")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):   # Windows console into a file: cp1252 cannot write «──»
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     kind = nightly_kind() if args.nightly else "short" if args.short else "season"
     job = UpdateJob(find_db_path(), pdf_archive_directory(), user="nightly" if args.nightly else None, kind=kind)
     print(f"{KINDS[job.kind]} ({datetime.now():%a %d.%m.%Y %H:%M})", flush=True)

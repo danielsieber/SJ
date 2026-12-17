@@ -10,6 +10,7 @@ Serves the page (sie/static) and the JSON API:
     /api/ranking               Lists: ?list=crl|wrl|period|season|cupseason|cards|tournament|golf|form|h2h|elo_history|elo_estimate&types=QC&part=all|win|sum&gender=M&cup=COC&season=2026&period=3&top=45&year=2026
     /api/refresh               POST starts an update (sie/update.py; ?kind=short, season or
                                homologation), GET its progress
+    /api/update-runs           the last updates (table update_run; admins)
     /login                     login page; every other page and API needs a login
                                (create_app(require_login=False) or SIE_OPEN=1 opens it)
     /api/me, /api/login, /api/logout   session
@@ -400,6 +401,10 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             return JSONResponse(dict(job.status(), started_now=started))
         return JSONResponse(updater.status() or {"running": False, "steps": []})
 
+    def update_runs(request):
+        """The last updates of the page and of the nightly timer (☰ › Update history)."""
+        return admin_only(request) or JSONResponse({"runs": update.recent_runs(db_path)})
+
     app = Starlette(routes=[
         Route("/", index),
         Route("/login", login_page),
@@ -410,6 +415,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         Route("/api/jumper/{fis_code:int}", jumper),
         Route("/api/hill-profiles", hill_profiles),
         Route("/api/refresh", refresh, methods=["GET", "POST"]),
+        Route("/api/update-runs", update_runs),
         Route("/api/me", me),
         Route("/api/login", login, methods=["POST"]),
         Route("/api/logout", logout, methods=["POST"]),
