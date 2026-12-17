@@ -6,8 +6,7 @@ The server keeps the real data (Update week or season, ☰ › Lists); the PC is
 developing and testing. This takes a consistent copy on the server (SQLite
 backup, also while the page runs), downloads it, keeps the local DB as
 ``backups\\sie vor Server-Kopie <time>.db`` next to it and puts the copy in
-its place. Stop a local web server first (Windows cannot replace an open
-file).
+its place with the SQLite backup API (also while the local page runs; ☰ › Get server DB).
 
 Server: ``SIE_SERVER`` (default marius@192.168.1.22), its DB
 ``SIE_SERVER_DB`` (default /srv/sieberlab/services/sie/data/sie.db).
@@ -17,7 +16,6 @@ Needs the SSH key of this PC on the server (no password prompt).
 from __future__ import annotations
 
 import os
-import shutil
 import sqlite3
 import subprocess
 import sys
@@ -79,13 +77,25 @@ def fetch(local: Path) -> Path | None:
             backups = local.parent / "backups"
             backups.mkdir(exist_ok=True)
             backup = backups / f"sie vor Server-Kopie {datetime.now():%Y-%m-%d %H%M}.db"
-            shutil.copy2(local, backup)
+            copy_db(local, backup)
         local.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            shutil.copyfile(download, local)
-        except PermissionError as error:
-            raise RuntimeError(f"{local} is open (local web server running?): {error}") from error
+        copy_db(download, local)
     return backup
+
+
+def copy_db(source: Path, target: Path) -> None:
+    """A consistent copy with the SQLite backup API: the target may be open (the local page)."""
+    src, dst = sqlite3.connect(source), sqlite3.connect(target, timeout=30)
+    try:
+        src.backup(dst)
+    finally:
+        dst.close()
+        src.close()
+
+
+def is_server() -> bool:
+    """Running on the server itself (its DB is here): no copy onto itself."""
+    return Path(SERVER_DB).exists()
 
 
 def main() -> int:

@@ -812,9 +812,12 @@ die Units des laufenden Stands neu.
 
 Arbeitsweise: Code lokal entwickeln, testen, pushen, auf dem Server
 `update.sh`. Die Daten (Update DB, Listen) pflegt der Server; am PC holt
-`get-server-db.bat` (`py -m sie.server_db`) eine Kopie der Server-DB nach
-`C:\SJdata\sie.db` (alte lokale DB nach `C:\SJdataackups`). Vorher einen
-lokalen Webserver stoppen.
+`get-server-db.bat` (`py -m sie.server_db`) oder ☰ › Get server DB (nur auf der lokalen Seite des PCs, `/api/server-db`)
+eine Kopie der Server-DB in die lokale DB (SQLite-Backup, auch bei laufender Seite; alte lokale DB nach `db\backups`).
+
+FIS-Kartenliste: Die FIS antwortet dem Server und Python-Abrufen mit HTTP 403. ☰ › FIS cards list (download) lädt sie
+im Browser herunter, ☰ › Import FIS cards list… liest die xlsx ein (`/api/sanctions`, `sanctions.import_bytes`; Admins,
+lokal ohne Login). «Lokal» heisst: Browser auf dem gleichen Rechner, nicht über den Proxy (`web.is_local`).
 
 ## Listen und Login (ohne Excel)
 

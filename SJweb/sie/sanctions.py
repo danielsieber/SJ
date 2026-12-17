@@ -100,6 +100,17 @@ def fetch() -> bytes:
         return response.read()
 
 
+def import_bytes(db_path: Path, data: bytes) -> dict:
+    """Read a downloaded FIS list (☰ › Import FIS cards list): {season, count, red}."""
+    season, rows = read(data)
+    connection = db.connect(db_path)
+    try:
+        count = save(connection, season, rows)
+    finally:
+        connection.close()
+    return {"season": f"{season - 1}/{str(season)[2:]}", "count": count, "red": sum(r["card"] == "Red" for r in rows)}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--db", type=Path, default=None)

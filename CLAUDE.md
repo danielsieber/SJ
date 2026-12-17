@@ -382,6 +382,12 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Umbenannt: SJWP heisst jetzt SJP (Ski Jump Points), überall auf der Seite; intern weiter `golf`.
 - Tests SJweb 159 OK.
 
+## Menü: Kartenliste und Server-DB (2026-12-17, committet, nicht gepusht, nicht deployt)
+
+- ☰ › Database: «FIS cards list (download)» (öffnet den FIS-Link im Browser, kein 403), «Import FIS cards list…»
+  (xlsx hochladen, `/api/sanctions`; Admins, lokal ohne Login), «Get server DB» (nur lokale Seite des PCs, wie
+  get-server-db.bat; kopiert per SQLite-Backup in die offene DB, Server muss nicht gestoppt werden). Lokal getestet.
+
 Offen / beim nächsten Mal:
 - Deploy 2026-12-17 23:02 (05a644c): Karten 2026/27 aus Datei eingelesen (79, 8 rot), 123 « (n).pdf» im Server-Archiv weg
   (109 gleich, 14 neuere FIS-Versionen, alte in `_replaced`). Fr 18.12. nachts Update season: baut die Mappen mit den 14

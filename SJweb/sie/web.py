@@ -41,7 +41,7 @@ from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Re
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from . import api, auto_lists, golf, jumper_info, lists, rankings, tournament, update, users
+from . import api, auto_lists, golf, jumper_info, lists, rankings, sanctions, server_db, tournament, update, users
 from .db import connect
 from .paths import find_db_path, pdf_archive_directory
 
@@ -262,7 +262,8 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
     def me(request):
         user = current_user(request)
         return JSONResponse({"user": user and user["name"], "role": user and user["role"],
-                             "must_change": bool(user and user["must_change"]), "login_required": require_login})
+                             "must_change": bool(user and user["must_change"]), "login_required": require_login,
+                             "local": is_local(request)})
 
     async def login(request):
         data = await request.json()
@@ -401,6 +402,31 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             return JSONResponse(dict(job.status(), started_now=started))
         return JSONResponse(updater.status() or {"running": False, "steps": []})
 
+    async def import_sanctions(request):
+        """☰ › Import FIS cards list: the xlsx the browser downloaded from the FIS (admins, or the local page)."""
+        denied = None if is_local(request) else admin_only(request)
+        if denied:
+            return denied
+        data = await request.body()
+        if not data or len(data) > 5_000_000:
+            return JSONResponse({"error": "No file or too big."}, status_code=400)
+        try:
+            return JSONResponse(await asyncio.to_thread(sanctions.import_bytes, db_path, data))
+        except Exception as error:   # not the FIS list
+            return JSONResponse({"error": f"Not read: {error}"}, status_code=400)
+
+    def get_server_db(request):
+        """☰ › Get server DB: as get-server-db.bat, only on the local page of a PC (never on the server)."""
+        if not is_local(request) or server_db.is_server():
+            return JSONResponse({"error": "Only on the local page of a PC."}, status_code=403)
+        if updater.job and updater.job.running:
+            return JSONResponse({"error": "An update is running."}, status_code=409)
+        try:
+            backup = server_db.fetch(db_path)
+        except (RuntimeError, OSError, sqlite3.Error) as error:
+            return JSONResponse({"error": str(error)}, status_code=500)
+        return JSONResponse({"summary": server_db.summary(db_path), "backup": backup and backup.name})
+
     def update_runs(request):
         """The last updates of the page and of the nightly timer (☰ › Update history)."""
         return admin_only(request) or JSONResponse({"runs": update.recent_runs(db_path)})
@@ -416,6 +442,8 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         Route("/api/hill-profiles", hill_profiles),
         Route("/api/refresh", refresh, methods=["GET", "POST"]),
         Route("/api/update-runs", update_runs),
+        Route("/api/sanctions", import_sanctions, methods=["POST"]),
+        Route("/api/server-db", get_server_db, methods=["POST"]),
         Route("/api/me", me),
         Route("/api/login", login, methods=["POST"]),
         Route("/api/logout", logout, methods=["POST"]),
@@ -441,6 +469,12 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
 def current_user(request) -> dict | None:
     """The logged-in user (name, role, must_change) checked by LoginGate."""
     return request.scope.get("sie_user")
+
+
+def is_local(request) -> bool:
+    """The browser on this computer, not through the proxy (the local page of a PC)."""
+    host = request.client.host if request.client else ""
+    return host in ("127.0.0.1", "::1", "localhost") and not request.headers.get("x-forwarded-for")
 
 
 def client_ip(request) -> str | None:

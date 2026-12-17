@@ -132,12 +132,16 @@
     <div id="menu">
       <button id="menu-button" class="icon" title="Settings">&#9776;</button>
       <div id="menu-panel" hidden>
-        <div class="menu-section admin-only">Database</div>
+        <div class="menu-section admin-only local-too">Database</div>
         <button id="refresh-today" class="admin-only" title="Only the competitions of today: new PDFs, known ones only when the FIS changed them (fast)">&#x27F3; Update today</button>
         <button id="refresh-short" class="admin-only" title="Events from today less 3 days (or the last update, if older) to today plus 3 days">&#x27F3; Update week</button>
         <button id="refresh" class="admin-only" title="The whole FIS season: calendar, all events">&#x27F3; Update season</button>
         <button id="refresh-homologations" class="admin-only">&#x27F3; Update homologations</button>
         <button id="update-history" class="admin-only" title="The last updates, also those of the night: duration, new PDFs, warnings">&#x2630; Update history</button>
+        <button id="cards-download" class="admin-only local-too" title="The FIS sanctions list (xlsx) in this browser: the FIS refuses the server (HTTP 403). Then Import.">&#x21E9; FIS cards list (download)</button>
+        <button id="cards-import" class="admin-only local-too" title="Read the downloaded FIS sanctions list (jp-…-sanctions-list-export-….xlsx) into the database">&#x21E7; Import FIS cards list…</button>
+        <input id="cards-file" type="file" accept=".xlsx" hidden>
+        <button id="server-db" class="local-only" title="As get-server-db.bat: copy the database of the server (sieberlab) to this PC; the old one goes to db\backups" hidden>&#x21E9; Get server DB</button>
         <small id="last-update"></small>
         <div class="menu-section">Lists</div>
         <button data-list="hills">Hills</button>

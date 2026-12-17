@@ -6,8 +6,8 @@ from pathlib import Path
 from sie import db, web
 
 
-def get(app, path):
-    """(status, headers, body) of a GET request, straight over ASGI (no httpx needed)."""
+def get(app, path, method="GET", client=("test", 1), headers=()):
+    """(status, headers, body) of a request, straight over ASGI (no httpx needed)."""
     messages = []
 
     received = []
@@ -24,8 +24,9 @@ def get(app, path):
     async def send(message):
         messages.append(message)
 
-    scope = {"type": "http", "method": "GET", "path": path, "raw_path": path.encode(), "query_string": b"",
-             "headers": [], "scheme": "http", "server": ("test", 80), "client": ("test", 1),
+    scope = {"type": "http", "method": method, "path": path, "raw_path": path.encode(), "query_string": b"",
+             "headers": [(k.encode(), v.encode()) for k, v in headers], "scheme": "http", "server": ("test", 80),
+             "client": client,
              "root_path": "", "http_version": "1.1"}
     asyncio.run(app(scope, receive, send))
     start = next(m for m in messages if m["type"] == "http.response.start")
@@ -102,6 +103,34 @@ class PdfLinkImportTests(unittest.TestCase):
             connection.close()
             self.assertEqual([(r["rl_url"], r["sl_url"]) for r in rounds],
                              [("https://fis.example/rl.pdf", "https://fis.example/sl.pdf"), (None, None)])
+
+
+class LocalPageTests(unittest.TestCase):
+    """☰ › Import FIS cards list and Get server DB: the local page of a PC, never through the proxy."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        path = Path(self.directory.name) / "sie.db"
+        db.connect(path).close()
+        self.open = web.create_app(path, Path(self.directory.name), require_login=False)
+        self.gated = web.create_app(path, Path(self.directory.name), require_login=True)
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_local_only_from_this_computer(self):
+        import json
+        local = lambda **k: json.loads(get(self.open, "/api/me", **k)[2])["local"]
+        self.assertTrue(local(client=("127.0.0.1", 5)))
+        self.assertFalse(local())
+        self.assertFalse(local(client=("127.0.0.1", 5), headers=[("x-forwarded-for", "10.0.0.7")]))   # the proxy
+
+    def test_server_db_refused_from_elsewhere(self):
+        self.assertEqual(get(self.open, "/api/server-db", method="POST")[0], 403)
+
+    def test_cards_import_needs_an_admin_from_elsewhere(self):
+        self.assertEqual(get(self.gated, "/api/sanctions", method="POST")[0], 401)
+        self.assertEqual(get(self.open, "/api/sanctions", method="POST", client=("127.0.0.1", 5))[0], 400)   # no file
 
 
 class LoginGateTests(unittest.TestCase):

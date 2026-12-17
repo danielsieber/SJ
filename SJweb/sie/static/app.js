@@ -3884,7 +3884,10 @@ function hillPdf(round) {
 const isAdmin = () => state.role === "admin";
 function showUser() {
   $("#login-button").textContent = state.user ? `Logout (${state.user})` : "Login";
-  document.querySelectorAll("#menu-panel .admin-only").forEach((element) => { element.hidden = !isAdmin(); });
+  document.querySelectorAll("#menu-panel .admin-only").forEach((element) => {
+    element.hidden = !(isAdmin() || (state.local && element.classList.contains("local-too")));
+  });
+  document.querySelectorAll("#menu-panel .local-only").forEach((element) => { element.hidden = !state.local; });
   document.querySelectorAll("#menu-panel .user-only").forEach((element) => { element.hidden = !state.user; });
 }
 
@@ -5813,6 +5816,31 @@ function bindEvents() {
   $("#refresh-today").addEventListener("click", () => updateDatabase("today"));
   $("#refresh-homologations").addEventListener("click", () => updateDatabase("homologation"));
   $("#update-history").addEventListener("click", showUpdateHistory);
+  $("#cards-download").addEventListener("click", () => {
+    closePanels();
+    window.open("https://www.fis-ski.com/DB/v2/download/sanctions/jp", "_blank", "noopener");
+    toast("The FIS list downloads in this browser. Then ☰ › Import FIS cards list.");
+  });
+  $("#cards-import").addEventListener("click", () => { closePanels(); $("#cards-file").click(); });
+  $("#cards-file").addEventListener("change", async (event) => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    toast(`Reading ${file.name} …`);
+    const response = await fetch("/api/sanctions", { method: "POST", body: file });
+    const data = await response.json().catch(() => ({}));
+    toast(response.ok ? `FIS cards ${data.season}: ${data.count} cards (${data.red} red)` : `FIS cards: ${data.error || response.status}`);
+  });
+  $("#server-db").addEventListener("click", async () => {
+    closePanels();
+    if (!confirm("Copy the database of the server to this PC? The local one goes to db\\backups.")) return;
+    toast("Getting the server DB … (about half a minute)");
+    const response = await fetch("/api/server-db", { method: "POST" });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) { toast(`Server DB: ${data.error || response.status}`); return; }
+    toast(`Server DB here: ${data.summary}`);
+    setTimeout(() => location.reload(), 2500);
+  });
   $("#update-close").addEventListener("click", () => $("#update-dialog").close());
 
   // New window size: charts drawn again in the new size (3 x 3 per screen).
@@ -5830,7 +5858,7 @@ async function start() {
   renderTabs();
   try {   // who is logged in; a start password is changed first
     const me = await getJson("/api/me");
-    state.user = me.user; state.role = me.role; state.loginRequired = !!me.login_required;
+    state.user = me.user; state.role = me.role; state.loginRequired = !!me.login_required; state.local = !!me.local;
     showUser();
     if (me.must_change) { openPassword(true); return; }
   } catch (error) { /* the competitions below report the problem */ }
