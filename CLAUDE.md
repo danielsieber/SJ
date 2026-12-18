@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-17 (Menü Kartenliste und Server-DB; auf sieberlab deployt 3bd4ced)
+Zuletzt aktualisiert: 2026-12-18 (Archiv nach Geschlecht, Name nach Sprungtag, Short)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -387,6 +387,32 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - ☰ › Database: «FIS cards list (download)» (öffnet den FIS-Link im Browser, kein 403), «Import FIS cards list…»
   (xlsx hochladen, `/api/sanctions`; Admins, lokal ohne Login), «Get server DB» (nur lokale Seite des PCs, wie
   get-server-db.bat; kopiert per SQLite-Backup in die offene DB, Server muss nicht gestoppt werden). Lokal getestet.
+
+## Short: Judge points per m (2026-12-18, gepusht)
+
+- Overview › Short, Gate-Spalte zuunterst: «Judge points per m 0.24 pts/m (0.14 m/m)» (`judgesPerMetre`: Steigung der
+  Jpts über die Distanz innerhalb jedes Durchgangs, alle Durchgänge mit ≥ 10 bewerteten Sprüngen zusammen; in Metern
+  ÷ Meterwert). Ruka COC 13.12.: 156 Sprünge in 4 Durchgängen.
+- Short-Titel mit Geschlecht: «Notodden HS98 ICOC Women» (Men · Women · Mixed), bei Team «Men Team», zwei pro Team
+  «Super Team», Einzel und Team im gleichen Ordner «Men + Super Team» (`shortKind`, Startnummern «7-2»).
+
+## PDF-Archiv: Frauen und Männer getrennt (2026-12-18, gepusht)
+
+- Engelberg auf dem Server: Frauen-PDFs (0322) lagen im Männer-Ordner, ein gemischter Wettkampf. Ursache
+  `archive_event`: Ordner nur nach Codex, ohne Geschlecht; ausgelöst durch `2027JP0322PROG (2).pdf` im
+  Männer-Ordner (am 15.12. geladen, am 17.12. mit den Kopien gelöscht). `archiv_log.csv` 17.12. 03:56: der Frauen-Event lud
+  3 PDFs, im Frauen-Ordner kamen nur 2 an, 0322MSTAT ging zu den Männern.
+- Fix in `fis_pdf_archive.py`: nie in einen Ordner des anderen Geschlechts; «PROG (2)» zählt als Programm; Geschlecht aus
+  dem Kopf des PDFs (`pdf_gender`, ohne PROG/NCS/PM): fremder Codex mit anderem Geschlecht bleibt dem eigenen Event,
+  Widerspruch beim eigenen Codex wird gemeldet. Gegenprobe lokales Archiv: 11 465 passen, 1 Widerspruch (Villach 2020,
+  Fehler der FIS).
+- Server am 18.12. 22:36 als marius repariert, 22:48 nachgeprüft: Saison 2026/27 ohne falsch abgelegte PDFs (Dateien verschoben, Mappen neu, importiert; 1199 M, 1201 W; Backup
+  `sie-before-engelberg-fix-2026-12-18-2235.db`). Dort liegt ein eigener Patch uncommittet im Checkout: vor `update.sh`
+  nur die zwei Dateien `SJpdf/pdf_archive/fis_pdf_archive.py` und `test_fis_pdf_archive.py` zurücksetzen.
+- Name nach dem letzten Sprungtag schon bei der ersten Mappe (vorher Kalenderdatum, ab der zweiten Sprungtag: Engelberg W
+  20.12., M 18.12.); «Update today»/«week» erstellen Mappen von Ordnern bis 6 Tage vor dem Fenster (`FOLDERS_BEFORE`),
+  sonst fehlte der Ordner von gestern.
+- Schon vorher rot: pdf_to_xlsx 2, season_check 1 (Link ohne Host), raceid_crawler (Import).
 
 Offen / beim nächsten Mal:
 - Deploy 2026-12-17 23:02 (05a644c): Karten 2026/27 aus Datei eingelesen (79, 8 rot), 123 « (n).pdf» im Server-Archiv weg

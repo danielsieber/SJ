@@ -337,7 +337,7 @@ Die Seite liest die DB nur (read-only).
   Equipment control (Kontrollen / Sprünge, % wie Total im Aggregate); NPS / DSQ (Tooltip: wer); rechts Wind
   vom stärksten Rücken- bis zum stärksten Aufwind und tiefstes bis höchstes Gate, dazu comp/real für
   Aufwind, Rückenwind und Gate als kleine Balken mit n (Sprünge) ohne Urteil (`fairValues` mit `brief`, gleiche Werte wie Fairness).
-  Spalte 3 Wind, Spalte 4 Gates; Wind-Faktoren darunter die Meter, feine Linie vor Tailwind; unter Gate Distance per gate, Speed per gate, Distance per km/h
+  Spalte 3 Wind, Spalte 4 Gates; Wind-Faktoren darunter die Meter, feine Linie vor Tailwind; unter Gate Distance per gate, Speed per gate, Distance per km/h, Judge points per m (Steigung Jpts über Distanz innerhalb jedes Durchgangs, in Klammern ÷ Meterwert, `judgesPerMetre`); Titel mit Men/Women/Mixed und bei Teamwettkämpfen Team oder Super Team (`shortKind`, Startnummern «7-2»)
   (2026-12-17, `shortEffects`): Speed per gate (`speed_slope`, wie «Speed ± gate trend»), Distance per gate
   (reale Gate-Steigung aus Fairness, Wind herausgerechnet), Distance per km/h (die beiden geteilt) und Distance per
   m/s headwind / tailwind (reale Wind-Steigungen aus Fairness in Metern, Gate herausgerechnet; Rückenwind negativ).
@@ -782,11 +782,15 @@ die Units des laufenden Stands neu.
   Warnung im Lauf («Workbook failed», «Incomplete», «Database check»). Nur in der Nacht (`--nightly`) zuerst der
   FIS-Kalender (ca. 3 Min.: verschobene, abgesagte, neue Wettkämpfe). Lokal 17.12.: 3'49", 2 neuere FIS-Versionen
   (PROG Engelberg, Val di Fiemme) erkannt.
+- Name eines Wettkampfs (2026-12-18): letzter Tag mit Resultaten, von der ersten Mappe an (`archive_xlsx.workbook_name`);
+  während des Wochenendes wandert er mit (Fr → Sa → So), bei Absagen bleibt der letzte Sprungtag. Ordner ohne Resultate
+  behalten das Kalenderdatum. Darum suchen «Update today» und «Update week» die Ordner 6 Tage weiter zurück
+  (`update.FOLDERS_BEFORE`).
 - «Update today» (2026-12-17, ☰ › Update today, `py -m sie.update --today`, nur von Hand): nur die
   Wettkämpfe von heute, auf Tempo ausgelegt. Neue PDFs werden geholt; PDFs, die schon im Archiv sind, nur
   wenn ihre Grösse bei der FIS anders ist (eine HEAD-Anfrage pro PDF, 0.5 s Abstand; die FIS gibt kein Datum
-  und kein ETag, `fis_pdf_archive.py --check-changes`). Mappen der Event-Ordner von heute bis heute + 6 Tage
-  (ein Ordner heisst nach dem letzten Tag seines Events; unveränderte bleiben), Import des Geänderten. Ohne
+  und kein ETag, `fis_pdf_archive.py --check-changes`). Mappen der Event-Ordner von heute − 6 bis heute + 6 Tage
+  (unveränderte bleiben), Import des Geänderten. Ohne
   Kalender, FIS-Karten und SJELO-Vorrechnen. Ohne Wettkampf ca. 25 s; ein Tag wie Titisee/Ruka 13.12. (30
   bekannte PDFs) im Archiv-Schritt ca. 30 s.
 - Läufe: Jeder Lauf (Seite und Timer) steht in der Tabelle `update_run` (die letzten 300): Start, Art,

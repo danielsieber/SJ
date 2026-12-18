@@ -4632,6 +4632,19 @@ function renderInfoBlock(workspace, key) {
 
 // Short (Overview, at the top): the event in a few numbers; on the right the wind and
 // the gates (range, then comp / real as in Fairness, all rounds).
+// Men · Women · Mixed, with «Team» / «Super Team» only for a team competition (bibs «7-2»; two per team: Super Team);
+// individual and team codices in one folder: «Men + Super Team»
+function shortKind(comp) {
+  const gender = ({ M: "Men", W: "Women", A: "Mixed" })[comp.gender] || "";
+  const finals = comp.rounds.filter((r) => r.round_type === "W");
+  const teamBib = (j) => /^\d+-\d+$/.test(String(j.bib || ""));
+  const team = finals.filter((r) => r.jumps.some(teamBib));
+  if (!team.length) return gender;
+  const perTeam = Math.max(...team.flatMap((r) => r.jumps.filter(teamBib).map((j) => Number(String(j.bib).split("-")[1]))));
+  const kind = perTeam <= 2 ? "Super Team" : "Team";
+  return team.length < finals.length ? `${gender} + ${kind}` : `${gender} ${kind}`;
+}
+
 function renderShort(page) {
   const comp = state.comp;
   const jumps = comp.rounds.flatMap((r) => r.jumps);
@@ -4666,7 +4679,7 @@ function renderShort(page) {
   const coachNames = coach.map((j) => `${j.coach_success === true ? "✓" : j.coach_success === false ? "✗" : "?"}  ${j.tab} ` +
     `${j.name_pdf || j.fis_code} ${j.nsa || ""} · gate ${j.gate ?? "?"} (${j.gate_jury ?? "?"}) · ${j.distance ?? "–"} m`).join("\n");
   const left = [
-    [[`<b>${escapeHtml(`${comp.place} ${comp.hill_label || ""} ${comp.category || ""}`)}</b>`, "", 2]],
+    [[`<b>${escapeHtml(`${comp.place} ${comp.hill_label || ""} ${comp.category || ""} ${shortKind(comp)}`.trim())}</b>`, "", 2]],
     [L('SJP <small>points for the win<span class="short-golf-elo"></span></small>'), ['<span class="short-golf muted">…</span>']],
     [L("Jumpers / Jumps"), [`${new Set(jumped.map((j) => j.fis_code)).size} / ${jumped.length}`]],
     [L("Nations"), [`<span title="${escapeHtml(perNation.map(([nsa, set]) => `${nsa} ${set.size}`).join("\n"))}">${perNation.length}</span>`]],
@@ -4693,6 +4706,7 @@ function renderShort(page) {
     [L("Gates"), [gates ? (gates[0] === gates[1] ? `${gates[0]}` : `${gates[0]} to ${gates[1]}`) : none]],
     ...factor(2, "Gate"),
     ...effects.speed,
+    ...effects.judges,
   ];
   const section = document.createElement("section");
   section.className = "info-tab";
@@ -4714,7 +4728,7 @@ function shortEffects(comp, data) {
   const w = !data.error && data.wind;
   const speed = comp.speed_slope;
   const metres = !data.error && data.gate && data.gateM !== null ? data.gate.slope : null;
-  const out = { head: [], tail: [], gate: [], speed: [] };
+  const out = { head: [], tail: [], gate: [], speed: [], judges: [] };
   if (w && has(w.b[1])) out.head = line("per m/s headwind", `${signedText(w.b[1], 1)} m`, "The real headwind slope of Fairness in metres (gate taken out)");
   if (w && data.withTail && has(w.b[2])) out.tail = line("per m/s tailwind", `${signedText(-w.b[2], 1)} m`, "The real tailwind slope of Fairness in metres (gate taken out)");
   if (has(metres)) out.gate = line("per gate", `${signedText(metres, 1)} m`, "The real gate slope of Fairness in metres (wind taken out)");
@@ -4725,7 +4739,33 @@ function shortEffects(comp, data) {
       out.speed.push(...line("per km/h", `${signedText(metres / speed, 1)} m`, "Distance per gate ÷ speed per gate: the metres of the speed a gate gives"));
     }
   }
+  // judge points per metre of distance (2026-12-18): within each round (its level taken out), all judged rounds
+  // together; in metres: ÷ the meter value of the hill (what a metre more brings in style, as distance)
+  const judged = judgesPerMetre(comp);
+  if (judged) {
+    const meter = (comp.pdf_hill || {}).meter_value ?? (comp.hill || {}).pts_per_m;
+    const inMetres = meter ? ` <small>(${(judged.b / meter).toFixed(2)} m/m)</small>` : "";
+    out.judges.push([L("Judge points <small>per m</small>"), [`<span title="Slope of the judge points (sum of the 3 counted) over the distance, within each round, ${judged.n} judged jumps in ${judged.rounds} round${judged.rounds > 1 ? "s" : ""}${meter ? `; in metres ÷ ${meter} pts/m` : ""}">${judged.b.toFixed(2)} pts/m${inMetres}</span>`]]);
+  }
   return out;
+}
+
+// Judge points over the distance: least squares within each round (pooled), rounds with at least 10 judged jumps
+function judgesPerMetre(comp) {
+  let sxy = 0, sxx = 0, n = 0, rounds = 0;
+  for (const r of comp.rounds) {
+    const points = r.jumps.filter((j) => !["DNS", "NPS"].includes(j.status) && j.jpts != null && j.distance != null);
+    if (points.length < 10) continue;
+    const mx = points.reduce((a, j) => a + j.distance, 0) / points.length;
+    const my = points.reduce((a, j) => a + j.jpts, 0) / points.length;
+    const xx = points.reduce((a, j) => a + (j.distance - mx) ** 2, 0);
+    if (xx / points.length < 1) continue;   // (almost) the same distance for all
+    sxx += xx;
+    sxy += points.reduce((a, j) => a + (j.distance - mx) * (j.jpts - my), 0);
+    n += points.length;
+    rounds += 1;
+  }
+  return sxx ? { b: sxy / sxx, n, rounds } : null;
 }
 
 // The Golf value of the event (sie/golf.py): what the win gives in the Golf list (100: the best 30
