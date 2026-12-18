@@ -182,6 +182,7 @@ def late_items(db_path: Path, today: date | None = None) -> list[tuple[str, str,
 KINDS = {"today": "Update today", "short": "Update week", "season": "Update season",
          "homologation": "Update homologations"}
 TODAY_FOLDERS = timedelta(days=6)   # Update today: event folders named up to 6 days later
+FOLDERS_BEFORE = timedelta(days=6)  # a folder has the date of its last day with results so far: look further back
 SHORT_BEFORE = timedelta(days=3)   # Update week: from today less 3 days (or the last update) …
 SHORT_AFTER = timedelta(days=3)    # … to today plus 3 days (an update every night)
 
@@ -228,7 +229,7 @@ def steps(db_path: Path, archive: Path, season: int, kind: str = "season", windo
             {"label": "Workbooks", "cwd": sjpdf, "argv": [
                 py, "-u", str(sjpdf / "pdf_archive" / "archive_xlsx.py"),
                 "--season", str(season), "--archive", str(archive),
-                "--start", day.isoformat(), "--end", (day + TODAY_FOLDERS).isoformat()]},
+                "--start", (day - FOLDERS_BEFORE).isoformat(), "--end", (day + TODAY_FOLDERS).isoformat()]},
             {"label": "Import", "cwd": SJWEB_DIRECTORY, "argv": [
                 py, "-u", "-m", "sie.importer", "--db", str(db_path), "--archive", str(archive),
                 "--skip-listen", "--changed-since", since]},
@@ -246,7 +247,7 @@ def steps(db_path: Path, archive: Path, season: int, kind: str = "season", windo
             {"label": "Workbooks", "cwd": sjpdf, "argv": [
                 py, "-u", str(sjpdf / "pdf_archive" / "archive_xlsx.py"),
                 "--season", str(season), "--archive", str(archive),
-                "--start", start.isoformat(), "--end", end.isoformat(), "--retry-failed"]},
+                "--start", (start - FOLDERS_BEFORE).isoformat(), "--end", end.isoformat(), "--retry-failed"]},
             {"label": "Import", "cwd": SJWEB_DIRECTORY, "argv": [
                 py, "-u", "-m", "sie.importer", "--db", str(db_path), "--archive", str(archive),
                 "--skip-listen", "--changed-since", since]},

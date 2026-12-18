@@ -4,6 +4,8 @@ import sys
 import tempfile
 import unittest
 
+import pymupdf
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fis_pdf_archive as archive  # noqa: E402
 
@@ -29,6 +31,13 @@ class FakeDownloader:
     def size(self, url):
         self.urls.append(f"HEAD {url}")
         return len(b"%PDF-1.4 test")
+
+
+def pdf_bytes(head):
+    """A one-page PDF with this line at the top."""
+    with pymupdf.open() as document:
+        document.new_page().insert_text((72, 72), head)
+        return document.tobytes()
 
 
 class ExcludedTests(unittest.TestCase):
@@ -220,6 +229,62 @@ class ArchiveEventTests(unittest.TestCase):
             self.assertEqual((folder, added), (output / "2026-12-06 M WC Wisla LH", 1))
             self.assertTrue((men / "2027JP0318RL.pdf").exists())
             self.assertFalse((women / "2027JP0318RL.pdf").exists())
+
+    def engelberg(self, output, existing, events):
+        """Run events [(gender, codex, {PDF name: head})] one after the other; the saved PDFs."""
+        men = output / "2026-12-20 M WC Engelberg LH"
+        men.mkdir()
+        for name in existing:
+            (men / name).write_bytes(b"%PDF")
+        index, problems = archive.ArchiveIndex(output), []
+        for gender, codex, pdfs in events:
+            event = archive.Event(2027, 57, [record(codex, date(2026, 12, 20), "WC", gender, "Engelberg")], "WC",
+                                  {f"https://x/{gender}/{name}": Attachment(f"https://x/{gender}/{name}") for name in pdfs})
+
+            class Downloader:
+                def download(self, url):
+                    name = url.rsplit("/", 1)[-1]
+                    return name, pdf_bytes(pdfs[name])
+
+            problems += archive.archive_event(event, output, Downloader(), log=lambda *_: None, index=index)[2]
+        return {p.relative_to(output).as_posix()[11:].replace(" WC Engelberg LH", "") for p in output.rglob("*.pdf")}, problems
+
+    def test_women_stay_out_of_the_folder_of_the_men(self):
+        # Engelberg 2026: the programme of both is named after a codex of the women (0322); its copy «(2)» and
+        # then 0322MSTAT in the folder of the men drew all women's PDFs there
+        women = ("W", "0322", {"2027JP0322RLQ.pdf": "Women Individual Large Hill"})
+        for existing in (["2027JP0322PROG.pdf"], ["2027JP0322PROG.pdf", "2027JP0322PROG (2).pdf"],
+                         ["2027JP0322PROG.pdf", "2027JP0322MSTAT.pdf"]):
+            with self.subTest(existing=existing), tempfile.TemporaryDirectory() as directory:
+                saved, problems = self.engelberg(Path(directory), existing, [women])
+                self.assertEqual(saved, {f"M/{name}" for name in existing} | {"W/2027JP0322RLQ.pdf"})
+                self.assertEqual(problems, [])
+
+    def test_pdf_of_the_women_listed_by_the_men(self):
+        # the head of the PDF decides: not saved with the men, the women's event gets it
+        stats = {"2027JP0322MSTAT.pdf": "Women Engelberg"}
+        with tempfile.TemporaryDirectory() as directory:
+            saved, _ = self.engelberg(Path(directory), [], [
+                ("M", "0323", {**stats, "2027JP0323RLQ.pdf": "Men Individual Large Hill"}),
+                ("W", "0322", {**stats, "2027JP0322RLQ.pdf": "Women Individual Large Hill"})])
+        self.assertEqual(saved, {"M/2027JP0323RLQ.pdf", "W/2027JP0322MSTAT.pdf", "W/2027JP0322RLQ.pdf"})
+
+    def test_contradiction_with_the_calendar_is_reported(self):
+        with tempfile.TemporaryDirectory() as directory:
+            saved, problems = self.engelberg(Path(directory), [], [("W", "0322", {"2027JP0322SLT.pdf": "Men Youth"})])
+        self.assertEqual(saved, {"W/2027JP0322SLT.pdf"})
+        self.assertEqual(problems, ["2027JP0322SLT.pdf: M in the PDF, W in the FIS calendar"])
+
+    def test_gender_in_the_head_of_a_pdf(self):
+        gender = lambda name, head: archive.pdf_gender(name, pdf_bytes(head))
+        self.assertEqual(gender("2027JP0322RLQ.pdf", "Women Individual Large Hill"), "W")
+        self.assertEqual(gender("2019JP3193RLT.pdf", "SKI JUMPING LADIES"), "W")
+        self.assertEqual(gender("2027JP0323RLQ.pdf", "Men Individual Large Hill"), "M")
+        self.assertIsNone(gender("2027JP0300RL.pdf", "Mixed Team Large Hill"))
+        self.assertIsNone(gender("2027JP0300RL.pdf", "Women and Men"))
+        self.assertIsNone(gender("2025JP3207NCS.pdf", "FESA Alpencup Men"))
+        self.assertIsNone(gender("2027JP0322PROG (2).pdf", "Men"))
+        self.assertIsNone(archive.pdf_gender("2027JP0322RLQ.pdf", b"%PDF-1.4 test"))
 
     def test_window_events(self):
         # Update week: the events with a competition in the window, and the

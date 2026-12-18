@@ -203,7 +203,7 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual([s["label"] for s in job.steps], ["FIS PDFs 01.12. – 07.12.", "Workbooks", "Import", "FIS cards"])
         self.assertIn("--start", job.steps[0]["argv"])
         # the workbooks only of the event folders in the window, not of the whole season
-        self.assertEqual(job.steps[1]["argv"][-5:], ["--start", "2026-12-01", "--end", "2026-12-07", "--retry-failed"])
+        self.assertEqual(job.steps[1]["argv"][-5:], ["--start", "2026-11-25", "--end", "2026-12-07", "--retry-failed"])
         self.assertEqual(job.steps[0]["argv"][-1], "--check-changes")   # known PDFs: changed at the FIS?
         self.assertEqual(job.steps[2]["argv"][-2:], ["--changed-since", job.started])
         self.assertEqual(job.status()["window"], ["2026-12-01", "2026-12-07"])
@@ -219,7 +219,7 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual([s["label"] for s in job.steps], ["FIS PDFs 19.12.", "Workbooks", "Import"])
         self.assertEqual(job.steps[0]["argv"][-5:], ["--end", "2026-12-19", "--db", str(self.path), "--check-changes"])
         # event folders are named after their last day: a few days ahead
-        self.assertEqual(job.steps[1]["argv"][-4:], ["--start", "2026-12-19", "--end", "2026-12-25"])
+        self.assertEqual(job.steps[1]["argv"][-4:], ["--start", "2026-12-13", "--end", "2026-12-25"])
         self.assertEqual(job.status()["title"], "Update today")
 
     def test_short_without_last_update_is_the_season(self):

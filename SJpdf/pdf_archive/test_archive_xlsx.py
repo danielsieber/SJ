@@ -29,6 +29,17 @@ class NameTests(unittest.TestCase):
         self.assertEqual(archive_xlsx.calendar_place(Path("2015-08-14 W GP Courchevel NH HS132")),
                          "Courchevel")
 
+    def test_date_is_the_last_day_with_results(self):
+        # Engelberg 2026: the first workbook had the Sunday of the calendar, the second one the Friday
+        from datetime import date
+        values = [{"Place": "Engelberg (SUI)", "Hill Size": 140, "Datum": date(2026, 12, 18)}]
+        name = "2026-12-18 W WC Engelberg HS140"
+        self.assertEqual(archive_xlsx.workbook_name(Path("2026-12-20 W WC Engelberg LH"), values), name)
+        self.assertEqual(archive_xlsx.workbook_name(Path("2026-12-20 W WC Engelberg HS140"), values), name)
+        self.assertEqual(archive_xlsx.workbook_name(Path(name), values), name)
+        values.append({"Place": "Engelberg (SUI)", "Hill Size": 140, "Datum": date(2026, 12, 19)})
+        self.assertEqual(archive_xlsx.workbook_name(Path(name), values), "2026-12-19 W WC Engelberg HS140")
+
     def test_folder_name_without_hill(self):
         folder = Path("2024-01-06 WCM FIS Four Hills Tournament")
         self.assertEqual(archive_xlsx.workbook_name(folder, []), "2024-01-06 M WC FIS Four Hills Tournament")

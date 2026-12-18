@@ -6,7 +6,7 @@ the folder under the name of the competition, e.g.
 
     C:\\downloaded_FIS_pdf\\2026-09-13 M FC Einsiedeln LH\\2026-09-13 M FC Einsiedeln HS117.xlsx
 
-(date of the last competition, gender and type of the folder, SchanzenID
+(last day with results, gender and type of the folder, SchanzenID
 of Liste_Schanzen_ID). The folder gets the same name:
 
     C:\downloaded_FIS_pdf\2026-09-13 M FC Einsiedeln HS117\2026-09-13 M FC Einsiedeln HS117.xlsx
@@ -156,9 +156,11 @@ def pdf_place(values: dict, folder: Path) -> str | None:
 
 
 def workbook_name(folder: Path, values: Iterable[dict], listen: SjListen | None = None) -> str:
-    """'2026-09-13 M FC Einsiedeln HS117': date, gender and type of the
-    folder, SchanzenID of the PDFs (most frequent); the folder name (gender
-    before the type) when the PDFs give no hill."""
+    """'2026-09-13 M FC Einsiedeln HS117': last day with results in the PDFs
+    (not the calendar's: no day to come during the weekend, none without jumps
+    when the Sunday was cancelled), gender and type of the folder, SchanzenID of
+    the PDFs (most frequent); the folder name (gender before the type) when the
+    PDFs give no hill."""
     match = folder_match(folder.name)
     hills = Counter(
         hill for value in values
@@ -171,12 +173,8 @@ def workbook_name(folder: Path, values: Iterable[dict], listen: SjListen | None 
         hills = mapped
     if match is None or not hills:
         return competition_label(folder.name)
-    day = match["date"]
-    if match["split"]:
-        # Folder of one hill of an event (split_hills.py): its last PDF date.
-        dates = [value["Datum"] for value in values if value.get("Datum")]
-        if dates:
-            day = max(dates).strftime("%Y-%m-%d")
+    dates = [value["Datum"] for value in values if value.get("Datum")]
+    day = max(dates).strftime("%Y-%m-%d") if dates else match["date"]
     name = f"{day} {match['gender']} {match['type']} {hills.most_common(1)[0][0]}"
     return re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip(" .")
 

@@ -37,6 +37,8 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Callable
 
+import pymupdf
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(PROJECT_ROOT / "season_check"))
@@ -145,8 +147,38 @@ def read_links(folder: Path) -> dict[str, str]:
 def names_its_folder(pdf: Path) -> bool:
     """Whether the codex of a PDF tells its folder: not the programme
     ('2027JP0318PROG'), which the FIS shares between the events of a place
-    (Wisla 2026: women and men, named after a codex of the men)."""
-    return not pdf.stem.upper().endswith("PROG")
+    (Wisla 2026: women and men, named after a codex of the men), nor an old
+    copy of it ('2027JP0322PROG (2)': it drew the women of Engelberg 2026 into
+    the folder of the men)."""
+    return not COPY_NUMBER.sub("", pdf.stem).upper().endswith("PROG")
+
+
+COPY_NUMBER = re.compile(r" \(\d+\)$")
+# lists that do not tell the gender of their competition: programme, nations cup (women's
+# competitions of the Alpen Cup carry the men's one too), prize money
+NO_GENDER = re.compile(r"(?:PROG|NCS|PM)$", re.IGNORECASE)
+HEAD_GENDER = re.compile(r"\b(WOMEN|LADIES|GIRLS|MEN|BOYS|MIXED)\b", re.IGNORECASE)
+GENDER_OF_WORD = {"WOMEN": "W", "LADIES": "W", "GIRLS": "W", "MEN": "M", "BOYS": "M", "MIXED": "A"}
+
+
+def pdf_gender(filename: str, content: bytes) -> str | None:
+    """M or W of the head of a PDF ('Women Individual Large Hill'); None when it
+    names none, several or a mixed event, or for a list that does not tell it."""
+    if NO_GENDER.search(COPY_NUMBER.sub("", Path(filename).stem)):
+        return None
+    try:
+        with pymupdf.open(stream=content, filetype="pdf") as document:
+            page = document[0]
+            head = page.get_text(clip=pymupdf.Rect(0, 0, page.rect.width, page.rect.height * 0.25))
+    except Exception:  # noqa: BLE001 - unreadable: no statement
+        return None
+    genders = {GENDER_OF_WORD[word.upper()] for word in HEAD_GENDER.findall(head)}
+    return genders.pop() if genders in ({"M"}, {"W"}) else None
+
+
+def opposite(one: str | None, other: str | None) -> bool:
+    """Men against women (mixed or unknown is no contradiction)."""
+    return {one, other} == {"M", "W"}
 
 
 FOLDER_GENDER = re.compile(r"^\d{4}-\d{2}-\d{2} (?:([MWA]) \S|[A-Z]+?([MWA]) )")
@@ -257,7 +289,10 @@ def archive_event(
     """Download the missing PDFs of an event; return (folder, new PDFs, problems).
 
     A PDF goes to the folder that holds its codex, else to the folder of the
-    event's other codexes, else to a new folder (folder_name)."""
+    event's other codexes, else to a new folder (folder_name); never to a folder
+    of the other gender. The head of the PDF is checked too: a PDF of another
+    codex that says the other gender goes to the folder of its codex, or is left
+    to its own event; a contradiction for a codex of this event is reported."""
     index = index or ArchiveIndex(output_directory)
     codexes = [f"{event.season}JP{int(codex):04d}" for codex in event.codexes]
     gender = event.records[0].get("gender") if event.records else None
@@ -281,7 +316,18 @@ def archive_event(
             problems.append(f"{label}: {error}")
             continue
         codex = codex_of(Path(filename))
-        target = index.folder_of_codex.get(codex, folder) if codex else folder
+        known = index.folder_of_codex.get(codex) if codex else None
+        own = codex is None or codex in codexes
+        written = pdf_gender(filename, content)
+        if not own and opposite(written, gender):
+            if known is None or opposite(folder_gender(known), written):
+                log(f"  not saved here: {folder.name}: {filename} ({written} in the PDF, another event)")
+                continue
+            target = known
+        else:
+            if opposite(written, gender):
+                problems.append(f"{filename}: {written} in the PDF, {gender} in the FIS calendar")
+            target = known if known and not opposite(folder_gender(known), gender) else folder
         target.mkdir(parents=True, exist_ok=True)
         existing = target / filename
         if existing.is_file() and existing.read_bytes() == content:
@@ -303,8 +349,8 @@ def archive_event(
         pdf_links.append_row(target, destination.name, attachment.url)
         index.folder_of_link[pdf_links.link_key(attachment.url)] = target
         index.file_of_link[pdf_links.link_key(attachment.url)] = destination
-        if codex and names_its_folder(destination):
-            index.folder_of_codex.setdefault(codex, target)
+        if codex and own and names_its_folder(destination):
+            index.folder_of_codex[codex] = target
         touched.add(target)
         added += 1
         log(f"  {target.name}: {destination.name}")
