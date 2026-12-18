@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-18 (Archiv nach Geschlecht, Name nach Sprungtag, Short)
+Zuletzt aktualisiert: 2026-12-18 (Archiv nach Geschlecht, Name nach Sprungtag, Short; auf sieberlab deployt 00275ca)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -388,7 +388,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   (xlsx hochladen, `/api/sanctions`; Admins, lokal ohne Login), «Get server DB» (nur lokale Seite des PCs, wie
   get-server-db.bat; kopiert per SQLite-Backup in die offene DB, Server muss nicht gestoppt werden). Lokal getestet.
 
-## Short: Judge points per m (2026-12-18, gepusht)
+## Short: Judge points per m (2026-12-18, deployt 00275ca)
 
 - Overview › Short, Gate-Spalte zuunterst: «Judge points per m 0.24 pts/m (0.14 m/m)» (`judgesPerMetre`: Steigung der
   Jpts über die Distanz innerhalb jedes Durchgangs, alle Durchgänge mit ≥ 10 bewerteten Sprüngen zusammen; in Metern
@@ -396,7 +396,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Short-Titel mit Geschlecht: «Notodden HS98 ICOC Women» (Men · Women · Mixed), bei Team «Men Team», zwei pro Team
   «Super Team», Einzel und Team im gleichen Ordner «Men + Super Team» (`shortKind`, Startnummern «7-2»).
 
-## PDF-Archiv: Frauen und Männer getrennt (2026-12-18, gepusht)
+## PDF-Archiv: Frauen und Männer getrennt (2026-12-18, deployt 00275ca)
 
 - Engelberg auf dem Server: Frauen-PDFs (0322) lagen im Männer-Ordner, ein gemischter Wettkampf. Ursache
   `archive_event`: Ordner nur nach Codex, ohne Geschlecht; ausgelöst durch `2027JP0322PROG (2).pdf` im
@@ -406,9 +406,9 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   dem Kopf des PDFs (`pdf_gender`, ohne PROG/NCS/PM): fremder Codex mit anderem Geschlecht bleibt dem eigenen Event,
   Widerspruch beim eigenen Codex wird gemeldet. Gegenprobe lokales Archiv: 11 465 passen, 1 Widerspruch (Villach 2020,
   Fehler der FIS).
-- Server am 18.12. 22:36 als marius repariert, 22:48 nachgeprüft: Saison 2026/27 ohne falsch abgelegte PDFs (Dateien verschoben, Mappen neu, importiert; 1199 M, 1201 W; Backup
-  `sie-before-engelberg-fix-2026-12-18-2235.db`). Dort liegt ein eigener Patch uncommittet im Checkout: vor `update.sh`
-  nur die zwei Dateien `SJpdf/pdf_archive/fis_pdf_archive.py` und `test_fis_pdf_archive.py` zurücksetzen.
+- Server am 18.12. repariert und 00275ca deployt (22:59; Eintrag `services/sie/deploy/2026-12-18-engelberg-women-men.md`,
+  nicht gepusht): 1199 M nur 0323, 1202 W nur 0322, beide 2026-12-18. Server-Patch zurückgesetzt. Backup
+  `sie-before-engelberg-fix-2026-12-18-2235.db` löschen, wenn alles geprüft ist.
 - Name nach dem letzten Sprungtag schon bei der ersten Mappe (vorher Kalenderdatum, ab der zweiten Sprungtag: Engelberg W
   20.12., M 18.12.); «Update today»/«week» erstellen Mappen von Ordnern bis 6 Tage vor dem Fenster (`FOLDERS_BEFORE`),
   sonst fehlte der Ordner von gestern.
