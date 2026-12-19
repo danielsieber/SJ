@@ -8,6 +8,7 @@ from sie import db, web
 
 def get(app, path, method="GET", client=("test", 1), headers=()):
     """(status, headers, body) of a request, straight over ASGI (no httpx needed)."""
+    path, _, query = path.partition("?")
     messages = []
 
     received = []
@@ -24,7 +25,7 @@ def get(app, path, method="GET", client=("test", 1), headers=()):
     async def send(message):
         messages.append(message)
 
-    scope = {"type": "http", "method": method, "path": path, "raw_path": path.encode(), "query_string": b"",
+    scope = {"type": "http", "method": method, "path": path, "raw_path": path.encode(), "query_string": query.encode(),
              "headers": [(k.encode(), v.encode()) for k, v in headers], "scheme": "http", "server": ("test", 80),
              "client": client,
              "root_path": "", "http_version": "1.1"}
@@ -117,6 +118,31 @@ class LocalPageTests(unittest.TestCase):
 
     def tearDown(self):
         self.directory.cleanup()
+
+    def test_ranking_views(self):
+        import json
+        from datetime import date, timedelta
+        connection = db.connect(Path(self.directory.name) / "sie.db")
+        for f in range(1, 13):
+            connection.execute("INSERT INTO jumper(fis_code, nsa, surname, firstname, gender) VALUES (?, 'SUI', ?, 'X', 'M')", (f, f"N{f}"))
+        for k in range(1, 13):
+            day = (date(2026, 11, 1) + timedelta(days=k // 2)).isoformat()
+            connection.execute("INSERT INTO competition(comp_id, name, date, season, gender, category, place) "
+                               "VALUES (?, ?, ?, 2027, 'M', 'WC', 'Ruka')", (k, f"{day} {k}", day))
+            connection.execute("INSERT INTO round(round_id, comp_id, jump_id, round_no, round_type, date) "
+                               "VALUES (?, ?, ?, 1, 'W', ?)", (k, k, f"{k}", day))
+            connection.executemany("INSERT INTO jump(round_id, fis_code, dpts) VALUES (?, ?, ?)",
+                                   [(k, f, 60 - 2 * f + (f * k) % 5) for f in range(1, 13)])
+        connection.commit()
+        connection.close()
+        page = lambda query: json.loads(get(self.open, f"/api/ranking?gender=M&{query}")[2])
+        data = page("list=tournament&until=2026-11-05&top=10&compare=7")
+        self.assertEqual((len(data["rows"]), data["until"], data["dates"][-1]), (12, "2026-11-05", "2026-11-07"))
+        self.assertEqual(page("list=h2h&a=1&b=12&until=2026-11-05")["count"], 9)
+        self.assertEqual(page("list=elo_days")["kind"], "tournament")
+        self.assertEqual(page("list=golf&part=list&compare=7")["compare"], 7)
+        self.assertIn("events", page("list=golf&part=events&from=2015-01-01"))
+        self.assertEqual(len(page("list=lines&what=elo&nsa=SUI")["jumpers"]), 10)
 
     def test_local_only_from_this_computer(self):
         import json

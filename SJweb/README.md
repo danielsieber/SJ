@@ -329,10 +329,9 @@ Die Seite liest die DB nur (read-only).
   «Check»: DGW − Median × Wind, Steigung Head/Tail in m per m/s mit ±,
   «flat: fair» (grün) wenn innerhalb ±, sonst «not flat» (orange). Unten
   n und die Methode.
-- Overview, zuoberst «Short» (`renderShort`): Ort, Schanze, Cup; Golf-Wert (`shortGolf`, nachgeladen über
+- Overview, zuoberst «Short» (`renderShort`): Ort, Schanze, Cup; Field strength in SJP52-Punkten für den Sieg (Tooltip der Zeile: SJELO30 = mittleres SJELO der besten 30 Starter, Abstand zur Welt, Datum der Liste; `shortGolf`, nachgeladen über
   `list=golf&part=events`: Punkte für den Sieg am Tag des Events, 100 = die besten 30 der Welt am Start; bei mehreren
-  Einzelwettkämpfen mit Wochentag «Sa 98.5 · So 100.0»; in Klammern das Datum der Elo-Liste, `elo_date`:
-  Ende der WC-Periode davor; Tooltip mit Feldstärke); Springer / Sprünge (ohne DNS, NPS); Nationen (Tooltip: Springer pro Nation);
+  Einzelwettkämpfen mit Wochentag «Sa 98.5 · So 100.0»; `elo_date` = Ende der WC-Periode davor); Springer / Sprünge (ohne DNS, NPS); Nationen (Tooltip: Springer pro Nation);
   Coach Requests aus Quali und Wettkampf mit Distanz ab HS 95 % / alle (Tooltip: wer);
   Equipment control (Kontrollen / Sprünge, % wie Total im Aggregate); NPS / DSQ (Tooltip: wer); rechts Wind
   vom stärksten Rücken- bis zum stärksten Aufwind und tiefstes bis höchstes Gate, dazu comp/real für
@@ -434,10 +433,10 @@ Die Seite liest die DB nur (read-only).
   senkrechter Ort/Datum-Beschriftung):
   «Last 10 results» (die letzten 10 Schlussränge, Einzelwettkämpfe aller Cups, ohne Quali und Team; Punkte in
   Cup-Farben, feine Linien nur zwischen Resultaten des gleichen Cups, gestrichelt über andere Cups hinweg; x-Achse
-  Ort und Datum wie die Wettkampf-Köpfe der Lists, `drawLastResults`), SJELO- und SJP-Rang wöchentlich über die
+  Ort und Datum wie die Wettkampf-Köpfe der Lists, `drawLastResults`), SJELO- und SJP52-Rang wöchentlich über die
   letzten 7 WC-Perioden und jetzt (wie Info › Ranking, Linien an den Periodenenden, am Linienende der aktuelle Rang;
-  `jovTimeChart`, `periodSpan`), WRL, CRL und Cup-Stände über die gleiche Zeit (Spalte vor SJELO/SJP-Rang) und die Punkte wöchentlich (links
-  SJELO, rechts SJP; `drawPeriodLists`; Daten `list=form` mit `elo_points`/`golf_points`, `golf._standing`). Der
+  `jovTimeChart`, `periodSpan`), WRL, CRL und Cup-Stände über die gleiche Zeit (Spalte vor SJELO/SJP52-Rang) und die Punkte wöchentlich (links
+  SJELO, rechts SJP52; `drawPeriodLists`; Daten `list=form` mit `elo_points`/`golf_points`, `golf._standing`). Der
   Wert am Ende jeder Periode ist ein grösserer gefüllter Punkt mit weissem Rand (`periodValue`: Wochenlisten die
   erste Woche ab dem Periodenende, Stände der letzte Wert bis dahin, keiner zwischen zwei Saisons eines Cups).
   Rang-Achse bis 60 linear, darüber logarithmisch. Doppelklick: Grafik gross (Escape: zurück). Rechts in der Leiste «Wie», vor «☆ My charts», die Quick-Buttons
@@ -612,14 +611,12 @@ Die Seite liest die DB nur (read-only).
     sum = I–II (nur Sommer: Saison als Jahr, «2026»). ‹ Saison ›.
   - FC, AC: Wertung einer Saison (FIS-Liste) mit allen Wettkämpfen.
   - Namen seit 2026-12-17: Tab «SJ Ranking» (vorher Elo), die Wertung SJELO (Ski Jump Elo, vorher Elo), der Unter-Tab
-    SJP (Ski Jump Points; vorher Golf, bis 17.12.2026 SJWP), Info heisst Calculation (drei Stufen und ein Vergleich mit Schach-Elo und
+    SJP52 (Ski Jump Points über 52 Wochen; vorher Golf, SJWP, bis 19.12.2026 SJP), Info heisst Calculation (drei Stufen und ein Vergleich mit Schach-Elo und
     der Golf-Weltrangliste OWGR, `ELO_INFO`). Im Code, in Adressen und Einstellungen bleiben `tournament`, `elo`, `golf`.
-    Unten steht noch Elo/Golf für SJELO/SJP.
+    Unten steht noch Elo/Golf für SJELO/SJP52.
   - SJELO (Tab-Titel SJ Ranking; intern Tournament, `sie/tournament.py`, `list=tournament`, `list=h2h&a=&b=`): Gesamtrangliste
     aller Cups aus Paarvergleichen. Jeder Wettkampf- und Qualifikationsdurchgang vergleicht jedes Paar
-    (Training und Probe zählen nicht, `COUNTED`; wählbar mit den Buttons T/P/Q/C in List, Matrix, Over time,
-    Levels und im Head-to-head, `types=`, `round_types`, alle Typen gleich gewichtet; Standard Q + C, nicht gespeichert;
-    andere Typen werden live gerechnet, Over time speichert sie unter eigener Variante `weeks/WQT` in `elo_list`); Punktdifferenz → weicher Sieg Φ(d / (σ√2)), Gewicht
+    (Training und Probe zählen nicht, `COUNTED`); Punktdifferenz → weicher Sieg Φ(d / (σ√2)), Gewicht
     0.5^(Alter/Halbwertszeit), jeder Sprung gleich (keine Obergrenze; `JUMP_CAP` = 0, `_cap` nur noch wählbar im Code).
     Bradley-Terry (MM) → Stärke; Elo auf der Schachskala (400 = 10 : 1 pro Sprung, Median 1500, Kalibrierung c = 0.8),
     ± aus der Fisher-Information gegen das Feld. ▲▼ und Δ Elo gegen die Liste von X Tagen vorher.
@@ -630,69 +627,60 @@ Die Seite liest die DB nur (read-only).
     seit 07.2023 gegen die Wettkämpfe der nächsten 8 Wochen, 1.3 Mio. Paare): Männer 77.3 % der Paare richtig
     (vorher 30 Kalendertage, Training ½, Obergrenze 20: 76.9 %), Frauen gleich (80 %), ruhiger (Sommer: ein Drittel
     der Rangwechsel); Training, Probe und Obergrenze änderten < 0.1 %. Davor (2026-12-13, `backtest.py`, Vortag):
-    30 Kalendertage, Training ½, Obergrenze 20. Wählbar: Alterung «calendar days» (Standard 30 Tage), Halbwertszeit, ▲▼-Vergleich,
-    From und To als WC-Perioden (Dropdown, neueste zuerst, `list=elo_periods`, `period_list`):
-    To = Liste am letzten Sprung der Periode (Standard die laufende), From = erster Tag der Periode
-    (Standard: VII zwei Saisons vor der von To, `default_start`, am 12.12.2026 2024/25 VII); das
-    Fenster läuft von From bis To (`from=`, `window_from`). Alterung, Halbwertszeit, From und To gelten nur für den
-    Besuch, beim nächsten Öffnen wieder der Standard (`sie.tournament` speichert nur Ansicht,
-    «Matrix: best» und ▲▼). Erstes Rechnen ca. 3 s, dann Cache.
-    Unterleiste List · Matrix · Over time · Levels · Golf · Info (`view` in `sie.tournament`; Info: Elo und Golf
-    erklärt in drei Stufen, schnell · detailliert · für Mathematiker, `ELO_INFO`, nur Text).
+    30 Kalendertage, Training ½, Obergrenze 20. Seit 2026-12-20 fest: 52 Wochen (365 Tage) vor dem Tag
+    der Liste, Q + C, Halbwertszeit 4 Wochen mit Springen (keine Felder mehr für From/To, T/P/Q/C, Alterung, Halbwertszeit).
+    Nicht eingestuft: weniger als 25 gewichtete Vergleiche, oder eine Gruppe, die im Fenster noch gegen niemanden sonst
+    gesprungen ist (`_linked`, z. B. 74 Springer des Alpen Cups im Dezember 2025): ihr Niveau wäre willkürlich.
+    Unterleiste SJELO · SJP52 · Field · Levels · H2H · Matrix · Calculation (`SJ_VIEWS`, `view` in `sie.tournament`; intern elo,
+    golf, field, levels, h2h, matrix, info; Calculation: `ELO_INFO`, nur Text). Ein Datum für SJELO, SJP52, Levels, H2H und
+    Matrix (`dayHead`, `wireDay`, `state.sjDay`, nicht gespeichert): jeder Montag oder der letzte Stand (`list_days`; ‹ ›, Tasten
+    ← →). Daneben nur «▲▼ against» (SJELO und SJP52) und «Best» (Matrix), beide gespeichert. Ansichten ohne SJELO-Liste laden
+    nur `list=elo_days`.
     Golf (`sie/golf.py`, `list=golf&from=&until=`): Liste wie die Golf-Weltrangliste (OWGR). Pro Einzelwettkampf (Codex,
     ohne Team) Feldstärke = mittleres Elo der besten 30 Starter minus mittleres Elo der besten 30 der Welt
     (nur wer in den 10 Springwochen davor oder hier gestartet ist, `_starts`: ohne Verletzte), beide aus der Liste
     der WC-Periode davor (`gap`, seit 2026-12-16; vorher absolutes Elo gegen den Median der WC-Felder: die ganze
     Elo-Skala sinkt über den Sommer, ein Weltcup gab im März 168, im November 83 Punkte). Faktor 10^(gap/600),
     Sieg höchstens 100 (die besten 30 der Welt am Start), Weltcup Männer meist 80–99; Punkte Faktor × 100 × 0.92^(Rang − 1) (1. 100, 10. 47, 30. 8.9),
-    nur Quali = Wettkampf mit 0 Punkten; Fenster 40 Springwochen, Gewicht 1 bis 10 Wochen, dann linear weniger;
-    Liste = Durchschnitt (Summe Gewicht × Punkte ÷ Gewicht, mindestens 8, höchstens 30). Tabelle Rk, Name, NSA, Points,
-    Weight, Comp., bester Wettkampf; rechts Grafik «Field of the competitions» (Linie pro Cup in den Cup-Farben,
-    `CUP_COLORS`, Punkte für den Sieg jedes Wettkampfs von From bis To, Pin am bestbesetzten; Doppelklick gross).
+    nur Quali = Wettkampf mit 0 Punkten; ganze Punkte pro Wettkampf.
+    Liste (seit 2026-12-19) = Summe aller Wettkämpfe von 52 Wochen, alle voll: ein Wettkampf ersetzt einen des gleichen Cups
+    in der gleichen Woche (Mo–So) vom Vorjahr, egal an welchem Ort; nicht Ersetztes fällt weg, wenn die Woche vorbei ist
+    (`_inside`). Tabelle wie World Cup 26/27 (`drawGolfTable`): die laufende und 7 frühere WC-Perioden (`PERIODS`, 9 wenn das
+    Fenster weiter zurückreicht), + / − die Wettkämpfe mit Cup, Karten und Rang im Tooltip, in der ältesten die ersetzten
+    grau und ohne Punkte in der Summe (`replaced`). ▲▼ gegen die Liste von X Tagen vorher
+    (`compare`, `move`; am Total die Änderung der Summe). Bei einem älteren Datum ist die letzte Spalte die Periode dieses Tages,
+    ihre späteren Wettkämpfe grau und nicht gezählt (`later`). Die Feldstärke nimmt die ungerundeten Elo-Werte
+    (`elo_history` → `lists`), so stimmen Liste und Wochenwerte exakt überein. Rechts «SJP52 over time» (`renderLines`, siehe
+    Over time): Punkte und Rang, am Anfang die 52 Wochen der Tabelle.
+    Unter-Tab Field (`renderGolfField`, `part=events&from=2015-01-01`): alle Wettkämpfe mit Zeitleiste, anfangs 52 Wochen; Grafik «Points for the win» (Linie pro Cup in den Cup-Farben,
+    `CUP_COLORS`, Punkte für den Sieg, Pin am bestbesetzten im Ausschnitt; Doppelklick gross).
     Darunter «Points per rank: Golf and World Cup» (`golfPointsHtml`, `drawGolfPoints`): Kurve bis Rang 50 und Tabelle
     1–30 mit Differenz, für das beste Feld (Sieg = 100).
-    Rückblick-Test: Männer 75 % (Elo 77 %), Frauen 78 % (Elo 80 %), halb so viele Rangwechsel wie Elo.
+    Rückblick-Test: Männer 74 % (Elo 77 %), Frauen 75 % (Elo 80 %); Durchschnitt statt Summe 75 / 77 %, beste 20 74 / 76 %; Rangwechsel pro Woche in den Top 50 0.7 / 0.5 (Elo 1.5 / 0.8).
     Levels: Stufe pro Springer (`level` in den Zeilen von `list=tournament`, `tournament.level`): der Cup mit den
     meisten Wettkampfdurchgängen (W, Q) im Fenster, WC · COC · FC · AC (Frauen WC · COC · AC; AC violett), Gleichstand
     die höhere, sonst «other» (z. B. nur Grand Prix, der Weltcup im Sommer). Kurzer Text mit Median-Elo je Stufe, Chance pro Sprung (1 / (1 + 10^(−Δ/400))) und bestem
     Gesamtrang je Stufe; Grafiken Rang × Elo und Elo je Stufe (Box und Punkte), nebeneinander; Hilfslinien ohne
     Beschriftung alle 100 Elo, links alle 10 Ränge.
-    List: Tabelle (hinter der NSA der Rang in der Nation, `nsa_rank`), rechts Head-to-head (A/B in der Tabelle): ein Sprung, zwei Sprünge,
-    Elo-Differenz, Punkte, direkte Begegnungen (neuester Tag zuerst, innerhalb eines Tages der letzte Durchgang oben, je Durchgang «PDF» der Rangliste in eigener Spalte RL, Punkte zentriert).
-    Matrix: «Tournament of the best» mit «Matrix: best» (10–40), P(Zeile vor Spalte) =
-    (beobachtet + 10 × Modell) / (Vergleiche + 10) (das Modell als 10 Pseudo-Duelle);
-    Tooltip: «A beats B in one jump», direkte Duelle und Durchgänge im Fenster; Klick: Head-to-head rechts;
-    darunter «Voting rules»: Condorcet, Zyklen, Copeland. Die Maximal lottery ist seit
-    2026-12-13 entfernt.
-    Over time (`list=elo_history&variant=&from=&until=&step=period|month|week`, `tournament.elo_history`):
-    pro WC-Periode (Standard), oder am From-Tag, dann am 1. jedes Monats oder jeden Montag; pro WC-Periode am Tag ihres letzten Sprungs
-    (`period_points`, alle Cups; die laufende Periode am letzten Update; Tooltip
-    «2026/27 III · List of …»; Frauen-Perioden vor 2025/26 III aus den Männer-Listen) und am
-    letzten Tag; Zeitachse mit feinen grauen Linien am Ende jeder WC-Periode, nach VII stärker
-    (`period_ends`). From und To wie bei List als Perioden und mit List und Matrix geteilt (Standard
-    2024/25 VII bis zur laufenden; Notiz «2024/25 VII (30.03.2025) – 2026/27 III (12.12.2026)»),
-    ein früheres From wird auf die erste Rangliste in der DB gesetzt (Männer 04.07.2015; im Server und im
-    Feld, gerechnet erst 1 s nach der letzten Eingabe), höchstens 400 Listen; verkettet (mittlere
-    Änderung der in beiden Eingestuften 0, die letzte wie in der Liste), zwei Grafiken Elo und
-    Rang (log) nebeneinander (`.tm-hist-pair`, schmal untereinander), Doppelklick gross. Alterung (`HISTORY_VARIANTS`, alle mit Training ½ und
-    Obergrenze): `days` 1 Jahr / 30 Tage (Standard), `weeks` 1 Jahr / 3 Wochen mit Springen,
-    `freeze` 1 Jahr / 30 Tage ab dem letzten Durchgang, `active` 7 Monate mit Wettkämpfen / 3,
-    `periods` 7 WC-Perioden / 3 (`ranking_period`, ein Durchgang zwischen zwei Perioden gehört
-    zur nächsten). Alterung, Raster, From und To beim nächsten Öffnen wieder Standard;
-    gespeichert nur die Springer-Auswahl (`sie.eloHistory`). Kurze Halbwertszeit gibt gezackte
-    Linien (echte Formschwankungen); Perioden sind glatter, sagen aber schlechter voraus.
-    Lücke = nicht eingestuft (weniger als 25 gewichtete Vergleiche, z. B. nach Monaten ohne
-    Sprung): fein gestrichelt überbrückt (Rang geometrisch), im Tooltip «not rated (too few jumps
-    in the window)»; vor dem ersten und nach dem letzten Wert keine Linie.
-    Linien: die 10 Besten der Favoriten-NSA (sonst die 10 Besten) oder «My choice» bis 10
-    Springer. Dauer: Anzahl Listen × Sekunden pro Liste, auf dem Server gemessen
-    (`list=elo_estimate`, `_PACE`, vor dem ersten Lauf 0.6 s geschätzt), hängt vom Server ab;
-    dieser PC ca. 0.4–0.8 s pro Liste. Danach Cache im Server (bis zum nächsten Import). Jede gerechnete Liste wird
-    in der DB gespeichert (Tabelle `elo_list`, pro Geschlecht, Alterung und Tag, mit Fingerabdruck aus
-    Modellversion und den gelesenen Sprüngen: ändert sich ein Sprung im Fenster, wird sie neu
-    gerechnet); das nächtliche Update rechnet den Standard beider Geschlechter vor
-    (`tournament.precompute`, Zeile «Elo over time» im Log). Ein Besuch rechnet so meist nur die
-    laufende Periode (Männer 11 Listen: 1.2 s statt 7 s).
+    SJELO: Tabelle (hinter der NSA der Rang in der Nation, `nsa_rank`; Runden pro Cup im Tooltip von Rds), rechts «SJELO over
+    time» wie bei SJP52. A merkt sich den ersten Springer (blau), B öffnet H2H mit beiden (`state.eloDuel`).
+    H2H (`renderEloDuel`, `list=h2h&a=&b=&until=`): ein Sprung, zwei Sprünge, Elo-Differenz, Punkte, rechts die letzten 40 direkten
+    Begegnungen (neuester Tag zuerst, innerhalb eines Tages der letzte Durchgang oben, je Durchgang «PDF» der Rangliste).
+    Matrix (Best 10–40): P(Zeile vor Spalte) = (beobachtet + 10 × Modell) / (Vergleiche + 10) (das Modell als 10 Pseudo-Duelle);
+    Tooltip: «A beats B in one jump», direkte Duelle und Durchgänge; Klick: H2H; rechts «Voting rules»: Condorcet, Zyklen, Copeland.
+    Over time (`renderLines`, `linesChart`; `list=lines&what=elo|golf&day=&nsa=&fis=`, `golf.lines`): rechts der Listen
+    SJELO und SJP52 gleich: die Listen jedes Montags seit der ersten Rangliste (Männer 04.07.2015),
+    zwei Grafiken Punkte und Rang (log), darunter die gemeinsame Zeitleiste wie Jumper › Overview (`jovZoomBand`, Linien und
+    Namen der WC-Perioden `periodMarks`, nach VII stärker, ab 17 Perioden nur noch VII). Anfangs die 52 Wochen
+    der Liste. Linien: die 10 Besten der Favoriten-NSA (sonst die 10 Besten) der gewählten Liste oder «My choice» bis
+    10 Springer, für beide gemeinsam (`sie.eloHistory`); ▶ zeichnet langsam; Doppelklick gross. SJELO verkettet (mittlere
+    Änderung der in beiden Eingestuften 0), auf dem Niveau der gewählten Liste (`elo_shift`): dort gleiche Werte. Lücke = nicht in der Liste (SJELO: weniger als 25
+    gewichtete Vergleiche): fein gestrichelt überbrückt (Rang geometrisch); vor dem ersten und nach dem letzten Wert keine Linie.
+    Jede gerechnete Elo-Liste wird in der DB gespeichert (Tabelle `elo_list`, pro Geschlecht, Alterung und Tag, mit
+    Fingerabdruck aus Modellversion und den gelesenen Sprüngen: ändert sich ein Sprung im Fenster, wird sie neu gerechnet);
+    das nächtliche Update rechnet Wochen- und Periodenlisten vor (`tournament.precompute`). `MODEL_VERSION` 3 (2026-12-20):
+    nach dem Deploy einmal alles neu, einige Minuten. Andere Alterungen nur noch im Code
+    (`HISTORY_VARIANTS`, für Rückblick-Tests).
 - Wind · Compare rounds und unter DGW · Compare rounds: «Check: DGW over wind» wie in der
   Fairness (`renderFairCheckSection`, alle gezeigten Durchgänge, nicht pro Durchgang, da 3
   Sprünge pro Springer nötig). Field «Places for a few metres»: Legende und Tooltip nach

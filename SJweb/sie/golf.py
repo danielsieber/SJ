@@ -11,26 +11,31 @@ Per individual competition (codex; team events left out):
   factor          10 ** (gap / 600): the win 100 points at most (World Cup men about 80 to 99)
   points          factor * 100 * 0.92 ** (rank - 1)   (1st 100, 10th 47, 30th 8.9, 50th 1.7);
                   the qualification only (not in the competition): a competition with 0 points
-List: the competitions of the last 40 weeks with jumping (a week without jumping does not age):
-weight 1 up to 10 weeks, then linear to 0; points = sum(weight * points) / weight of the
-competitions, at least 8 and at most 30 (golf: the average, not the sum).
-Backtest (rating-test/golf.py, golf_weeks.py, 2023-07 … 2026-12, the competitions of the next 8
-weeks): 75 % of the pairs right (men; Elo 77 %), the rank changes half of Elo's; the gap instead of
-the absolute Elo: 75.2 % against 75.0 % (men), 76.4 % both (women).
+                  Whole points per competition, so that the cells of the table add up
+List (since 2026-12-19): the sum of the competitions of 52 weeks, all in full. A competition replaces one of
+the same cup in the same week (Monday to Sunday) a year ago, the first one first, whatever the place:
+Engelberg 2026 takes the place of Engelberg 2025. What is not replaced drops out when the week is over.
+Shown by World Cup periods: the one of the list's day and the 7 before; grey: in the oldest the replaced ones,
+in the newest the ones after the day of an older list.
+Before: the average, weighted over 40 weeks with jumping (10 in full), which reached 15 to 21 months back;
+the average punished starting in the Grand Prix. The sum rewards starting often.
+Backtest (2023-07 … 2026-12, the competitions of the next 8 weeks, pairs right): the sum 74.3 % men, 75.3 %
+women; the best 20 (tennis) 74.4 and 75.7 %; the average of the 52 weeks 75.3 and 76.9 %.
 """
 from __future__ import annotations
 
 import sqlite3
+import threading
 from collections import defaultdict
 from datetime import date, timedelta
 
-from . import tournament
+from . import rankings, tournament
 
 CUPS = {"WC": "WC", "OWG": "WC", "WSC": "WC", "GP": "GP", "COC": "COC", "ICOC": "COC", "FC": "FC", "AC": "AC", "OPA": "AC"}
 SCALE = 600          # Elo difference of the fields for a factor 10
 DECAY = 0.92         # points of rank r: 100 * DECAY ** (r - 1)
-FULL, WINDOW = 10, 40   # weeks with jumping: full weight, window
-MIN_DIV, MAX_DIV = 8, 30
+WEEKS = 52           # calendar weeks in the window, all in full
+PERIODS = 8          # World Cup periods shown: the running one and 7 before
 FIELD = 30           # the best starters for the field strength
 ACTIVE = 10          # weeks with jumping: who jumped in them counts for the best of the world
 _CACHE: dict = {}
@@ -71,8 +76,8 @@ def _events(connection: sqlite3.Connection, gender: str, start: str, end: str) -
                  if j["status"] in (None, "Not Qualified")} - set(ranks)
         events.append({"codex": codex, "date": w[-1]["date"], "cup": CUPS[rounds[0]["category"]],
                        "category": rounds[0]["category"], "place": rounds[0]["place"] or "", "ranks": ranks,
-                       "quali": quali})
-    return sorted(events, key=lambda e: e["date"])
+                       "quali": quali, "round_id": w[-1]["round_id"]})
+    return sorted(events, key=lambda e: (e["date"], e["codex"]))
 
 
 def _starts(connection: sqlite3.Connection, gender: str, unit):
@@ -94,7 +99,9 @@ def _field(events: list[dict], history: dict, active=None) -> None:
     counts besides the starters; None: all); e['gap']: field - world, at
     most 0 (None: too few rated starters)."""
     dates = history["dates"]
-    elo_at = [{j["fis_code"]: j["elo"][k] for j in history["jumpers"] if j["elo"][k] is not None} for k in range(len(dates))]
+    # the lists as computed: the rounded, chained values of the lines would move a win by a point or two
+    elo_at = history.get("lists") or [
+        {j["fis_code"]: j["elo"][k] for j in history["jumpers"] if j["elo"][k] is not None} for k in range(len(dates))]
     active_at = [set(elo) if active is None else active(d) & set(elo) for d, elo in zip(dates, elo_at)]
     for e in events:
         e["world"] = e["gap"] = None
@@ -117,55 +124,70 @@ def _factor(e: dict) -> float:
 
 
 def golf(connection: sqlite3.Connection, gender: str = "M", until: str | None = None, begin: str | None = None,
-         store=None) -> dict:
-    """The list of the day until; besides the field strength of every competition from begin."""
-    end = until or tournament._last_day(connection)
+         store=None, compare: int = 0) -> dict:
+    """The list of the day until (default the last one; compare: the moves against the list so many days before); besides the field strength of every competition from
+    begin. The competitions after until, up to the end of its period, are in the table («later») but do not count."""
+    last = tournament._last_day(connection)
+    end = min(until or last, last)
     unit = tournament._time_units(connection, gender, "weeks")
-    now = unit(end)
-    # the first day still in the window (40 weeks with jumping back)
-    first = date.fromisoformat(end)
-    while unit((first - timedelta(days=7)).isoformat()) > now - WINDOW and first.year > 2014:
-        first -= timedelta(days=7)
-    start = min(first.isoformat(), begin or first.isoformat())
-    key = (tournament.api._db_stamp(connection), gender, end, start)
+    earliest = (_monday(end) - timedelta(weeks=WEEKS)).isoformat()   # the oldest competition that may count
+    periods = tournament.period_list(connection, gender, last)
+    at = next((k for k, p in enumerate(periods) if p["begin"] <= end), len(periods))
+    periods = periods[at:]
+    newest = max([end] + [p["day"] for p in periods[:1]])   # the end of the period of the list
+    # a period begins at another date each year: one more when the window reaches further back
+    shown_periods = periods[:PERIODS] + [p for p in periods[PERIODS:] if p["day"] >= earliest]
+    then = (date.fromisoformat(end) - timedelta(days=compare)).isoformat()
+    start = min([(_monday(then) - timedelta(weeks=WEEKS)).isoformat()] + [p["begin"] for p in shown_periods] + ([begin] if begin else []))
+    key = (tournament.api._db_stamp(connection), gender, end, start, begin, compare)
     if key[0] and key in _CACHE:
         return _CACHE[key]
-    events = _events(connection, gender, (date.fromisoformat(start) - timedelta(days=1)).isoformat(), end)
+    events = _events(connection, gender, (date.fromisoformat(start) - timedelta(days=1)).isoformat(), newest)
     history = tournament.elo_history(connection, gender, tournament.DEFAULT_MODE,
-                                     (date.fromisoformat(start) - timedelta(days=150)).isoformat(), end, "period", store)
+                                     (date.fromisoformat(start) - timedelta(days=150)).isoformat(), newest, "period", store)
     _field(events, history, _starts(connection, gender, unit))
-    total, weight, count, best = defaultdict(float), defaultdict(float), defaultdict(int), {}
+    inside = _inside(events, end)
+    counts = {id(e) for e in inside}
     for e in events:
-        e["factor"] = _factor(e)
-        e["points"] = {f: e["factor"] * _points(r) for f, r in e["ranks"].items()}
-        e["points"].update({f: 0.0 for f in e["quali"]})
-        if e["date"] < first.isoformat():
-            continue
-        age = now - unit(e["date"])
-        w = 1.0 if age <= FULL else max(0.0, (WINDOW - age) / (WINDOW - FULL))
-        for f, p in e["points"].items():
-            total[f] += w * p
-            weight[f] += w
-            count[f] += 1
-            if p > best.get(f, (0,))[0]:
-                best[f] = (p, e["ranks"].get(f), e["cup"], e["place"], e["date"])
+        e["factor"], e["points"] = _factor(e), _event_points(e)
+        e["key"] = f"{e['cup']}|{e['date']}|{e['codex']}"
+    before = _standing(_inside(events, then)) if compare else {}
+    columns, rows = [], {}
     names = tournament._names(connection)
-    average = {f: total[f] / min(max(weight[f], MIN_DIV), MAX_DIV) for f in total}
-    rows = []
-    for k, f in enumerate(sorted((f for f in average if average[f] > 0), key=lambda f: -average[f]), 1):
-        b = best.get(f)
-        rows.append({"rank": k, "fis_code": f, "name": names.get(f, ("", "", ""))[0], "nsa": names.get(f, ("", "", ""))[1],
-                     "points": round(average[f], 2), "sum": round(total[f], 1), "weight": round(weight[f], 1),
-                     "events": count[f], "best": {"points": round(b[0], 1), "rank": b[1], "cup": b[2], "place": b[3],
-                                                  "date": b[4]} if b else None})
-    shown = [e for e in events if e["field"] and (not begin or e["date"] >= begin)]
-    result = {"kind": "golf", "gender": gender, "until": end, "window_start": first.isoformat(),
-              "rules": {"scale": SCALE, "decay": DECAY, "full": FULL, "window": WINDOW, "min_div": MIN_DIV,
-                        "max_div": MAX_DIV, "field": FIELD, "active": ACTIVE},
-              "rows": rows,
+    for f, (k, total) in _standing(inside).items():
+        rows[f] = {"rank": k, "fis_code": f, "name": names.get(f, ("", "", ""))[0], "nsa": names.get(f, ("", "", ""))[1],
+                   "total": total, "count": sum(f in e["points"] for e in inside), "points": [], "events": {}, "ranks": {}}
+        if compare:   # + up, − down, None: new in the list
+            rows[f]["move"] = before[f][0] - k if f in before else None
+            rows[f]["sum_change"] = total - before[f][1] if f in before else None
+    for p in reversed(shown_periods):
+        held = [e for e in events if p["begin"] <= e["date"] <= p["day"]]
+        if len(columns) == 0 and len(shown_periods) > PERIODS and not any(id(e) in counts for e in held):
+            continue   # the extra period: nothing of it counts
+        for f, row in rows.items():
+            row["points"].append(sum(e["points"].get(f, 0) for e in held if id(e) in counts))
+            for e in held:
+                if f in e["points"]:
+                    row["events"][e["key"]] = e["points"][f]
+                    row["ranks"][e["key"]] = e["ranks"].get(f)   # None: only the qualification
+        columns.append({"label": p["label"], "from": p["begin"], "to": p["day"], "complete": p["complete"], "list": [
+            {"key": e["key"], "date": e["date"], "place": e["place"], "codex": e["codex"][-4:], "cup_label": e["cup"],
+             "round_id": e["round_id"], "winner": round(e["factor"] * 100), "replaced": id(e) not in counts and e["date"] <= end, "later": e["date"] > end} for e in held]})
+    shown = [e for e in events if e["field"] and e["date"] <= end and (not begin or e["date"] >= begin)]
+    result = {"kind": "golf", "gender": gender, "until": end, "last": last,
+              # the days of the lists to choose (as the weekly lines)
+              "dates": tournament.list_days(connection, gender),
+              "compare": compare, "compare_until": then if compare else None,
+              "period_ends": history.get("period_ends", []),
+              "window_start": inside[0]["date"] if inside else end,
+              "rules": {"scale": SCALE, "decay": DECAY, "weeks": WEEKS,
+                        "field": FIELD, "active": ACTIVE},
+              "columns": columns, "rows": list(rows.values()),
               "events": [{"codex": e["codex"], "date": e["date"], "cup": e["cup"], "category": e["category"],
                           "place": e["place"], "field": e["field"], "world": e["world"], "gap": round(e["gap"]), "elo_date": e["elo_date"], "winner": round(e["factor"] * 100, 1),
                           "starters": len(e["ranks"]) + len(e["quali"])} for e in shown]}
+    # the cards as in the World Cup list (before the cache: it adds to the competitions of the columns)
+    result["card_list"] = rankings.add_cards(connection, gender, {"columns": columns}).get("card_list", {})
     if key[0]:
         _CACHE[key] = result
         while len(_CACHE) > 8:
@@ -173,39 +195,54 @@ def golf(connection: sqlite3.Connection, gender: str = "M", until: str | None = 
     return result
 
 
-def _window_start(unit, end: str) -> str:
-    """The first day still in the window of the list of end (WINDOW weeks with jumping back)."""
-    now = unit(end)
-    first = date.fromisoformat(end)
-    while unit((first - timedelta(days=7)).isoformat()) > now - WINDOW and first.year > 2014:
-        first -= timedelta(days=7)
-    return first.isoformat()
+def _monday(day: str) -> date:
+    d = date.fromisoformat(day)
+    return d - timedelta(days=d.weekday())
 
 
-def _ranking(events: list[dict], first: str, end: str, unit) -> dict:
-    """{fis_code: rank} of the Golf list of the day end (as golf(), without the details)."""
-    return {f: rank for f, (rank, _points) in _standing(events, first, end, unit).items()}
+def _inside(events: list[dict], end: str) -> list[dict]:
+    """The competitions (by date) that count in the list of the day end: the 52 weeks before its week and
+    that week itself, in which each competition replaces one of the same cup of the same week a year ago."""
+    monday = _monday(end)
+    old, after = (monday - timedelta(weeks=WEEKS)).isoformat(), (monday - timedelta(weeks=WEEKS - 1)).isoformat()
+    fresh = defaultdict(int)
+    for e in events:
+        if monday.isoformat() <= e["date"] <= end:
+            fresh[e["cup"]] += 1
+    inside = []
+    for e in events:
+        if not old <= e["date"] <= end:
+            continue
+        if e["date"] < after and fresh[e["cup"]]:
+            fresh[e["cup"]] -= 1
+            continue
+        inside.append(e)
+    return inside
 
 
-def _standing(events: list[dict], first: str, end: str, unit) -> dict:
-    """{fis_code: (rank, points)} of the Golf list of the day end."""
-    now = unit(end)
-    inside = [e for e in events if first <= e["date"] <= end]
-    total, weight = defaultdict(float), defaultdict(float)
+def _event_points(e: dict) -> dict:
+    """{fis_code: whole points} of a competition; the qualification only: 0."""
+    factor = _factor(e)
+    return {**{f: 0 for f in e["quali"]}, **{f: round(factor * _points(r)) for f, r in e["ranks"].items()}}
+
+
+def _standing(inside: list[dict]) -> dict:
+    """{fis_code: (rank, points)}: the sum over the competitions that count, the best first; equal sums:
+    equal rank."""
+    total = defaultdict(int)
     for e in inside:
-        factor = _factor(e)
-        age = now - unit(e["date"])
-        w = 1.0 if age <= FULL else max(0.0, (WINDOW - age) / (WINDOW - FULL))
-        for f, r in e["ranks"].items():
-            total[f] += w * factor * _points(r)
-            weight[f] += w
-        for f in e["quali"]:
-            weight[f] += w
-    average = {f: total[f] / min(max(weight[f], MIN_DIV), MAX_DIV) for f in total if total[f] > 0}
-    return {f: (k, round(average[f], 2)) for k, f in enumerate(sorted(average, key=lambda f: -average[f]), 1)}
+        for f, p in (e.get("points") or _event_points(e)).items():
+            total[f] += p
+    out, before, rank = {}, None, 0
+    for k, f in enumerate(sorted((f for f in total if total[f] > 0), key=lambda f: -total[f]), 1):
+        rank = rank if total[f] == before else k
+        before = total[f]
+        out[f] = (rank, total[f])
+    return out
 
 
 _FORM: dict = {}
+_FORM_LOCK = threading.Lock()   # several visitors after an update: one computes, the others wait for the result
 
 
 def form(connection: sqlite3.Connection, gender: str = "M", until: str | None = None, store=None,
@@ -214,29 +251,72 @@ def form(connection: sqlite3.Connection, gender: str = "M", until: str | None = 
     (default a year back) to the last day; the World Cup period ends for the lines."""
     end = until or tournament._last_day(connection)
     start = start or (date.fromisoformat(end) - timedelta(days=364)).isoformat()
-    key = (tournament.api._db_stamp(connection), gender, end, start)
-    if key[0] and key in _FORM:
+    with _FORM_LOCK:
+        key = (tournament.api._db_stamp(connection), gender, end, start)
+        if not (key[0] and key in _FORM):
+            return _form(connection, gender, end, start, store, key)
         return _FORM[key]
+
+
+def _form(connection: sqlite3.Connection, gender: str, end: str, start: str, store, key: tuple) -> dict:
     elo = tournament.elo_history(connection, gender, tournament.DEFAULT_MODE, start, end, "week", store, limit=5000)
     dates = elo["dates"]
     unit = tournament._time_units(connection, gender, "weeks")
-    first = _window_start(unit, dates[0])
+    first = (_monday(dates[0]) - timedelta(weeks=WEEKS)).isoformat()
     events = _events(connection, gender, (date.fromisoformat(first) - timedelta(days=1)).isoformat(), end)
     history = tournament.elo_history(connection, gender, tournament.DEFAULT_MODE,
                                      (date.fromisoformat(first) - timedelta(days=150)).isoformat(), end, "period", store,
                                      limit=5000)
     _field(events, history, _starts(connection, gender, unit))
-    standings = [_standing(events, _window_start(unit, d), d, unit) for d in dates]
+    for e in events:
+        e["points"] = _event_points(e)
+    standings = [_standing(_inside(events, d)) for d in dates]
     golf_ranks = [{f: r for f, (r, _p) in s.items()} for s in standings]
     result = {"kind": "form", "gender": gender, "dates": dates, "period_ends": elo["period_ends"],
               "elo": {j["fis_code"]: j["rank"] for j in elo["jumpers"]},
               "elo_points": {j["fis_code"]: j["elo"] for j in elo["jumpers"]},   # Jumper › Overview
+              "elo_lists": elo["lists"], "elo_shift": elo["shift"],   # not chained (lines)
               "golf": golf_ranks, "golf_points": [{f: p for f, (_r, p) in s.items()} for s in standings], "rated": elo["rated"], "golf_rated": [len(g) for g in golf_ranks]}
     if key[0]:
         _FORM[key] = result
         while len(_FORM) > 2:   # both genders
             _FORM.pop(next(iter(_FORM)))
     return result
+
+
+def lines(connection: sqlite3.Connection, gender: str = "M", what: str = "golf", day: str | None = None,
+          nsas=(), chosen=(), store=None, limit: int = 10) -> dict:
+    """The weekly lists since the first round as lines (Lists › SJ Ranking): what = golf (SJP52) or elo (SJELO).
+    Jumpers: the chosen ones, else the best limit of the nations nsas (none: of all) in the list of day
+    (default the last one); index: every jumper with a value, for the choice."""
+    data = form(connection, gender, None, store, start=tournament.first_day(connection, gender))
+    dates = data["dates"]
+    at = max((k for k, d in enumerate(dates) if not day or d <= day), default=0)
+    if what == "elo":
+        values, ranks = data["elo_points"], data["elo"]
+        now = {f: v[at] for f, v in values.items() if v[at] is not None}
+        newest = {f: next((x for x in reversed(v) if x is not None), 0) for f, v in values.items()}
+        # chained as in the history, but the level of the list of day: there the values are those of the list
+        shift = [s - data["elo_shift"][at] for s in data["elo_shift"]]
+        series = lambda f: ([round(x[f] + s) if f in x else None for x, s in zip(data["elo_lists"], shift)],
+                            ranks.get(f, [None] * len(dates)))
+    else:
+        now = data["golf_points"][at] if dates else {}
+        newest = {f: p for points in data["golf_points"] for f, p in points.items()}
+        series = lambda f: ([p.get(f) for p in data["golf_points"]], [r.get(f) for r in data["golf"]])
+    names = tournament._names(connection)
+    name = lambda f: names.get(f, ("", "", ""))
+    if chosen:
+        shown = [f for f in chosen if f in newest]
+    else:
+        shown = sorted((f for f in now if not nsas or name(f)[1] in nsas), key=lambda f: -now[f])[:limit]
+    jumpers = []
+    for f in shown:
+        value, rank = series(f)
+        jumpers.append({"fis_code": f, "name": name(f)[0], "nsa": name(f)[1], "value": value, "rank": rank})
+    return {"kind": "lines", "what": what, "gender": gender, "dates": dates, "period_ends": data["period_ends"],
+            "rated": data["rated"] if what == "elo" else data["golf_rated"], "jumpers": jumpers,
+            "index": [[f, name(f)[0], name(f)[1]] for f in sorted(newest, key=lambda f: -newest[f])]}
 
 
 def jumper_form(connection: sqlite3.Connection, fis_code: int, gender: str = "M", store=None) -> dict:

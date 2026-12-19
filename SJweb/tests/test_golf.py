@@ -11,7 +11,7 @@ def history(shift):
 
 
 def event(day, starters):
-    return {"date": day, "ranks": {f: k + 1 for k, f in enumerate(starters)}, "quali": set()}
+    return {"date": day, "ranks": {f: k + 1 for k, f in enumerate(starters)}, "quali": set(), "cup": "WC"}
 
 
 class FieldTests(unittest.TestCase):
@@ -41,15 +41,58 @@ class FieldTests(unittest.TestCase):
 
 
 class StandingTests(unittest.TestCase):
-    def test_rank_and_points(self):
-        # Jumper › Overview: the points of the list besides the rank
-        events = [event("2026-11-01", range(30))]
-        golf._field(events, history(0))
-        unit = lambda day: 0
-        standing = golf._standing(events, "2026-10-01", "2026-11-02", unit)
-        self.assertEqual(standing[0][0], 1)
-        self.assertGreater(standing[0][1], standing[1][1])
-        self.assertEqual(golf._ranking(events, "2026-10-01", "2026-11-02", unit), {f: r for f, (r, _p) in standing.items()})
+    def full(self, day, starters=range(30), cup="WC"):
+        return {**event(day, starters), "gap": 0.0, "cup": cup}
+
+    def test_sum_in_whole_points(self):
+        events = [self.full("2026-11-01"), self.full("2026-11-02")]
+        standing = golf._standing(golf._inside(events, "2026-11-02"))
+        self.assertEqual(standing[0], (1, 200))
+        self.assertEqual(standing[1], (2, 184))
+        self.assertEqual(standing[2], (3, 2 * 85))   # 84.64: rounded per competition
+
+    def test_equal_sums_equal_rank(self):
+        standing = golf._standing([self.full("2026-11-01", [1, 2, 3]), self.full("2026-11-02", [2, 1, 3])])
+        self.assertEqual([standing[f][0] for f in (1, 2, 3)], [1, 1, 3])
+
+    def test_competition_replaces_one_of_the_same_week_and_cup(self):
+        old = [self.full("2025-12-19", cup="AC"), self.full("2025-12-20"), self.full("2025-12-21"), self.full("2025-12-27")]
+        new = [self.full("2026-12-18", cup="AC"), self.full("2026-12-19"), self.full("2026-12-20")]
+        days = lambda end, events: [(e["date"], e["cup"]) for e in golf._inside(events, end) if e["date"] < "2026"]
+        wc = [("2025-12-20", "WC"), ("2025-12-21", "WC"), ("2025-12-27", "WC")]
+        # before the week has begun: all; the Alpen Cup on Friday replaces only the Alpen Cup
+        self.assertEqual(days("2026-12-17", old + new), [("2025-12-19", "AC")] + wc)
+        self.assertEqual(days("2026-12-18", old + new), wc)
+        self.assertEqual(days("2026-12-19", old + new), wc[1:])   # one for one
+        self.assertEqual(days("2026-12-20", old + new), wc[2:])
+        # cancelled: the old ones drop out when the week is over
+        self.assertEqual(days("2026-12-20", old), [("2025-12-19", "AC")] + wc)
+        self.assertEqual(days("2026-12-21", old), wc[2:])
+
+
+class OlderListTests(unittest.TestCase):
+    def test_later_competitions_of_the_period_are_shown_but_do_not_count(self):
+        from unittest import mock
+        events = [{**event(day, range(30)), "codex": f"2027JP000{k}", "place": "Ruka", "category": "WC", "round_id": k}
+                  for k, day in enumerate(("2026-11-28", "2026-12-05", "2026-12-12"))]
+        period = {"label": "2026/27 III", "day": "2026-12-13", "begin": "2026-11-12", "complete": False}
+        history_of = {**history(0), "dates": ["2026-03-29", "2026-11-11"]}
+        with mock.patch.object(golf, "_events", lambda c, g, a, b: [dict(e) for e in events if a < e["date"] <= b]), \
+             mock.patch.object(golf, "_starts", lambda *a, **k: None), \
+             mock.patch.object(golf.rankings, "add_cards", lambda c, g, data: data), \
+             mock.patch.object(golf.tournament, "_last_day", lambda c: "2026-12-13"), \
+             mock.patch.object(golf.tournament, "first_day", lambda *a: "2026-11-02"), \
+             mock.patch.object(golf.tournament, "period_list", lambda *a: [dict(period)]), \
+             mock.patch.object(golf.tournament, "_time_units", lambda *a: None), \
+             mock.patch.object(golf.tournament, "_names", lambda c: {}), \
+             mock.patch.object(golf.tournament, "elo_history", lambda *a, **k: history_of), \
+             mock.patch.object(golf.tournament.api, "_db_stamp", lambda c: None):
+            data = golf.golf(None, "M", "2026-12-07", compare=7)
+        self.assertEqual([e["later"] for e in data["columns"][-1]["list"]], [False, False, True])
+        self.assertEqual(data["rows"][0]["total"], 200)   # two wins, the third is after the list
+        self.assertEqual(len(data["rows"][0]["events"]), 3)
+        self.assertEqual((data["compare_until"], data["rows"][0]["move"], data["rows"][0]["sum_change"]), ("2026-11-30", 0, 100))
+        self.assertEqual(data["dates"][-2:], ["2026-12-07", "2026-12-13"])
 
 
 if __name__ == "__main__":

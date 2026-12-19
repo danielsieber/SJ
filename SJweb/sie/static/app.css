@@ -858,7 +858,7 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .crl-flag { width: 16px; height: 12px; margin-right: 5px; vertical-align: -1px; border: 1px solid #ddd; }
 .crl-side h4 { margin: 0 0 6px; font-size: 14px; }
 .crl-fc { margin-top: 12px; font-size: 13px; line-height: 1.6; }
-.crl-period { margin-left: 10px; font-size: 13px; }
+:is(.crl-period, .sj-day) { margin-left: 10px; font-size: 13px; }
 .crl-virtual { color: #b25d00; }
 /* Lists: head with ‹ period ›, Rules / Info, centred points */
 .rk-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; margin: 6px 0 10px; }
@@ -949,24 +949,26 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 /* Lists › Tournament */
 .tm-ctls { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 13px; }
 .tm-ctl select, .tm-ctl input { font-size: 13px; margin-left: 3px; }
-.tm-table td.tm-move { font-size: 11px; white-space: nowrap; text-align: center; }
+.tm-table td.tm-move, .golf-table td.tm-move { font-size: 11px; white-space: nowrap; text-align: center; }
 .tm-move.up, .tm-delta.up { color: #1d7a3e; }
 .tm-move.down, .tm-delta.down { color: #c0392b; }
 .tm-move.new { color: #2166ac; }
 .tm-move.same { color: #bbb; }
 .tm-table td.tm-elo { font-weight: 600; }
 .tm-table td.tm-se { color: var(--muted); font-size: 11px; }
-.tm-table td.tm-cups { font-size: 11px; color: var(--muted); white-space: nowrap; }
 .tm-pick { white-space: nowrap; }
 .tm-pick button { font-size: 10px; padding: 0 4px; margin: 0 1px; border: 1px solid #ccd; background: #fff; border-radius: 3px;
   cursor: pointer; color: var(--muted); }
-.tm-pick button:hover { background: #eef; color: #000; }
-.tm-votes, .tm-h2h { max-width: 420px; }
+.tm-pick button.on { background: #2166ac; border-color: #2166ac; color: #fff; }
+.tm-pick button:not(.on):hover { background: #eef; color: #000; }
+.tm-votes { max-width: 420px; }
+.tm-h2h-out { display: flex; flex-wrap: wrap; gap: 12px 60px; align-items: flex-start; }
+.tm-h2h-out > div { width: 420px; }
 .tm-bar { display: grid; grid-template-columns: 150px 1fr 52px; gap: 6px; align-items: center; font-size: 13px; }
 .tm-bar-track { height: 10px; background: #eee; border-radius: 3px; overflow: hidden; }
 .tm-bar-track span, .tm-duel span { display: block; height: 100%; background: #2166ac; }
 .tm-bar b { text-align: right; }
-.tm-h2h-pick { display: grid; grid-template-columns: 22px 1fr; gap: 4px 6px; align-items: center; margin-bottom: 6px; }
+.tm-h2h-pick { max-width: 420px; display: grid; grid-template-columns: 22px 1fr; gap: 4px 6px; align-items: center; margin-bottom: 6px; }
 .tm-h2h-pick select { font-size: 13px; max-width: 360px; }
 .tm-tag { font-weight: 700; text-align: center; border-radius: 3px; color: #fff; font-size: 12px; }
 .tm-tag.a { background: #2166ac; }
@@ -981,7 +983,6 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .tm-matrix { margin-top: 4px; }
 
 /* Lists › Elo: Elo over time */
-.tm-history { margin-top: 18px; }
 .tm-seg { display: inline-flex; border: 1px solid #ccc; border-radius: 4px; overflow: hidden; }
 .tm-seg button { border: 0; background: transparent; padding: 3px 10px; cursor: pointer; }
 .tm-seg button.on { background: #e8f3ea; font-weight: 600; }
@@ -993,6 +994,14 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 /* Elo and rank side by side; one below the other on narrow screens */
 .tm-hist-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)); gap: 16px; }
 .tm-hist-pair .tm-hist-chart { min-width: 0; }
+.tm-zoom { height: 34px; margin-top: 4px; }
+/* SJP52: the list, beside it points and rank over time, below them Rules/Info */
+.tm-hist-pair.stacked { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.tm-hist-pair.stacked .tm-hist-chart { height: 330px; }
+.golf-layout .crl-right { flex: 1; min-width: 520px; flex-direction: column; align-items: stretch; }
+.golf-layout .crl-right .rk-info { width: auto; max-width: none; border-top: 1px solid #ddd; padding-top: 8px; }
+.golf-field .crl-note { max-width: none; }
+.golf-field .golf-chart, .golf-field .golf-points-chart { min-width: 0; }
 
 .tm-hist-chart.maximized, .golf-points-chart.maximized, .golf-chart.maximized, .jov-chart.maximized { background: #fff; border-radius: 4px; margin: 0; }
 .tm-sub { display: flex; gap: 2px; margin: 0 0 10px; border-bottom: 1px solid #ddd; }
@@ -1125,7 +1134,10 @@ i.card.name-card { margin-left: 1em; }   /* an em after the name */
 a[data-jumper], .info-col a[data-jumper] { color: inherit; text-decoration: none; }
 a[data-jumper]:hover, .info-col a[data-jumper]:hover { text-decoration: underline; }
 /* Golf: the best competition in columns (points, rank, cup, place, date) */
-.golf-table .gb-first { padding-left: 18px; }
+/* SJP: the cup above the place; replaced by this season: grey */
+.crl-table th.event small.cup { font-weight: 700; }
+.crl-table th.event.replaced, .crl-table td.event.replaced { color: #a6a6ae; background-color: #f1f1f3; }
+.crl-table th.event.replaced small { color: inherit !important; }
 /* Elo › Info: Elo and Golf explained, three levels side by side (narrow: under each other) */
 .elo-info { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; font-size: 13.5px; line-height: 1.5; }
 .elo-info section { flex: 1 1 340px; max-width: 560px; }

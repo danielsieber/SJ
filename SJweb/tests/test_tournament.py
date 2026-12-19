@@ -102,15 +102,26 @@ class TournamentTests(unittest.TestCase):
         self.assertGreater(data["matrix"]["model"][0][5], 0.8)
 
     def test_round_types(self):
-        self.assertEqual(tournament.round_types("qc"), ("W", "Q"))
-        self.assertEqual(tournament.round_types("TPW"), ("W", "T", "P"))
-        self.assertEqual(tournament.round_types(""), tournament.COUNTED)
-        self.assertEqual(tournament.round_types("xyz"), tournament.COUNTED)
         # no training in the data: only T chosen gives an empty list
         data = tournament.tournament(self.c, "M", half_life=0, days=365, top=6, compare=0, types=("T",))
         self.assertEqual((data["rows"], data["counted"]), ([], ["T"]))
         h = tournament.head_to_head(self.c, 3, 4, "M", half_life=0, days=365, types=("T",))
         self.assertIn("error", h)
+
+    def test_a_group_that_met_nobody_else_is_not_rated(self):
+        for f in range(11, 17):
+            self.c.execute("INSERT INTO jumper(fis_code, nsa, surname, firstname, gender) VALUES (?, 'AUT', ?, 'X', 'M')", (f, f"Z{f}"))
+        for k in range(12):
+            self.c.execute("INSERT INTO round(round_id, comp_id, jump_id, round_no, round_type, date) "
+                           "VALUES (?, 1, ?, 1, 'W', '2026-11-20')", (900 + k, f"AC {k}"))
+            for f in range(11, 17 if k else 16):
+                self.c.execute("INSERT INTO jump(round_id, fis_code, dpts) VALUES (?,?,?)", (900 + k, f, 150 + f))
+        codes = lambda: {r["fis_code"] for r in tournament.tournament(self.c, "M", half_life=0, top=6, compare=0)["rows"]}
+        self.assertFalse(codes() & set(range(11, 17)))
+        self.assertIn("error", tournament.head_to_head(self.c, 1, 11, "M", half_life=0))
+        self.c.execute("INSERT INTO jump(round_id, fis_code, dpts) VALUES (900, 1, 150)")   # now linked
+        tournament._CACHE.clear()
+        self.assertTrue(set(range(11, 17)) <= codes())
 
     def test_head_to_head_never_met(self):
         h = tournament.head_to_head(self.c, 1, 6, "M", half_life=0, days=365)
@@ -156,18 +167,6 @@ class TournamentTests(unittest.TestCase):
         self.assertEqual(tournament.history_dates("2026-10-15", "2026-12-12"), ["2026-10-15", "2026-11-01", "2026-12-01", "2026-12-12"])
         self.assertEqual(tournament.history_dates("2026-12-12", "2026-12-12"), ["2026-12-12"])
 
-    def test_default_start(self):
-        self.assertEqual(tournament.default_start(self.c, "M", "2026-12-12"), "2025-12-12")   # no periods: a year
-        fake = [{"label": "2026/27 III", "day": "2026-12-12", "begin": "2026-10-26", "complete": False},
-                {"label": "2025/26 I", "day": "2025-09-21", "begin": "2025-03-31", "complete": True},
-                {"label": "2024/25 VII", "day": "2025-03-30", "begin": "2025-03-02", "complete": True}]
-        original = tournament.period_list
-        tournament.period_list = lambda connection, gender, end=None: fake
-        try:   # period VII two seasons back: its first day
-            self.assertEqual(tournament.default_start(self.c, "M", "2026-12-12"), "2025-03-02")
-        finally:
-            tournament.period_list = original
-
     def test_period_list_and_stored_lists(self):
         self.c.execute("INSERT INTO ranking_period(cup, gender, season, period, start, end) "
                        "VALUES ('WC', 'M', 2026, 1, '2026-07-01', '2026-09-30'), ('WC', 'M', 2026, 2, '2026-10-01', '2026-11-15')")
@@ -200,12 +199,9 @@ class TournamentTests(unittest.TestCase):
         self.assertEqual(h["labels"], ["2026/27 I", "2026/27 II", "2026/27 III"])
         self.assertEqual(h["period_ends"], [["2026-09-27", "2026/27 I"], ["2026-11-11", "2026/27 II"]])
 
-    def test_estimate_and_week_history(self):
-        e = tournament.history_estimate(self.c, "M", "days", "2026-11-01", "2026-12-01", "week")
-        self.assertEqual(e["points"], 7)   # Sunday 1.11., the Mondays 2.11. … 30.11., 1.12.
+    def test_week_history(self):
         h = tournament.elo_history(self.c, "M", "days", "2026-11-01", "2026-12-01", "week")
-        self.assertEqual(len(h["dates"]), 7)
-        self.assertTrue(tournament.history_estimate(self.c, "M", "days", "2026-11-01", "2026-12-01", "week")["measured"])
+        self.assertEqual(len(h["dates"]), 7)   # Sunday 1.11., the Mondays 2.11. … 30.11., 1.12.
 
 
 if __name__ == "__main__":

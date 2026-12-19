@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-19 (Seite lädt nach einem Update neu; auf sieberlab deployt a9316d5)
+Zuletzt aktualisiert: 2026-12-20 (SJ Ranking neu aufgebaut, SJP52, lokal; auf sieberlab deployt a9316d5)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -419,6 +419,26 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Nach «Update today» fehlte bei Sieber der Wettkampf von Engelberg: Die Daten waren in der DB, der Browser zeigte die
   vorgeladene alte Springerseite (`JUMPER_CACHE`). Neu leert `dataUpdated` (app.js) die Zwischenspeicher und lädt den offenen
   Wettkampf (auch umbenannt mit neuer comp_id) und Springer neu; Prüfung auch beim Zurückkehren auf die Seite.
+
+## SJP: Summe über 52 Wochen, Tabelle nach Perioden (2026-12-19, lokal, nicht deployt)
+
+- `sie/golf.py`: Summe aller Wettkämpfe von 52 Wochen, alle voll, ganze Punkte pro Wettkampf. Ein Wettkampf ersetzt einen des
+  gleichen Cups in der gleichen Woche vom Vorjahr (`_inside`); ausgefallen: weg, wenn die Woche vorbei ist. Vorher
+  Durchschnitt mit 40 Springwochen und Abnahme (reichte 15–21 Monate zurück).
+- Tabelle wie World Cup 26/27 (`drawGolfTable`): 8 WC-Perioden mit + / −, in der ältesten die ersetzten Wettkämpfe grau.
+- Danach: SJP heisst auf der Seite SJP52. Dropdown mit jedem Montag (‹ ›, ← →); bei älterem Datum die späteren Wettkämpfe der
+  Periode grau und nicht gezählt. Feldstärke und Punkte pro Rang im eigenen Unter-Tab Field.
+- Rechts der Liste «SJP52 over time» und im Tab Over time SJELO mit der gleichen Funktion (`renderLines`, `golf.lines`): Punkte
+  und Rang pro Montag seit 2015, gemeinsame Zeitleiste; anfangs 52 Wochen bzw. 14 WC-Perioden. Over time ohne Felder (Q + C, 4 Wochen).
+- Overview › Short: Zeile heisst «Field strength» (SJP52-Punkte für den Sieg), SJELO30 und Abstand zur Welt im Tooltip.
+- 2026-12-20: Unter-Tabs SJELO · SJP52 · Field · Levels · H2H · Matrix · Calculation (Over time weg, steht rechts der Listen). Ein
+  Datum (Montag) für alle; SJELO fest 52 Wochen, Q + C, 4 Wochen Halbwertszeit; ▲▼ auch in SJP52; A/B und Matrix-Klick öffnen H2H;
+  Field mit Zeitleiste. Gruppen ohne Verbindung zum Rest werden nicht eingestuft (`tournament._linked`), `MODEL_VERSION` 3: nach
+  dem Deploy rechnet der Server alle Wochenlisten einmal neu (einige Minuten; am besten gleich `tournament.precompute` laufen lassen).
+- Jumper › Results › Head-to-head war seit dem Elo-Tab leer (zwei Funktionen `renderHeadToHead`); in Lists jetzt `renderEloDuel`.
+- Rückblick-Test (Paare richtig, Männer / Frauen): Summe 74.3 / 75.3 %, beste 20 74.4 / 75.7 %, Durchschnitt 75.3 / 76.9 %,
+  Halbwertszeit 10 Springwochen 75.5 / 77.4 %. Daniel wollte die Summe: im Durchschnitt kostet ein Grand Prix Punkte.
+- Idee «Punkte × 100» (Sieg 10000) nicht umgesetzt.
 
 Offen / beim nächsten Mal:
 - Deploy 2026-12-17 23:02 (05a644c): Karten 2026/27 aus Datei eingelesen (79, 8 rot), 123 « (n).pdf» im Server-Archiv weg

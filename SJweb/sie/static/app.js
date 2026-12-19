@@ -4719,7 +4719,7 @@ function renderShort(page) {
     `${j.name_pdf || j.fis_code} ${j.nsa || ""} · gate ${j.gate ?? "?"} (${j.gate_jury ?? "?"}) · ${j.distance ?? "–"} m`).join("\n");
   const left = [
     [[`<b>${escapeHtml(`${comp.place} ${comp.hill_label || ""} ${comp.category || ""} ${shortKind(comp)}`.trim())}</b>`, "", 2]],
-    [L('SJP <small>points for the win<span class="short-golf-elo"></span></small>'), ['<span class="short-golf muted">…</span>']],
+    [L('Field strength <small>SJP52 points for the win</small>'), ['<span class="short-golf muted">…</span>']],
     [L("Jumpers / Jumps"), [`${new Set(jumped.map((j) => j.fis_code)).size} / ${jumped.length}`]],
     [L("Nations"), [`<span title="${escapeHtml(perNation.map(([nsa, set]) => `${nsa} ${set.size}`).join("\n"))}">${perNation.length}</span>`]],
     [L("Coach requests successful"), [`<span title="${escapeHtml(coachNames)}">${coach.length && !known ? "?" : success} / ${coach.length}</span>` +
@@ -4823,18 +4823,18 @@ async function shortGolf(element, comp) {
   const events = data ? data.events.filter((e) => codexes.has(e.codex)) : [];
   if (!events.length) {
     element.textContent = "–";
-    element.title = "No SJP value: only individual competitions of WC, GP, COC, FC and AC with a rated field";
+    element.title = "No field strength: only individual competitions of WC, GP, COC, FC and AC with a rated field";
     return;
   }
-  // several competitions: each with its weekday («Sa 98.5 · So 100.0»); beside the label the Elo list
+  // several competitions: each with its weekday («Sa 98.5 · So 100.0»); tooltip on the whole row: SJELO30
   element.classList.remove("muted");
   element.innerHTML = events.map((e) => (events.length > 1 ? `${weekdayDate(e.date).slice(0, 2)} ` : "") +
     `<b>${e.winner.toFixed(1)}</b>`).join(" · ");
-  const lists = [...new Set(events.map((e) => e.elo_date).filter(Boolean))].map(longDate);
-  if (lists.length) element.closest("table").querySelector(".short-golf-elo").textContent = ` (SJELO ${lists.join(", ")})`;
-  element.title = events.map((e) => `${longDate(e.date)} ${e.codex.slice(-4)}: ${e.winner.toFixed(1)} points for the win · field ${e.field} ` +
-    `(mean SJELO of the best ${data.rules.field} starters), the best of the world ${e.world}`).join("\n") +
-    `\n100 points: the best ${data.rules.field} of the world all start`;
+  const n = data.rules.field;
+  element.title = "";
+  element.closest("tr").title = events.map((e) => `${longDate(e.date)} ${e.codex.slice(-4)}: SJELO${n} ${e.field}, best ${n} of the world ${e.world} ` +
+    `(${signed(e.gap)}) → ${e.winner.toFixed(1)} points for the win · SJELO list of ${longDate(e.elo_date)}`).join("\n") +
+    `\nSJELO${n}: mean SJELO of the best ${n} starters · 100 points: the best ${n} of the world all start`;
 }
 
 // Fairness (Info): one row each for headwind, tailwind and gate: the values

@@ -45,16 +45,8 @@ C_CAL = 0.80            # calibration of one jump (walk-forward test)
 HALF_LIFE = 4           # weeks with jumping (default of the list)
 HALF_LIFE_DAYS = 30     # the default when the age is counted in calendar days
 DEFAULT_MODE = "weeks"
-COUNTED = ("W", "Q")    # the rounds compared: competition and qualification (the default; T/P/Q/C chosen in the page)
+COUNTED = ("W", "Q")    # the rounds compared: competition and qualification
 ROUND_TYPES = "TPQW"
-
-
-def round_types(text: str | None) -> tuple:
-    """The round types chosen (letters of T, P, Q, W, also C for W) in the order W, Q, T, P; none or
-    unknown: COUNTED."""
-    chosen = {"C" if c == "W" else c for c in (text or "").upper() if c in "TPQWC"}
-    chosen = tuple(t for t in ("W", "Q", "T", "P") if ("C" if t == "W" else t) in chosen)
-    return chosen or COUNTED
 
 
 def _types_key(types: tuple) -> str:
@@ -116,6 +108,21 @@ def _massey(obs_j, obs_r, y, w0, J, R, ridge=3.0):
         a = np.abs(resid)
         rw = np.where(a <= 1.5 * sigma, 1.0, 1.5 * sigma / np.maximum(a, 1e-9))
     return theta, sigma
+
+
+def _linked(N: np.ndarray) -> np.ndarray:
+    """Who is in the largest group connected by comparisons. A group that has met nobody else in the window (the
+    Alpen Cup at the start of a season) cannot be compared: its level would be arbitrary, so it is not rated."""
+    group = np.full(len(N), -1)
+    for first in range(len(N)):
+        if group[first] >= 0:
+            continue
+        new = np.zeros(len(N), bool)
+        new[first] = True
+        while new.any():
+            group[new] = first
+            new = (N[new] > 0).any(0) & (group < 0)
+    return group == np.bincount(group).argmax()
 
 
 def _bradley_terry(W: np.ndarray, N: np.ndarray, iters: int = 400, prior: float = 0.5,
@@ -310,7 +317,7 @@ def _model(connection: sqlite3.Connection, gender: str, end: str, days: int, hal
     # a weak prior (variance 1 / 0.05 = 20 logits²) keeps jumpers with hardly any links from blowing it up
     cov = np.linalg.inv(L + 0.05 * np.eye(J)) if rows is None else None
     model = dict(jumpers=jumpers, ji=ji, strength=strength, theta=theta, sigma=sigma, W=W, N=N, C=C,
-                 cov=cov, cups=cups, competition=competition, last=last, by_round=by_round, start=start, end=end)
+                 linked=_linked(N), cov=cov, cups=cups, competition=competition, last=last, by_round=by_round, start=start, end=end)
     if stamp and rows is None:
         _CACHE[key] = model
         while len(_CACHE) > 12:
@@ -337,7 +344,7 @@ def _ranks(model: dict) -> tuple[dict, dict]:
     if not model["jumpers"]:
         return {}, {}
     s, N, J = model["strength"], model["N"], model["jumpers"]
-    rated = [i for i in np.argsort(-s) if N[i].sum() >= MIN_COMPARISONS]
+    rated = [i for i in np.argsort(-s) if model["linked"][i] and N[i].sum() >= MIN_COMPARISONS]
     if not rated:
         return {}, {}
     median = float(np.median(s[rated]))
@@ -373,7 +380,7 @@ def tournament(connection: sqlite3.Connection, gender: str = "M", half_life: int
     if not model["jumpers"]:
         return base
     J, N, s, cov = model["jumpers"], model["N"], model["strength"], model["cov"]
-    rated = [i for i in np.argsort(-s) if N[i].sum() >= MIN_COMPARISONS]
+    rated = [i for i in np.argsort(-s) if model["linked"][i] and N[i].sum() >= MIN_COMPARISONS]
     if not rated:
         return base
     median = float(np.median(s[rated]))
@@ -456,6 +463,8 @@ def head_to_head(connection: sqlite3.Connection, a: int, b: int, gender: str = "
     if a not in ji or b not in ji:
         return {**out, "error": "not in the window"}
     i, j = ji[a], ji[b]
+    if not (model["linked"][i] and model["linked"][j]):
+        return {**out, "error": "not comparable: a group that has met nobody else in the 52 weeks"}
     s, cov = model["strength"], model["cov"]
     d = (s[i] - s[j]) / C_CAL
     p1 = 1 / (1 + math.exp(-d))
@@ -569,25 +578,16 @@ def period_list(connection: sqlite3.Connection, gender: str, end: str | None = N
     return out[::-1]
 
 
-def default_start(connection: sqlite3.Connection, gender: str, end: str) -> str:
-    """Without a From: period VII two seasons back, the closing of the season before the last one
-    (on 2026-12-12: 2024/25 VII), so its list and the last season and the one running: one to two
-    seasons, quick. Without periods one year before end."""
-    periods = period_list(connection, gender, end)
-    if periods:
-        season = int(periods[0]["label"][:4])
-        target = f"{season - 2}/{str(season - 1)[2:]} VII"
-        for p in periods:
-            if p["label"] == target:
-                return p["begin"]
-    return (date.fromisoformat(end) - timedelta(days=365)).isoformat()
-
-
 def first_day(connection: sqlite3.Connection, gender: str) -> str:
     """The first round of this gender in the database (the result lists start in 2015)."""
     row = _plain(connection.execute(
         "select min(r.date) from round r join competition c using (comp_id) where c.gender in (?, 'A')", (gender,)))
     return row[0][0] if row and row[0][0] else "2015-01-01"
+
+
+def list_days(connection: sqlite3.Connection, gender: str) -> list[str]:
+    """The days of the lists to choose, the oldest first: each Monday since the first round and the last day."""
+    return history_dates(first_day(connection, gender), _last_day(connection), "week")
 
 
 def _months_back(end: str, months: int) -> list[str]:
@@ -598,25 +598,8 @@ def _months_back(end: str, months: int) -> list[str]:
 
 
 MAX_HISTORY_POINTS = 400
-_PACE: dict = {}   # seconds per list on this server (gender -> moving average), for the estimate
 
-
-def history_estimate(connection: sqlite3.Connection, gender: str, variant: str, start: str, end: str,
-                     step: str, types: tuple = COUNTED) -> dict:
-    """How long elo_history will take: the number of lists times the seconds per list measured on
-    this server (the first time a guess); 0 if it is in the cache."""
-    dates = ([p[0] for p in period_points(connection, gender, start, end)] if step == "period"
-             else history_dates(start, end, step))[-MAX_HISTORY_POINTS:]
-    points = len(dates)
-    key = (api._db_stamp(connection), gender, variant, start, end, step, MAX_HISTORY_POINTS, tuple(types))
-    stored = len(load_lists(connection, gender, variant + _types_key(types), dates)) if dates else 0   # if still valid: read, not computed
-    pace = _PACE.get(gender, 0.6)
-    return {"points": points, "stored": stored, "seconds_per_list": round(pace, 2), "measured": gender in _PACE,
-            "seconds": 0 if key in _HISTORY else round((points - stored) * pace + (2 if stored else 0)),
-            "cached": key in _HISTORY, "max_points": MAX_HISTORY_POINTS}
-
-
-MODEL_VERSION = f"2/{'+'.join(COUNTED)}/{JUMP_CAP}/{C_CAL}/{MIN_COMPARISONS}"
+MODEL_VERSION = f"3/{'+'.join(COUNTED)}/{JUMP_CAP}/{C_CAL}/{MIN_COMPARISONS}"
 
 
 def _checksums(rows: list) -> list[int]:
@@ -670,7 +653,7 @@ def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str 
     mode, days, half_life = HISTORY_VARIANTS[variant]
     end = until or _last_day(connection)
     if not start:
-        start = default_start(connection, gender, end)
+        start = (date.fromisoformat(end) - timedelta(days=365)).isoformat()
     stamp = api._db_stamp(connection)
     key = (stamp, gender, variant, start, end, step, limit, tuple(types))
     stored_as = variant + _types_key(types)   # other round types: their own stored lists
@@ -683,7 +666,7 @@ def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str 
         dates, labels = history_dates(start, end, step)[-limit:], None
     if not dates:
         return {"kind": "elo_history", "gender": gender, "variant": variant, "step": step, "dates": [],
-                "labels": [], "rated": [], "jumpers": [], "jaggedness": None, "seconds": 0}
+                "labels": [], "rated": [], "lists": [], "shift": [], "jumpers": [], "jaggedness": None, "seconds": 0}
     began = time.perf_counter()
     reach = days if mode in ("days", "freeze", "weeks") else 31 * days if mode == "active" else 120 * days
     first = (date.fromisoformat(dates[0]) - timedelta(days=reach + 400)).isoformat()
@@ -707,8 +690,6 @@ def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str 
         if model["jumpers"]:
             init = dict(zip(model["jumpers"], model["strength"]))
     if new:
-        pace = (time.perf_counter() - began) / len(new)
-        _PACE[gender] = pace if gender not in _PACE else 0.5 * (_PACE[gender] + pace)
         if store:
             try:
                 store(gender, stored_as, new)
@@ -740,6 +721,8 @@ def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str 
               "period_ends": [[d, l] for d, l, complete in period_points(connection, gender, dates[0], end) if complete],
               "half_life": half_life, "dates": dates, "rated": [len(r) for r, _e in lists],
               "computed": len(new), "stored": len(dates) - len(new),
+              "shift": shift,   # the chaining per date (0 at the last one)
+              "lists": [e for _r, e in lists],   # {fis_code: Elo} per date, not rounded, not chained (golf._field)
               "jaggedness": round(sum(steps) / len(steps), 1) if steps else None, "jumpers": jumpers}
     if stamp:
         _HISTORY[key] = result
@@ -749,14 +732,14 @@ def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str 
 
 
 def precompute(connection: sqlite3.Connection, log=print) -> None:
-    """After an import (the nightly update): the default Elo over time of both genders and the weekly
-    lists since the first round (Jumper › Info › Form), so a visit only computes the lists changed."""
+    """After an import (the nightly update): of both genders the lists at the end of each World Cup period (the
+    field strength) and of each Monday (the lines) since the first round, so a visit only computes the lists changed."""
     end = _last_day(connection)
     for gender in ("M", "W"):
         began = time.perf_counter()
-        h = elo_history(connection, gender, DEFAULT_MODE, default_start(connection, gender, end), end, "period",
+        h = elo_history(connection, gender, DEFAULT_MODE, first_day(connection, gender), end, "period", limit=5000,
                         store=lambda g, v, lists: store_lists(connection, g, v, lists))
-        log(f"SJELO over time {gender}: {h['computed']} lists computed, {h['stored']} stored ones still valid "
+        log(f"SJELO per period {gender}: {h['computed']} lists computed, {h['stored']} stored ones still valid "
             f"({time.perf_counter() - began:.0f} s)")
         # the weekly lists since the first round (Jumper › Info › Form)
         began = time.perf_counter()

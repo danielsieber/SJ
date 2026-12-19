@@ -7,7 +7,7 @@ Serves the page (sie/static) and the JSON API:
     /api/competition/{id}      a competition with hill, rounds and jumps
     /api/jumpers               jumpers with jumps (jumper picker)
     /api/jumper/{fis_code}     a jumper with all his jumps per event
-    /api/ranking               Lists: ?list=crl|wrl|period|season|cupseason|cards|tournament|golf|form|h2h|elo_history|elo_estimate&types=QC&part=all|win|sum&gender=M&cup=COC&season=2026&period=3&top=45&year=2026
+    /api/ranking               Lists: ?list=crl|wrl|period|season|cupseason|cards|tournament|golf|form|h2h|lines&part=all|win|sum&gender=M&cup=COC&season=2026&period=3&top=45&year=2026
     /api/refresh               POST starts an update (sie/update.py; ?kind=short, season or
                                homologation), GET its progress
     /api/update-runs           the last updates (table update_run; admins)
@@ -104,10 +104,10 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
     db_path = Path(db_path) if db_path else find_db_path()
     archive = Path(archive) if archive else pdf_archive_directory()
 
-    def read(function, *args):
+    def read(function, *args, **options):
         connection = api.open_readonly(db_path)
         try:
-            return function(connection, *args)
+            return function(connection, *args, **options)
         finally:
             connection.close()
 
@@ -150,44 +150,26 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             data = read(rankings.cup_season, cup, gender, query.get("part", "all"), number("season"))
         elif kind == "cards":
             data = read(api.cards, gender, number("season"))
-        elif kind == "elo_periods":   # the World Cup periods for From and To, newest first
-            return JSONResponse({"periods": read(tournament.period_list, gender),
-                                 "default_from": read(tournament.default_start, gender, read(tournament._last_day))})
-        elif kind in ("elo_history", "elo_estimate"):
-            variant = query.get("variant") if query.get("variant") in tournament.HISTORY_VARIANTS else tournament.DEFAULT_MODE
-            day = lambda key: query.get(key) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get(key, "")) else None
-            step = query.get("step") if query.get("step") in ("week", "period") else "month"
-            last = read(tournament._last_day)
-            first = read(tournament.first_day, gender)
-            until = min(day("until") or last, last)
-            start = day("from") or read(tournament.default_start, gender, until)
-            if start > until:
-                start, until = until, start
-            start = max(start, first)   # too early: the first round in the database (2015)
-            types = tournament.round_types(query.get("types"))   # T/P/Q/C: the round types compared
-            if kind == "elo_estimate":
-                return JSONResponse({**read(tournament.history_estimate, gender, variant, start, until, step, types),
-                                     "start": start, "end": until, "last": last, "first": first})
+        elif kind == "elo_days":   # SJ Ranking: the days of the lists, for the views without the SJELO list
+            return JSONResponse({"kind": "tournament", "gender": gender, "rows": [],
+                                 "available": read(tournament.list_days, gender)[-1:]})
+        elif kind == "lines":   # Lists › SJ Ranking: the weekly SJELO (what=elo) or SJP52 (what=golf) since 2015
+            day = query.get("day") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get("day", "")) else None
+            nsas = {x for x in query.get("nsa", "").upper().split(",") if x}
+            chosen = [int(x) for x in query.get("fis", "").split(",") if x.isdigit()][:10]
             # the lists computed are stored in the database (elo_list): next time only the changed ones
             store = lambda g, v, lists: write(tournament.store_lists, g, v, lists)
-            data = read(tournament.elo_history, gender, variant, start, until, step, store,
-                        tournament.MAX_HISTORY_POINTS, types)
-            nsas = {x for x in query.get("nsa", "").upper().split(",") if x}
-            chosen = {int(x) for x in query.get("fis", "").split(",") if x.isdigit()}
-            # all lines of the favourite NSAs and the jumpers chosen; the others only for the picker
-            return JSONResponse({**{k: v for k, v in data.items() if k != "jumpers"},
-                                 "jumpers": [j for j in data["jumpers"] if j["nsa"] in nsas or j["fis_code"] in chosen
-                                             or (j["rank"][-1] or 99) <= 10],
-                                 "index": [[j["fis_code"], j["name"], j["nsa"], next((e for e in reversed(j["elo"]) if e), None)]
-                                           for j in data["jumpers"]]})
-        elif kind == "golf":   # Lists › Elo › Golf: the list of To, the fields of the competitions from From
+            return JSONResponse(read(golf.lines, gender, "elo" if query.get("what") == "elo" else "golf", day,
+                                     nsas, chosen, store))
+        elif kind == "golf":   # SJ Ranking › SJP52: the list of the day until; the fields of the competitions from «from»
             until = query.get("until") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get("until", "")) else None
             begin = query.get("from") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get("from", "")) else None
-            begin = begin or read(tournament.default_start, gender, until or read(tournament._last_day))
             store = lambda g, v, lists: write(tournament.store_lists, g, v, lists)
-            data = read(golf.golf, gender, until, begin, store)
+            data = read(golf.golf, gender, until, begin, store, min(number("compare") or 0, 90))
+            if query.get("part") == "list":     # SJP52: the list without the fields of the competitions
+                data = {k: v for k, v in data.items() if k != "events"}
             if query.get("part") == "events":   # Overview › Short: only the competitions, without the list
-                data = {k: v for k, v in data.items() if k != "rows"}
+                data = {k: v for k, v in data.items() if k not in ("rows", "columns", "card_list", "dates")}
             return JSONResponse(data)
         elif kind == "form":   # Jumper › Info › Form: his Elo and Golf rank each week of the last year
             fis = number("fis")
@@ -196,24 +178,13 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             store = lambda g, v, lists: write(tournament.store_lists, g, v, lists)
             return JSONResponse(read(jumper_info.history, fis, gender, store))
         elif kind in ("tournament", "h2h"):
-            mode = "days" if query.get("mode") == "days" else "weeks"
-            half_life = min(number("half_life") if number("half_life") is not None else
-                            (tournament.HALF_LIFE if mode == "weeks" else tournament.HALF_LIFE_DAYS), 3650)
-            days = min(max(number("days") or 365, 30), 1095)
+            # the list of the day until (default the last one): 52 weeks, competition and qualification
             until = query.get("until") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get("until", "")) else None
-            begin = query.get("from") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get("from", "")) else None
-            # the window from the first day of the period From (default: 2024/25 VII on 2026-12-12)
-            # to the list of To
-            end_day = until or read(tournament._last_day)
-            begin = begin or read(tournament.default_start, gender, end_day)
-            days = min(max((date.fromisoformat(end_day) - date.fromisoformat(begin)).days + 1, 30), 5000)
-            types = tournament.round_types(query.get("types"))   # T/P/Q/C: the round types compared
             if kind == "h2h":
-                return JSONResponse(read(tournament.head_to_head, number("a") or 0, number("b") or 0, gender,
-                                         half_life, days, until, mode, types))
+                return JSONResponse(read(tournament.head_to_head, number("a") or 0, number("b") or 0, gender, until=until))
             compare = min(number("compare") if number("compare") is not None else 7, 365)
-            return JSONResponse({**read(tournament.tournament, gender, half_life, days, number("top") or 30, until,
-                                        compare, mode, types), "window_from": begin})
+            return JSONResponse({**read(tournament.tournament, gender, top=number("top") or 30, until=until, compare=compare),
+                                 "dates": read(tournament.list_days, gender)})
         else:
             data = read(rankings.crl, gender, number("season"), number("period"))
         if data.get("kind") != "cards":
