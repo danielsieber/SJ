@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-18 (Archiv nach Geschlecht, Name nach Sprungtag, Short; auf sieberlab deployt 00275ca)
+Zuletzt aktualisiert: 2026-12-19 (Seite lädt nach einem Update neu; auf sieberlab deployt a9316d5)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -414,7 +414,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   sonst fehlte der Ordner von gestern.
 - Schon vorher rot: pdf_to_xlsx 2, season_check 1 (Link ohne Host), raceid_crawler (Import).
 
-## Seite nach einem Update neu laden (2026-12-19, gepusht)
+## Seite nach einem Update neu laden (2026-12-19, deployt a9316d5 19:53, Eintrag im sieberlab-Repo, nicht gepusht)
 
 - Nach «Update today» fehlte bei Sieber der Wettkampf von Engelberg: Die Daten waren in der DB, der Browser zeigte die
   vorgeladene alte Springerseite (`JUMPER_CACHE`). Neu leert `dataUpdated` (app.js) die Zwischenspeicher und lädt den offenen
