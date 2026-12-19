@@ -449,6 +449,8 @@ Die Seite liest die DB nur (read-only).
   `prefetchJumpers`, 24 Springer); der Server behält berechnete Durchgänge
   (`api.cached_round`, 400 Durchgänge, geleert bei jeder Änderung der DB-Datei):
   ein Springer 1,1 s beim ersten Mal, Teamkollegen 0,2 s, ein Klick auf einen Button ~30 ms.
+  Nach einem Update (auch aus einem anderen Fenster oder nachts: Prüfung beim Zurückkehren auf die Seite, höchstens
+  einmal pro Minute) vergisst die Seite diese Daten und lädt den offenen Wettkampf und Springer neu (`dataUpdated`).
   Springerseite: Klick wechselt zum Springer in der gleichen Ansicht. Wettkampfseite:
   Klick hebt ihn in den Grafiken hervor (andere blass, `teamStyle`), nochmals zurück.
   Jumps: nach Total die Spalte «Rank» mit dem Schlussrang «11/30» in der Zeile des

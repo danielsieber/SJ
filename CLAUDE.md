@@ -414,6 +414,12 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   sonst fehlte der Ordner von gestern.
 - Schon vorher rot: pdf_to_xlsx 2, season_check 1 (Link ohne Host), raceid_crawler (Import).
 
+## Seite nach einem Update neu laden (2026-12-19, gepusht)
+
+- Nach «Update today» fehlte bei Sieber der Wettkampf von Engelberg: Die Daten waren in der DB, der Browser zeigte die
+  vorgeladene alte Springerseite (`JUMPER_CACHE`). Neu leert `dataUpdated` (app.js) die Zwischenspeicher und lädt den offenen
+  Wettkampf (auch umbenannt mit neuer comp_id) und Springer neu; Prüfung auch beim Zurückkehren auf die Seite.
+
 Offen / beim nächsten Mal:
 - Deploy 2026-12-17 23:02 (05a644c): Karten 2026/27 aus Datei eingelesen (79, 8 rot), 123 « (n).pdf» im Server-Archiv weg
   (109 gleich, 14 neuere FIS-Versionen, alte in `_replaced`). Fr 18.12. nachts Update season: baut die Mappen mit den 14

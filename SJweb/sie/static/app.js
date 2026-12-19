@@ -432,12 +432,51 @@ async function addMissingJumper(jumper) {
 }
 
 async function reloadCompetitions() {
+  state.updateChecked = Date.now();
   try {
     const data = await getJson("/api/competitions");
+    const changed = data.last_update !== state.lastUpdate;
     state.competitions = data.competitions;
     state.lastUpdate = data.last_update;
     showLastUpdate();
+    if (changed) await dataUpdated();
   } catch (error) { /* the next page load shows them */ }
+}
+
+// New data in the DB (an update here, in another window or at night): forget what the page
+// remembers and load the open competition and jumper again, without leaving the view.
+async function dataUpdated() {
+  JUMPER_CACHE.clear();
+  GOLF_EVENTS.clear();
+  state.rankingData = null;
+  state.h2hData = null;
+  if (state.jumpers) state.jumpers = (await getJson("/api/jumpers")).jumpers;
+  const shown = state.comp, person = state.jumper && state.jumper.jumper;
+  if (shown) {
+    // during a weekend the event gets the date of its last day with results, and a new id
+    const sameEvent = (c) => c.name.slice(10) === shown.name.slice(10)
+      && Math.abs(new Date(c.name.slice(0, 10)) - new Date(shown.name.slice(0, 10))) < 8 * 864e5;
+    const now = state.competitions.find((c) => c.id === shown.comp_id) || state.competitions.find(sameEvent);
+    const comp = now && await getJson(`/api/competition/${now.id}`);
+    if (comp && state.comp === shown) state.comp = comp;
+  }
+  if (person) {
+    const jumper = structuredClone(await jumperData(person.fis_code));
+    if (state.jumper && state.jumper.jumper.fis_code === person.fis_code) {
+      state.jumper = jumper;
+      if (!jumper.jumper.nsa) jumper.jumper.nsa = person.nsa;
+    }
+  }
+  if (state.page === "competition" && state.comp) {
+    $("#picker-label").textContent = state.comp.name;
+    history.replaceState(null, "", `#comp=${state.comp.comp_id}&tab=${state.tab}`);
+    saveSettings();
+  }
+  if (["competition", "jumper", "rankings"].includes(state.page)) {
+    renderFavourites();
+    renderTabs();
+    renderWorkspace();
+  }
 }
 
 // ---------- competition ----------
@@ -5882,6 +5921,11 @@ function bindEvents() {
     setTimeout(() => location.reload(), 2500);
   });
   $("#update-close").addEventListener("click", () => $("#update-dialog").close());
+
+  // Back on this page after a while: new data since (nightly update, another computer)?
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && state.lastUpdate && Date.now() - (state.updateChecked || 0) > 60000) reloadCompetitions();
+  });
 
   // New window size: charts drawn again in the new size (3 x 3 per screen).
   let resizeTimer = null;
