@@ -1211,12 +1211,13 @@ async function drawPeriodLists(rankBox, listBox, pointBox, zoomBox) {
     listed("CRL", (data.crl || []).map(([d, r]) => [jovMs(d), r]), "#8b5a2b", { lineStyle: { type: "dashed" } }),
     ...Object.entries(data.cups || {}).map(([cup, list]) => listed(cup, seasonGaps(list), cupColor(cup)))]
     .filter((x) => x.data.some(([, v]) => v != null))));
-  // the points: SJELO on the left axis, SJP52 on the right one
+  // the points: SJELO on the left axis, SJP52 on the right one (its numbers further out: the last values stand between)
   charts.push(jovTimeChart(pointBox, "SJELO and SJP52 points (weekly)", span,
     [weekly("SJELO", data.elo_points || [], ELO), weekly("SJP52", data.golf_points || [], WP, { yAxisIndex: 1 })],
     { points: true, yAxis: [
       { type: "value", scale: true, name: "SJELO", nameTextStyle: { color: ELO }, axisLabel: { color: ELO }, splitLine: { lineStyle: { color: "#eee" } } },
-      { type: "value", scale: true, name: "SJP52", nameTextStyle: { color: WP }, axisLabel: { color: WP }, splitLine: { show: false } }] }));
+      { type: "value", scale: true, name: "SJP52", nameTextStyle: { color: WP, align: "left", padding: [0, 0, 0, 34] }, axisTick: { show: false },
+        axisLabel: { color: WP, margin: 44 }, splitLine: { show: false } }] }));
   jovZoomBand(zoomBox, span, charts.filter(Boolean), data.dates.map((d, i) => [jovMs(d), (data.elo_points || [])[i] ?? null]));
 }
 
@@ -1305,7 +1306,7 @@ function jovTimeChart(box, title, span, lines, options = {}) {
     chart.setOption({
       animation: false, title: jovTitle(title),
       legend: { top: 20, left: 0, type: "scroll", data: lines.map((x) => x.name), selected },
-      grid: { left: 52, right: options.points ? 52 : 40, top: options.points ? 72 : 50, bottom: 92 },
+      grid: { left: 52, right: options.points ? 82 : 40, top: options.points ? 72 : 50, bottom: 92 },
       tooltip: { trigger: "axis", formatter: (items) => {
         const seen = new Set();
         const shown = items.filter((p) => p.seriesType === "line" && p.value && p.value[1] != null && !seen.has(p.seriesName) && seen.add(p.seriesName));

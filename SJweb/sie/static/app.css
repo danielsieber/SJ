@@ -927,6 +927,7 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 /* Lists: the PDF link under the date of a competition column */
 .ranking-table th a.rk-pdf { display: block; margin-top: 1px; font-size: 10px; font-weight: 400; color: #1f5fd6; text-decoration: none; }
 .ranking-table th a.rk-pdf:hover { text-decoration: underline; }
+.ranking-table th small.rk-strength { display: block; font-weight: 600; color: #333; cursor: help; }
 
 /* Lists: quota per period (season lists): the running period, the total row */
 .crl-quota.per-period th.current, .crl-quota.per-period td.current { background: #eef6f0; }

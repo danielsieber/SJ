@@ -732,8 +732,8 @@ def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str 
 
 
 def precompute(connection: sqlite3.Connection, log=print) -> None:
-    """After an import (the nightly update): of both genders the lists at the end of each World Cup period (the
-    field strength) and of each Monday (the lines) since the first round, so a visit only computes the lists changed."""
+    """After an import (the nightly update): of both genders the lists at the end of each World Cup period and
+    of each Monday (the field strength of SJP52, the lines) since the first round, so a visit only computes the lists changed."""
     end = _last_day(connection)
     for gender in ("M", "W"):
         began = time.perf_counter()

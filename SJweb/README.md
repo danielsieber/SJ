@@ -111,7 +111,7 @@ Die Seite liest die DB nur (read-only).
 
     | Ansicht | früher |
     |---|---|
-    | `speed.round` / `speed.groups` / `speed.jumpers` | Speed (Speed × Wind, × Distance, TAS × Wind / NSA, Ski / Springer) |
+    | `speed.round` / `speed.groups` / `speed.jumpers` | Speed (Start order × Speed, Speed × Wind, × Distance, TAS × Wind / NSA, Ski / Springer) |
     | `gate.round` | Gate |
     | `wind.round` | Wind |
     | `distance.round` / `.compare` / `.jumpers` / `.ranking` / `.groups` | Distance (Startpos., Punkte-Linien) / D1 / D2 / D3 / Distance NSA, Jahrgang |
@@ -197,7 +197,7 @@ Die Seite liest die DB nur (read-only).
   «Di 08.12. · 0388» (Datum vor Codex); die Beschriftung im neuen Bereich (rechts bzw. unter der
   Linie); F1 nur die Linien. Durchgänge werden nur unter «Rounds» gewählt (All, None, Comp,
   T / P / Q / C, je Durchgang); D2 und F1 zeigen eine kleine Legende.
-  - Speed: Wind × Speed, Distanz × Speed (Trend, «m per km/h»), Wind × True
+  - Speed: Startreihenfolge × Speed (Kugeln in Gatefarbe, verbunden, Linie bei jedem Gatewechsel unterbrochen; nur pro Durchgang), Wind × Speed, Distanz × Speed (Trend, «m per km/h»), Wind × True
     Air Speed (TAS = Speed + Wind × 3.6, Wind + = Gegenwind; Trend), Speed je
     NSA und je Skimarke (falls vorhanden) als «Speed ± gate trend»: die
     Steigung km/h pro Gate robust aus allen Durchgängen des Wettkampfs
@@ -452,7 +452,7 @@ Die Seite liest die DB nur (read-only).
   einmal pro Minute) vergisst die Seite diese Daten und lädt den offenen Wettkampf und Springer neu (`dataUpdated`).
   Springerseite: Klick wechselt zum Springer in der gleichen Ansicht. Wettkampfseite:
   Klick hebt ihn in den Grafiken hervor (andere blass, `teamStyle`), nochmals zurück.
-  Jumps: nach Total die Spalte «Rank» mit dem Schlussrang «11/30» in der Zeile des
+  Jumps: Rk ist der Rang des Durchgangs allein (07C 45/96, nicht der Gesamtrang danach); nach Total die Spalte «Rank» mit dem Schlussrang «11/30» in der Zeile des
   Durchgangs, aus dem er stammt (`finalRanks`; /von = gewertete des 1. Wettkampf-DG).
   Ansichten `bereich.ansicht` (`J_RENDER`), alte Tab-Namen
   umgeleitet (`J_OLD`), pro Bereich die letzte Ansicht (`state.jumperLast`):
@@ -646,7 +646,8 @@ Die Seite liest die DB nur (read-only).
     Liste (seit 2026-12-19) = Summe aller Wettkämpfe von 52 Wochen, alle voll: ein Wettkampf ersetzt einen des gleichen Cups
     in der gleichen Woche (Mo–So) vom Vorjahr, egal an welchem Ort; nicht Ersetztes fällt weg, wenn die Woche vorbei ist
     (`_inside`). Tabelle wie World Cup 26/27 (`drawGolfTable`): die laufende und 7 frühere WC-Perioden (`PERIODS`, 9 wenn das
-    Fenster weiter zurückreicht), + / − die Wettkämpfe mit Cup, Karten und Rang im Tooltip, in der ältesten die ersetzten
+    Fenster weiter zurückreicht), + / − die Wettkämpfe mit Cup, Karten und im Tooltip Rang und Rechnung
+    (Punkte des Rangs × Feldstärke `strength` in %, gerundet auf ganze Punkte), in der ältesten die ersetzten
     grau und ohne Punkte in der Summe (`replaced`). ▲▼ gegen die Liste von X Tagen vorher
     (`compare`, `move`; am Total die Änderung der Summe). Bei einem älteren Datum ist die letzte Spalte die Periode dieses Tages,
     ihre späteren Wettkämpfe grau und nicht gezählt (`later`). Die Feldstärke nimmt die ungerundeten Elo-Werte
@@ -685,6 +686,17 @@ Die Seite liest die DB nur (read-only).
   Fairness (`renderFairCheckSection`, alle gezeigten Durchgänge, nicht pro Durchgang, da 3
   Sprünge pro Springer nötig). Field «Places for a few metres»: Legende und Tooltip nach
   Grösse (+10, +5, +2, −2, −5, −10 m).
+- SJP52-Tabelle (2026-12-21): in den Wettkampf-Köpfen unter dem Datum die Feldstärke (z. B. 94.62), Tooltip mit der Rechnung
+  (Startliste, wie viele der Top 30 der Welt, SJELO-Liste, Mittel der besten 30 Starter und der Top 30, 10^(Abstand/600));
+  dort keine roten Karten (`eventHead` mit `strength`, `strengthTip`; `golf._field`: `rated`, `top_in`).
+  Die Feldstärke nimmt seit 2026-12-21 die SJELO-Liste vom Montag vor dem Wettkampf (alle Sprünge bis Sonntag;
+  vorher die Liste am Ende der WC-Periode davor). Zum Feld zählen weiter auch die in der Quali Ausgeschiedenen.
+  Die Cup-Leiste der Titelleiste (AC · FC · COC · WC · SF · WM, wie auf der Springerseite, `state.hiddenGroups`) steht
+  auch in SJP52 und blendet die aufgeklappten Wettkampf-Spalten aus (`cupShown`); die Summen bleiben gleich.
+- Spaltenköpfe (2026-12-21): jeder Kopf jeder Tabelle hat einen Tooltip mit der Rechnung und der Quelle der Daten
+  («Source: FIS result list …», «computed by SIE …»); an einem Ort in `sie/static/head-info.js` (`HEAD_INFO` je Tabelle
+  und Kopf, `HEAD_SOURCES`), ein MutationObserver setzt sie (`explainHeads`). Ein Kopf mit eigenem `title` behält ihn und
+  bekommt die Quelle darunter.
 - Die Einstellungen bleiben im Browser gespeichert; die Adresse
   (`#comp=969&tab=Gate`, `#jumper=8072`) zeigt direkt einen Wettkampf bzw.
   Springer.

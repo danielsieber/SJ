@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-20 (SJ Ranking neu aufgebaut, SJP52; auf sieberlab deployt f9b660f)
+Zuletzt aktualisiert: 2026-12-21 (Spaltenkopf-Tooltips, SJP52 Feldstärke vom Montag, Cup-Filter; gepusht, nicht deployt; Server f9b660f)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -439,6 +439,19 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Rückblick-Test (Paare richtig, Männer / Frauen): Summe 74.3 / 75.3 %, beste 20 74.4 / 75.7 %, Durchschnitt 75.3 / 76.9 %,
   Halbwertszeit 10 Springwochen 75.5 / 77.4 %. Daniel wollte die Summe: im Durchschnitt kostet ein Grand Prix Punkte.
 - Idee «Punkte × 100» (Sieg 10000) nicht umgesetzt.
+
+## Tooltips, Feldstärke vom Montag, Cup-Filter (2026-12-21, gepusht, nicht deployt; Server noch f9b660f)
+
+- SJP52-Zellen: Tooltip mit der Rechnung (Rang, Punkte des Rangs, Feldstärke, Produkt).
+- Speed · Per round: erste Grafik Startreihenfolge × Speed, Kugeln in Gatefarbe, Linie bei Gatewechsel unterbrochen.
+- Jumper › Jumps: Rk ist der Rang des Durchgangs; Punkte-Grafik der Overview ohne Textüberlagerung rechts.
+- Jeder Spaltenkopf jeder Tabelle: Tooltip mit Rechnung und Quelle («Source: …»), alles in `sie/static/head-info.js`
+  (`HEAD_INFO`, `HEAD_SOURCES`, `explainHeads` per MutationObserver); Browser-Crawl: 256 Köpfe, alle mit Quelle.
+- SJP52-Tabelle: Feldstärke unter dem Datum (Tooltip mit Rechnung: Top 30 am Start, SJELO-Liste, Mittel, 10^(Abstand/600)),
+  dort keine roten Karten. Feldstärke nimmt jetzt die SJELO-Liste vom Montag vor dem Wettkampf (vorher Ende WC-Periode);
+  in der Quali Ausgeschiedene zählen weiter zum Feld (Daniel: Quali gehört zum Wettkampf). SJP52-Punkte ändern sich leicht.
+- Cup-Leiste AC · FC · COC · WC · SF · WM auch in SJP52 (`cupShown`), blendet nur aufgeklappte Wettkampf-Spalten aus.
+- Tests SJweb 167 OK.
 
 Offen / beim nächsten Mal:
 - Deploy 2026-12-17 23:02 (05a644c): Karten 2026/27 aus Datei eingelesen (79, 8 rot), 123 « (n).pdf» im Server-Archiv weg

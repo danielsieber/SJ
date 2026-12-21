@@ -2,7 +2,8 @@
 
 Per individual competition (codex; team events left out):
   field strength  gap = the mean Elo of its best 30 starters - the mean Elo of the best 30 jumpers of
-                  the same list (the list of the World Cup period before the competition): 0 when the
+                  the same list (the SJELO list of the Monday before the competition, since 2026-12-21; before: the
+                  list at the end of the World Cup period before): 0 when the
                   best 30 of the world all start. The best of the world: only who jumped a competition
                   or qualification in the 10 weeks with jumping before the list, or starts here (the
                   injured stay in the Elo list for long). Against the same list since 2026-12-16: the whole
@@ -48,8 +49,8 @@ def _points(rank: int) -> float:
 def _events(connection: sqlite3.Connection, gender: str, start: str, end: str) -> list[dict]:
     """The individual competitions (codex) from start to end: final ranks, qualification only."""
     rows = connection.execute(
-        "SELECT r.round_id, r.round_no, r.round_type, r.date, r.codex, c.category, c.place, c.name FROM round r "
-        "JOIN competition c ON c.comp_id = r.comp_id WHERE c.gender = ? AND r.round_type IN ('W', 'Q') "
+        "SELECT r.round_id, r.round_no, r.round_type, r.date, r.codex, c.category, c.place, c.name, h.hs FROM round r "
+        "JOIN competition c ON c.comp_id = r.comp_id LEFT JOIN hill h ON h.hill_id = c.hill_id WHERE c.gender = ? AND r.round_type IN ('W', 'Q') "
         "AND r.codex IS NOT NULL AND r.date > ? AND r.date <= ? ORDER BY r.date, r.round_no", (gender, start, end)).fetchall()
     by_codex: dict = defaultdict(list)
     for r in rows:
@@ -75,7 +76,7 @@ def _events(connection: sqlite3.Connection, gender: str, start: str, end: str) -
         quali = {j["fis_code"] for r in rounds if r["round_type"] == "Q" for j in jumps[r["round_id"]]
                  if j["status"] in (None, "Not Qualified")} - set(ranks)
         events.append({"codex": codex, "date": w[-1]["date"], "cup": CUPS[rounds[0]["category"]],
-                       "category": rounds[0]["category"], "place": rounds[0]["place"] or "", "ranks": ranks,
+                       "category": rounds[0]["category"], "place": rounds[0]["place"] or "", "hs": rounds[0]["hs"], "ranks": ranks,
                        "quali": quali, "round_id": w[-1]["round_id"]})
     return sorted(events, key=lambda e: (e["date"], e["codex"]))
 
@@ -105,6 +106,7 @@ def _field(events: list[dict], history: dict, active=None) -> None:
     active_at = [set(elo) if active is None else active(d) & set(elo) for d, elo in zip(dates, elo_at)]
     for e in events:
         e["world"] = e["gap"] = None
+        e["rated"] = e["top_in"] = 0
         k = max((i for i, d in enumerate(dates) if d < e["date"]), default=None)
         e["elo_date"] = None if k is None else dates[k]
         if k is None:
@@ -115,8 +117,12 @@ def _field(events: list[dict], history: dict, active=None) -> None:
         if e["field"] is not None:
             # as many of the world as starters: a small field of the best is not above 0
             pool = active_at[k] | {f for f in list(e["ranks"]) + list(e["quali"]) if f in elo_at[k]}
-            world = sum(sorted((elo_at[k][f] for f in pool), reverse=True)[:len(values)]) / len(values)
+            best = sorted(pool, key=lambda f: -elo_at[k][f])[:len(values)]
+            world = sum(elo_at[k][f] for f in best) / len(values)
             e["world"], e["gap"] = round(world), sum(values) / len(values) - world
+            # for the tooltip: how many of the world's best start here
+            e["rated"] = len(values)
+            e["top_in"] = len(set(best) & (set(e["ranks"]) | set(e["quali"])))
 
 
 def _factor(e: dict) -> float:
@@ -144,7 +150,8 @@ def golf(connection: sqlite3.Connection, gender: str = "M", until: str | None = 
         return _CACHE[key]
     events = _events(connection, gender, (date.fromisoformat(start) - timedelta(days=1)).isoformat(), newest)
     history = tournament.elo_history(connection, gender, tournament.DEFAULT_MODE,
-                                     (date.fromisoformat(start) - timedelta(days=150)).isoformat(), newest, "period", store)
+                                     (date.fromisoformat(start) - timedelta(days=150)).isoformat(), newest, "week", store,
+                                     limit=5000)
     _field(events, history, _starts(connection, gender, unit))
     inside = _inside(events, end)
     counts = {id(e) for e in inside}
@@ -172,7 +179,9 @@ def golf(connection: sqlite3.Connection, gender: str = "M", until: str | None = 
                     row["ranks"][e["key"]] = e["ranks"].get(f)   # None: only the qualification
         columns.append({"label": p["label"], "from": p["begin"], "to": p["day"], "complete": p["complete"], "list": [
             {"key": e["key"], "date": e["date"], "place": e["place"], "codex": e["codex"][-4:], "cup_label": e["cup"],
-             "round_id": e["round_id"], "winner": round(e["factor"] * 100), "replaced": id(e) not in counts and e["date"] <= end, "later": e["date"] > end} for e in held]})
+             "round_id": e["round_id"], "winner": round(e["factor"] * 100), "strength": round(e["factor"] * 100, 4),
+             "field": e["field"], "world": e["world"], "gap": None if e["gap"] is None else round(e["gap"], 1),
+             "elo_date": e["elo_date"], "rated": e["rated"], "top_in": e["top_in"], "category": e.get("category"), "hs": e.get("hs"), "starters": len(e["ranks"]) + len(e["quali"]), "replaced": id(e) not in counts and e["date"] <= end, "later": e["date"] > end} for e in held]})
     shown = [e for e in events if e["field"] and e["date"] <= end and (not begin or e["date"] >= begin)]
     result = {"kind": "golf", "gender": gender, "until": end, "last": last,
               # the days of the lists to choose (as the weekly lines)
@@ -265,7 +274,7 @@ def _form(connection: sqlite3.Connection, gender: str, end: str, start: str, sto
     first = (_monday(dates[0]) - timedelta(weeks=WEEKS)).isoformat()
     events = _events(connection, gender, (date.fromisoformat(first) - timedelta(days=1)).isoformat(), end)
     history = tournament.elo_history(connection, gender, tournament.DEFAULT_MODE,
-                                     (date.fromisoformat(first) - timedelta(days=150)).isoformat(), end, "period", store,
+                                     (date.fromisoformat(first) - timedelta(days=150)).isoformat(), end, "week", store,
                                      limit=5000)
     _field(events, history, _starts(connection, gender, unit))
     for e in events:

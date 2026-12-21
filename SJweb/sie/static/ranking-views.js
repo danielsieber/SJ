@@ -177,7 +177,9 @@ function rankingSort() {
   return { get: () => state.rankingSort[key] ?? "total", set: (value) => { state.rankingSort[key] = value; } };
 }
 
-function eventHead(e, sortBy) {
+// options.strength (SJP52): the field strength under the date, its calculation in the tooltip, no cards
+function eventHead(e, sortBy, options = {}) {
+  if (options.strength) e = { ...e, suspended: [], quota_cuts: {} };
   // red cards (FIS sanctions list): the jumpers suspended here, the nations with a quota cut here
   const suspended = e.suspended || [];
   const cuts = Object.entries(e.quota_cuts || {});
@@ -189,10 +191,25 @@ function eventHead(e, sortBy) {
     `${e.replaced ? " · replaced by this season: does not count" : e.later ? " · after the day of this list: does not count" : ""} · click: sort${cardLines.length ? `\n${escapeHtml(cardLines.join("\n"))}` : ""}">` +
     (e.cup_label ? `<small class="cup" style="color:${golfColor(e.cup_label)}">${e.cup_label}</small>` : "") +
     `${escapeHtml(headPlace(e.place))}<small>${shortDate(e.date)}</small>` +
+    (options.strength ? `<small class="rk-strength" title="${escapeHtml(strengthTip(e))}">${e.field == null ? "–" : e.strength.toFixed(2)}</small>` : "") +
     (e.pdf || e.round_id ? `<a class="rk-pdf" href="${escapeHtml(e.pdf || `/pdf/${e.round_id}/rl`)}" target="_blank" rel="noopener" ` +
       `title="FIS result list ${escapeHtml(shortPlace(e.place))} ${shortDate(e.date)}">PDF</a>` : "") +
     suspended.map((c) => `<span class="rk-card"><i class="card red-card"></i>${escapeHtml(surname(c.name))}</span>`).join("") +
     cuts.map(([nsa, n]) => `<span class="rk-cut">${nsa} −${n}</span>`).join("") + "</th>";
+}
+
+// The calculation of a field strength (SJP52), as the tooltip of its number in the head.
+function strengthTip(e) {
+  if (e.field == null) return "Field strength: too few starters with SJELO (under 10): no points";
+  const n = e.rated;
+  return `Field strength ${e.strength.toFixed(2)} %\n` +
+    `Start list: ${e.starters} jumpers, ${e.top_in} of them in the world's top ${n}\n` +
+    `SJELO list of ${longDate(e.elo_date)} (the Monday before the competition)\n` +
+    `Mean SJELO of the best ${n} starters: ${e.field}\n` +
+    `Mean SJELO of the world's top ${n}: ${e.world}\n` +
+    `Gap: ${e.field} − ${e.world} = ${signed(Math.round(e.gap)) || 0}\n` +
+    `10^(${e.gap.toFixed(1).replace("-", "−")} / 600) = ${e.strength.toFixed(2)} %   (100 % = the world's best ${n} all start; 600 SJELO less = 10 %)\n` +
+    "World's top: only who jumped a competition or qualification in the 10 weeks with jumping before, or starts here";
 }
 
 // The head of a list: the title, ‹ the period (or season) › with its dates, the state in brown.
@@ -230,8 +247,13 @@ function eventCell(r, e, sortBy, data) {
   const lines = state && list.length ? cardChainLines(list.filter((c) => c.race_date <= e.date)) : [];
   // SJP52: the rank behind the points (a card does not hide the points there)
   const started = r.ranks && e.key in r.ranks;
-  const result = started ? `${r.ranks[e.key] ? `rank ${r.ranks[e.key]}` : "qualification only"}${e.replaced ? " · replaced, does not count" : e.later ? " · after the day of this list, does not count" : ""}` : "";
-  const tip = [result, title, ...lines].filter(Boolean).join("\n");
+  const rank = started && r.ranks[e.key];
+  const result = started ? `${rank ? `Rank ${rank}` : "Qualification only: 0 points"}${e.replaced ? " · replaced, does not count" : e.later ? " · after the day of this list, does not count" : ""}` : "";
+  // how the points come about (the sum takes whole points)
+  const perRank = rank ? golfPoints(rank, data.rules.decay) : 0;
+  const sum = rank ? [`Points for rank ${rank} = ${perRank.toFixed(2)} (win = 100)`, `Field strength = ${e.strength.toFixed(2)} %`,
+    `Points for SJP52: ${e.strength.toFixed(2)} % × ${perRank.toFixed(2)} = ${(e.strength * perRank / 100).toFixed(2)} → ${r.events[e.key]}`] : [];
+  const tip = [result, ...sum, title, ...lines].filter(Boolean).join("\n");
   return `<td class="${cls}"${tip ? ` title="${escapeHtml(tip)}"` : ""}>${started ? `${card}${r.events[e.key]}` : card || r.events[e.key] || ""}</td>`;
 }
 
@@ -1313,7 +1335,7 @@ async function renderGolf(box, gender) {
     `competitions from ${longDate(data.window_start)} · ${data.rows.length} jumpers`);
   const info = rankingInfo([
     `Points of a competition: factor × 100 × ${r.decay} ^ (rank − 1): 1st 100, 10th 47, 30th 8.9, 50th 1.7; qualification only: a competition with 0 points`,
-    `Factor = 10 ^ ((field − world) / ${r.scale}): field = mean SJELO of the best ${r.field} starters, world = mean SJELO of the best ${r.field} jumpers of the same SJELO list (the end of the World Cup period before) who jumped in the last ${r.active} weeks with jumping: 100 for the win when the best ${r.field} of the world all start, 80 to 99 for most World Cups of the men; whole points per competition`,
+    `Factor = 10 ^ ((field − world) / ${r.scale}): field = mean SJELO of the best ${r.field} starters, world = mean SJELO of the best ${r.field} jumpers of the same SJELO list (the Monday before the competition) who jumped in the last ${r.active} weeks with jumping: 100 for the win when the best ${r.field} of the world all start, 80 to 99 for most World Cups of the men; whole points per competition`,
     `List: the sum of all competitions of ${r.weeks} weeks, all in full: every start can only add points`,
     "A competition replaces one of the same cup in the same week a year ago, whatever the place (Engelberg 2026 the one of Engelberg 2025); what is not replaced drops out when the week is over",
   ], [
@@ -1357,6 +1379,9 @@ async function renderGolfField(box, gender) {
 
 // The SJP52 list as the season lists (World Cup 26/27): a column per World Cup period, + / − its competitions.
 // Drawn again without loading: the open periods (state.crlOpen, «sjp|…») and the sorting (state.rankingSort).
+// The cups of the title bar (#groups, as on the jumper page): a competition column shown? SF: HS 185 and more.
+const cupShown = (e) => !state.hiddenGroups.has(GROUP_OF[e.category] || "AC") && !(state.hiddenGroups.has("SF") && e.hs >= 185);
+
 function drawGolfTable(box, data) {
   const sortKey = `${data.gender}.sjp`;
   const sortBy = state.rankingSort[sortKey] ?? "total";
@@ -1369,7 +1394,7 @@ function drawGolfTable(box, data) {
     data.columns.map((c, i) => {
       const replaced = c.list.filter((e) => e.replaced).length;
       const later = c.list.filter((e) => e.later).length;
-      return (isOpen(c) ? c.list.map((e) => eventHead(e, sortBy)).join("") : "") +
+      return (isOpen(c) ? c.list.filter(cupShown).map((e) => eventHead(e, sortBy, { strength: true })).join("") : "") +
         `<th class="pts sortable period${sortBy === i ? " down" : ""}${c.complete ? "" : " current"}${isOpen(c) ? " opened" : ""}${blockEnd}" data-sort="${i}" ` +
         `title="Period ${c.label}: ${longDate(c.from)} – ${longDate(c.to)}${c.complete ? "" : " (running)"} · ${c.list.length} competitions` +
         `${replaced ? `, ${replaced} already replaced (do not count)` : ""}${later ? `, ${later} after the day of this list (do not count)` : ""} · click: sort · ${isOpen(c) ? "−: hide" : "+: show"} the competitions">` +
@@ -1378,7 +1403,7 @@ function drawGolfTable(box, data) {
     }).join("") +
     `<th class="num sortable${sortBy === "total" ? " down" : ""}" data-sort="total" title="Sum of the competitions of ${data.rules.weeks} weeks · click: sort">Sum</th>`;
   const body = sortRows(data.rows, sortBy).map((r) => `<tr class="${favClass(r.nsa)}"><td class="num">${r.rank}.</td>${moveCell(r)}${nameCell(r)}${nsaCell(r)}` +
-    data.columns.map((c, i) => (isOpen(c) ? c.list.map((e) => eventCell(r, e, sortBy, data)).join("") : "") +
+    data.columns.map((c, i) => (isOpen(c) ? c.list.filter(cupShown).map((e) => eventCell(r, e, sortBy, data)).join("") : "") +
       `<td class="pts${sortBy === i ? " sorted" : ""}${isOpen(c) ? " opened" : ""}${blockEnd}">${r.points[i] || ""}</td>`).join("") +
     `<td class="num total${sortBy === "total" ? " sorted" : ""}" title="${r.count} competitions${r.sum_change == null ? "" : ` · ${signed(r.sum_change) || 0} since ${longDate(data.compare_until)}`}">${r.total}</td></tr>`).join("");
   const table = document.createElement("table");
@@ -1740,7 +1765,7 @@ connected, so pairs that never met are defined too.</li>
 </ul>
 <p><b>SJP52 = sum with a field factor</b></p>
 <ul>
-<li><b>Field factor</b> of competition e, against the SJELO list L at the end of the World Cup period before:
+<li><b>Field factor</b> of competition e, against the SJELO list L of the Monday before the competition (all jumps up to the Sunday):
 gap<sub>e</sub> = mean SJELO (top 30 starters) − mean SJELO (top 30 active of L), f<sub>e</sub> = 10<sup>gap<sub>e</sub> / 600</sup> ≤ 1.
 The same list matters: the whole SJELO level sinks over the summer; with the absolute SJELO the same field gave fewer
 points in November than in March.</li>

@@ -849,7 +849,9 @@ function renderWorkspace() {
   const jumperShown = state.page === "jumper" && Boolean(state.jumper);
   const myShown = state.page === "competition" && Boolean(state.comp) && state.tab === "mycharts";
   $("#types").hidden = !(myShown || jumperShown && !["results.ranks", "results.cup", "info", "overview"].includes(state.jumperTab));
-  $("#groups").hidden = !jumperShown;
+  // SJ Ranking › SJP52: the cups filter the competition columns of the opened periods (not the sums)
+  const sjpShown = state.page === "rankings" && state.rankingList === "tournament" && tournamentSettings().view === "golf";
+  $("#groups").hidden = !(jumperShown || sjpShown);
   // grey where the view takes fixed round types (J_TYPES_USED): a click would do nothing
   const usedTypes = jumperShown && Object.hasOwn(J_TYPES_USED, state.jumperTab) ? J_TYPES_USED[state.jumperTab] : "TPQW";
   document.querySelectorAll("#types .toggle").forEach((b) => {
@@ -1214,7 +1216,7 @@ const QUANTITIES = {
 // The charts of the views per round: [x, y, options]; all: an aggregate of all
 // rounds makes sense (My charts: «All rounds» before 01T).
 const TAB_CHARTS = {
-  "speed.round": [["speed", "wind", { all: true }],
+  "speed.round": [["order", "speed", { connect: "gate" }], ["speed", "wind", { all: true }],
                   ["speed", "distance", { trend: true, slope: "Distance/Speed", unit: "m per km/h" }],
                   ["tas", "wind", { trend: true, slope: "Wind/TAS", unit: "m/s per km/h", all: true }]],
   "speed.groups": [["group", "nsa", { all: true }], ["group", "ski", { all: true }]],
@@ -2092,7 +2094,12 @@ function scatterChart(element, round, jumps, all, xKey, yKey, options) {
     }
   }
   if (options.connect) {   // in the order of the start list, like the jury gate line
-    option.series.unshift({ type: "line", data: shown.map((j) => [x.value(j), y.value(j)]), symbol: "none",
+    const line = [];   // connect "gate": interrupted where the gate (the colour of the balls) changes
+    [...shown].sort((a, b) => a.order - b.order).forEach((j, i, list) => {
+      if (options.connect === "gate" && i && shownGate(j) !== shownGate(list[i - 1])) line.push([x.value(j), null]);
+      line.push([x.value(j), y.value(j)]);
+    });
+    option.series.unshift({ type: "line", data: line, symbol: "none", connectNulls: false,
                             silent: true, z: 1, lineStyle: { color: "#999", width: 1 } });
   }
   if (options.sigma) {   // how restless: σ of the change from jump to jump
@@ -3218,7 +3225,9 @@ const BEST_OF = { "Dist.": "distance", DGW: "dgw", Rpts: "rpts", Total: "total" 
 const JUMPER_COLUMNS = [
   ["PDF", (j) => (j.round.source_rl ? j.round.round_id : null), "pdf"],   // FIS result list
   ["Round", (j) => `${j.round.tab} ${j.round.label}`, "text"],
-  ["Rk", (j) => ofText(j.rank ?? j.round_rank, j.round.rank_of), "rank", { compBold: true }],
+  // the rank of this round alone (07C: 45/96), not the total after it; the final rank: column Rank and the event bar
+  ["Rk", (j) => (j.round_rank ?? j.rpts_rank ?? null) === null ? ofText(j.rank, j.round.rank_of)
+    : ofText(j.round_rank ?? j.rpts_rank, j.rpts_rank_of ?? j.round.rank_of), "rank", { compBold: true, title: "Rank of the round (this round alone)" }],
   ["Bib", (j) => j.bib, "num", { group: true }],
   // Time and Status before the DGW; at the end the parts of the DGW (bars)
   ...(() => {
@@ -3322,7 +3331,8 @@ function renderJumpsTable(workspace) {
   finalRanks(events);
   dgwCells(events);
   const columns = JUMPER_COLUMNS.filter(([name, value]) => name !== "Time" || jumps.some((j) => value(j)));
-  const head = columns.map(([name, , , options = {}]) => `<th class="${options.group ? "group" : ""}">${name}</th>`).join("");
+  const head = columns.map(([name, , , options = {}]) => `<th class="${options.group ? "group" : ""}"` +
+    `${options.title ? ` title="${escapeHtml(options.title)}"` : ""}>${name}</th>`).join("");
   // Between the events a gap: the block above casts a soft shadow into it.
   const gap = `<tr class="gap"><td colspan="${columns.length}"></td></tr>`;
   const body = events.map(({ event, rounds }, index) => {
