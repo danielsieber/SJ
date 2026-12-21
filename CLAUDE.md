@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-21 (Ladezeit: Datenzähler, nachts gespeicherte Ranking-Daten; Overview Bests)
+Zuletzt aktualisiert: 2026-12-21 (Ladezeit, Overview Bests; auf sieberlab deployt 484fded, Update night OK)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -440,7 +440,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Halbwertszeit 10 Springwochen 75.5 / 77.4 %. Daniel wollte die Summe: im Durchschnitt kostet ein Grand Prix Punkte.
 - Idee «Punkte × 100» (Sieg 10000) nicht umgesetzt.
 
-## Tooltips, Feldstärke vom Montag, Cup-Filter (2026-12-21, gepusht, nicht deployt; Server noch f9b660f)
+## Tooltips, Feldstärke vom Montag, Cup-Filter, Ladezeit (2026-12-21, deployt 484fded 12:11, Eintrag c763349 + Nachtrag im sieberlab-Repo, nicht gepusht)
 
 - SJP52-Zellen: Tooltip mit der Rechnung (Rang, Punkte des Rangs, Feldstärke, Produkt).
 - Speed · Per round: erste Grafik Startreihenfolge × Speed, Kugeln in Gatefarbe, Linie bei Gatewechsel unterbrochen.
@@ -457,6 +457,9 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Ladezeit: Caches gelten bis zur nächsten Datenänderung (`data_generation` + Trigger, `db.NOT_DATA`); nachts gespeichert:
   `jumper_form` (pro Springer, ca. 9 MB) und `precomputed` (Wochenlisten pro Geschlecht, SJP52-Liste, Feldstärken),
   Schritt «Jumper form» im Update (nicht bei Update today, ca. 45 s). Springerseite 3 s statt 30 s.
+- Erster Deploy 5945f3f: Update night brach bei «SJELO over time» ab (zirkulärer Import, Version beim Laden gelesen);
+  Fix 484fded (`store_version()`, `form_version()`, Test `tests/test_imports.py`), danach Update night OK
+  (Jumper form M 1546 / W 608). FIS cards weiter 403.
 
 Offen / beim nächsten Mal:
 - Deploy 2026-12-17 23:02 (05a644c): Karten 2026/27 aus Datei eingelesen (79, 8 rot), 123 « (n).pdf» im Server-Archiv weg
