@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-21 (myTeam, Kartenliste vom Laptop)
+Zuletzt aktualisiert: 2026-12-21 (SJP52-Ränge, Namen-Links, YC-Fenster)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -468,6 +468,17 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Ring (6 Striche) eng um die Gate-Kugel; mit Coach request Striche abwechselnd schwarz und rot/grün; Coach request allein
   gepunktet eng anliegend (`jumpRings`). Favoriten-NSA: Quick-Button in deren Gruppe. Gespeichert `user_prefs` «myteam».
 - Springer-Overview Zeitgrafiken: Periodenlabel nahe «now» ausgeblendet (`periodMarks`, `nearEnd`).
+
+## SJP52-Ränge, Namen-Links, YC-Fenster (2026-12-21, gepusht 2175f8b + b3fcbd9, Deploy siehe unten)
+
+- Springernamen überall als Link (Results, Equipment control; `jumperLink`, `jumperLinkClicks`); Lists: Unterleiste und Kopf
+  bleiben beim Seitwärtsscrollen stehen (`holdHeads`, translateX).
+- SJP52 nimmt die Schlussränge nach den Regeln der Rangliste (`api.codex_ranks`, gemeinsam mit `rank_after_cut`):
+  DSQ im Final ab 2025/26 kein Rang (Schneider FC Einsiedeln 12.09.2026 war 28. mit 1 Punkt), DNS unter den Finalisten,
+  gleiche Punkte gleicher Rang; `golf.store_version`/`jumper_info.form_version` 2 (gespeicherte Listen neu gerechnet).
+- Lists › YC: Tooltip mit «Yellow window from … to …» / «Red window from … to …» (Valid from/until der FIS-Liste,
+  `cardWindowLines`), beide bei Gelb nach Rot.
+- Maximal lottery ausprobiert und verworfen (immer ein Condorcet-Sieger, fast immer SJELO 1.).
 
 ## FIS-Kartenliste vom Laptop (2026-12-21)
 
