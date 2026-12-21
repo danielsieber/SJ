@@ -1006,6 +1006,38 @@ function renderFavourites() {
   }
 }
 
+// A jumper name as a link to his page (as in Lists); the click: one handler for the whole page (jumperLinkClicks)
+function jumperLink(fis, html) {
+  return fis ? `<a href="#jumper=${fis}" data-jumper="${fis}">${html}</a>` : html;
+}
+
+// Lists: the bars and the head above a wide table move with the sideways scroll of the workspace (stay in place);
+// sticky would stop at the width of the section
+const HOLD_LEFT = "section.ranking > .tm-sub, section.ranking > .rk-head, section.ranking > .sj-view > .rk-head";
+function holdHeads() {
+  const workspace = $("#workspace");
+  const place = () => {
+    const x = workspace.scrollLeft;
+    workspace.querySelectorAll(HOLD_LEFT).forEach((el) => {
+      el.classList.add("hold-left");
+      el.style.transform = x ? `translateX(${x}px)` : "";
+    });
+  };
+  workspace.addEventListener("scroll", place, { passive: true });
+  new MutationObserver(place).observe(workspace, { childList: true, subtree: true });
+}
+
+function jumperLinkClicks() {
+  document.addEventListener("click", async (event) => {
+    const link = event.target.closest && event.target.closest("a[data-jumper]");
+    // handled by the page itself (Lists), or opened in a new tab (Ctrl/middle click)
+    if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.button) return;
+    event.preventDefault();
+    await selectJumper(Number(link.dataset.jumper));
+    await setPage("jumper");
+  });
+}
+
 // ---------- myTeam: own jumpers, chosen like an NSA (star panel), added on the jumper page ----------
 function cleanMyTeam(saved) {
   const members = (saved.members || []).filter((m) => m && Number.isInteger(m.fis))
@@ -3228,7 +3260,7 @@ function tableCell(j, [, get, kind, options = {}], best) {
   }
   if (v === null || v === undefined || v === "") return `<td class="${classes.join(" ")}${kind === "html" ? " dgw-parts" : ""}"></td>`;
   if (kind === "text") return `<td class="${classes.join(" ")}">${escapeHtml(v)}</td>`;
-  if (kind === "name") return `<td class="${classes.join(" ")}">${escapeHtml(v)}${cardMark(j.fis_code, (j.round && j.round.date) || j.date || (state.comp && state.comp.date))}</td>`;
+  if (kind === "name") return `<td class="${classes.join(" ")}">${jumperLink(j.fis_code, escapeHtml(v))}${cardMark(j.fis_code, (j.round && j.round.date) || j.date || (state.comp && state.comp.date))}</td>`;
   if (kind === "html") return `<td class="${classes.join(" ")} dgw-parts">${v}</td>`;   // built here, escaped
   if (kind === "pdf") {
     // straight to FIS when the link is known (pdf_link), else through the server
@@ -5697,7 +5729,7 @@ function statusList() {
     `<tr class="sanction"><td><b>${r.tab}</b> ${escapeHtml(r.label)}</td>` +
     `<td>${(() => { const card = jumpCard(j, r); return card ? cardIconHtml(card, `${card} card`) : statusIcon(j.status); })()}` +
     `${escapeHtml(j.status)}</td>` +
-    `<td class="num">${escapeHtml(j.bib ?? "")}</td><td><b>${escapeHtml(j.name_pdf || "")}</b></td>` +
+    `<td class="num">${escapeHtml(j.bib ?? "")}</td><td><b>${jumperLink(j.fis_code, escapeHtml(j.name_pdf || ""))}</b></td>` +
     `<td>${flagIcon(j.country)}${escapeHtml(j.country || j.nsa || "")}</td><td class="num">${j.fis_code}</td>` +
     `<td class="violation">${escapeHtml(j.dsq_reason || "")}</td></tr>`).join("") + "</tbody></table>";
 }
@@ -5746,7 +5778,7 @@ function renderEquipmentControl(workspace) {
     // before the disqualifications (their red cards follow below the block)
     summary.splice(summary.length - 1, 0, [L("Suspended"), [banned.length, `num${banned.length ? " red" : ""}`]],
       ...banned.map((x) => [[`<span title="${escapeHtml(`red card ${longDate(x.race_date)} ${x.category} ${x.place}: ${x.violation || ""}`)}">` +
-        `<i class="card red-card"></i><b>${escapeHtml(x.name || "")}</b> ${flagIcon(x.nsa)}${escapeHtml(x.nsa || "")}</span>`, "", 2]]));
+        `<i class="card red-card"></i><b>${jumperLink(x.fis_code, escapeHtml(x.name || ""))}</b> ${flagIcon(x.nsa)}${escapeHtml(x.nsa || "")}</span>`, "", 2]]));
     const nationRows = nationTable(nationsOf(report), per, "Nation");
     // Each sanction, below it its remarks (smaller, indented); the general remarks at the end.
     const sanctions = report.sanctions.length ? '<table class="info-table sanctions"><tbody>' +
@@ -5754,7 +5786,7 @@ function renderEquipmentControl(workspace) {
         const card = cardOf(x.card);
         return `<tr class="sanction" title="${escapeHtml(articleText(x.violation))}">` +
           `<td title="${escapeHtml(x.card || "")}"><i class="card ${card.colour}"></i>${escapeHtml(card.text)}</td>` +
-          `<td class="num">${x.bib}</td><td><b>${escapeHtml(x.name)}</b></td><td>${flagIcon(x.nsa)}${escapeHtml(x.nsa)}</td>` +
+          `<td class="num">${x.bib}</td><td><b>${jumperLink(x.fis_code, escapeHtml(x.name))}</b></td><td>${flagIcon(x.nsa)}${escapeHtml(x.nsa)}</td>` +
           `<td class="num">${x.fis_code}</td><td class="violation">${escapeHtml(x.violation)}</td></tr>` +
           // the remark starts under the violation (SCE …)
           (x.remarks && x.remarks.length ? `<tr class="sanction-remark"><td colspan="5"></td><td>` +
@@ -5812,7 +5844,7 @@ function equipmentCardsHtml() {
   const cuts = effects.quota_cuts.length ? '<table class="info-table eq-cards-table"><tbody>' + effects.quota_cuts.map((c) =>
     `<tr title="${escapeHtml(`${c.name}, red card ${longDate(c.race_date)} ${c.category} ${c.place}: ${c.violation || ""}\n${c.quota_events || ""}`)}">` +
     `<td>${red}${flagIcon(c.nsa)}${escapeHtml(c.nsa)}</td><td class="num"><b>−${c.quota_cut}</b></td>` +
-    `<td>${escapeHtml(c.name || "")}</td></tr>`).join("") +
+    `<td>${jumperLink(c.fis_code, escapeHtml(c.name || ""))}</td></tr>`).join("") +
     "</tbody></table>" : '<p class="dialog-note">none</p>';
   return `<div class="eq-cards"><div class="eq-cards-lists"><div class="eq-cards-head">Quota cuts</div>${cuts}</div><div class="eq-card-pie"></div></div>`;
 }
@@ -6022,6 +6054,8 @@ function bindEvents() {
     favouritesChanged();
   });
   renderFavourites();
+  jumperLinkClicks();
+  holdHeads();
 
   document.querySelectorAll("#pages button").forEach((button) => {
     button.addEventListener("click", () => { if (state.page !== button.dataset.page) setPage(button.dataset.page); });

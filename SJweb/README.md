@@ -420,6 +420,10 @@ Die Seite liest die DB nur (read-only).
   «PDF»: die FIS-Rangliste des Durchgangs. Spalten wie in den
   Ranglisten ohne Name, NSA, YoB, dafür Round; Ränge als «Rang/von», Balken im
   Vergleich zum Besten des Durchgangs.
+- Lists: beim Seitwärtsscrollen einer breiten Tabelle bleiben die Unterleiste (SJELO · SJP52 …) und der Kopf (Titel, Datum,
+  Auswahl) stehen (`holdHeads`, verschoben um `scrollLeft`; sticky ging nicht, weil der Abschnitt nur fensterbreit ist).
+- Springernamen überall als Link zur Springerseite wie in Lists (2026-12-21): Results, Equipment control (Disqualifikationen,
+  Suspended, Quota cuts); `jumperLink`, ein Klick-Handler für die ganze Seite (`jumperLinkClicks`), Ctrl-Klick neuer Tab.
 - myTeam (2026-12-21): eigene Springer, im Stern-Menü wie eine NSA an/aus (zuoberst, «Edit…»: Mitglieder mit ×, Suche zum
   Aufnehmen), auf jeder Springerseite rechts der Springerwahl «+ myTeam» / «✓ myTeam» (`renderMyTeamToggle`). Wirkt wie eine
   Favoriten-NSA (Zeilen, Quick-Buttons zuerst, bei Favoriten-NSA in deren Gruppe, Sortierung der Springerwahl); Kugel: seine
@@ -539,7 +543,8 @@ Die Seite liest die DB nur (read-only).
   Red window (bis zu dessen Ende, danach gelb), dunkelrot = rote Karte im Red window (4 Wettkämpfe), schraffiert = gesperrt,
   gleiche Abschnitte zusammengefügt, Kartensymbole am Datum, grüne Linie = heute;
   Legende darüber; Filter wie List). Tooltip (`cardChainTip`): die Karten des Springers der Reihe nach («1. YC … – Yellow
-  window ends …», «– became the red card of …», «2. RC … – Red window ends …»), bei Rot die gezählten gesperrten
+  window ends …», «– became the red card of …», «2. RC … – Red window ends …»), darunter die Fenster («Red window from
+  27.09.2026 to 26.09.2027», «Yellow window from …», beide bei Gelb nach Rot, abgelaufene «(ended)», `cardWindowLines`; Valid from / Valid until der FIS-Liste), bei Rot die gezählten gesperrten
   Wettkämpfe (neueste zuerst), dann der vollständige Artikel.
   Namen in den kleinen Tabellen rechts öffnen die Springerseite wie links.
   Saisonlisten (WC, GP, COC/ICOC all · win · sum, FC) rechts statt dessen die Quote pro
@@ -701,6 +706,12 @@ Die Seite liest die DB nur (read-only).
   vorher die Liste am Ende der WC-Periode davor). Zum Feld zählen weiter auch die in der Quali Ausgeschiedenen.
   Die Cup-Leiste der Titelleiste (AC · FC · COC · WC · SF · WM, wie auf der Springerseite, `state.hiddenGroups`) steht
   auch in SJP52 und blendet die aufgeklappten Wettkampf-Spalten aus (`cupShown`); die Summen bleiben gleich.
+- SJP52-Ränge (2026-12-21) nach den Regeln der Rangliste (`api.codex_ranks`, gleiche Rechnung wie `rank_after_cut`, `_placings`):
+  DSQ im Finaldurchgang ab 2025/26 ohne Rang und ohne Punkte (Schneider, FC Einsiedeln 12.09.2026: 6. im 1. Durchgang, DSQ,
+  war 28. mit 1 Punkt), vorher und DNS mit den früheren Punkten unter den Finalisten, die übrigen nach Punkten dahinter
+  (gleiche Punkte gleicher Rang), Ausnahmen `LIST_RANKS`. Vorher reihte SJP52 jeden ohne Finalrang nach dem Rang im
+  1. Durchgang hinter die Finalisten. Ein Durchgang mit Rängen ohne Punkte in der DB (Wisla COC 11.08.2019): nach dem Rang.
+  Versionen `golf.store_version` und `jumper_info.form_version` 2: gespeicherte Listen werden neu gerechnet.
 - Jumper › Overview (2026-12-21): Linien zwischen den Gruppen schwarz, innerhalb grau (waagrecht ab Spalte 2, senkrecht);
   Personal mit SJELO und SJP52 jetzt und best (Rang · Punkte, Datum; meiste Punkte im Tooltip; `fillPersonalRanks`).
 - FIS-Kartenliste vom Laptop (2026-12-21): Die FIS gibt die Liste nur einem Browser (Skript: HTTP 403). Der Download bleibt
