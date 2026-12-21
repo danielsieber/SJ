@@ -463,6 +463,9 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 
 ## FIS-Kartenliste vom Laptop (2026-12-21)
 
+- sieberlab-Repo am 2026-12-21 über diesen PC nach GitHub gepusht (67be6ab: Merge mit GitHub main, nur unsere 9 SIE-Einträge
+  2026-12-15 bis 2026-12-21, nichts von Marius/Robin). Der Server-Checkout selbst bleibt unverändert (HTTPS-Remote ohne Zugang).
+
 - Download bleibt ein Klick (FIS 403 für Skripte, nicht umgangen). Windows-Aufgabe «SIE FIS cards» (alle 10 Min.,
   `fis-cards-watch.pyw`, `sie/cards_watch.py`): neueste `jp-…-sanctions-list-export-….xlsx` im Download-Ordner → lokale DB →
   `https://skijumping.sie.beer/api/sanctions/upload` (Bearer-Schlüssel, Server nur SHA-256 in `meta`), sonst SSH → Archiv
