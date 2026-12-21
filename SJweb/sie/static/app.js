@@ -120,6 +120,8 @@ const state = {
   myEdit: false,             // My charts: edit mode (order, remove)
   genders: new Set(["M", "W", "A"]),
   favNsas: new Set(),        // favourite NSAs (star in the title bar), none by default
+  myTeam: { on: false, members: [] },   // myTeam: own jumpers {fis, name, nsa}; on = a favourite like an NSA
+  myTeamEdit: false,         // star panel: the members and the search shown
   hiddenRounds: new Set(),   // round tabs ('03W') not shown in the chart tabs
   charts: [],
 };
@@ -135,6 +137,7 @@ function loadSettings() {
     if (Array.isArray(saved.genders)) state.genders = new Set(saved.genders);
     if (Array.isArray(saved.favNsas)) state.favNsas = new Set(saved.favNsas);
     else if (saved.favNsa) state.favNsas = new Set([saved.favNsa.toUpperCase()]);   // older setting
+    if (saved.myTeam && Array.isArray(saved.myTeam.members)) state.myTeam = cleanMyTeam(saved.myTeam);
     if (saved.tab) state.tab = saved.tab;   // normalised in selectCompetition (old names)
     if (saved.lastView && typeof saved.lastView === "object") state.lastView = saved.lastView;
     if (saved.page === "jumper") state.page = "jumper";
@@ -149,7 +152,7 @@ function loadSettings() {
 
 function saveSettings() {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-    genders: [...state.genders], favNsas: [...state.favNsas], tab: state.tab, lastView: state.lastView,
+    genders: [...state.genders], favNsas: [...state.favNsas], myTeam: state.myTeam, tab: state.tab, lastView: state.lastView,
     compId: state.comp ? state.comp.comp_id : null, page: state.page,
     jumperId: state.jumper ? state.jumper.jumper.fis_code : state.lastJumperId || null,
     jumperTab: state.jumperTab, jumperLast: state.jumperLast,
@@ -204,7 +207,7 @@ function filteredJumpers() {
     (!p.gender || state.genders.has(p.gender)) &&
     (!letters.size || letters.has(p.gender)) &&
     texts.every((word) => jumperText(p).toLowerCase().includes(word)));
-  const fav = (p) => (state.favNsas.has(p.nsa) ? 0 : 1);
+  const fav = (p) => (state.favNsas.has(p.nsa) || inMyTeam(p.fis_code) ? 0 : 1);
   return found.sort((a, b) => fav(a) - fav(b));   // stable: NSA, name as from the API
 }
 
@@ -758,8 +761,8 @@ function teamOf() {
   const rounds = state.comp.rounds || [];
   const colors = favouriteColors(rounds);
   const nsaOf = new Map();
-  rounds.forEach((r) => (r.jumps || []).filter(isFavourite).forEach((j) => nsaOf.set(j.fis_code, j.country)));
-  const nsas = [...state.favNsas];
+  rounds.forEach((r) => (r.jumps || []).filter(isFavourite).forEach((j) => nsaOf.set(j.fis_code, isMyTeam(j) && !state.favNsas.has(j.country) ? "myTeam" : j.country)));
+  const nsas = ["myTeam", ...state.favNsas];
   return [...colors.entries()].map(([fis, fav]) => ({ fis, ...fav, nsa: nsaOf.get(fis) }))
     // oldest first: the year, then the date of birth (same year: the older first), then the name
     .sort((a, b) => nsas.indexOf(a.nsa) - nsas.indexOf(b.nsa) || (a.birth ?? 9999) - (b.birth ?? 9999)
@@ -846,6 +849,7 @@ function renderWorkspace() {
   const fisUrl = state.page === "competition" && state.comp ? state.comp.fis_url : null;
   $("#fis-link").hidden = !fisUrl;
   if (fisUrl) $("#fis-link").href = fisUrl;
+  renderMyTeamToggle();
   const jumperShown = state.page === "jumper" && Boolean(state.jumper);
   const myShown = state.page === "competition" && Boolean(state.comp) && state.tab === "mycharts";
   $("#types").hidden = !(myShown || jumperShown && !["results.ranks", "results.cup", "info", "overview"].includes(state.jumperTab));
@@ -977,9 +981,12 @@ function renderRoundChips() {
 function renderFavourites() {
   const star = $("#fav-button");
   const favs = [...state.favNsas].sort();
-  star.textContent = favs.length ? "\u2605" : "\u2606";
-  star.classList.toggle("on", favs.length > 0);
-  star.title = favs.length ? `Favourite NSA: ${favs.join(", ")}` : "Favourite NSA: none";
+  const team = state.myTeam.on && state.myTeam.members.length > 0;
+  star.textContent = favs.length || team ? "\u2605" : "\u2606";
+  star.classList.toggle("on", favs.length > 0 || team);
+  star.title = `Favourite NSA: ${[team ? "myTeam" : "", ...favs].filter(Boolean).join(", ") || "none"}`;
+  renderMyTeamBox();
+  renderMyTeamToggle();
   const nsas = new Set(state.favNsas);
   if (state.page === "jumper" && state.jumpers) state.jumpers.forEach((p) => p.nsa && nsas.add(p.nsa));
   else if (state.comp) state.comp.rounds.forEach((r) => r.jumps.forEach((j) => j.country && nsas.add(j.country)));
@@ -993,11 +1000,121 @@ function renderFavourites() {
     li.addEventListener("click", () => {
       if (state.favNsas.has(nsa)) state.favNsas.delete(nsa); else state.favNsas.add(nsa);
       saveSettings();
-      renderFavourites();
-      renderWorkspace();
+      favouritesChanged();
     });
     list.append(li);
   }
+}
+
+// ---------- myTeam: own jumpers, chosen like an NSA (star panel), added on the jumper page ----------
+function cleanMyTeam(saved) {
+  const members = (saved.members || []).filter((m) => m && Number.isInteger(m.fis))
+    .map((m) => ({ fis: m.fis, name: String(m.name || m.fis), nsa: String(m.nsa || "") }));
+  return { on: Boolean(saved.on), members: [...new Map(members.map((m) => [m.fis, m])).values()] };
+}
+
+async function saveMyTeam() {
+  saveSettings();   // the browser copy (also without a login)
+  if (state.myStored !== "server") return;
+  try {
+    await getJson("/api/prefs", { method: "POST", headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ key: "myteam", value: state.myTeam }) });
+  } catch (error) {
+    toast(`myTeam could not be saved on the server: ${error.message}`);
+  }
+}
+
+// after a change of the favourites: the quick buttons (tab bar) and the page
+function favouritesChanged() {
+  renderFavourites();
+  if (state.page === "competition" && state.comp) renderSubtabs();
+  else if (state.page === "jumper" && state.jumper) renderJumperTabs();
+  renderWorkspace();
+}
+
+function myTeamChanged() {
+  saveMyTeam();
+  favouritesChanged();
+}
+
+const personName = (p) => `${p.surname || ""} ${p.firstname || ""}`.replace(/\s+/g, " ").trim() || String(p.fis_code);
+
+function toggleMyTeamMember(person) {
+  const members = state.myTeam.members;
+  const at = members.findIndex((m) => m.fis === person.fis_code);
+  if (at >= 0) members.splice(at, 1);
+  else {
+    members.push({ fis: person.fis_code, name: personName(person), nsa: person.nsa || "" });
+    state.myTeam.on = true;   // adding a jumper: myTeam shown
+  }
+  myTeamChanged();
+}
+
+// Star panel: myTeam on top (purple flag, on/off like an NSA), «Edit»: the members (× removes) and a search to add
+function renderMyTeamBox() {
+  const box = $("#myteam-box");
+  if (!box) return;
+  const { on, members } = state.myTeam;
+  box.innerHTML = `<div class="mt-on${on ? " on" : ""}"><i class="myteam-dot"></i>myTeam<small>${members.length}</small></div>` +
+    `<button class="mt-edit">${state.myTeamEdit ? "Done" : "Edit…"}</button>` +
+    (state.myTeamEdit
+      ? `<ul class="mt-members">${members.map((m) => `<li data-fis="${m.fis}">${escapeHtml(m.nsa)} ${escapeHtml(m.name)}` +
+          `<button title="Remove from myTeam">×</button></li>`).join("") || "<li>no jumper yet</li>"}</ul>` +
+        '<input type="search" placeholder="Add: name or FIS code"><ul class="mt-found"></ul>'
+      : "");
+  box.querySelector(".mt-on").addEventListener("click", () => {
+    if (!members.length) { state.myTeamEdit = true; renderMyTeamBox(); return; }
+    state.myTeam.on = !on;
+    myTeamChanged();
+  });
+  box.querySelector(".mt-edit").addEventListener("click", () => { state.myTeamEdit = !state.myTeamEdit; renderMyTeamBox(); });
+  box.querySelectorAll(".mt-members li[data-fis] button").forEach((button) => button.addEventListener("click", () => {
+    const fis = Number(button.parentElement.dataset.fis);
+    state.myTeam.members = members.filter((m) => m.fis !== fis);
+    myTeamChanged();
+  }));
+  const input = box.querySelector("input");
+  if (!input) return;
+  const found = box.querySelector(".mt-found");
+  // the jumper list comes with the jumper page: from a competition page load it here (else the search finds nobody)
+  if (!state.jumpers && !state.jumpersLoading) {
+    state.jumpersLoading = getJson("/api/jumpers")
+      .then((data) => { state.jumpers = data.jumpers; })
+      .catch((error) => toast(`Jumpers could not be loaded: ${error.message}`))
+      .finally(() => {
+        state.jumpersLoading = null;
+        const now = $("#myteam-box input");
+        if (now && now.value) now.dispatchEvent(new Event("input"));
+      });
+  }
+  input.addEventListener("input", () => {
+    if (!state.jumpers) { found.innerHTML = "<li>loading the jumpers …</li>"; return; }
+    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const have = new Set(members.map((m) => m.fis));
+    const hits = words.length ? (state.jumpers || []).filter((p) => !have.has(p.fis_code) &&
+      words.every((w) => `${p.fis_code} ${p.nsa || ""} ${personName(p)}`.toLowerCase().includes(w))).slice(0, 12) : [];
+    found.innerHTML = hits.map((p) => `<li data-fis="${p.fis_code}">${escapeHtml(p.nsa || "")} ${escapeHtml(personName(p))}` +
+      ` <small>${p.gender || ""} ${p.birth_year || ""}</small></li>`).join("");
+    found.querySelectorAll("li").forEach((li) => li.addEventListener("click", () => {
+      const person = hits.find((p) => p.fis_code === Number(li.dataset.fis));
+      if (person) toggleMyTeamMember(person);
+      setTimeout(() => { const next = $("#myteam-box input"); if (next) next.focus(); });
+    }));
+  });
+}
+
+// Header, right of the jumper picker: «+ myTeam» / «✓ myTeam»
+function renderMyTeamToggle() {
+  const button = $("#myteam-toggle");
+  if (!button) return;
+  const person = state.page === "jumper" && state.jumper ? state.jumper.jumper : null;
+  button.hidden = !person;
+  if (!person) return;
+  const member = state.myTeam.members.some((m) => m.fis === person.fis_code);
+  button.classList.toggle("on", member);
+  button.innerHTML = `<i class="myteam-dot"${member ? "" : ' style="opacity:.35"'}></i>${member ? "✓" : "+"} myTeam`;
+  button.title = member ? "In myTeam: click to remove" : "Add to myTeam";
+  button.onclick = () => toggleMyTeamMember(person);
 }
 
 function setRounds(which) {
@@ -1027,12 +1144,35 @@ function sphere(color) {
   ]);
 }
 
+// myTeam: own jumpers, a favourite like an NSA; a favourite NSA wins (its flag), else the purple flag
+const myTeamSet = () => new Set(state.myTeam.on ? state.myTeam.members.map((m) => m.fis) : []);
+let MYTEAM_CACHE = { key: null, set: new Set() };
+function inMyTeam(fis) {
+  const key = state.myTeam.on ? state.myTeam.members.map((m) => m.fis).join(",") : "";
+  if (MYTEAM_CACHE.key !== key) MYTEAM_CACHE = { key, set: myTeamSet() };
+  return MYTEAM_CACHE.set.has(fis);
+}
+// myTeam: his flag with a thin purple ring (also within a favourite NSA)
+const isMyTeam = (jump) => inMyTeam(jump.fis_code);
+
 function isFavourite(jump) {
-  return state.favNsas.has(jump.country);
+  return state.favNsas.has(jump.country) || isMyTeam(jump);
 }
 
 function hasFlag(jump) {
-  return isFavourite(jump) && state.flags.has(jump.country);
+  return isFavourite(jump) && (state.flags.has(jump.country) || isMyTeam(jump));
+}
+
+// myTeam without a flag of his NSA: a purple disc with a white rim
+const MYTEAM_COLOR = "#8e3fbf";
+const MYTEAM_FLAG = "image://data:image/svg+xml;base64," + btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">' +
+  `<circle cx="10" cy="10" r="9" fill="${MYTEAM_COLOR}" stroke="#fff" stroke-width="1.6"/></svg>`);
+// ring: the purple ring on the flag itself (charts without the gate ball behind the flag); else the plain flag and the
+// purple ring goes around the gate ball (flagRing)
+function flagSymbol(jump, ring = false) {
+  if (!isMyTeam(jump)) return `image:///flags/${jump.country}.svg`;
+  if (!state.flags.has(jump.country)) return MYTEAM_FLAG;
+  return `image:///flags/${jump.country}.svg${ring ? "?myteam=1" : ""}`;
 }
 
 const COACH_COLORS = { true: "#138a36", false: FAVOURITE, null: "#8c8c8c" };
@@ -1061,7 +1201,7 @@ function point(jump, round, value) {
     item.symbolSize = STATUS_MARK[jump.status].size;
     item.itemStyle = statusStyle(jump.status);
   } else if (hasFlag(jump)) {
-    item.symbol = `image:///flags/${jump.country}.svg`;
+    item.symbol = flagSymbol(jump);
     item.symbolSize = 13;
     item.itemStyle = {};
   }
@@ -1097,13 +1237,24 @@ function flagRing(jump, round, value) {
                      itemStyle: { color: sphere(color), borderColor: "#333", borderWidth: 0.6 } }, jump);
 }
 
-// Coach request: dotted circle, green successful (>= HS 95 %), red not, grey unknown.
-function coachCircle(jump, round, value) {
+// Rings tight around the ball (the gate ball behind a flag, else the point): coach request dotted (green successful,
+// >= HS 95 %, red not, grey unknown); myTeam black dashed, 6 dashes, twice as wide; both: dashes alternately black and
+// the coach colour (two dashed rings, the second shifted by one dash).
+const RING_COLOR = "#000";
+function jumpRings(jump, round, value) {
   if (POINT_OVERRIDE) round = POINT_OVERRIDE.roundOf.get(jump) || round;
-  const success = jump.coach_success === undefined ? null : jump.coach_success;
-  return teamStyle({ value, jump, round, symbol: "circle", symbolSize: hasFlag(jump) ? 25 : 21,
-                     itemStyle: { color: "rgba(0,0,0,0)", borderColor: COACH_COLORS[success],
-                                  borderWidth: 2, borderType: "dotted" } }, jump);
+  const team = isMyTeam(jump);
+  const coach = Boolean(jump.coach_gate);
+  if (!team && !coach) return [];
+  const base = hasFlag(jump) ? 18 : 12;
+  const width = team ? 3.2 : 2;
+  const step = Math.PI * (base + width) / 6;   // 6 dashes around
+  const ring = (color, type, offset = 0) => teamStyle({ value, jump, round, symbol: "circle", symbolSize: base + width,
+    itemStyle: { color: "rgba(0,0,0,0)", borderColor: color, borderWidth: width, borderType: type, borderDashOffset: offset } }, jump);
+  const coachColor = COACH_COLORS[jump.coach_success === undefined ? null : jump.coach_success];
+  if (team && coach) return [ring(RING_COLOR, [step / 2, step / 2]), ring(coachColor, [step / 2, step / 2], step / 2)];
+  if (team) return [ring(RING_COLOR, [step * 0.62, step * 0.38])];
+  return [ring(coachColor, "dotted")];
 }
 
 function scatterSeries(items, round, valueOf) {
@@ -1112,7 +1263,7 @@ function scatterSeries(items, round, valueOf) {
     { type: "scatter", z: 2, data: jumped.filter(hasFlag).map((j) => flagRing(j, round, valueOf(j))) },
     { type: "scatter", z: 3, data: items.map((j) => point(j, round, valueOf(j))) },
     { type: "scatter", z: 4, silent: true,
-      data: jumped.filter((j) => j.coach_gate).map((j) => coachCircle(j, round, valueOf(j))) },
+      data: jumped.flatMap((j) => jumpRings(j, round, valueOf(j))) },
   ];
 }
 
@@ -1660,6 +1811,7 @@ function legend(workspace, gates, last) {
   element.innerHTML =
     gates.map((g) => `<span><i style="${swatch(gateColor(g))}"></i>Gate ${g}</span>`).join("") +
     (favs.length ? `<span>${favs.map((n) => favIcon(n) + escapeHtml(n)).join(" ")} (favourite NSA)</span>` : "") +
+    (state.myTeam.on && state.myTeam.members.length ? '<span><i class="myteam-dot"></i>myTeam</span>' : "") +
     '<span><i class="dotted"></i>Coach request &ge; HS 95 %</span>' +
     '<span><i class="dotted red"></i>Coach request &lt; HS 95 %</span>' +
     `<span>${statusIcon("NPS")}NPS</span><span>${statusIcon("DSQ")}DSQ</span>` +
@@ -4933,6 +5085,7 @@ async function loadMyCharts() {
   let prefs = null;
   try { prefs = (await getJson("/api/prefs")).prefs; } catch { prefs = null; }
   state.myStored = prefs ? "server" : "browser";
+  if (prefs && prefs.myteam) state.myTeam = cleanMyTeam(prefs.myteam);
   let saved = prefs ? prefs.mycharts : null;
   if (!prefs) {
     try { saved = JSON.parse(localStorage.getItem(MY_KEY) || "null"); } catch { saved = null; }
@@ -5864,9 +6017,9 @@ function bindEvents() {
   $("#fav-panel").addEventListener("click", (event) => event.stopPropagation());
   $("#fav-clear").addEventListener("click", () => {
     state.favNsas.clear();
+    if (state.myTeam.on) { state.myTeam.on = false; saveMyTeam(); }
     saveSettings();
-    renderFavourites();
-    renderWorkspace();
+    favouritesChanged();
   });
   renderFavourites();
 

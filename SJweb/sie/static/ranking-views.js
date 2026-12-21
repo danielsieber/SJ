@@ -170,7 +170,12 @@ const noEvents = (label, what = "no quota places from this period") =>
 // list | tables | Rules/Info (narrow window: Rules/Info under the tables)
 const rankingLayout = (table, side, info) => `<div class="crl-layout">${table}<div class="crl-right">` +
   `${side ? `<div class="crl-side">${side}</div>` : ""}${info}</div></div>`;
-const favClass = (nsa, more = "") => [state.favNsas.has(nsa) ? "favourite" : "", more].filter(Boolean).join(" ");
+// a row of a favourite NSA or of myTeam (row: an object with nsa and fis_code, or the NSA)
+const favClass = (row, more = "") => {
+  const nsa = typeof row === "object" && row ? row.nsa : row;
+  const fav = state.favNsas.has(nsa) || (typeof row === "object" && row && inMyTeam(row.fis_code));
+  return [fav ? "favourite" : "", more].filter(Boolean).join(" ");
+};
 
 function rankingSort() {
   const key = `${state.rankingGender}.${state.rankingList}`;
@@ -328,7 +333,7 @@ function sortRows(rows, sortBy) {
 
 const sideTable = (list, value, cls = (a) => (a.place ? "wc-place" : "later")) =>
   `<table class="ranking-table crl-wc"><thead><tr><th class="num">#</th><th>Name</th><th>NSA</th><th class="num">Pts</th></tr></thead><tbody>` +
-  list.map((a, i) => `<tr class="${favClass(a.nsa, cls(a))}"><td class="num">${i + 1}.</td>${nameCell(a)}` +
+  list.map((a, i) => `<tr class="${favClass(a, cls(a))}"><td class="num">${i + 1}.</td>${nameCell(a)}` +
     `<td>${rankingFlag(a.nsa)}${a.nsa}</td><td class="num">${value(a)}</td></tr>`).join("") + "</tbody></table>";
 
 // The World Cup quota for the next period (WC, GP, WC Quota, WRL): per nation
@@ -347,7 +352,7 @@ function wcQuotaSide(q, gender, season) {
     (anyCoc ? `<th class="num" title="+1: the best of the first 3 nations of the ${cup} period">${cup}</th>` : "") +
     (anyJwsc ? '<th class="num" title="+1: the best of the first 3 nations of the individual JWSC">JWSC</th>' : "") +
     `<th class="num" title="World Cup quota of the next period, at most ${q.rules.max}">Quota</th></tr></thead><tbody>` +
-    q.quota.map((x) => `<tr class="${favClass(x.nsa)}"><td>${rankingFlag(x.nsa)}${x.nsa}</td><td class="num">${x.wrl}</td>` +
+    q.quota.map((x) => `<tr class="${favClass(x)}"><td>${rankingFlag(x.nsa)}${x.nsa}</td><td class="num">${x.wrl}</td>` +
       (anyCoc ? `<td class="num">${x.coc ? `+${x.coc}` : ""}</td>` : "") + (anyJwsc ? `<td class="num">${x.jwsc ? `+${x.jwsc}` : ""}</td>` : "") +
       `<td class="num"><b>${x.total}</b></td></tr>`).join("") + "</tbody></table></div>";
   const cocLabel = `${seasonFull(q.season ?? season)} ${coc.label || ""}`;
@@ -364,7 +369,7 @@ function wcQuotaSide(q, gender, season) {
 function quotaCutBlock(cuts) {
   if (!cuts || !cuts.length) return "";
   return `<div><h4>Quota cuts (red cards)</h4><table class="ranking-table crl-quota cuts"><tbody>` +
-    cuts.map((c) => `<tr class="${favClass(c.nsa)}" title="${escapeHtml(`${c.name}, red card ${longDate(c.race_date)} ${c.category} ${c.place}: ${c.violation || ""}`)}">` +
+    cuts.map((c) => `<tr class="${favClass(c)}" title="${escapeHtml(`${c.name}, red card ${longDate(c.race_date)} ${c.category} ${c.place}: ${c.violation || ""}`)}">` +
       `<td>${rankingFlag(c.nsa)}${c.nsa}</td><td class="num"><b>−${c.quota_cut}</b></td><td>${escapeHtml(c.quota_events || "")}</td></tr>`).join("") +
     "</tbody></table></div>";
 }
@@ -393,7 +398,7 @@ function quotaPerPeriod(q, gender, stateHtml = "") {
     `${projected[i] ? ` · ${projectionNote}` : ""}">${p.label}</th>`).join("");
   return `<div><h4>${title}</h4>${stateHtml}<p class="crl-note">${note}${projected.some(Boolean)
     ? `; grey: ${projectionNote}` : ""}</p><table class="ranking-table crl-quota per-period"><thead><tr><th>NSA</th>${head}</tr></thead><tbody>` +
-    q.rows.filter((r) => r.values.some((v, i) => v && !unknown[i])).map((r) => `<tr class="${favClass(r.nsa)}"><td>${rankingFlag(r.nsa)}${r.nsa}</td>${r.values.map(cell).join("")}</tr>`).join("") +
+    q.rows.filter((r) => r.values.some((v, i) => v && !unknown[i])).map((r) => `<tr class="${favClass(r)}"><td>${rankingFlag(r.nsa)}${r.nsa}</td>${r.values.map(cell).join("")}</tr>`).join("") +
     (q.other ? `<tr><td>Other</td>${q.periods.map((p, i) => cell(q.other, i)).join("")}</tr>` : "") +
     `<tr class="sum"><td>Total</td>${q.total.map((v, i) => cell(`<b>${v}</b>`, i)).join("")}</tr></tbody></table></div>`;
 }
@@ -430,7 +435,7 @@ function renderWindowList(workspace, data, key) {
     `<th class="num sortable${byTotal ? " down" : ""}" data-sort="total" title="Sum of the ${cupSeason ? "season" : "7 periods"} · click: sort">Sum</th>`;
   const body = rows.map((r, index) => {
     const out = (alloc && !r.alloc && !r.next) || (quota && !r.quota) || (crl && !quota && r.rank > data.rules.top);
-    const cls = favClass(r.nsa, [out ? "prev" : "", alloc && r.alloc ? "qualified" : "", index === lineAt ? "q-last" : ""].filter(Boolean).join(" "));
+    const cls = favClass(r, [out ? "prev" : "", alloc && r.alloc ? "qualified" : "", index === lineAt ? "q-last" : ""].filter(Boolean).join(" "));
     const first = alloc
       ? `<td class="num">${r.alloc ? `${r.alloc}.` : r.next ? `${r.next}.` : r.over ? `<span class="over">${data.rules.per_nation + 1}+</span>` : ""}</td><td class="num wrl-rank">${r.rank}.</td>`
       : `<td class="num">${r.rank}.</td>`;
@@ -492,7 +497,7 @@ function renderWindowList(workspace, data, key) {
         `<th class="num" title="Athletes in the top ${data.rules.top} of the CRL, at most ${data.rules.per_nation}">CRL</th>` +
         (fcHeld ? `<th class="num" title="+1 for the nations of the best ${data.rules.fc_top} of the FIS Cup period (one per nation)">FC</th>` : "") +
         `<th class="num" title="Starting quota of the next period: at least ${data.rules.basic}, at most ${data.rules.max}">Quota</th></tr></thead><tbody>` +
-        data.quota.filter((x) => x.total > data.rules.basic || x.fc).map((x) => `<tr class="${favClass(x.nsa)}"><td>${rankingFlag(x.nsa)}${x.nsa}</td>` +
+        data.quota.filter((x) => x.total > data.rules.basic || x.fc).map((x) => `<tr class="${favClass(x)}"><td>${rankingFlag(x.nsa)}${x.nsa}</td>` +
           `<td class="num">${x.crl}</td>${fcHeld ? `<td class="num">${x.fc ? `+${x.fc}` : ""}</td>` : ""}<td class="num"><b>${x.total}</b></td></tr>`).join("") +
         `<tr><td>Other</td><td></td>${fcHeld ? "<td></td>" : ""}<td class="num"><b>${data.rules.basic}</b></td></tr></tbody></table></div>` +
         `<div><h4>FIS Cup · period ${last.season}/${String(last.season + 1).slice(2)} ${last.label}</h4>` + (fcHeld
@@ -545,7 +550,7 @@ function renderPeriodList(workspace, data) {
     data.events.map((e) => eventHead(e, sortBy)).join("") +
     `<th class="num sortable${sortBy === "total" ? " down" : ""}" data-sort="total" title="Sum of period ${data.label} · click: sort">${data.label}</th>` +
     `<th class="num" title="The ${data.rules.places} places: ahead of the best of the first nation without a place; the best of the other nations: behind the last place; grey: behind the best of his nation">Diff</th>`;
-  const body = rows.map((r) => `<tr class="${favClass(r.nsa, r.place ? "qualified" : "")}">` +
+  const body = rows.map((r) => `<tr class="${favClass(r, r.place ? "qualified" : "")}">` +
     `<td class="num">${r.rank}.</td>${nameCell(r, r.best ? " best" : "")}${nsaCell(r)}` +
     data.events.map((e) => eventCell(r, e, sortBy, data)).join("") +
     `<td class="num total${sortBy === "total" ? " sorted" : ""}">${r.total}</td><td class="num diff">${diff(r)}</td></tr>`).join("");
@@ -583,7 +588,7 @@ function renderSeasonList(workspace, data) {
   const rows = sortRows(data.rows, sortBy);
   const head = '<th class="num">Rk</th><th>Name</th><th>NSA</th>' + data.events.map((e) => eventHead(e, sortBy)).join("") +
     `<th class="num sortable${sortBy === "total" ? " down" : ""}" data-sort="total" title="Sum of the season · click: sort">Sum</th>`;
-  const body = rows.map((r) => `<tr class="${favClass(r.nsa)}"><td class="num">${r.rank}.</td>${nameCell(r)}${nsaCell(r)}` +
+  const body = rows.map((r) => `<tr class="${favClass(r)}"><td class="num">${r.rank}.</td>${nameCell(r)}${nsaCell(r)}` +
     data.events.map((e) => eventCell(r, e, sortBy, data)).join("") +
     `<td class="num total${sortBy === "total" ? " sorted" : ""}">${r.total}</td></tr>`).join("");
   const section = document.createElement("section");
@@ -784,7 +789,7 @@ function renderCards(workspace, data) {
       if (c.status === "→ red") return `→ red card ${cardDayShort(supersededDay(c))}`;
       return `${c.status} until ${cardDayShort(c.valid_until)}${c.valid_until.slice(2, 4)}`;
     };
-    const row = (c) => `<tr class="${favClass(c.nsa)}" title="${escapeHtml(cardChainTip(c, byJumper))}"><td>${cardDayShort(c.race_date)}</td>` +
+    const row = (c) => `<tr class="${favClass(c)}" title="${escapeHtml(cardChainTip(c, byJumper))}"><td>${cardDayShort(c.race_date)}</td>` +
       `${nameCell(c)}${nsaCell(c)}<td>${icon(c)}${c.card === "Red" ? `Red${c.red_number ? ` (${c.red_number}.)` : ""}` : "Yellow"}</td>` +
       `<td>${escapeHtml(c.sanction || "")}</td><td>${escapeHtml(c.category || "")}</td><td>${escapeHtml(c.place || "")}</td>` +
       `<td class="violation">${escapeHtml(c.violation || "")}${c.remark ? ` <span class="muted">· ${escapeHtml(c.remark)}</span>` : ""}</td>` +
@@ -824,7 +829,7 @@ function renderCards(workspace, data) {
     // small tables with heads; a click on a head sorts (data-v: the value to sort by)
     const small = (rows, columns) => (rows.length ? `<table class="ranking-table crl-quota cards-small sortable-small"><thead><tr>` +
       `<th>Name</th><th>NSA</th>${columns.map(([head]) => `<th>${head}</th>`).join("")}</tr></thead><tbody>${rows.map((c) =>
-      `<tr class="${favClass(c.nsa)}" title="${escapeHtml(cardChainTip(c, byJumper))}">${nameCell(c).replace("<td", `<td data-v="${escapeHtml(c.name)}"`)}` +
+      `<tr class="${favClass(c)}" title="${escapeHtml(cardChainTip(c, byJumper))}">${nameCell(c).replace("<td", `<td data-v="${escapeHtml(c.name)}"`)}` +
       `<td data-v="${c.nsa}">${rankingFlag(c.nsa)}${c.nsa}</td>${columns.map(([, value, text]) => `<td data-v="${escapeHtml(String(value(c) ?? ""))}">${text(c)}</td>`).join("")}</tr>`)
       .join("")}</tbody></table>` : '<p class="crl-note">none</p>');
     const nations = new Map();
@@ -862,7 +867,7 @@ function renderCards(workspace, data) {
         ["Until", (c) => c.valid_until, (c) => `${cardDayShort(c.valid_until)}${c.valid_until.slice(2, 4)}`]])}</div>` +
       `<div><h4>Cards per nation</h4><table class="ranking-table crl-quota cards-small sortable-small"><thead><tr><th>NSA</th>` +
       `<th class="ctr"><i class="card yellow-card"></i></th><th class="ctr"><i class="card red-card"></i></th></tr></thead><tbody>` +
-      perNation.map((n) => `<tr class="${favClass(n.nsa)}"><td data-v="${n.nsa}" title="${nationTip(n, "all")}">${rankingFlag(n.nsa)}${n.nsa}</td>` +
+      perNation.map((n) => `<tr class="${favClass(n)}"><td data-v="${n.nsa}" title="${nationTip(n, "all")}">${rankingFlag(n.nsa)}${n.nsa}</td>` +
         `<td class="ctr" data-v="${n.yellow}"${n.yellow ? ` title="${nationTip(n, "yellow")}"` : ""}>${n.yellow || ""}</td>` +
         `<td class="ctr" data-v="${n.red}"${n.red ? ` title="${nationTip(n, "red")}"` : ""}>${n.red || ""}</td></tr>`).join("") + "</tbody></table></div>" +
       `<div><h4>Cards per rule</h4><table class="ranking-table crl-quota cards-small sortable-small"><thead><tr><th>Rule</th><th>Text</th>` +
@@ -920,7 +925,7 @@ function renderCards(workspace, data) {
     const bar = (list) => cardTimelineBar(list, x, today);
     box.innerHTML = axis + jumpers.map((list) => {
       const c = list[list.length - 1];
-      return `<div class="ct-row ${favClass(c.nsa)}" title="${escapeHtml(cardChainTip(c, byJumper))}">` +
+      return `<div class="ct-row ${favClass(c)}" title="${escapeHtml(cardChainTip(c, byJumper))}">` +
         `<span class="ct-col ct-name"><a href="#jumper=${c.fis_code}" data-jumper="${c.fis_code}">${escapeHtml(c.name)}</a></span>` +
         `<span class="ct-col ct-nsa">${rankingFlag(c.nsa)}${c.nsa}</span><span class="ct-col ct-cup">${escapeHtml(topCup(list) || "")}</span>` +
         `<span class="ct-col ct-place">${escapeHtml(c.place || "")}</span><span class="ct-col ct-date">${cardDayShort(c.race_date)}</span>` +
@@ -1096,7 +1101,7 @@ function renderTournament(workspace, data) {
       "steadier (summer: a third of the rank changes); training and trial changed less than 0.1 %",
   ]);
   const cups = (r) => Object.entries(r.cups).map(([c, n]) => `${c} ${n}`).join(" · ");
-  const body = data.rows.map((r) => `<tr class="${favClass(r.nsa)}" data-fis="${r.fis_code}"><td class="num">${r.rank}.</td>` +
+  const body = data.rows.map((r) => `<tr class="${favClass(r)}" data-fis="${r.fis_code}"><td class="num">${r.rank}.</td>` +
     `${moveCell(r)}${nameCell(r)}${nsaCell(r)}<td class="num tm-elo">${r.elo}</td><td class="num tm-se">±${r.se}</td>` +
     (data.compare ? `<td class="num tm-delta ${r.elo_change > 0 ? "up" : r.elo_change < 0 ? "down" : ""}">${signed(r.elo_change)}</td>` : "") +
     `<td class="num">${pct(r.p_first)}</td><td class="num">${signed(r.theta, 1)}</td>` +
@@ -1402,7 +1407,7 @@ function drawGolfTable(box, data) {
           : '<span class="crl-toggle-space"></span>'}${label(c)}</th>`;
     }).join("") +
     `<th class="num sortable${sortBy === "total" ? " down" : ""}" data-sort="total" title="Sum of the competitions of ${data.rules.weeks} weeks · click: sort">Sum</th>`;
-  const body = sortRows(data.rows, sortBy).map((r) => `<tr class="${favClass(r.nsa)}"><td class="num">${r.rank}.</td>${moveCell(r)}${nameCell(r)}${nsaCell(r)}` +
+  const body = sortRows(data.rows, sortBy).map((r) => `<tr class="${favClass(r)}"><td class="num">${r.rank}.</td>${moveCell(r)}${nameCell(r)}${nsaCell(r)}` +
     data.columns.map((c, i) => (isOpen(c) ? c.list.filter(cupShown).map((e) => eventCell(r, e, sortBy, data)).join("") : "") +
       `<td class="pts${sortBy === i ? " sorted" : ""}${isOpen(c) ? " opened" : ""}${blockEnd}">${r.points[i] || ""}</td>`).join("") +
     `<td class="num total${sortBy === "total" ? " sorted" : ""}" title="${r.count} competitions${r.sum_change == null ? "" : ` · ${signed(r.sum_change) || 0} since ${longDate(data.compare_until)}`}">${r.total}</td></tr>`).join("");

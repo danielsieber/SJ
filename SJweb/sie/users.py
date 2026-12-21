@@ -272,7 +272,7 @@ if __name__ == "__main__":
 
 
 # ---------- settings of a user (My charts …) ----------
-PREF_KEYS = ("mycharts", "settings")
+PREF_KEYS = ("mycharts", "settings", "myteam")
 PREF_MAX = 64 * 1024   # bytes of JSON per key
 
 

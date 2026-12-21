@@ -1276,7 +1276,9 @@ function periodMarks(span, from, to, position, most = 9) {
     const short = season ? `${season.slice(2, 4)}/${season.slice(5, 7)}` : "";
     // many seasons: about 5 labels, counted from the newest
     const step = Math.ceil(inside.length / 5);
-    const text = crowded ? ((inside.length - 1 - k) % step === 0 ? `{p|${short}}` : "")
+    // a period end close to the right end: its line, no label (it would lie on «now»)
+    const nearEnd = to - jovMs(d) < (to - from) * 0.05;
+    const text = nearEnd ? "" : crowded ? ((inside.length - 1 - k) % step === 0 ? `{p|${short}}` : "")
       : `{p|${roman || ""}}${season && (k === 0 || roman === "I") ? `\n${short}` : ""}`;
     return { xAxis: jovMs(d), lineStyle: { color: roman === "VII" ? "#888" : "#d8d8d8", width: roman === "VII" ? 1.5 : 1, type: "solid" },
              label: label(text) };

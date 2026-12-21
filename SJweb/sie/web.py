@@ -68,8 +68,9 @@ def flag_nsas() -> list[str]:
 
 
 @lru_cache(maxsize=None)
-def round_flag(nsa: str) -> bytes | None:
-    """The square flag of an NSA as a glossy ball (cut round, light from top left)."""
+def round_flag(nsa: str, ring: bool = False) -> bytes | None:
+    """The square flag of an NSA as a glossy ball (cut round, light from top left); ring: a thin purple ring on its
+    edge instead of the dark rim (a jumper of myTeam)."""
     path = FLAG_DIRECTORY / f"{nsa}.svg"
     if not (nsa.isalpha() and nsa.isupper() and path.is_file()):
         return None
@@ -83,7 +84,8 @@ def round_flag(nsa: str) -> bytes | None:
         '<stop offset="1" stop-color="#000" stop-opacity="0.45"/></radialGradient></defs>'
         f'<image href="data:image/svg+xml;base64,{data}" width="64" height="64" clip-path="url(#c)"/>'
         '<circle cx="32" cy="32" r="31" fill="url(#g)"/>'
-        '<circle cx="32" cy="32" r="31" fill="none" stroke="#333" stroke-width="1.5"/></svg>'
+        + ('<circle cx="32" cy="32" r="29" fill="none" stroke="#8e3fbf" stroke-width="6"/></svg>' if ring else
+           '<circle cx="32" cy="32" r="31" fill="none" stroke="#333" stroke-width="1.5"/></svg>')
     ).encode("utf-8")
 
 
@@ -217,7 +219,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         return JSONResponse({"error": f"{source[1]} nicht im Archiv"}, status_code=404)
 
     def flag(request):
-        svg = round_flag(request.path_params["nsa"])
+        svg = round_flag(request.path_params["nsa"], request.query_params.get("myteam") == "1")
         if svg is None:
             return Response(status_code=404)
         return Response(svg, media_type="image/svg+xml")

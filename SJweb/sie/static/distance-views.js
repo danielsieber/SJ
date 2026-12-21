@@ -719,8 +719,8 @@ function renderField1(workspace, only = null) {
         const item = { value: [k + 1, round1(jumps[0].dgw - j.dgw)], symbol: "circle", symbolSize: 4,
           tip: `${fieldHead(r)}<br>${k + 1}. ${fieldWho(j)}<br>DGW ${fmt(j.dgw)} m · ${fmt(jumps[0].dgw - j.dgw)} m behind the best` };
         if (isFavourite(j)) {   // favourite NSA: the flag (or a red ball), a little larger
-          Object.assign(item, state.flags.has(j.country)
-            ? { symbol: `image:///flags/${j.country}.svg`, symbolSize: 12 }
+          Object.assign(item, hasFlag(j)
+            ? { symbol: flagSymbol(j, true), symbolSize: 12 }
             : { symbolSize: 10, itemStyle: { color: sphere(FAVOURITE) } });
         }
         return item;

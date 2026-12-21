@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-21 (FIS-Kartenliste vom Laptop: Wächter + Upload mit Schlüssel)
+Zuletzt aktualisiert: 2026-12-21 (myTeam, Kartenliste vom Laptop)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -460,6 +460,14 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Erster Deploy 5945f3f: Update night brach bei «SJELO over time» ab (zirkulärer Import, Version beim Laden gelesen);
   Fix 484fded (`store_version()`, `form_version()`, Test `tests/test_imports.py`), danach Update night OK
   (Jumper form M 1546 / W 608). FIS cards weiter 403.
+
+## myTeam (2026-12-21)
+
+- Eigene Springer wie eine Favoriten-NSA: Stern-Menü zuoberst «myTeam» an/aus, «Edit…» (Mitglieder ×, Suche lädt die
+  Springerliste selbst), Springerseite «+ myTeam»/«✓ myTeam» rechts der Springerwahl. Kugel: Flagge, schwarzer gestrichelter
+  Ring (6 Striche) eng um die Gate-Kugel; mit Coach request Striche abwechselnd schwarz und rot/grün; Coach request allein
+  gepunktet eng anliegend (`jumpRings`). Favoriten-NSA: Quick-Button in deren Gruppe. Gespeichert `user_prefs` «myteam».
+- Springer-Overview Zeitgrafiken: Periodenlabel nahe «now» ausgeblendet (`periodMarks`, `nearEnd`).
 
 ## FIS-Kartenliste vom Laptop (2026-12-21)
 

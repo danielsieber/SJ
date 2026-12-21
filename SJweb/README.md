@@ -420,6 +420,14 @@ Die Seite liest die DB nur (read-only).
   «PDF»: die FIS-Rangliste des Durchgangs. Spalten wie in den
   Ranglisten ohne Name, NSA, YoB, dafür Round; Ränge als «Rang/von», Balken im
   Vergleich zum Besten des Durchgangs.
+- myTeam (2026-12-21): eigene Springer, im Stern-Menü wie eine NSA an/aus (zuoberst, «Edit…»: Mitglieder mit ×, Suche zum
+  Aufnehmen), auf jeder Springerseite rechts der Springerwahl «+ myTeam» / «✓ myTeam» (`renderMyTeamToggle`). Wirkt wie eine
+  Favoriten-NSA (Zeilen, Quick-Buttons zuerst, bei Favoriten-NSA in deren Gruppe, Sortierung der Springerwahl); Kugel: seine
+  Flagge, schwarzer Ring gestrichelt (6 Striche) eng um die Gate-Kugel dahinter (`jumpRings`; Coach request gepunktet eng anliegend, myTeam mit
+  Coach request Striche abwechselnd schwarz und rot/grün; Field ohne Gate-Kugel: Ring am Flaggenrand
+  (`/flags/SUI.svg?myteam=1`, `web.round_flag(ring)`, `flagSymbol`), auch innerhalb einer Favoriten-NSA; ohne Flagge ein lila
+  Punkt (`MYTEAM_FLAG`). Gespeichert wie My charts:
+  eingeloggt auf dem Server (`user_prefs` «myteam»), sonst im Browser.
 - Jumper-Seite «Was × Wie» wie die Wettkampfseite (`sie/static/jumper-views.js`,
   geladen vor app.js). Leiste «Was» in Gruppen: Overview · Jumps · Results ┃ ★ My charts ·
   Form · Speed · Wind · Distance · DGW · Judges · Points ┃ Hills;
