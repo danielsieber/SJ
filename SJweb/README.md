@@ -704,6 +704,9 @@ Die Seite liest die DB nur (read-only).
   ein Import ersetzt alle Karten der Saison. Schlüssel: `py -m sie.cards_watch --new-key` (Datei
   `<Daten>\cards-upload-key.txt`, zeigt nur den SHA-256), auf dem Server `python -m sie.sanctions --db … --token-sha256 …`.
   Log `<Daten>\cards-watch.log`.
+  Jeden Abend ab 20:00 (Laptop aus: beim nächsten Lauf) eine Windows-Meldung «FIS-Kartenliste holen?» mit Knopf für den
+  Download im Browser, einmal, nicht wenn die Liste dieses Abends schon da ist (`remind`, Stand `<Daten>\cards-watch.json`);
+  scheitert die Übertragung an den Server (HTTPS und SSH), einmal pro Datei «Internet prüfen oder VPN einschalten».
 - Ladezeit (2026-12-21): Die Zwischenspeicher des Servers gelten bis die Daten sich ändern (Tabelle `data_generation`,
   Trigger auf allen Datentabellen, `db.generation_triggers`, `api._db_stamp`), nicht mehr bis zum nächsten Schreiben in die
   Datei (Einstellungen, gespeicherte Listen leerten sie). Ohne Trigger: `NOT_DATA` (Benutzer, Einstellungen, gespeicherte
