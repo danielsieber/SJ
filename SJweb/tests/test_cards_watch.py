@@ -1,0 +1,61 @@
+import os
+import tempfile
+import unittest
+from datetime import datetime
+from pathlib import Path
+from unittest import mock
+
+from sie import cards_watch, db, sanctions
+
+
+class ReminderTests(unittest.TestCase):
+    """The evening reminder: once per evening from 20:00 (or at the next run), not when this evening's list is there."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        root = Path(self.directory.name)
+        (root / "db").mkdir()
+        (root / "dl").mkdir()
+        self.db = root / "db" / "sie.db"
+        db.connect(self.db).close()
+        self.downloads = root / "dl"
+        self.patches = [mock.patch.dict(os.environ, {"SIE_DB": str(self.db)}),
+                        mock.patch.object(cards_watch, "DOWNLOADS", self.downloads),
+                        mock.patch.object(cards_watch, "notify")]
+        for p in self.patches:
+            p.start()
+
+    def tearDown(self):
+        for p in reversed(self.patches):
+            p.stop()
+        self.directory.cleanup()
+
+    def imported(self, stamp):
+        connection = db.connect(self.db)
+        with connection:
+            db.set_meta(connection, sanctions.STAMP_KEY, stamp)
+        connection.close()
+
+    def test_not_before_20(self):
+        self.imported("2026-12-20 21:00:00")   # the list of yesterday evening
+        self.assertFalse(cards_watch.remind(datetime(2026, 12, 21, 19, 59)))
+
+    def test_once_after_20(self):
+        self.imported("2026-12-21 12:19:16")
+        self.assertTrue(cards_watch.remind(datetime(2026, 12, 21, 20, 5)))
+        self.assertFalse(cards_watch.remind(datetime(2026, 12, 21, 20, 15)))
+        cards_watch.notify.assert_called_once()
+
+    def test_laptop_off_at_20_next_morning(self):
+        self.imported("2026-12-20 12:00:00")
+        self.assertTrue(cards_watch.remind(datetime(2026, 12, 21, 8, 0)))
+
+    def test_not_when_this_evenings_list_is_there(self):
+        self.imported("2026-12-21 20:30:00")
+        self.assertFalse(cards_watch.remind(datetime(2026, 12, 21, 21, 0)))
+        (self.downloads / "jp-2027-sanctions-list-export-2026-12-22-20-10-00.xlsx").write_bytes(b"x")
+        self.assertFalse(cards_watch.remind(datetime(2026, 12, 22, 20, 20)))
+
+
+if __name__ == "__main__":
+    unittest.main()

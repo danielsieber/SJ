@@ -9,7 +9,10 @@ with --install) and does the rest:
   2. into the local DB (sanctions.import_named: only when newer than the last one)
   3. to the server: https://skijumping.sie.beer/api/sanctions/upload with the upload key
      (anywhere); if that fails, at home over SSH as get-server-db.bat
-  4. on success the files go to <data>\\fis-cards (else they stay for the next run)
+  4. on success the files go to <data>\\fis-cards (else they stay for the next run; a Windows notification
+     «not sent: check the internet or switch on the VPN», once per file)
+  5. each evening from 20:00 (laptop off then: at the next run) a Windows notification «get the FIS cards list?»
+     with a button for the download in the browser, once; not when a list of this evening is already there
 
     py -m sie.cards_watch               # once (what the task runs)
     py -m sie.cards_watch --new-key     # make the upload key of this PC; prints only its SHA-256 for the server:
@@ -31,7 +34,7 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import paths, sanctions, server_db
@@ -95,7 +98,91 @@ def upload_ssh(path: Path) -> str:
     return result.stdout.strip()
 
 
+# ---------- Windows notifications (no extra package: the toast API through PowerShell) ----------
+REMIND_HOUR = 20   # each evening from 20:00 (laptop off: at the next run)
+# the app id of Windows PowerShell: a toast needs a registered one
+TOAST_APP = r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe"
+
+
+def notify(title: str, text: str, url: str | None = None, button: str = "") -> None:
+    """A Windows notification; with url a button that opens it in the default browser."""
+    from xml.sax.saxutils import escape, quoteattr
+    actions = (f'<actions><action content={quoteattr(button)} activationType="protocol" arguments={quoteattr(url)}/></actions>'
+               if url else "")
+    launch = f' activationType="protocol" launch={quoteattr(url)}' if url else ""
+    xml = (f'<toast{launch} duration="long"><visual><binding template="ToastGeneric"><text>{escape(title)}</text>'
+           f"<text>{escape(text)}</text></binding></visual>{actions}</toast>")
+    script = (
+        "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; "
+        "[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null; "
+        "$x = New-Object Windows.Data.Xml.Dom.XmlDocument; $x.LoadXml($env:SIE_TOAST); "
+        f"[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{TOAST_APP}')"
+        ".Show([Windows.UI.Notifications.ToastNotification]::new($x))")
+    try:
+        subprocess.run(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", script],
+                       env={**os.environ, "SIE_TOAST": xml}, capture_output=True, timeout=30,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError) as error:
+        log(f"notification not shown ({error})")
+
+
+def state_file() -> Path:
+    return data_dir() / "cards-watch.json"
+
+
+def load_state() -> dict:
+    try:
+        return json.loads(state_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(state: dict) -> None:
+    try:
+        state_file().write_text(json.dumps(state, indent=1), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def last_slot(now: datetime) -> datetime:
+    """The last evening reminder time up to now (today 20:00, before 20:00 yesterday's)."""
+    slot = now.replace(hour=REMIND_HOUR, minute=0, second=0, microsecond=0)
+    return slot if now >= slot else slot - timedelta(days=1)
+
+
+def remind(now: datetime | None = None) -> bool:
+    """Once per evening from 20:00 (laptop off then: at the next run): «get the FIS cards list?» with a button for the
+    download in the browser. Not when a list of this evening is already imported or waits in the download folder."""
+    now = now or datetime.now()
+    slot = last_slot(now)
+    state = load_state()
+    if state.get("reminded", "") >= slot.isoformat(timespec="seconds"):
+        return False
+    imported = None
+    try:
+        from . import db
+        connection = db.connect(paths.find_db_path())
+        try:
+            imported = db.get_meta(connection, sanctions.STAMP_KEY)
+        finally:
+            connection.close()
+    except Exception:
+        pass
+    waiting = [sanctions.export_stamp(p.name) or "" for p in DOWNLOADS.glob(PATTERN)]
+    newest = max([imported or ""] + waiting)
+    if newest >= slot.strftime("%Y-%m-%d %H:%M:%S"):
+        return False
+    notify("SIE: FIS-Kartenliste holen?",
+           "Die Kartenliste im Browser laden; einlesen und an den Server schicken geht danach von selbst.",
+           sanctions.URL, "Kartenliste laden")
+    state["reminded"] = now.isoformat(timespec="seconds")
+    save_state(state)
+    log("reminder shown")
+    return True
+
+
 def run_once() -> int:
+    remind()
     files = sorted(DOWNLOADS.glob(PATTERN), key=lambda p: sanctions.export_stamp(p.name) or "")
     if not files:
         return 0
@@ -122,6 +209,13 @@ def run_once() -> int:
             log(f"{newest.name}: server (ssh) {sent}")
         except (RuntimeError, OSError, subprocess.SubprocessError) as error:
             log(f"{newest.name}: ssh failed ({error}); next run again")
+            state = load_state()
+            if state.get("failed") != newest.name:   # once per file, not every 10 minutes
+                notify("SIE: Kartenliste nicht übertragen",
+                       "Die Kartenliste ist lokal eingelesen, aber nicht auf dem Server. Internet prüfen oder VPN "
+                       "einschalten; der nächste Versuch kommt in 10 Minuten.")
+                state["failed"] = newest.name
+                save_state(state)
             return 1
     archive = data_dir() / "fis-cards"
     archive.mkdir(exist_ok=True)

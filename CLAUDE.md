@@ -472,6 +472,8 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   `C:\Daten\Skijumping\Web\fis-cards`; nur neuere Listen (`sanctions.import_named`). Schlüssel nur auf dem Laptop
   (`C:\Daten\Skijumping\Web\cards-upload-key.txt`); auf dem zweiten PC eigenen Schlüssel machen und Hash auf dem Server
   setzen (ersetzt den alten: nur ein Schlüssel). Log `cards-watch.log`.
+- Abend-Erinnerung (2026-12-21): ab 20:00 einmal Windows-Meldung «FIS-Kartenliste holen?» mit Knopf (öffnet den FIS-Link im
+  Browser; Download bleibt ein Klick), Laptop aus: beim nächsten Lauf; bei gescheiterter Übertragung «Internet/VPN» einmal pro Datei.
 
 
 - Deploy 2026-12-17 23:02 (05a644c): Karten 2026/27 aus Datei eingelesen (79, 8 rot), 123 « (n).pdf» im Server-Archiv weg
