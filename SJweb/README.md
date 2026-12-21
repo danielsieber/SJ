@@ -696,7 +696,7 @@ Die Seite liest die DB nur (read-only).
 - Jumper › Overview (2026-12-21): Linien zwischen den Gruppen schwarz, innerhalb grau (waagrecht ab Spalte 2, senkrecht);
   Personal mit SJELO und SJP52 jetzt und best (Rang · Punkte, Datum; meiste Punkte im Tooltip; `fillPersonalRanks`).
 - FIS-Kartenliste vom Laptop (2026-12-21): Die FIS gibt die Liste nur einem Browser (Skript: HTTP 403). Der Download bleibt
-  ein Klick (☰ › FIS cards list (download)); die Windows-Aufgabe «SIE FIS cards» (`py -m sie.cards_watch --install`, alle
+  ein Klick (☰ › FIS cards list (download)); die Windows-Aufgabe «SIE FIS cards» (`py -m sie.cards_watch --install`, auch im Akkubetrieb, alle
   10 Minuten, `fis-cards-watch.pyw` ohne Fenster) nimmt die neueste `jp-…-sanctions-list-export-….xlsx` im Download-Ordner,
   liest sie in die lokale DB und schickt sie an `https://skijumping.sie.beer/api/sanctions/upload` (eigener Schlüssel statt
   Login, `Authorization: Bearer`, Server speichert nur SHA-256 in `meta`), sonst zu Hause per SSH; danach nach

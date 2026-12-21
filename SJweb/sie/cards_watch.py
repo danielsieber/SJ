@@ -131,12 +131,18 @@ def run_once() -> int:
 
 
 def install() -> int:
-    """The Windows task: every 10 minutes, pyw (no window), in this folder."""
+    """The Windows task: every 10 minutes, pyw (no window), also on battery (schtasks would not start it then:
+    «Queued»), at most 5 minutes, a missed run as soon as possible."""
     pyw = shutil.which("pyw") or "pyw"
     root = Path(__file__).resolve().parents[1]
-    command = f'"{pyw}" "{root / "fis-cards-watch.pyw"}"'
-    result = subprocess.run(["schtasks", "/Create", "/F", "/SC", "MINUTE", "/MO", "10", "/TN", TASK, "/TR", command],
-                            capture_output=True, text=True)
+    script = (
+        f"$a = New-ScheduledTaskAction -Execute '{pyw}' -Argument '\"{root / 'fis-cards-watch.pyw'}\"' -WorkingDirectory '{root}'; "
+        "$t = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Minutes 10); "
+        "$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable "
+        "-ExecutionTimeLimit (New-TimeSpan -Minutes 5) -MultipleInstances IgnoreNew; "
+        f"Register-ScheduledTask -TaskName '{TASK}' -Action $a -Trigger $t -Settings $s -Force | Out-Null; "
+        f"Write-Output 'Task {TASK}: every 10 minutes'")
+    result = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True)
     print((result.stdout or result.stderr).strip())
     return result.returncode
 
