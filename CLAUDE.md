@@ -469,7 +469,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   gepunktet eng anliegend (`jumpRings`). Favoriten-NSA: Quick-Button in deren Gruppe. Gespeichert `user_prefs` «myteam».
 - Springer-Overview Zeitgrafiken: Periodenlabel nahe «now» ausgeblendet (`periodMarks`, `nearEnd`).
 
-## SJP52-Ränge, Namen-Links, YC-Fenster (2026-12-21, gepusht 2175f8b + b3fcbd9, Deploy siehe unten)
+## SJP52-Ränge, Namen-Links, YC-Fenster (2026-12-21, deployt 3214bdd 20:48, Eintrag 0288158 im sieberlab-Repo, nicht gepusht)
 
 - Springernamen überall als Link (Results, Equipment control; `jumperLink`, `jumperLinkClicks`); Lists: Unterleiste und Kopf
   bleiben beim Seitwärtsscrollen stehen (`holdHeads`, translateX).
@@ -479,6 +479,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Lists › YC: Tooltip mit «Yellow window from … to …» / «Red window from … to …» (Valid from/until der FIS-Liste,
   `cardWindowLines`), beide bei Gelb nach Rot.
 - Maximal lottery ausprobiert und verworfen (immer ein Condorcet-Sieger, fast immer SJELO 1.).
+- Nach dem Deploy SJELO-Listen und Jumper form auf dem Server neu gerechnet (nohup, nice; M 1546 / W 608).
 
 ## FIS-Kartenliste vom Laptop (2026-12-21)
 
