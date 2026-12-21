@@ -461,7 +461,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Fix 484fded (`store_version()`, `form_version()`, Test `tests/test_imports.py`), danach Update night OK
   (Jumper form M 1546 / W 608). FIS cards weiter 403.
 
-## myTeam (2026-12-21)
+## myTeam (2026-12-21, deployt 2cff49e 14:49, Eintrag 0791865 im sieberlab-Repo, nicht gepusht)
 
 - Eigene Springer wie eine Favoriten-NSA: Stern-Menü zuoberst «myTeam» an/aus, «Edit…» (Mitglieder ×, Suche lädt die
   Springerliste selbst), Springerseite «+ myTeam»/«✓ myTeam» rechts der Springerwahl. Kugel: Flagge, schwarzer gestrichelter
