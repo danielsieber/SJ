@@ -695,6 +695,15 @@ Die Seite liest die DB nur (read-only).
   auch in SJP52 und blendet die aufgeklappten Wettkampf-Spalten aus (`cupShown`); die Summen bleiben gleich.
 - Jumper › Overview (2026-12-21): Linien zwischen den Gruppen schwarz, innerhalb grau (waagrecht ab Spalte 2, senkrecht);
   Personal mit SJELO und SJP52 jetzt und best (Rang · Punkte, Datum; meiste Punkte im Tooltip; `fillPersonalRanks`).
+- FIS-Kartenliste vom Laptop (2026-12-21): Die FIS gibt die Liste nur einem Browser (Skript: HTTP 403). Der Download bleibt
+  ein Klick (☰ › FIS cards list (download)); die Windows-Aufgabe «SIE FIS cards» (`py -m sie.cards_watch --install`, alle
+  10 Minuten, `fis-cards-watch.pyw` ohne Fenster) nimmt die neueste `jp-…-sanctions-list-export-….xlsx` im Download-Ordner,
+  liest sie in die lokale DB und schickt sie an `https://skijumping.sie.beer/api/sanctions/upload` (eigener Schlüssel statt
+  Login, `Authorization: Bearer`, Server speichert nur SHA-256 in `meta`), sonst zu Hause per SSH; danach nach
+  `<Daten>\fis-cards`. Nur eine neuere Liste als die zuletzt eingelesene (Zeit im Dateinamen, `sanctions.import_named`):
+  ein Import ersetzt alle Karten der Saison. Schlüssel: `py -m sie.cards_watch --new-key` (Datei
+  `<Daten>\cards-upload-key.txt`, zeigt nur den SHA-256), auf dem Server `python -m sie.sanctions --db … --token-sha256 …`.
+  Log `<Daten>\cards-watch.log`.
 - Ladezeit (2026-12-21): Die Zwischenspeicher des Servers gelten bis die Daten sich ändern (Tabelle `data_generation`,
   Trigger auf allen Datentabellen, `db.generation_triggers`, `api._db_stamp`), nicht mehr bis zum nächsten Schreiben in die
   Datei (Einstellungen, gespeicherte Listen leerten sie). Ohne Trigger: `NOT_DATA` (Benutzer, Einstellungen, gespeicherte

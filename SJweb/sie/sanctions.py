@@ -100,6 +100,54 @@ def fetch() -> bytes:
         return response.read()
 
 
+# The time in the name of a downloaded list ("jp-2027-sanctions-list-export-2026-12-21-12-19-16.xlsx"): a list older
+# than the one imported last is refused (an import replaces all cards of the season)
+EXPORT_NAME = re.compile(r"sanctions-list-export-(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-(\d{2})")
+STAMP_KEY = "fis_cards_export"
+TOKEN_KEY = "fis_cards_upload_sha256"   # the SHA-256 of the key of the PC that uploads (cards_watch), never the key
+
+
+def export_stamp(name: str) -> str | None:
+    """'2026-12-21 12:19:16' from the file name of a downloaded list (None: another name)."""
+    m = EXPORT_NAME.search(name or "")
+    return f"{m[1]}-{m[2]}-{m[3]} {m[4]}:{m[5]}:{m[6]}" if m else None
+
+
+def import_named(db_path: Path, data: bytes, name: str) -> dict:
+    """An upload of the PC (sie.cards_watch): only a list newer than the last one imported this way."""
+    stamp = export_stamp(name)
+    connection = db.connect(db_path)
+    try:
+        last = db.get_meta(connection, STAMP_KEY)
+    finally:
+        connection.close()
+    if stamp and last and stamp <= last:
+        return {"skipped": True, "reason": f"not newer than the list of {last}", "last": last}
+    result = import_bytes(db_path, data)
+    if stamp:
+        connection = db.connect(db_path)
+        try:
+            with connection:
+                db.set_meta(connection, STAMP_KEY, stamp)
+        finally:
+            connection.close()
+    return {**result, "export": stamp}
+
+
+def token_ok(db_path: Path, token: str) -> bool:
+    """The key sent (header Authorization: Bearer …) against its stored SHA-256."""
+    import hashlib
+    import hmac
+    if not token:
+        return False
+    connection = db.connect(db_path)
+    try:
+        stored = db.get_meta(connection, TOKEN_KEY)
+    finally:
+        connection.close()
+    return bool(stored) and hmac.compare_digest(stored, hashlib.sha256(token.encode()).hexdigest())
+
+
 def import_bytes(db_path: Path, data: bytes) -> dict:
     """Read a downloaded FIS list (☰ › Import FIS cards list): {season, count, red}."""
     season, rows = read(data)
@@ -115,8 +163,24 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--db", type=Path, default=None)
     parser.add_argument("--file", type=Path, default=None, help="read a saved list instead of the FIS")
+    parser.add_argument("--token-sha256", default=None,
+                        help="store the SHA-256 of the upload key of the PC (sie.cards_watch --new-key prints it)")
     args = parser.parse_args(argv)
     db_path = args.db or paths.find_db_path()
+    if args.token_sha256:
+        if not re.fullmatch(r"[0-9a-f]{64}", args.token_sha256):
+            print("not a SHA-256 (64 hex digits)")
+            return 1
+        connection = db.connect(db_path)
+        with connection:
+            db.set_meta(connection, TOKEN_KEY, args.token_sha256)
+        connection.close()
+        print("upload key stored (its SHA-256)")
+        return 0
+    if args.file and export_stamp(args.file.name):   # a downloaded list: only when newer
+        result = import_named(db_path, args.file.read_bytes(), args.file.name)
+        print(f"FIS cards: {result}")
+        return 0
     try:
         data = args.file.read_bytes() if args.file else fetch()
         season, rows = read(data)

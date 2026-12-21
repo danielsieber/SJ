@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-21 (Ladezeit, Overview Bests; auf sieberlab deployt 484fded, Update night OK)
+Zuletzt aktualisiert: 2026-12-21 (FIS-Kartenliste vom Laptop: Wächter + Upload mit Schlüssel)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -461,7 +461,16 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Fix 484fded (`store_version()`, `form_version()`, Test `tests/test_imports.py`), danach Update night OK
   (Jumper form M 1546 / W 608). FIS cards weiter 403.
 
-Offen / beim nächsten Mal:
+## FIS-Kartenliste vom Laptop (2026-12-21)
+
+- Download bleibt ein Klick (FIS 403 für Skripte, nicht umgangen). Windows-Aufgabe «SIE FIS cards» (alle 10 Min.,
+  `fis-cards-watch.pyw`, `sie/cards_watch.py`): neueste `jp-…-sanctions-list-export-….xlsx` im Download-Ordner → lokale DB →
+  `https://skijumping.sie.beer/api/sanctions/upload` (Bearer-Schlüssel, Server nur SHA-256 in `meta`), sonst SSH → Archiv
+  `C:\Daten\Skijumping\Web\fis-cards`; nur neuere Listen (`sanctions.import_named`). Schlüssel nur auf dem Laptop
+  (`C:\Daten\Skijumping\Web\cards-upload-key.txt`); auf dem zweiten PC eigenen Schlüssel machen und Hash auf dem Server
+  setzen (ersetzt den alten: nur ein Schlüssel). Log `cards-watch.log`.
+
+
 - Deploy 2026-12-17 23:02 (05a644c): Karten 2026/27 aus Datei eingelesen (79, 8 rot), 123 « (n).pdf» im Server-Archiv weg
   (109 gleich, 14 neuere FIS-Versionen, alte in `_replaced`). Fr 18.12. nachts Update season: baut die Mappen mit den 14
   neueren PDFs neu und liest alle Standings neu (PARSER_VERSION 5). Danach prüfen (☰ › Update history).

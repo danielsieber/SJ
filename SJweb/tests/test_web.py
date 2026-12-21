@@ -6,7 +6,7 @@ from pathlib import Path
 from sie import db, web
 
 
-def get(app, path, method="GET", client=("test", 1), headers=()):
+def get(app, path, method="GET", client=("test", 1), headers=(), body=b""):
     """(status, headers, body) of a request, straight over ASGI (no httpx needed)."""
     path, _, query = path.partition("?")
     messages = []
@@ -20,7 +20,7 @@ def get(app, path, method="GET", client=("test", 1), headers=()):
             await asyncio.sleep(3600)
             return {"type": "http.disconnect"}
         received.append(1)
-        return {"type": "http.request", "body": b"", "more_body": False}
+        return {"type": "http.request", "body": body, "more_body": False}
 
     async def send(message):
         messages.append(message)

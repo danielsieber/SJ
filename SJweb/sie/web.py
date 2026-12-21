@@ -386,6 +386,22 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         except Exception as error:   # not the FIS list
             return JSONResponse({"error": f"Not read: {error}"}, status_code=400)
 
+    async def upload_sanctions(request):
+        """The FIS cards list from the download folder of a PC (sie.cards_watch), with the upload key instead
+        of a login: «Authorization: Bearer <key>», the file name in «X-File-Name» (only a newer list)."""
+        auth = request.headers.get("authorization", "")
+        token = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+        if not await asyncio.to_thread(sanctions.token_ok, db_path, token):
+            return JSONResponse({"error": "Wrong or missing key."}, status_code=403)
+        data = await request.body()
+        if not data or len(data) > 5_000_000:
+            return JSONResponse({"error": "No file or too big."}, status_code=400)
+        name = request.headers.get("x-file-name", "")
+        try:
+            return JSONResponse(await asyncio.to_thread(sanctions.import_named, db_path, data, name))
+        except Exception as error:   # not the FIS list
+            return JSONResponse({"error": f"Not read: {error}"}, status_code=400)
+
     def get_server_db(request):
         """☰ › Get server DB: as get-server-db.bat, only on the local page of a PC (never on the server)."""
         if not is_local(request) or server_db.is_server():
@@ -414,6 +430,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         Route("/api/refresh", refresh, methods=["GET", "POST"]),
         Route("/api/update-runs", update_runs),
         Route("/api/sanctions", import_sanctions, methods=["POST"]),
+        Route("/api/sanctions/upload", upload_sanctions, methods=["POST"]),
         Route("/api/server-db", get_server_db, methods=["POST"]),
         Route("/api/me", me),
         Route("/api/login", login, methods=["POST"]),
@@ -460,7 +477,8 @@ class LoginGate:
     is open: pages redirect to /login, the API answers 401. A start password
     must be changed first: until then the API answers 403."""
 
-    OPEN = {"/login", "/api/login", "/api/me", "/static/app.css", "/favicon.ico"}
+    # /api/sanctions/upload: with its own key (sanctions.token_ok), not a login
+    OPEN = {"/login", "/api/login", "/api/me", "/static/app.css", "/favicon.ico", "/api/sanctions/upload"}
     WHILE_CHANGING = {"/api/me", "/api/password", "/api/logout", "/api/login"}
 
     def __init__(self, app, db_path: Path | None = None, enabled: bool = True):
