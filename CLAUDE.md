@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-21 (Spaltenkopf-Tooltips, SJP52 Feldstärke vom Montag, Cup-Filter; gepusht, nicht deployt; Server f9b660f)
+Zuletzt aktualisiert: 2026-12-21 (Ladezeit: Datenzähler, nachts gespeicherte Ranking-Daten; Overview Bests)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -452,6 +452,11 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   in der Quali Ausgeschiedene zählen weiter zum Feld (Daniel: Quali gehört zum Wettkampf). SJP52-Punkte ändern sich leicht.
 - Cup-Leiste AC · FC · COC · WC · SF · WM auch in SJP52 (`cupShown`), blendet nur aufgeklappte Wettkampf-Spalten aus.
 - Tests SJweb 167 OK.
+- Jumper › Overview: Linien zwischen Gruppen schwarz, sonst grau (waagrecht ab Spalte 2); Personal Spalte 3 «Bests»
+  (Distanz, SJELO/SJP52 jetzt, best rank, max points mit Datum).
+- Ladezeit: Caches gelten bis zur nächsten Datenänderung (`data_generation` + Trigger, `db.NOT_DATA`); nachts gespeichert:
+  `jumper_form` (pro Springer, ca. 9 MB) und `precomputed` (Wochenlisten pro Geschlecht, SJP52-Liste, Feldstärken),
+  Schritt «Jumper form» im Update (nicht bei Update today, ca. 45 s). Springerseite 3 s statt 30 s.
 
 Offen / beim nächsten Mal:
 - Deploy 2026-12-17 23:02 (05a644c): Karten 2026/27 aus Datei eingelesen (79, 8 rot), 123 « (n).pdf» im Server-Archiv weg

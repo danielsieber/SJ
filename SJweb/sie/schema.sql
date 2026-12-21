@@ -368,6 +368,33 @@ CREATE TABLE IF NOT EXISTS ranking_period (
 
 -- Lists › Elo › Over time: one stored list per gender, ageing and day (sie/tournament.py).
 -- fingerprint: the model version and the jumps it reads (count, checksum); another one: computed again
+-- Counts the changes of the data (triggers, sie/db.py generation_triggers): the key of the caches of the pages
+CREATE TABLE IF NOT EXISTS data_generation (
+    id  INTEGER PRIMARY KEY CHECK (id = 1),
+    n   INTEGER NOT NULL
+);
+
+-- Results of long computations stored by the nightly update (sie/golf.py): the form of all jumpers per gender,
+-- the SJP52 list of the last update; valid for the day of the last round (last_day) and the version
+CREATE TABLE IF NOT EXISTS precomputed (
+    name        TEXT PRIMARY KEY,
+    version     TEXT NOT NULL,
+    last_day    TEXT,
+    payload     BLOB NOT NULL,
+    computed    TEXT
+);
+
+-- Jumper › Overview › Ranking: the form of a jumper (weekly SJELO/SJP52, WRL/CRL, cups), stored by the nightly update
+-- (sie/jumper_info.py precompute); payload: zlib-compressed JSON
+CREATE TABLE IF NOT EXISTS jumper_form (
+    gender      TEXT NOT NULL,
+    fis_code    INTEGER NOT NULL,
+    version     TEXT NOT NULL,
+    payload     BLOB NOT NULL,
+    computed    TEXT,
+    PRIMARY KEY (gender, fis_code)
+);
+
 CREATE TABLE IF NOT EXISTS elo_list (
     gender      TEXT NOT NULL,
     variant     TEXT NOT NULL,

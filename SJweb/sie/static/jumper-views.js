@@ -955,6 +955,7 @@ function renderJumperInfo(w) {
   drawLastResults(page.querySelector(".last10"));
   drawPeriodLists(page.querySelector(".ranks"), page.querySelector(".lists"), page.querySelector(".points"),
                   page.querySelector(".jov-zoom"));
+  loadFormHistory().then((data) => fillPersonalRanks(page, data));
 }
 
 // Info › Personal: the person, the spellings and nations of the result lists, ski brands, personal best,
@@ -972,7 +973,14 @@ function personalBlocks(periods) {
   const c0 = [[["Name", "lab"], [escapeHtml(`${j.surname || ""} ${j.firstname || ""}`)]],
     [["NSA", "lab"], [`${rankingFlag(j.nsa)}${escapeHtml(j.nsa || "")}`]], [["FIS code", "lab"], [String(j.fis_code)]],
     [["Born", "lab"], [born]], [["Club", "lab"], [escapeHtml(j.club || "")]],
-    [["Personal best", "lab"], [`<b>${best}</b>`]], [["", "lab"], [escapeHtml(bestWhere)]]];
+  ];
+  // column 3: the bests; SJELO and SJP52 filled when the weekly lists are loaded (fillPersonalRanks)
+  const sj = (what, name) => [[[name, "lab"], [`<span class="jp-rank" data-what="${what}" data-kind="now">…</span>`]],
+    [["best rank", "lab jp-lab"], [`<span class="jp-rank" data-what="${what}" data-kind="best"></span>`]],
+    [["max points", "lab jp-lab"], [`<span class="jp-rank" data-what="${what}" data-kind="max"></span>`]]];
+  const cb = [[["Bests", "lab", 2]],
+    [["Distance", "lab"], [best ? `<b>${best}</b> <small class="jp-date">${escapeHtml(bestWhere)}</small>` : "–"]],
+    ...sj("elo", "SJELO"), ...sj("golf", "SJP52")];
   const c1 = [[["Names in the result lists", "lab", 3]],
     ...p.names.map((n) => [[escapeHtml(n.name)], [span(n.from, n.to)], [String(n.jumps), "num"]])];
   if (p.nations.length > 1) {
@@ -988,8 +996,10 @@ function personalBlocks(periods) {
     [["Cup", "lab"], ["Train.", "lab num"], ["Trial", "lab num"], ["Quali", "lab num"], ["Comp.", "lab num"], ["Jumps", "lab num"],
      ["Comps", "lab num"], ["Years", "lab"]],
     ...p.cups.map((c) => statRow(c, escapeHtml(c.cup))), statRow(total, "Total")];
-  return infoBlock("Personal", [c0, c1, career.milestones, career.mates], { names: ["jp0", "jp1", "jp2", "jp3"] }) +
-    infoBlock("", [c2, career.results, career.records, career.hills], { names: ["jc0", "jc1", "jc2", "jc3"] });
+  return infoBlock("Personal", [c0, c1, cb, career.milestones, career.mates], { names: ["jp0", "jp1", "jpb", "jp2", "jp3"] }) +
+    // the 2nd row of the group Personal: a grey line from column 2 (between groups black)
+    infoBlock("", [c2, career.results, career.records, career.hills], { names: ["jc0", "jc1", "jc2", "jc3"] })
+      .replace('<div class="info-block">', '<div class="info-block info-cont">');
 }
 
 // ---------- Info: his results, records, the state, the form charts ----------
@@ -1353,18 +1363,47 @@ function jovZoomBand(box, span, charts, shadow) {
   });
 }
 
-// the weekly SJELO/SJP52 history of the jumper (shared by Overview and Info › Ranking)
+// the weekly SJELO/SJP52 history of the jumper (shared by Overview and Info › Ranking); one request for all asking
 async function loadFormHistory() {
   const j = state.jumper.jumper;
   const key = `${j.gender || "M"}.${j.fis_code}`;
   if (!FORM_HISTORY[key]) {
-    try {
-      FORM_HISTORY[key] = await (await fetch(`/api/ranking?list=form&fis=${j.fis_code}&gender=${j.gender || "M"}`)).json();
-    } catch (error) {
-      return null;
-    }
+    FORM_HISTORY[key] = fetch(`/api/ranking?list=form&fis=${j.fis_code}&gender=${j.gender || "M"}`)
+      .then((response) => response.json()).catch(() => { delete FORM_HISTORY[key]; return null; });
   }
   return FORM_HISTORY[key];
+}
+
+// Overview › Personal: SJELO and SJP52 now (rank, points) and best (the best rank with its date and points;
+// the most points with their date) over the weekly lists since 2015
+function fillPersonalRanks(page, data) {
+  page.querySelectorAll(".jp-rank").forEach((span) => {
+    const ranks = (data && data[span.dataset.what]) || [];
+    const points = (data && data[`${span.dataset.what}_points`]) || [];
+    const dates = (data && data.dates) || [];
+    let now = -1, best = -1, most = -1;
+    ranks.forEach((r, i) => {
+      if (r == null) return;
+      now = i;
+      if (best < 0 || r < ranks[best]) best = i;
+    });
+    points.forEach((p, i) => { if (p != null && ranks[i] != null && (most < 0 || p > points[most])) most = i; });
+    const name = span.dataset.what === "elo" ? "SJELO" : "SJP52";
+    const kind = span.dataset.kind;
+    if (now < 0) { span.textContent = kind === "now" ? "not ranked" : ""; return; }
+    const pts = (i) => (points[i] == null ? "" : `${Math.round(points[i])} pts`);
+    const day = (i) => ` <small class="jp-date">${longDate(dates[i])}</small>`;
+    if (kind === "best") {   // the best rank, the first list with it
+      span.innerHTML = `<b>${ranks[best]}.</b>${day(best)}`;
+      span.title = `${name}: the best rank in the weekly lists since 2015 (the first list with it; ${pts(best)} then)`;
+    } else if (kind === "max") {   // the most points, not always on the day of the best rank
+      span.innerHTML = most < 0 ? "" : `<b>${pts(most)}</b>${day(most)}`;
+      span.title = most < 0 ? "" : `${name}: the most points in the weekly lists since 2015 (rank ${ranks[most]} then)`;
+    } else {
+      span.innerHTML = `<b>${ranks[now]}.</b> · ${pts(now)}${now === ranks.length - 1 ? "" : day(now)}`;
+      span.title = `${name}: rank · points in the list of ${longDate(dates[now])}`;
+    }
+  });
 }
 
 const FORM_HISTORY = {};

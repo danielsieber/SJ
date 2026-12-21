@@ -19,7 +19,33 @@ def connect(path: Path | str) -> sqlite3.Connection:
         connection.execute("PRAGMA journal_mode = WAL")
     migrate(connection)
     connection.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+    generation_triggers(connection)
     return connection
+
+
+# Tables whose writes do not change the data the pages show: the users, their settings, the stored results
+# of computations, the update history. Every other table counts (data_generation, api._db_stamp).
+NOT_DATA = {"data_generation", "elo_list", "jumper_form", "precomputed", "user", "user_prefs", "login_attempt",
+            "update_run", "todo"}
+
+
+def generation_triggers(connection: sqlite3.Connection) -> None:
+    """data_generation.n + 1 on every insert, update or delete of a data table: the caches of the pages
+    (api._db_stamp) stay valid until the data change, not until any write (a setting, a stored list)."""
+    tables = [r[0] for r in connection.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")]
+    triggers = {r[0] for r in connection.execute("SELECT name FROM sqlite_master WHERE type = 'trigger'")}
+    with connection:
+        connection.execute("INSERT OR IGNORE INTO data_generation(id, n) VALUES (1, 0)")
+        for table in tables:
+            if table in NOT_DATA:
+                continue
+            for event in ("INSERT", "UPDATE", "DELETE"):
+                name = f"gen_{event.lower()}_{table}"
+                if name not in triggers:
+                    connection.execute(f'CREATE TRIGGER "{name}" AFTER {event} ON "{table}" '
+                                       "BEGIN UPDATE data_generation SET n = n + 1 WHERE id = 1; END")
+
 
 
 def migrate(connection: sqlite3.Connection) -> None:

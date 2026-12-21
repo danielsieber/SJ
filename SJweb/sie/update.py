@@ -448,6 +448,12 @@ class UpdateJob:
                         tournament.precompute(connection, self.log.append)
                     except Exception as error:   # not worth stopping the update
                         self.log.append(f"SJELO over time not stored: {error!r}")
+                    self.log.append("── Jumper form ──")
+                    from . import jumper_info
+                    try:   # Jumper › Overview › Ranking at once instead of about 30 s
+                        jumper_info.precompute(connection, self.log.append)
+                    except Exception as error:
+                        self.log.append(f"Jumper form not stored: {error!r}")
             finally:
                 connection.close()
             self.missing = missing_jumpers(self.db_path)

@@ -1116,7 +1116,15 @@ i.card.name-card { margin-left: 1em; }   /* an em after the name */
 
 /* Jumper › Info: Personal, Form, Disqualifications as blocks (title in the first column) */
 .jumper-info { padding: 0 4px 16px; }
-.jumper-info .info-block { padding: 10px 0 12px; border-bottom: 1px solid #ddd; }
+/* between the groups (Personal, Ranking, …) black; inside a group (info-cont: a row without title) grey from column 2 */
+.jumper-info .info-block { padding: 10px 0 12px; border-bottom: 1px solid #000; }
+.jumper-info .info-block:has(+ .info-cont) { border-bottom: 0; }
+.jumper-info .info-block.info-cont { position: relative; }
+/* the lines between the columns grey (black only between the groups) */
+.jumper-info .info-col + .info-col, .jumper-info .info-block.closed .info-col:last-of-type { border-left-color: #ddd; border-right-color: #ddd; }
+.jumper-overview .jp-date { color: var(--muted); font-size: 12px; margin-left: 4px; }
+.jumper-overview td.jp-lab { padding-left: 12px; font-weight: 400; color: var(--muted); }
+.jumper-info .info-block.info-cont::before { content: ""; position: absolute; top: 0; left: 110px; right: 0; border-top: 1px solid #ddd; }
 .jumper-info .jinfo-body { flex: 1; min-width: 0; }
 .jumper-info .jinfo-chart { width: 100%; max-width: 1100px; }
 .jumper-info .jinfo-note { font-size: 12px; color: var(--muted); margin: 0 0 6px; }

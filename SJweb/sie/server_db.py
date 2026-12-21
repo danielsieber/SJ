@@ -88,6 +88,11 @@ def copy_db(source: Path, target: Path) -> None:
     src, dst = sqlite3.connect(source), sqlite3.connect(target, timeout=30)
     try:
         src.backup(dst)
+        try:   # the pages forget their caches (the copy fires no trigger)
+            dst.execute("UPDATE data_generation SET n = n + 1000003 WHERE id = 1")
+            dst.commit()
+        except sqlite3.Error:
+            pass
     finally:
         dst.close()
         src.close()

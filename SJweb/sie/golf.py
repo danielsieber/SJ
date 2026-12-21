@@ -25,8 +25,10 @@ women; the best 20 (tennis) 74.4 and 75.7 %; the average of the 52 weeks 75.3 an
 """
 from __future__ import annotations
 
+import pickle
 import sqlite3
 import threading
+import zlib
 from collections import defaultdict
 from datetime import date, timedelta
 
@@ -40,6 +42,30 @@ PERIODS = 8          # World Cup periods shown: the running one and 7 before
 FIELD = 30           # the best starters for the field strength
 ACTIVE = 10          # weeks with jumping: who jumped in them counts for the best of the world
 _CACHE: dict = {}
+# the calls stored by the nightly update (precompute): the SJP52 list of the last day, all field strengths (Field)
+STORED_CALLS = ((None, 7), ("2015-01-01", 0))
+STORE_VERSION = f"1/{tournament.MODEL_VERSION}/{SCALE}/{DECAY}/{WEEKS}/{FIELD}/{ACTIVE}"
+
+
+def load_stored(connection: sqlite3.Connection, name: str, last: str):
+    """A result stored by the nightly update for the day of the last round (None: none, older or another version)."""
+    try:
+        row = connection.execute("SELECT version, last_day, payload FROM precomputed WHERE name = ?", (name,)).fetchone()
+    except sqlite3.Error:   # an older database without the table
+        return None
+    if not row:
+        return None
+    row = list(row.values()) if isinstance(row, dict) else row
+    if row[0] != STORE_VERSION or row[1] != last:
+        return None
+    return pickle.loads(zlib.decompress(row[2]))
+
+
+def save_stored(connection: sqlite3.Connection, name: str, last: str, data) -> None:
+    from .db import now
+    with connection:
+        connection.execute("INSERT OR REPLACE INTO precomputed(name, version, last_day, payload, computed) VALUES (?,?,?,?,?)",
+                           (name, STORE_VERSION, last, zlib.compress(pickle.dumps(data, protocol=4), 6), now()))
 
 
 def _points(rank: int) -> float:
@@ -148,6 +174,12 @@ def golf(connection: sqlite3.Connection, gender: str = "M", until: str | None = 
     key = (tournament.api._db_stamp(connection), gender, end, start, begin, compare)
     if key[0] and key in _CACHE:
         return _CACHE[key]
+    if until is None and (begin, compare) in STORED_CALLS:
+        stored = load_stored(connection, f"golf/{gender}/{begin}/{compare}", last)
+        if stored is not None:
+            if key[0]:
+                _CACHE[key] = stored
+            return stored
     events = _events(connection, gender, (date.fromisoformat(start) - timedelta(days=1)).isoformat(), newest)
     history = tournament.elo_history(connection, gender, tournament.DEFAULT_MODE,
                                      (date.fromisoformat(start) - timedelta(days=150)).isoformat(), newest, "week", store,
@@ -263,7 +295,15 @@ def form(connection: sqlite3.Connection, gender: str = "M", until: str | None = 
     with _FORM_LOCK:
         key = (tournament.api._db_stamp(connection), gender, end, start)
         if not (key[0] and key in _FORM):
-            return _form(connection, gender, end, start, store, key)
+            stored = (load_stored(connection, f"form/{gender}", end)
+                      if until is None and start == tournament.first_day(connection, gender) else None)
+            if stored is None:
+                return _form(connection, gender, end, start, store, key)
+            if key[0]:
+                _FORM[key] = stored
+                while len(_FORM) > 2:
+                    _FORM.pop(next(iter(_FORM)))
+            return stored
         return _FORM[key]
 
 

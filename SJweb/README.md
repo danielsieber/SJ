@@ -693,6 +693,18 @@ Die Seite liest die DB nur (read-only).
   vorher die Liste am Ende der WC-Periode davor). Zum Feld zählen weiter auch die in der Quali Ausgeschiedenen.
   Die Cup-Leiste der Titelleiste (AC · FC · COC · WC · SF · WM, wie auf der Springerseite, `state.hiddenGroups`) steht
   auch in SJP52 und blendet die aufgeklappten Wettkampf-Spalten aus (`cupShown`); die Summen bleiben gleich.
+- Jumper › Overview (2026-12-21): Linien zwischen den Gruppen schwarz, innerhalb grau (waagrecht ab Spalte 2, senkrecht);
+  Personal mit SJELO und SJP52 jetzt und best (Rang · Punkte, Datum; meiste Punkte im Tooltip; `fillPersonalRanks`).
+- Ladezeit (2026-12-21): Die Zwischenspeicher des Servers gelten bis die Daten sich ändern (Tabelle `data_generation`,
+  Trigger auf allen Datentabellen, `db.generation_triggers`, `api._db_stamp`), nicht mehr bis zum nächsten Schreiben in die
+  Datei (Einstellungen, gespeicherte Listen leerten sie). Ohne Trigger: `NOT_DATA` (Benutzer, Einstellungen, gespeicherte
+  Rechnungen, Update-Verlauf). «Get server DB» zählt nach dem Kopieren hoch. Nachts gespeichert (`precomputed`, `golf.save_stored`):
+  die Wochenlisten aller Springer pro Geschlecht (… over time), die SJP52-Liste des letzten Tages (▲▼ 7 Tage) und alle
+  Feldstärken (Field); gültig für den Tag der letzten Runde, sonst wird gerechnet. Jumper › Overview › Personal: Spalte 3
+  «Bests» (Distanz, SJELO und SJP52 jetzt, best rank, max points mit Datum).
+- Ranking-Daten der Springer (2026-12-21): das nächtliche Update speichert pro Springer die Wochenlisten (SJELO/SJP52,
+  WRL/CRL, Cups) in `jumper_form` (`jumper_info.precompute`, zlib-JSON, lokal 2154 Springer, 9 MB, 43 s); ein Besuch liest
+  eine Zeile (1 ms statt ca. 30 s). Stand der letzten Nacht; ohne Zeile wird wie bisher gerechnet.
 - Spaltenköpfe (2026-12-21): jeder Kopf jeder Tabelle hat einen Tooltip mit der Rechnung und der Quelle der Daten
   («Source: FIS result list …», «computed by SIE …»); an einem Ort in `sie/static/head-info.js` (`HEAD_INFO` je Tabelle
   und Kopf, `HEAD_SOURCES`), ein MutationObserver setzt sie (`explainHeads`). Ein Kopf mit eigenem `title` behält ihn und

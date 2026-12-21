@@ -332,6 +332,13 @@ def _db_stamp(connection: sqlite3.Connection):
             name = row["name"] if isinstance(row, dict) else row[1]
             file = row["file"] if isinstance(row, dict) else row[2]
             if name == "main" and file:
+                # the count of data changes (db.generation_triggers): a setting or a stored list keeps the caches
+                try:
+                    row = connection.execute("SELECT n FROM data_generation WHERE id = 1").fetchone()
+                    if row is not None:
+                        return (file, "gen", row["n"] if isinstance(row, dict) else row[0])
+                except sqlite3.Error:   # an older database: its file time
+                    pass
                 stat = Path(file).stat()
                 return (file, stat.st_mtime_ns, stat.st_size)
     except (OSError, sqlite3.Error):
