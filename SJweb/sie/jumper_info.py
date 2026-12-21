@@ -165,7 +165,9 @@ def cup_ranks(connection: sqlite3.Connection, fis_code: int, gender: str) -> dic
 
 # Jumper › Overview › Ranking: stored by the nightly update (precompute), a visit reads one row instead of
 # computing all weekly lists (about 30 s); a new version of the payload or the model: computed again
-FORM_VERSION = f"1/{tournament.MODEL_VERSION}"
+def form_version() -> str:
+    """Read when used: tournament may still be loading when this module is (circular import in the update)."""
+    return f"1/{tournament.MODEL_VERSION}"
 
 
 def history(connection: sqlite3.Connection, fis_code: int, gender: str = "M", store=None) -> dict:
@@ -211,7 +213,7 @@ def load_form(connection: sqlite3.Connection, fis_code: int, gender: str):
     except sqlite3.Error:
         return None
     row = list(row.values()) if isinstance(row, dict) else row   # the pages read dicts, the update tuples
-    if not row or row[0] != FORM_VERSION:
+    if not row or row[0] != form_version():
         return None
     return {**json.loads(zlib.decompress(row[1])), "computed": row[2]}
 
@@ -246,7 +248,7 @@ def _precompute(connection: sqlite3.Connection, log, now) -> None:
         rows = []
         for f in sorted(jumpers):
             payload = _history(connection, data, lists, years, f, gender)
-            rows.append((gender, f, FORM_VERSION, zlib.compress(json.dumps(payload, separators=(",", ":")).encode(), 6), stamp))
+            rows.append((gender, f, form_version(), zlib.compress(json.dumps(payload, separators=(",", ":")).encode(), 6), stamp))
         with connection:
             connection.execute("DELETE FROM jumper_form WHERE gender = ?", (gender,))
             connection.executemany("INSERT INTO jumper_form(gender, fis_code, version, payload, computed) VALUES (?,?,?,?,?)", rows)

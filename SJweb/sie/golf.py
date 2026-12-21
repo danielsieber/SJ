@@ -44,7 +44,9 @@ ACTIVE = 10          # weeks with jumping: who jumped in them counts for the bes
 _CACHE: dict = {}
 # the calls stored by the nightly update (precompute): the SJP52 list of the last day, all field strengths (Field)
 STORED_CALLS = ((None, 7), ("2015-01-01", 0))
-STORE_VERSION = f"1/{tournament.MODEL_VERSION}/{SCALE}/{DECAY}/{WEEKS}/{FIELD}/{ACTIVE}"
+def store_version() -> str:
+    """Read when used: tournament may still be loading when this module is (circular import in the update)."""
+    return f"1/{tournament.MODEL_VERSION}/{SCALE}/{DECAY}/{WEEKS}/{FIELD}/{ACTIVE}"
 
 
 def load_stored(connection: sqlite3.Connection, name: str, last: str):
@@ -56,7 +58,7 @@ def load_stored(connection: sqlite3.Connection, name: str, last: str):
     if not row:
         return None
     row = list(row.values()) if isinstance(row, dict) else row
-    if row[0] != STORE_VERSION or row[1] != last:
+    if row[0] != store_version() or row[1] != last:
         return None
     return pickle.loads(zlib.decompress(row[2]))
 
@@ -65,7 +67,7 @@ def save_stored(connection: sqlite3.Connection, name: str, last: str, data) -> N
     from .db import now
     with connection:
         connection.execute("INSERT OR REPLACE INTO precomputed(name, version, last_day, payload, computed) VALUES (?,?,?,?,?)",
-                           (name, STORE_VERSION, last, zlib.compress(pickle.dumps(data, protocol=4), 6), now()))
+                           (name, store_version(), last, zlib.compress(pickle.dumps(data, protocol=4), 6), now()))
 
 
 def _points(rank: int) -> float:
