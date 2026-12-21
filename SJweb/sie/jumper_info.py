@@ -167,7 +167,7 @@ def cup_ranks(connection: sqlite3.Connection, fis_code: int, gender: str) -> dic
 # computing all weekly lists (about 30 s); a new version of the payload or the model: computed again
 def form_version() -> str:
     """Read when used: tournament may still be loading when this module is (circular import in the update)."""
-    return f"1/{tournament.MODEL_VERSION}"
+    return f"2/{tournament.MODEL_VERSION}"
 
 
 def history(connection: sqlite3.Connection, fis_code: int, gender: str = "M", store=None) -> dict:

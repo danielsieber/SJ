@@ -32,7 +32,7 @@ import zlib
 from collections import defaultdict
 from datetime import date, timedelta
 
-from . import rankings, tournament
+from . import api, rankings, tournament
 
 CUPS = {"WC": "WC", "OWG": "WC", "WSC": "WC", "GP": "GP", "COC": "COC", "ICOC": "COC", "FC": "FC", "AC": "AC", "OPA": "AC"}
 SCALE = 600          # Elo difference of the fields for a factor 10
@@ -46,7 +46,7 @@ _CACHE: dict = {}
 STORED_CALLS = ((None, 7), ("2015-01-01", 0))
 def store_version() -> str:
     """Read when used: tournament may still be loading when this module is (circular import in the update)."""
-    return f"1/{tournament.MODEL_VERSION}/{SCALE}/{DECAY}/{WEEKS}/{FIELD}/{ACTIVE}"
+    return f"2/{tournament.MODEL_VERSION}/{SCALE}/{DECAY}/{WEEKS}/{FIELD}/{ACTIVE}"
 
 
 def load_stored(connection: sqlite3.Connection, name: str, last: str):
@@ -95,12 +95,9 @@ def _events(connection: sqlite3.Connection, gender: str, start: str, end: str) -
         final = [j for j in jumps[w[-1]["round_id"]] if j["rank"] is not None]
         if not final or len({j["rank"] for j in final}) < 0.7 * len(final):   # a team event: shared ranks
             continue
-        finalists = {j["fis_code"]: j["rank"] for j in final}
-        first = {j["fis_code"]: j["rank"] for j in jumps[w[0]["round_id"]] if j["rank"] is not None}
-        ranks = dict(finalists)
-        if len(w) > 1:   # not in the final round: after the finalists in the order of round 1
-            for k, f in enumerate(sorted((f for f in first if f not in finalists), key=lambda f: first[f])):
-                ranks[f] = len(finalists) + k + 1
+        # the ranks of the result list (api.rank_after_cut): DSQ in the final round from 2025/26 without a rank,
+        # DNS there among the finalists, the others after them by their points (before: in the order of round 1)
+        ranks = api.codex_ranks(connection, w)
         quali = {j["fis_code"] for r in rounds if r["round_type"] == "Q" for j in jumps[r["round_id"]]
                  if j["status"] in (None, "Not Qualified")} - set(ranks)
         events.append({"codex": codex, "date": w[-1]["date"], "cup": CUPS[rounds[0]["category"]],

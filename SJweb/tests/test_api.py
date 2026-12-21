@@ -101,10 +101,14 @@ class ApiTests(unittest.TestCase):
         self.assertEqual([api.rank_after_cut(connection, rounds, 91, fis) for fis in (1, 3, 4, 5)], [None, 2, 3, None])
         self.assertIsNone(api.rank_after_cut(connection, rounds, 92, 1))
         self.assertEqual(api.rank_after_cut(connection, rounds, 91, 2), "DSQ")   # from 2025/26: no rank
+        # the whole competition (SJP52): B without a rank, not after the finalists by round 1 (Schneider,
+        # FC Einsiedeln 12.09.2026: 6th of round 1, DSQ, was 28th in SJP52)
+        self.assertEqual(api.codex_ranks(connection, rounds), {1: 1, 3: 2, 4: 3})
         # before 2026/27 the DSQ of the final round keeps round 1 (Oberstdorf 25.01.2025:
         # Kraft 12th of round 1, DSQ, 29th): B 2nd with 120, C and D after him
         old = [{**r, "date": "2025-01-25"} for r in rounds]
         self.assertEqual([api.rank_after_cut(connection, old, 91, fis) for fis in (1, 2, 3, 4, 5)], [None, 2, 3, 4, None])
+        self.assertEqual(api.codex_ranks(connection, old), {1: 1, 2: 2, 3: 3, 4: 4})
         # an exception of the list (Seto, Klingenthal 13.12.2025): the rank of the list
         api.LIST_RANKS[(2, "C1")] = 30
         self.assertEqual(api.rank_after_cut(connection, rounds, 91, 2), 30)
@@ -112,6 +116,7 @@ class ApiTests(unittest.TestCase):
         # DNS in the final round (any season): ranked with round 1 (Wolny, Oberhof 15.02.2026: 29th, DNS, 30th)
         connection.execute("UPDATE jump SET status = 'DNS' WHERE round_id = 92 AND fis_code = 2")
         self.assertEqual([api.rank_after_cut(connection, rounds, 91, fis) for fis in (2, 3)], [2, 3])
+        self.assertEqual(api.codex_ranks(connection, rounds), {1: 1, 2: 2, 3: 3, 4: 4})
         connection.close()
 
     def test_short_name(self):

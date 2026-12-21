@@ -690,8 +690,16 @@ function cardStatus(c, today) {
 const cardChainLines = (cards) => cards.map((c, i) => `${i + 1}. ${c.card === "Red" ? "RC" : "YC"} ${cardDayLong(c.race_date)} ${c.category} ${c.place} – ` +
   `${c.violation || ""}${c.remark ? ` (${c.remark})` : ""}${c.card === "Red" ? ` – Red window ends ${cardDayLong(c.valid_until)}`
     : supersededDay(c) ? ` – became the red card of ${cardDayLong(supersededDay(c))}` : ` – Yellow window ends ${cardDayLong(c.valid_until)}`}`);
+// The windows of a jumper's cards, oldest first: «Red window from 06.12.2026 to 05.12.2027», «Yellow window from …»;
+// both when a yellow card follows a red one. A yellow card that became a red card has no window of its own; ended: «(ended)»
+function cardWindowLines(cards) {
+  const today = new Date().toISOString().slice(0, 10);
+  return cards.filter((c) => c.card === "Red" || !supersededDay(c)).map((c) => `${c.card === "Red" ? "Red" : "Yellow"} window from ` +
+    `${cardDayLong(c.valid_from || c.race_date)} to ${cardDayLong(c.valid_until)}${c.valid_until < today ? " (ended)" : ""}`);
+}
 function cardChainTip(card, byJumper) {
-  const parts = [`${card.name} (${card.nsa}):\n${cardChainLines(byJumper.get(card.fis_code) || [card]).join("\n")}`];
+  const cards = byJumper.get(card.fis_code) || [card];
+  const parts = [`${card.name} (${card.nsa}):\n${cardChainLines(cards).join("\n")}`, cardWindowLines(cards).join("\n")].filter(Boolean);
   if (card.card === "Red" && card.suspended) {
     let games = card.suspended.split("\n").filter(Boolean);
     if (games.some((g) => /counted/.test(g))) games = games.filter((g) => /counted/.test(g));

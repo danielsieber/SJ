@@ -705,18 +705,45 @@ def rank_after_cut(connection: sqlite3.Connection, rounds: list[dict], round_id:
     if not round_ or round_["round_type"] != "W":
         return None
     codex_rounds = [r for r in rounds if r["round_type"] == "W" and r["codex"] == round_["codex"]]
-    last = codex_rounds[-1]["round_id"]
-    if last == round_id:
+    if codex_rounds[-1]["round_id"] == round_id:
         return None
+    final, ranks = _placings(connection, codex_rounds)
+    if not final:
+        return None
+    if (fis_code, round_["codex"]) in LIST_RANKS:
+        return LIST_RANKS[(fis_code, round_["codex"])]
+    if fis_code in final:
+        if final[fis_code]["status"] not in ("DSQ", "DNS"):
+            return None
+        return ranks.get(fis_code, final[fis_code]["status"])
+    return ranks.get(fis_code)
+
+
+def codex_ranks(connection: sqlite3.Connection, codex_rounds: list[dict]) -> dict[int, int]:
+    """{fis_code: final rank} of one competition (its W rounds in order) as in the result list, by the rules of
+    rank_after_cut: the ranks of the final round, DNS there (before 2025/26 also DSQ) with the points of the
+    earlier rounds among the finalists, the others after them by their points, the exceptions of LIST_RANKS.
+    Without a rank (DSQ in the final round from 2025/26, DSQ/DNS/NPS earlier): not in it. SJP52 (golf)."""
+    final, ranks = _placings(connection, codex_rounds)
+    codex = codex_rounds[-1]["codex"] if codex_rounds else None
+    ranks.update({fis: rank for (fis, c), rank in LIST_RANKS.items() if c == codex and (fis in final or fis in ranks)})
+    return ranks
+
+
+def _placings(connection: sqlite3.Connection, codex_rounds: list[dict]) -> tuple[dict, dict]:
+    """The rows of the final round and {fis_code: rank} of every jumper with a place (rank_after_cut)."""
+    if not codex_rounds:
+        return {}, {}
+    last = codex_rounds[-1]["round_id"]
     final = {row["fis_code"]: row for row in connection.execute(
         "SELECT fis_code, rank, status, COALESCE(total, rpts) AS points FROM jump WHERE round_id = ?", (last,)).fetchall()}
     if not final:
-        return None
-    day = codex_rounds[-1].get("date") or round_.get("date")
+        return {}, {}
+    day = codex_rounds[-1].get("date")
     old_rule = bool(day) and day < DSQ_LOSES_ALL
     earlier: dict = {}   # the last earlier jump of each jumper
     for r in codex_rounds[:-1]:
-        for row in connection.execute("SELECT fis_code, status, COALESCE(total, rpts) AS points FROM jump "
+        for row in connection.execute("SELECT fis_code, rank, status, COALESCE(total, rpts) AS points FROM jump "
                                       "WHERE round_id = ?", (r["round_id"],)).fetchall():
             earlier[row["fis_code"]] = row
     kept = lambda fis: (earlier.get(fis) and earlier[fis]["status"] not in NOT_JUMPED
@@ -729,18 +756,17 @@ def rank_after_cut(connection: sqlite3.Connection, rounds: list[dict], round_id:
                  if row["rank"] is not None and row["status"] not in NOT_JUMPED and row["points"] is not None}
     finalists.update({fis: earlier[fis]["points"] for fis, row in final.items()
                       if row["status"] in keeps and kept(fis)})
-    if (fis_code, round_["codex"]) in LIST_RANKS:
-        return LIST_RANKS[(fis_code, round_["codex"])]
-    if fis_code in final:
-        if final[fis_code]["status"] not in ("DSQ", "DNS"):
-            return None
-        if fis_code not in finalists:
-            return final[fis_code]["status"]
-        return 1 + sum(points > finalists[fis_code] for points in finalists.values())
+    ranks = {fis: row["rank"] for fis, row in final.items() if row["rank"] is not None and row["status"] not in ("DSQ", "DNS")}
+    ranks.update({fis: 1 + sum(points > finalists[fis] for points in finalists.values())
+                  for fis, row in final.items() if row["status"] in ("DSQ", "DNS") and fis in finalists})
     valid = {fis: row["points"] for fis, row in earlier.items() if fis not in final and kept(fis)}
-    if fis_code not in valid:
-        return None
-    return len(finalists) + 1 + sum(points > valid[fis_code] for points in valid.values())
+    ranks.update({fis: len(finalists) + 1 + sum(points > valid[fis] for points in valid.values()) for fis in valid})
+    # a round with ranks but no points in the DB (Wisla COC 11.08.2019): after them by the rank of that round
+    rest = {fis: row["rank"] for fis, row in earlier.items() if fis not in final and fis not in valid
+            and row["status"] not in NOT_JUMPED and row["points"] is None and row["rank"] is not None}
+    start = len(finalists) + len(valid)
+    ranks.update({fis: start + 1 + sum(r < rest[fis] for r in rest.values()) for fis in rest})
+    return final, ranks
 
 
 def hs95(hs: float | None) -> float | None:
