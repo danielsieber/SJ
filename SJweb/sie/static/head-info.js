@@ -110,8 +110,10 @@ const HEAD_INFO = [
   [".tm-h2h-table", /.*/, "Chances of the two jumpers from their SJELO", "elo"],
   [".tm-meet", "Date", "Day of the round", "rl"],
   [".tm-meet", "Place", "Place of the competition", "rl"],
-  [".tm-meet", "Round", "Cup and round type (T training, P trial, Q qualification, C competition)", "rl"],
+  [".tm-meet", "Cup", "Cup of the competition", "rl"],
+  [".tm-meet", "Round", "Number of the round and its type (T training, P trial, Q qualification, C competition), as in the results", "rl"],
   [".tm-meet", "RL", "The FIS result list (opens the PDF)", "rl"],
+  [".tm-meet", "Difference", null, "sie"],
   [".tm-meet", /.*/, "Round points of this jumper", "rl"],
   [".elo-info-table", /.*/, "SJELO against chess Elo", "text"],
   // Lists: cards, quotas and the cup lists

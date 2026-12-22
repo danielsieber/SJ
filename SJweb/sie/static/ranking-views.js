@@ -1163,17 +1163,16 @@ async function renderEloDuel(section, data) {
   const box = section.querySelector(".tm-h2h");
   if (!box) return;
   const h = state.eloDuel[data.gender];
-  const options = (current) => data.rows.map((r) => `<option value="${r.fis_code}"${r.fis_code === current ? " selected" : ""}>` +
-    `${r.rank}. ${escapeHtml(r.name)} (${escapeHtml(r.nsa || "")})</option>`).join("");
-  box.innerHTML = `<div class="tm-h2h-pick"><span class="tm-tag a">A</span><select data-h2h="a">${options(h.a)}</select>` +
-    `<span class="tm-tag b">B</span><select data-h2h="b">${options(h.b)}</select></div><div class="tm-h2h-out">Loading …</div>`;
-  box.querySelectorAll("select[data-h2h]").forEach((sel) => sel.addEventListener("change", () => {
-    h[sel.dataset.h2h] = Number(sel.value);
+  box.innerHTML = `<div class="tm-h2h-pick"><span class="tm-tag a">A</span><span data-h2h="a"></span>` +
+    `<span class="tm-tag b">B</span><span data-h2h="b"></span></div><div class="tm-h2h-out">Loading …</div>`;
+  box.querySelectorAll("[data-h2h]").forEach((slot) => slot.replaceWith(duelCombo(data.rows, h[slot.dataset.h2h], (fis) => {
+    h[slot.dataset.h2h] = fis;
     renderEloDuel(section, data);
-  }));
-  let r;
+  })));
+  let r, golf;
   try {
-    r = await getJson(`/api/ranking?gender=${data.gender}&list=h2h&a=${h.a}&b=${h.b}${dayParam()}`);
+    [r, golf] = await Promise.all([getJson(`/api/ranking?gender=${data.gender}&list=h2h&a=${h.a}&b=${h.b}${dayParam()}`),
+      duelGolf(data.gender).catch(() => null)]);
   } catch (error) {
     box.querySelector(".tm-h2h-out").textContent = `Not loaded: ${error.message}`;
     return;
@@ -1184,18 +1183,91 @@ async function renderEloDuel(section, data) {
   const [a, b] = r.names.map((n) => escapeHtml(n.split(" ")[0]));
   const bar = (p) => `<span class="tm-duel"><span style="width:${(100 * p).toFixed(1)}%"></span></span>`;
   const meetings = r.meetings.map((m) => `<tr><td>${shortDate(m.date)}</td><td>${escapeHtml(shortPlace(m.place))}</td>` +
-    `<td>${m.cup} ${m.type}</td><td><a class="rk-pdf" href="/pdf/${m.round_id}/rl" target="_blank" rel="noopener" title="FIS result list">PDF</a></td>` +
-    `<td class="ctr${m.a > m.b ? " win" : ""}">${m.a.toFixed(1)}</td><td class="ctr${m.b > m.a ? " win" : ""}">${m.b.toFixed(1)}</td></tr>`).join("");
+    `<td>${m.cup}</td><td>${m.round}</td><td><a class="rk-pdf" href="/pdf/${m.round_id}/rl" target="_blank" rel="noopener" title="FIS result list">PDF</a></td>` +
+    `<td class="ctr${m.a > m.b ? " win" : ""}">${m.a.toFixed(1)}</td><td class="ctr${m.b > m.a ? " win" : ""}">${m.b.toFixed(1)}</td>` +
+    `<td class="num ${m.a > m.b ? "a" : m.b > m.a ? "b" : ""}">${signed(m.a - m.b, 1)}</td></tr>`).join("");
   out.innerHTML = `<div><table class="tm-h2h-table"><tr><th></th><th class="num">${a}</th><th class="num">${b}</th></tr>` +
     `<tr><td>ahead in one jump</td><td class="num"><b>${pct(r.p_jump)}</b></td><td class="num">${pct(1 - r.p_jump)}</td></tr>` +
     `<tr><td colspan="3">${bar(r.p_jump)}</td></tr>` +
     `<tr><td>ahead after two jumps</td><td class="num"><b>${pct(r.p_comp)}</b></td><td class="num">${pct(1 - r.p_comp)}</td></tr>` +
     `<tr><td>SJELO difference</td><td class="num" colspan="2">${signed(r.elo_diff)} ± ${r.elo_se}</td></tr>` +
-    `<tr><td>expected points per jump</td><td class="num" colspan="2">${signed(r.points, 1)} (σ of one jump ${r.sigma})</td></tr></table>` +
+    `<tr><td>expected points per jump</td><td class="num" colspan="2">${signed(r.points, 1)} (σ of one jump ${r.sigma})</td></tr>` +
+    duelStanding("SJELO", data.rows, "elo", h) + duelStanding("SJP52", golf && golf.rows, "total", h) + "</table>" +
     (r.count ? `<p class="rk-note">Met in ${r.count} rounds of the 52 weeks: ${a} ahead ${r.ahead}×, ${b} ${r.count - r.ahead}× · ` +
       `on average ${signed(r.mean_diff, 1)} points · soft wins ${pct(r.soft)} (weighted)${r.count > r.meetings.length ? ` · the last ${r.meetings.length} on the right` : ""}</p></div>` +
-      `<table class="tm-meet"><tr><th>Date</th><th>Place</th><th>Round</th><th>RL</th><th class="ctr">${a}</th><th class="ctr">${b}</th></tr>${meetings}</table>`
+      `<table class="ranking-table results-table crl-table tm-meet"><thead><tr><th>Date</th><th>Place</th><th>Cup</th><th>Round</th><th>RL</th>` +
+      `<th class="ctr a">${a}</th><th class="ctr b">${b}</th><th class="num" title="Round points ${a} − ${b}: blue ${a} ahead, red ${b} ahead">Difference</th></tr></thead>` +
+      `<tbody>${meetings}</tbody></table>`
       : '<p class="rk-note">Never met in the 52 weeks: the prediction comes from the jumpers both met (Bradley-Terry).</p></div>');
+}
+
+// H2H: SJELO and SJP52 of A and B on the day of the list: «1652 · 64.»
+function duelStanding(label, rows, key, h) {
+  const of = (fis) => {
+    const row = (rows || []).find((x) => x.fis_code === fis);
+    return row ? `${row[key]} <small>· ${row.rank}.</small>` : rows ? "–" : "…";
+  };
+  return `<tr title="${label} on the day of the list: value · rank"><td>${label}</td><td class="num">${of(h.a)}</td><td class="num">${of(h.b)}</td></tr>`;
+}
+// the SJP52 list of the day (the same request as the tab SJP52, so mostly cached)
+const DUEL_GOLF = new Map();
+function duelGolf(gender) {
+  const url = `/api/ranking?gender=${gender}&list=golf&part=list&compare=${tournamentSettings().compare}${dayParam()}`;
+  if (!DUEL_GOLF.has(url)) DUEL_GOLF.set(url, getJson(url).catch((error) => { DUEL_GOLF.delete(url); throw error; }));
+  return DUEL_GOLF.get(url);
+}
+
+// H2H: a jumper chosen with a search, like the competition and jumper picker: words in any order
+// (name, NSA, rank), ↑ ↓ Enter, Escape
+function duelCombo(rows, current, pick) {
+  const text = (r) => `${r.rank}. ${r.name} (${r.nsa || ""})`;
+  const wrap = document.createElement("span");
+  wrap.className = "duel-combo";
+  const chosen = rows.find((r) => r.fis_code === current);
+  wrap.innerHTML = `<button type="button" class="duel-combo-button"><span>${escapeHtml(chosen ? text(chosen) : "…")}</span>` +
+    `<span class="caret">&#9662;</span></button><div class="duel-combo-panel" hidden><input type="search" ` +
+    `placeholder="Name, NSA or rank" autocomplete="off"><ul role="listbox"></ul></div>`;
+  const [button, panel, input, list] = ["button", ".duel-combo-panel", "input", "ul"].map((s) => wrap.querySelector(s));
+  const fill = () => {
+    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const found = rows.filter((r) => words.every((w) => text(r).toLowerCase().includes(w)));
+    list.innerHTML = found.length ? found.map((r) => `<li data-fis="${r.fis_code}"${r.fis_code === current ? ' class="selected"' : ""}>` +
+      `${escapeHtml(text(r))}</li>`).join("") : '<li class="empty">No jumper found</li>';
+    const first = list.querySelector("li.selected") || list.querySelector("li[data-fis]");
+    if (first) { first.classList.add("active"); first.scrollIntoView({ block: "nearest" }); }
+  };
+  const close = () => { panel.hidden = true; document.removeEventListener("mousedown", outside); };
+  const outside = (event) => { if (!wrap.contains(event.target)) close(); };
+  button.addEventListener("click", () => {
+    if (!panel.hidden) { close(); return; }
+    panel.hidden = false;
+    input.value = "";
+    fill();
+    input.focus();
+    document.addEventListener("mousedown", outside);
+  });
+  input.addEventListener("input", () => { fill(); list.scrollTop = 0; });
+  input.addEventListener("keydown", (event) => {
+    const items = [...list.querySelectorAll("li[data-fis]")];
+    let i = items.findIndex((li) => li.classList.contains("active"));
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      items.forEach((li) => li.classList.remove("active"));
+      i = Math.max(0, Math.min(items.length - 1, i + (event.key === "ArrowDown" ? 1 : -1)));
+      if (items[i]) { items[i].classList.add("active"); items[i].scrollIntoView({ block: "nearest" }); }
+    } else if (event.key === "Enter" && items[i]) {
+      close();
+      pick(Number(items[i].dataset.fis));
+    } else if (event.key === "Escape") {
+      close();
+      button.focus();
+    }
+  });
+  list.addEventListener("click", (event) => {
+    const li = event.target.closest("li[data-fis]");
+    if (li) { close(); pick(Number(li.dataset.fis)); }
+  });
+  return wrap;
 }
 
 function drawTournamentMatrix(element, data) {
@@ -1562,7 +1634,8 @@ async function renderLines(box, gender, what, window = {}) {
   box.innerHTML = `<div class="rk-head"><h3>${golf ? "SJP52" : "SJELO"} over time</h3><div class="tm-ctls">` +
     `<span class="tm-seg"><button data-eh="fav" class="${own ? "" : "on"}">${favs.length ? `Favourite NSA (${favs.join(", ")})` : "Best 10"}</button>` +
     `<button data-eh="own" class="${own ? "on" : ""}">My choice (${picks.length}/${LINES_MAX})</button></span>` +
-    '<button data-eh="play" title="Draw the lines slowly">▶</button></div></div>' +
+    '<button data-eh="play" title="Draw the lines slowly">▶</button>' +
+    '<button data-eh="unpin" hidden title="All lines in full colour again"></button></div></div>' +
     '<div class="tm-picks"></div><p class="rk-note tm-hist-note">Loading … (the first time after an update up to a minute)</p>' +
     `<div class="tm-hist-pair stacked"><div class="tm-hist-chart" data-chart="value"></div><div class="tm-hist-chart" data-chart="rank"></div></div>` +
     '<div class="tm-zoom"></div>';
@@ -1606,16 +1679,39 @@ async function renderLines(box, gender, what, window = {}) {
     end: jovMs(last), last, periods: ends };
   note.innerHTML = `The lists of each Monday since ${longDate(data.dates[0])} · drag or widen the band below · ` +
     (golf ? "the sum of the 52 weeks before each day" : "dashed: not in the list (too few jumps)");
-  const charts = ["value", "rank"].map((key) => linesChart(box.querySelector(`[data-chart="${key}"]`), data, key, span));
+  if (data.jumpers.length > 1) note.innerHTML += " · click lines or names on the right to compare them (again: release)";
+  // the lines in full colour, the same in both charts: the ones clicked (kept for this gender, SJELO and SJP52)
+  // and the one under the pointer; none: all
+  const pinned = ((state.linesPinned = state.linesPinned || {})[gender] = state.linesPinned[gender] || new Set());
+  const unpin = box.querySelector('[data-eh="unpin"]');
+  let hovered = null;
+  const charts = [];
+  const focus = {
+    has: (fis) => { const p = data.jumpers.some((j) => pinned.has(j.fis_code)); return (!p && hovered === null) || pinned.has(fis) || hovered === fis; },
+    hover: (fis) => { if (fis !== hovered) { hovered = fis; focus.show(); } },
+    toggle: (fis) => { if (!pinned.delete(fis)) pinned.add(fis); focus.show(); },
+    select: (selected) => charts.forEach((c) => c.select(selected)),
+    show: () => {
+      const n = data.jumpers.filter((j) => pinned.has(j.fis_code)).length;
+      unpin.hidden = !n;
+      unpin.textContent = `Show all (${n} compared)`;
+      charts.forEach((c) => c.paint());
+    },
+  };
+  unpin.addEventListener("click", () => { pinned.clear(); hovered = null; focus.show(); });
+  charts.push(...["value", "rank"].map((key) => linesChart(box.querySelector(`[data-chart="${key}"]`), data, key, span, focus)));
   let shown = [span.start, span.to];
   const all = { draw: (from, to) => { shown = [from, to]; charts.forEach((c) => c.draw(from, to)); } };
   all.draw(...shown);
+  focus.show();
   jovZoomBand(box.querySelector(".tm-zoom"), span, [all], data.dates.map((d, i) => [jovMs(d), data.jumpers[0].value[i]]));
   box.querySelector('[data-eh="play"]').addEventListener("click", () => charts.forEach((c) => c.draw(...shown, true)));
 }
 
 // One chart (key «value» or «rank») of the lines; draw(from, to, slowly) shows a window of it.
-function linesChart(element, data, key, span) {
+// focus (renderLines): which lines are in full colour, shared by both charts. Not the emphasis of ECharts: that
+// fades the period lines and labels too (they belong to the first series) and knows only one line.
+function linesChart(element, data, key, span, focus) {
   const isRank = key === "rank";
   const unit = data.what === "golf" ? "SJP52" : "SJELO";
   const shown = data.jumpers;
@@ -1648,10 +1744,68 @@ function linesChart(element, data, key, span) {
   const chart = echarts.init(element);
   state.charts.push(chart);
   let selected = {};   // legend choices survive moving the window
-  chart.on("legendselectchanged", (e) => { selected = e.selected; });
+  chart.on("legendselectchanged", (e) => focus.select(e.selected));
   let window = null;
+  let drawing = 0;   // ▶ until this time: not repainted meanwhile
+  const pale = (j, normal = 1) => (focus.has(j.fis_code) ? normal : 0.12);
+  const paint = () => {
+    if (!window || Date.now() < drawing) return;
+    chart.setOption({ animation: false, series: shown.map((j) => ({ lineStyle: { opacity: pale(j) }, endLabel: { opacity: pale(j) }, z: focus.has(j.fis_code) ? 3 : 2 }))
+      .concat(shown.map((j) => ({ lineStyle: { opacity: pale(j, 0.6) } }))) });
+  };
+  // the jumper at a point of the chart: his name on the right or the line within 8 px
+  const at = (x, y) => {
+    const visible = shown.filter((j) => selected[j.name] !== false);
+    const grid = chart.getModel().getComponent("grid").coordinateSystem.getRect();
+    if (x > grid.x + grid.width) {
+      for (const el of chart.getZr().storage.getDisplayList()) {
+        const text = el.style && el.style.text;
+        const j = text && visible.find((v) => String(text).startsWith(`${label(v)} `));
+        if (!j) continue;
+        const r = el.getBoundingRect().clone();
+        if (el.transform) r.applyTransform(el.transform);
+        if (x >= r.x - 3 && x <= r.x + r.width + 3 && y >= r.y - 1 && y <= r.y + r.height + 1) return j;
+      }
+      return null;
+    }
+    if (x < grid.x || y < grid.y || y > grid.y + grid.height) return null;
+    const t = chart.convertFromPixel({ gridIndex: 0 }, [x, y])[0];
+    const k = times.findIndex((v) => v >= t);
+    if (k < 1) return null;
+    let best = null;
+    visible.forEach((j) => {
+      const i = shown.indexOf(j);
+      const ends = [k - 1, k].map((m) => [times[m], j[key][m] ?? bridges[i][m]]);
+      if (ends.some((e) => e[1] === null)) return;
+      const [[ax, ay], [bx, by]] = ends.map((e) => chart.convertToPixel({ gridIndex: 0 }, e));
+      const u = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)));
+      const d = Math.hypot(x - ax - u * (bx - ax), y - ay - u * (by - ay));
+      if (d <= 8 && (!best || d < best.d)) best = { j, d };
+    });
+    return best && best.j;
+  };
+  const zr = chart.getZr();
+  let onLegend = false;
+  zr.on("mousemove", (e) => {
+    if (!window || onLegend || Date.now() < drawing) return;
+    const j = at(e.offsetX, e.offsetY);
+    if (j) zr.setCursorStyle("pointer");
+    focus.hover(j ? j.fis_code : null);
+  });
+  zr.on("globalout", () => focus.hover(null));
+  zr.on("click", (e) => {   // a double click (big chart) toggles twice: no change
+    const j = window && at(e.offsetX, e.offsetY);
+    if (j) focus.toggle(j.fis_code);
+  });
+  // over a name of the legend (the tooltip sends highlights too, without a series name)
+  chart.on("highlight", (e) => {
+    const j = e.seriesName && shown.find((v) => v.name === e.seriesName);
+    if (j) { onLegend = true; focus.hover(j.fis_code); }
+  });
+  chart.on("downplay", (e) => { if (e.seriesName) { onLegend = false; focus.hover(null); } });
   const draw = (from, to, slowly = false) => {
     window = [from, to];
+    drawing = slowly ? Date.now() + 8000 : 0;
     const { markLine } = periodMarks(span, from, to, isRank ? "end" : "start", 16);
     Object.assign(markLine.data[markLine.data.length - 1].label, { align: "right" });   // «now»: left of the names
     // legend rows (about 7 px a letter + 32 px icon and gap): the plot starts below them
@@ -1691,18 +1845,18 @@ function linesChart(element, data, key, span) {
       series: shown.map((j, i) => ({
         name: j.name, type: "line", data: cut(j[key]), connectNulls: false, symbol: "none",
         ...(i === 0 ? { markLine: { ...markLine, animation: false } } : {}),
-        lineStyle: { width: 2, color: ELO_COLORS[i % 8], type: i >= 8 ? "dashed" : "solid" },
+        lineStyle: { width: 2, color: ELO_COLORS[i % 8], type: i >= 8 ? "dashed" : "solid", opacity: pale(j) },
         itemStyle: { color: ELO_COLORS[i % 8] },
-        endLabel: { show: true, fontSize: 11, distance: 6, valueAnimation: slowly,
+        endLabel: { show: true, opacity: pale(j), fontSize: 11, distance: 6, valueAnimation: slowly,
           formatter: (p) => `${label(j)} ${(Array.isArray(p.value) ? p.value[1] : p.value) ?? ""}` },
         labelLayout: { moveOverlap: "shiftY" },
-        emphasis: { focus: "series" },
+        emphasis: { disabled: true },
       })).concat(shown.map((j, i) => ({
         // a gap (not in the list) bridged with a fine dashed line; same name: the legend switches both
         name: j.name, type: "line", data: cut(bridges[i]), connectNulls: false,
         symbol: "none", silent: true, animation: false, z: 1,
-        lineStyle: { width: 1.2, color: ELO_COLORS[i % 8], type: [4, 4], opacity: 0.6 },
-        itemStyle: { color: ELO_COLORS[i % 8] }, tooltip: { show: false },
+        lineStyle: { width: 1.2, color: ELO_COLORS[i % 8], type: [4, 4], opacity: pale(j, 0.6) },
+        itemStyle: { color: ELO_COLORS[i % 8] }, tooltip: { show: false }, emphasis: { disabled: true },
       }))),
     };
     tooltipInWindow(option, element);
@@ -1715,8 +1869,12 @@ function linesChart(element, data, key, span) {
     if (element.clientWidth !== width && window) draw(...window);   // the legend rows change with the width
     width = element.clientWidth;
   }).observe(element);
-  element.addEventListener("dblclick", () => toggleMaximized(element));   // big (Esc or double click: back)
-  return { draw };
+  element.addEventListener("dblclick", () => {   // big (Esc or double click: back)
+    chart.dispatchAction({ type: "hideTip" });   // an open tooltip would be shown again after the redraw: error in ECharts
+    toggleMaximized(element);
+  });
+  const select = (value) => { selected = { ...value }; if (window) chart.setOption({ legend: { selected } }); };
+  return { draw, paint, select };
 }
 
 // SJ Ranking › Calculation: SJELO and SJP52 explained three times, then against chess Elo and the golf ranking: quickly, in detail, for a mathematician

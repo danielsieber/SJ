@@ -679,7 +679,11 @@ Die Seite liest die DB nur (read-only).
     SJELO: Tabelle (hinter der NSA der Rang in der Nation, `nsa_rank`; Runden pro Cup im Tooltip von Rds), rechts «SJELO over
     time» wie bei SJP52. A merkt sich den ersten Springer (blau), B öffnet H2H mit beiden (`state.eloDuel`).
     H2H (`renderEloDuel`, `list=h2h&a=&b=&until=`): ein Sprung, zwei Sprünge, Elo-Differenz, Punkte, rechts die letzten 40 direkten
-    Begegnungen (neuester Tag zuerst, innerhalb eines Tages der letzte Durchgang oben, je Durchgang «PDF» der Rangliste).
+    Begegnungen (neuester Tag zuerst, innerhalb eines Tages der letzte Durchgang oben, je Durchgang Cup, Nummer mit Typ («04C») und «PDF» der Rangliste, Difference = A − B, blau A,
+    rot B vorne; Format wie die SJELO-Liste, Köpfe und die Vorhersage links bleiben beim Scrollen stehen).
+    A und B mit Suche wie die Competition/Jumper-Wahl (`duelCombo`: Name, NSA oder Rang, ↑ ↓ Enter, Escape); in der Tabelle
+    SJELO und SJP52 von A und B am Tag der Liste als «Wert · Rang» (`duelStanding`, SJP52 aus der gleichen Abfrage wie der
+    Tab SJP52, `duelGolf`). 2026-12-21.
     Matrix (Best 10–40): P(Zeile vor Spalte) = (beobachtet + 10 × Modell) / (Vergleiche + 10) (das Modell als 10 Pseudo-Duelle);
     Tooltip: «A beats B in one jump», direkte Duelle und Durchgänge; Klick: H2H; rechts «Voting rules»: Condorcet, Zyklen, Copeland.
     Over time (`renderLines`, `linesChart`; `list=lines&what=elo|golf&day=&nsa=&fis=`, `golf.lines`): rechts der Listen
@@ -687,7 +691,10 @@ Die Seite liest die DB nur (read-only).
     zwei Grafiken Punkte und Rang (log), darunter die gemeinsame Zeitleiste wie Jumper › Overview (`jovZoomBand`, Linien und
     Namen der WC-Perioden `periodMarks`, nach VII stärker, ab 17 Perioden nur noch VII). Anfangs die 52 Wochen
     der Liste. Linien: die 10 Besten der Favoriten-NSA (sonst die 10 Besten) der gewählten Liste oder «My choice» bis
-    10 Springer, für beide gemeinsam (`sie.eloHistory`); ▶ zeichnet langsam; Doppelklick gross. SJELO verkettet (mittlere
+    10 Springer, für beide gemeinsam (`sie.eloHistory`); ▶ zeichnet langsam; Doppelklick gross. Vergleich (2026-12-22):
+    Klick auf Linie oder Namen rechts hält Springer in voller Farbe fest (beliebig viele, nochmals = loslassen, «Show all» = alle),
+    der unter der Maus kommt dazu, die übrigen blass; beide Diagramme gemeinsam, auch das Ausblenden in der Legende (`focus`,
+    `state.linesPinned` pro Geschlecht für SJELO und SJP52, nicht gespeichert); Skala und Periodenlinien bleiben immer schwarz. SJELO verkettet (mittlere
     Änderung der in beiden Eingestuften 0), auf dem Niveau der gewählten Liste (`elo_shift`): dort gleiche Werte. Lücke = nicht in der Liste (SJELO: weniger als 25
     gewichtete Vergleiche): fein gestrichelt überbrückt (Rang geometrisch); vor dem ersten und nach dem letzten Wert keine Linie.
     Jede gerechnete Elo-Liste wird in der DB gespeichert (Tabelle `elo_list`, pro Geschlecht, Alterung und Tag, mit

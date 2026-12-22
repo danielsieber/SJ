@@ -484,12 +484,12 @@ def head_to_head(connection: sqlite3.Connection, a: int, b: int, gender: str = "
     types = {}
     if meetings:
         q = ",".join("?" * len(meetings))
-        for row in connection.execute(f"""select r.round_id, r.round_type, co.place from round r
+        for row in connection.execute(f"""select r.round_id, r.round_type, co.place, r.round_no from round r
                 join competition co using (comp_id) where r.round_id in ({q})""", [m["round_id"] for m in meetings]):
-            rid, rt, place = (row["round_id"], row["round_type"], row["place"]) if isinstance(row, dict) else row
-            types[rid] = (rt, place)
+            rid, rt, place, no = _plain([row])[0]
+            types[rid] = (f"{no or 0:02d}{api.TAB_LETTERS.get(rt, rt or '')}", place)   # «04C» as in the results
     for m in meetings:
-        m["type"], m["place"] = types.get(m["round_id"], ("", ""))
+        m["round"], m["place"] = types.get(m["round_id"], ("", ""))
     ahead = sum(1 for m in meetings if m["a"] > m["b"])
     return {**out, "p_jump": round(p1, 3), "p_comp": round(p2, 3),
             "elo_diff": round(ELO_SCALE * d), "elo_se": round(ELO_SCALE * se),

@@ -132,6 +132,7 @@ class TournamentTests(unittest.TestCase):
         h = tournament.head_to_head(self.c, 3, 4, "M", half_life=0, days=365)
         self.assertEqual(h["count"], 60)
         self.assertGreater(h["ahead"], 30)
+        self.assertRegex(h["meetings"][0]["round"], r"^\d\dC$")   # «04C»: number and C for competition
         # newest day first, within a day the later round (COC after WC) on top
         keys = [(m["date"], m["round_id"]) for m in h["meetings"]]
         self.assertEqual(keys, sorted(keys, reverse=True))
