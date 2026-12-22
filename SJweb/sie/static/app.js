@@ -103,6 +103,7 @@ const state = {
   listSearch: "",
   user: null,                // logged in (may edit the lists)
   hiddenTypes: new Set(),    // round types (T, P, Q, W) hidden on the jumper page
+  roundPick: new Set(),      // Field · All rounds: the rounds compared (fieldSelect)
   teamHighlight: new Set(),  // competition page: jumpers of the favourite NSA picked with the quick buttons
   hiddenGroups: new Set(),   // competition levels (AC, FC, COC, WC, WM) and SF (ski flying, HS 185+) hidden on the jumper page
   formLast: 30,              // Form: the last 10 / 30 / 50 / 100 competitions
@@ -492,6 +493,7 @@ async function selectCompetition(id) {
   }
   state.hiddenRounds.clear();
   state.teamHighlight.clear();
+  state.roundPick.clear();
   $("#picker-label").textContent = state.comp.name;
   renderFavourites();
   // a new competition: what My charts says to open with (a link keeps its view)
@@ -771,6 +773,13 @@ function teamOf() {
 
 function teamButtons(container, page) {
   const team = teamOf();
+  if (page === "competition" && state.teamHighlight.size) {
+    const all = document.createElement("button");
+    all.textContent = `Show all (${state.teamHighlight.size} compared)`;
+    all.title = "Release the jumpers picked out";
+    all.addEventListener("click", favFocus.clear);
+    container.prepend(all);
+  }
   if (!team.length) return;
   const box = document.createElement("div");
   box.className = "team-buttons";
@@ -795,14 +804,11 @@ function teamButtons(container, page) {
         if (fav.fis !== current) selectJumper(fav.fis);
         return;
       }
-      if (state.teamHighlight.has(fav.fis)) state.teamHighlight.delete(fav.fis);
-      else state.teamHighlight.add(fav.fis);
-      renderSubtabs();
-      renderWorkspace();
+      favFocus.toggle(fav.fis);
     });
     box.append(button);
   }
-  container.prepend(box);
+  container.append(box);
   if (page === "jumper") setTimeout(() => prefetchJumpers(team.map((fav) => fav.fis)), 300);
 }
 
@@ -831,6 +837,7 @@ function teamTip(button, fav, hint) {
 
 // ---------- workspace ----------
 function disposeCharts() {
+  favFocus.hovered = null;
   document.body.classList.remove("has-maximized");
   state.charts.forEach((chart) => chart.dispose());
   state.charts = [];
@@ -915,6 +922,7 @@ const VIEWS = {
   "distance.ranking": (w) => renderDistanceV3(w),
   "distance.groups": (w) => renderChartTab(w, "distance.groups"),
   "judges.round": (w) => renderChartTab(w, "judges.round"),
+  "judges.compare": (w) => renderDgw3(w, BANDS_JUDGES),
   "judges.jumpers": (w) => renderJumperRounds(w, JUMPER_ROUNDS.Judges, true),
   "points.round": (w) => renderChartTab(w, "points.round"),
   "points.compare": (w) => renderPointsCompared(w),
@@ -1564,6 +1572,7 @@ function multiTip(items, one, withRound = false) {
 
 function pinOnClick(chart, element) {
   chart.on("click", (params) => {
+    if (chart.noPin || (chart.favPaint && !chart.pinClicks)) return;   // Compare rounds, Field: a click picks (favSelect, fieldSelect)
     if (!params.data || !(params.data.jump || params.data.tip)) return;
     const workspace = $("#workspace");
     const box = document.createElement("div");
@@ -2988,9 +2997,8 @@ function fairGateChart(element, data, colorOf, { title, size = 8, yName = "Dista
 // line with «0389 · Do 10.12.», a change of day: dotted with the date.
 // Jumpers of the favourite NSA: large balls in the colour code by age (oldest
 // brown, then red, orange …) joined from round to round (white edge),
-// dashed where he left out a round; his short name left of the first column
-// with a line to his first ball and right of his last ball; hover: his whole
-// line thick. All other jumpers: small white balls, side by side where the DGW
+// dashed where he left out a round; his name and last DGW on the right; hover: his whole
+// line in full colour, the others pale (favSelect). All other jumpers: small white balls, side by side where the DGW
 // is (nearly) the same.
 // From Top 60 red: rank 51 and worse, beyond the qualification of the World Cup (50).
 const DGW_BANDS = [
@@ -2998,10 +3006,12 @@ const DGW_BANDS = [
   ["Top 30", 30, "#b6e0c4"], ["Top 40", 40, "#85a9dd"], ["Top 50", 50, "#c0d3ef"],
   ["Top 60", 60, "#e8875a"], ["Top 70", 70, "#f5bd9e"], ["Top 80", 80, "#fbe0d2"],
 ];
-const DGW3_LABEL_WIDTH = 90;    // room for the names left of the first column
+const DGW3_NAMES = 130;    // least room for the names right of the last column
 
 // The jumpers of the favourite NSAs in the rounds, each with a colour by age:
-// the oldest brown, then red, orange … (year unknown: last); white drawn grey.
+// the oldest brown, then red, orange … (year unknown: last). Up to violet as the gate colours, then turquoise, pink and
+// black (not the grey and white of the gates: hardly different); more than 13: from the beginning again.
+const FAV_COLORS = [1, 2, 3, 4, 5, 6, 7].map((i) => GATE_COLORS[i]).concat(["#00b8d4", "#ff6fb5", "#000000", "#9ccc00", "#8a8a8a", "#1a237e"]);
 // Map fis_code -> { short, color }.
 function favouriteColors(rounds) {
   const found = new Map();
@@ -3009,7 +3019,7 @@ function favouriteColors(rounds) {
     if (!found.has(j.fis_code)) found.set(j.fis_code, { short: j.short || j.name_pdf, birth: j.birth_year, dob: j.dob || "", name: j.name_pdf || "" });
   }));
   [...found.values()].sort((a, b) => (a.birth ?? 9999) - (b.birth ?? 9999) || a.name.localeCompare(b.name))
-    .forEach((fav, i) => { const c = GATE_COLORS[(i + 1) % GATE_COLORS.length]; fav.color = c === "#ffffff" ? "#999999" : c; });
+    .forEach((fav, i) => { fav.color = FAV_COLORS[i % FAV_COLORS.length]; });
   return found;
 }
 
@@ -3056,28 +3066,41 @@ function dgwBandSeries(lists, tabs, barWidth = "55%", text = (v) => `DGW ${fmt(v
   return series;
 }
 
-function renderDgw3(workspace) {
-  const shown = state.comp.rounds.filter((r) => !state.hiddenRounds.has(r.tab));
+// The same chart for another value (Judges · Compare rounds). low: values far below the others (falls) are drawn as a red ▼ at
+// the bottom, so they do not press the scale together.
+const BANDS_DGW = { what: "DGW", value: (j) => j.dgw, step: 5, axis: "DGW [m]", unit: " m" };
+const BANDS_JUDGES = { what: "Judges points", value: (j) => j.jpts, step: 1, axis: "Judges points", unit: "", low: true };
+
+function renderDgw3(workspace, cfg = BANDS_DGW) {
+  const hasValue = (j) => cfg.value(j) !== null && cfg.value(j) !== undefined;
+  // rounds without judges left out
+  const shown = state.comp.rounds.filter((r) => !state.hiddenRounds.has(r.tab) && (cfg === BANDS_DGW || jumpedOf(r).some(hasValue)));
   const slots = shown;   // the categories; codex and day changes: lines between them
-  const sorted = slots.map((r) => (r ? jumpedOf(r).map((j) => j.dgw).filter((v) => v !== null && v !== undefined)
-    .sort((a, b) => b - a) : []));
+  const sorted = slots.map((r) => (r ? jumpedOf(r).filter(hasValue).map(cfg.value).sort((a, b) => b - a) : []));
   if (!sorted.some((list) => list.length)) {
-    workspace.innerHTML = '<p class="placeholder">No DGW in this competition.</p>';
+    workspace.innerHTML = `<p class="placeholder">No ${cfg.what} in ${cfg === BANDS_DGW ? "this competition" : "the rounds shown"}.</p>`;
     return;
   }
   const section = document.createElement("section");
   section.className = "round-row";
-  section.innerHTML = '<div class="round-title">DGW of all rounds<span>bands: DGW of the ranks · ' +
-    'balls joined: favourite NSA (dashed: round left out) · white: the others</span></div>' +
+  section.innerHTML = `<div class="round-title">${cfg.what} of all rounds<span>bands: ${cfg.what} of the ranks · ` +
+    'balls joined: favourite NSA (dashed: round left out) · white: the others · ' +
+    'click lines, balls (white too) or names to compare them (again: release)' + (cfg.low ? " · red ▼: below the scale (fall)" : "") + "</span></div>" +
     '<div class="chart full"></div>';
   workspace.append(section);
   const element = section.querySelector(".chart");
   element.style.width = `${workspace.clientWidth - 32}px`;
   element.style.height = `${Math.max(380, workspace.clientHeight - TITLE_HEIGHT - 24)}px`;
 
-  const series = dgwBandSeries(sorted, slots.map((r) => (r ? r.tab : "")));
-  const values = sorted.flat();
-  const [yMin, yMax] = [Math.floor(Math.min(...values) / 5) * 5 - 5, Math.ceil(Math.max(...values) / 5) * 5];
+  const series = dgwBandSeries(sorted, slots.map((r) => (r ? r.tab : "")), "55%", (v) => `${cfg.what} ${fmt(v)}${cfg.unit}`);
+  const values = sorted.flat().sort((a, b) => a - b);
+  // low: down to 2 below the worst 5 % of the jumps
+  const lowest = cfg.low ? Math.max(values[0], quantile(values, 0.05) - 2) : values[0];
+  const [yMin, yMax] = [Math.floor(lowest / cfg.step) * cfg.step - cfg.step, Math.ceil(values[values.length - 1] / cfg.step) * cfg.step + (cfg.low ? cfg.step : 0)];
+  const isLow = (j) => cfg.value(j) < yMin;
+  const at = (j) => (isLow(j) ? yMin + (yMax - yMin) * 0.015 : cfg.value(j));   // the height in the chart
+  const lowMark = (item) => (isLow(item.jump) ? { ...item, symbol: "triangle", symbolRotate: 180, symbolSize: Math.max(10, item.symbolSize - 2),
+    itemStyle: { ...item.itemStyle, color: "#d22" } } : item);
   // Pixels per metre (about), for spreading balls of the same DGW side by side.
   const perMetre = (Math.max(380, workspace.clientHeight - TITLE_HEIGHT - 24) - 76) / (yMax - yMin);
 
@@ -3089,107 +3112,112 @@ function renderDgw3(workspace) {
   slots.forEach((r, slot) => {
     if (!r) return;
     const placed = [];   // [dy px, dx px] of the balls in this column
-    jumpedOf(r).filter(hasDgw).sort((a, b) => b.dgw - a.dgw).forEach((j) => {
+    // judges points: many jumps with the same value, so the white balls beside the large ones of the favourites
+    if (cfg.low) jumpedOf(r).filter((j) => hasValue(j) && isFavourite(j)).forEach((j) => [0, -7, 7].forEach((dx) => placed.push([at(j) * perMetre, dx])));
+    jumpedOf(r).filter(hasValue).sort((a, b) => cfg.value(b) - cfg.value(a)).forEach((j) => {
       if (isFavourite(j)) {
         if (!favourites.has(j.fis_code)) favourites.set(j.fis_code, { ...favs.get(j.fis_code), points: [] });
         favourites.get(j.fis_code).points.push({ slot, jump: j, round: r });
         return;
       }
-      const y = j.dgw * perMetre;
+      const y = at(j) * perMetre;
       const near = placed.filter(([py]) => Math.abs(py - y) < 6.5);
       let dx = 0;
       for (let k = 1; near.some(([, px]) => px === dx); k += 1) dx = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 7;
       placed.push([y, dx]);
-      others.push({ value: [slot, j.dgw], jump: j, round: r, symbolSize: 6, symbolOffset: [dx, 0],
-                    itemStyle: { color: "#fff", borderColor: "#333", borderWidth: 0.8 } });
+      others.push(lowMark({ value: [slot, at(j)], jump: j, round: r, symbolSize: 6, symbolOffset: [dx, 0],
+                            itemStyle: { color: "#fff", borderColor: "#333", borderWidth: 0.8 } }));
     });
   });
   // Lines from ball to ball (white edge): dashed where a round lies between (left out).
   const favLines = new Map();   // fis_code -> { color, points, slots }
-  for (const [fis, fav] of favourites) {
-    favLines.set(fis, { color: fav.color, points: fav.points.map((p) => [p.slot, p.jump.dgw]),
-                        slots: fav.points.map((p) => p.slot) });
-  }
+  // the picked jumpers of other NSAs (a click on a white ball) are drawn like the favourites
+  const sync = () => {
+    favFocus.sync(favourites, (fis, color) => {
+      const points = slots.flatMap((r, slot) => jumpedOf(r).filter((j) => j.fis_code === fis && hasValue(j)).map((jump) => ({ slot, jump, round: r })));
+      return points.length ? { short: points[0].jump.short || points[0].jump.name_pdf, color, points } : null;
+    });
+    favLines.clear();
+    for (const [fis, fav] of favourites) {
+      favLines.set(fis, { color: fav.color, points: fav.points.map((p) => [p.slot, at(p.jump)]), slots: fav.points.map((p) => p.slot) });
+    }
+  };
+  sync();
+  const white = () => others.filter((item) => !favourites.has(item.jump.fis_code));
   series.push(favSegments(favLines));
   series.push(breakSeries(roundBreaks(slots, true), true, yMax));
-  series.push({ type: "scatter", z: 3, symbol: "circle", data: others });
-  // (the short names right of the last balls: dgw3Names, as graphics)
-  series.push({ type: "scatter", z: 6, symbol: "circle",
-    data: [...favourites.values()].flatMap((fav) => fav.points.map((p) => ({
-      value: [p.slot, p.jump.dgw], jump: p.jump, round: p.round, symbolSize: 16,
-      itemStyle: { color: sphere(fav.color), borderColor: "#fff", borderWidth: 1.5 } }))) });
+  series.push({ id: "others", type: "scatter", z: 3, symbol: "circle", data: white() });
+  // favourites with the same value in a round: their balls 9 px apart
+  const beside = (fis, p) => {
+    const same = [...favourites].filter(([, fav]) => fav.points.some((q) => q.slot === p.slot && at(q.jump) === at(p.jump))).map(([key]) => key);
+    return (same.indexOf(fis) - (same.length - 1) / 2) * 9;
+  };
+  // (the names on the right: dgw3Names, as graphics)
+  // (the pale ones first: under the others)
+  const balls = () => [...favourites].sort(([a], [b]) => favFocus.has(a) - favFocus.has(b)).flatMap(([fis, fav]) => fav.points.map((p) => lowMark({
+    value: [p.slot, at(p.jump)], jump: p.jump, round: p.round, symbolSize: 16, symbolOffset: [beside(fis, p), 0],
+    itemStyle: { color: sphere(fav.color), borderColor: "#fff", borderWidth: 1.5, opacity: favFocus.has(fis) ? 1 : 0.2 } })));
+  series.push({ id: "favBalls", type: "scatter", z: 6, symbol: "circle", data: balls() });
 
   const option = {
     animation: false,
-    // DGW axis on the right: the left side is for the names of the jumpers.
-    grid: { left: DGW3_LABEL_WIDTH, right: 60, top: 40, bottom: 36 },
+    // DGW axis on the left, the names of the jumpers on the right (as in SJELO over time)
+    grid: { left: 60, right: dgw3Right(favourites, slots.length - 1, cfg), top: 40, bottom: 36 },
     tooltip: { trigger: "item", borderColor: "#e06666", padding: [6, 10],
                formatter: (p) => (p.data && p.data.tip ? p.data.tip
                  : p.data && p.data.jump ? tooltip(p.data.jump, p.data.round) : "") },
-    legend: { top: 6, left: DGW3_LABEL_WIDTH, right: 60, itemWidth: 14, itemHeight: 10, itemGap: 12,
+    legend: { top: 6, left: 60, right: 60, itemWidth: 14, itemHeight: 10, itemGap: 12,
               textStyle: { fontSize: 12 }, data: DGW_BANDS.map(([n]) => n) },
     xAxis: { type: "category", data: slots.map((r) => `${r.tab} ${r.label}`),
              axisTick: { show: false }, axisLabel: { fontSize: 12, interval: 0 } },
-    yAxis: { type: "value", name: "DGW [m]", nameLocation: "middle", nameGap: 44, position: "right",
-             nameTextStyle: { fontWeight: 600, fontSize: 12 }, axisLabel: { fontSize: 11, formatter: "{value} m" },
-             min: yMin, max: yMax },
+    yAxis: { type: "value", name: cfg.axis, nameLocation: "middle", nameGap: 44,
+             nameTextStyle: { fontWeight: 600, fontSize: 12 }, axisLabel: { fontSize: 11, formatter: `{value}${cfg.unit}` },
+             min: yMin, max: yMax, ...(cfg.low ? { interval: yMax - yMin > 20 ? 2 : 1 } : {}) },
     toolbox: { right: 4, top: 0, itemSize: 12, feature: { saveAsImage: { title: "Save as PNG" } } },
     series,
   };
   const chart = makeChart(element, option);
-  favHover(chart, series, favLines);
-  const update = () => { if (!chart.isDisposed()) dgw3Names(chart, favourites); };
-  update();
+  let names = [];   // the places of the names: [fis_code, left, right, y]
+  const update = () => { if (!chart.isDisposed()) names = dgw3Names(chart, favourites, slots.length - 1, cfg, at); };
+  favSelect(chart, favLines, () => { sync(); chart.setOption({ grid: { right: dgw3Right(favourites, slots.length - 1, cfg) }, series: [{ id: "others", data: white() }, { id: "favBalls", data: balls() }] }); update(); },
+    (x, y) => { const hit = names.find(([, x1, x2, at]) => x >= x1 && x <= x2 && Math.abs(y - at) <= 7); return hit ? hit[0] : null; });
   new ResizeObserver(() => requestAnimationFrame(update)).observe(element);
 }
 
-// Short names left of the first column, each at the height of the first ball
-// of the jumper with a horizontal line to it; names that would overlap are
-// moved apart, their line then starts slightly slanted.
-function dgw3Names(chart, favourites) {
+// The names on the right like SJELO over time: «DESCHWANDEN G. 124.4» (the DGW of his last round shown; with the round where
+// it is not the last one: «WASSER Y. 103.5 · 06C»), at the height of the last ball, moved apart where too close, a thin line
+// in his colour from the ball. Pale: favFocus. Returns the places [fis_code, left, right, y].
+const dgw3Label = (fav, lastSlot, cfg) => {
+  const last = fav.points[fav.points.length - 1];
+  return `${shortName(last.jump)} ${fmt(cfg.value(last.jump))}${last.slot < lastSlot ? ` · ${last.round.tab}` : ""}`;
+};
+const dgw3Right = (favourites, lastSlot, cfg) => Math.max(DGW3_NAMES,
+  ...[...favourites.values()].map((fav) => Math.ceil(dgw3Label(fav, lastSlot, cfg).length * 6.6) + 38));
+
+function dgw3Names(chart, favourites, lastSlot, cfg, at) {
   const grid = chart.getModel().getComponent("grid").coordinateSystem.getRect();
-  const gap = 15;
-  const labels = [...favourites.values()].map((fav) => {
-    const first = fav.points[0];
-    const [x, y] = chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [first.slot, first.jump.dgw]);
-    return { fav, x, y, at: y };
-  }).sort((a, b) => a.y - b.y);
-  for (let i = 1; i < labels.length; i++) {   // push down where too close …
-    labels[i].at = Math.max(labels[i].at, labels[i - 1].at + gap);
-  }
-  const bottom = grid.y + grid.height;
-  for (let i = labels.length - 1; i >= 0; i--) {   // … and back up at the bottom
-    const limit = i === labels.length - 1 ? bottom : labels[i + 1].at - gap;
-    labels[i].at = Math.min(labels[i].at, limit);
-  }
-  const textRight = grid.x - 26;
-  const elements = [];
-  for (const { fav, x, y, at } of labels) {
-    const color = fav.color === "#ffffff" ? "#777" : fav.color;
-    const bend = textRight + 18;   // slanted part from the name to the height of the ball
-    elements.push({ type: "polyline", silent: true, z: 5,
-      shape: { points: [[textRight + 4, at], [bend, y], [x, y]] },
-      style: { stroke: color, lineWidth: 1, fill: null, opacity: 0.8 } });
-    elements.push({ type: "text", silent: true, z: 7, x: textRight, y: at,
-      style: { text: fav.short, fill: color === "#ffd800" ? "#a08600" : color, font: "700 12px sans-serif",
-               align: "right", verticalAlign: "middle" } });
-  }
-  // Right of the last ball of each jumper his short name (once); names at the
-  // same column moved apart.
-  const ends = [...favourites.values()].map((fav) => {
+  const gap = 14;
+  const edge = grid.x + grid.width;
+  const ends = [...favourites].map(([fis, fav]) => {
     const last = fav.points[fav.points.length - 1];
-    const [x, y] = chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [last.slot, last.jump.dgw]);
-    return { fav, x, y, at: y };
-  }).sort((a, b) => a.x - b.x || a.y - b.y);
-  ends.forEach((end, i) => {
-    const before = ends[i - 1];
-    if (before && Math.abs(before.x - end.x) < 1) end.at = Math.max(end.y, before.at + 14);
-    const color = end.fav.color === "#ffffff" ? "#777" : end.fav.color;
-    elements.push({ type: "text", silent: true, z: 7, x: end.x + 13, y: end.at,
-      style: { text: end.fav.short, fill: color === "#ffd800" ? "#a08600" : color, font: "700 11px sans-serif",
-               align: "left", verticalAlign: "middle", stroke: "#fff", lineWidth: 3 } });
+    const [x, y] = chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [last.slot, at(last.jump)]);
+    return { fis, fav, x, y, at: y };
+  }).sort((p, q) => p.y - q.y);
+  ends.forEach((end, i) => { if (i) end.at = Math.max(end.at, ends[i - 1].at + gap); });   // push down where too close …
+  for (let i = ends.length - 1; i >= 0; i--) {   // … and back up at the bottom
+    ends[i].at = Math.min(ends[i].at, i === ends.length - 1 ? grid.y + grid.height - 6 : ends[i + 1].at - gap);
+  }
+  const elements = [];
+  const places = ends.map(({ fis, fav, x, y, at: height }) => {
+    const opacity = favFocus.has(fis) ? 1 : 0.2;
+    elements.push({ type: "polyline", silent: true, z: 3, shape: { points: [[x, y], [edge, y], [edge + 18, height]] },
+      style: { stroke: fav.color, lineWidth: 1, fill: null, opacity: 0.6 * opacity } });
+    elements.push({ type: "text", silent: true, z: 7, x: edge + 22, y: height,
+      style: { text: dgw3Label(fav, lastSlot, cfg), fill: "#222", font: "11px sans-serif", opacity, align: "left", verticalAlign: "middle" } });
+    return [fis, edge + 18, chart.getWidth(), height];
   });
   chart.setOption({ graphic: elements }, { replaceMerge: ["graphic"] });
+  return places;
 }
 
 function round1(value) {

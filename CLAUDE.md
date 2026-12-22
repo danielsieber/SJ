@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-21 (SJP52-Ränge, Namen-Links, YC-Fenster)
+Zuletzt aktualisiert: 2026-12-22 (H2H, Springer vergleichen, Judges · Compare rounds)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -480,6 +480,19 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   `cardWindowLines`), beide bei Gelb nach Rot.
 - Maximal lottery ausprobiert und verworfen (immer ein Condorcet-Sieger, fast immer SJELO 1.).
 - Nach dem Deploy SJELO-Listen und Jumper form auf dem Server neu gerechnet (nohup, nice; M 1546 / W 608).
+
+## H2H, Springer vergleichen, Judges · Compare rounds (2026-12-22, gepusht, Deploy am gleichen Tag)
+
+- Lists › SJ Ranking › H2H: Springer mit Suche, SJELO und SJP52 beider, Tabelle wie die SJELO-Liste (Cup, Round «04C»,
+  Difference A − B, Köpfe bleiben stehen). «Over time»: Klick auf Linien oder Namen vergleicht mehrere, beide Diagramme gemeinsam.
+- Gleiche Auswahl auf der Wettkampfseite (`favFocus`, `favSelect`, `rowSelect` in distance-views.js), dieselbe wie die
+  Quick-Buttons (`state.teamHighlight`): Compare rounds (Distance, DGW, Judges, Points), Jumpers, Ranking; «Show all (n compared)».
+  Klick auf eine weisse Kugel zeichnet auch die Linie dieses Springers; in Compare rounds heftet ein Klick darum keinen Tooltip an.
+  Field «Behind the best by rank»: Durchgänge vergleichen (`fieldSelect`, `state.roundPick`), Durchgang am Linienende.
+- DGW · Compare rounds: Namen rechts mit Wert wie SJELO, Skala links. Neu Judges · Compare rounds (`renderDgw3(w, BANDS_JUDGES)`,
+  Stürze als rotes ▼ unten). Springerfarben `FAV_COLORS` (nach Violett türkis, pink, schwarz statt zwei Grautöne).
+- TrueSkill gegen SJELO getestet: kaum besser, SJELO bleibt. Namensliste für SIE in der Claude-Memory dieses PCs.
+- Tests SJweb 175 OK.
 
 ## FIS-Kartenliste vom Laptop (2026-12-21)
 

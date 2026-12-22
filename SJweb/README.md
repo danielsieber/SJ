@@ -115,7 +115,7 @@ Die Seite liest die DB nur (read-only).
     | `gate.round` | Gate |
     | `wind.round` | Wind |
     | `distance.round` / `.compare` / `.jumpers` / `.ranking` / `.groups` | Distance (Startpos., Punkte-Linien) / D1 / D2 / D3 / Distance NSA, Jahrgang |
-    | `judges.round` / `judges.jumpers` | Judges |
+    | `judges.round` / `.compare` / `.jumpers` | Judges / wie DGW3 mit den Jurypunkten / Springer |
     | `points.round` / `points.compare` | P2 / P1 |
     | `dgw.round` / `.compare` / `.jumpers` / `.ranking` / `.groups` | DGW2 / DGW3 + DGW1 / Springer / Rangliste (früher unter DGW3) / DGW4 |
     | `field.all` / `field.round` | F1 / F2 |
@@ -226,14 +226,15 @@ Die Seite liest die DB nur (read-only).
     Rückenwind, pro Durchgang skaliert); die Sprünge eines Springers der
     Favorit-NSA sind verbunden (2 px), Farbe pro Springer nach Alter (ältester
     braun, dann rot, orange …) mit weissem Rand, gestrichelt wo ein
-    gezeigter Durchgang ausgelassen wurde; Legende mit den Kurznamen, Hover
-    hebt Linie und Kugeln hervor
+    gezeigter Durchgang ausgelassen wurde; Legende mit den Namen («DESCHWANDEN G.»), Auswahl
+    der Linien wie bei DGW3
   - D2: Springer über die Durchgänge, eine Zeile pro Springer «1. WOLNY J.
     Flagge 92.4» (Median), Favorit-NSA rot; sortiert nach dem Median der
     gezeigten Durchgänge (die Reihenfolge ändert sich mit ihnen), Strich =
     Median (nicht fett). Oben rechts eine kleine Legende der gezeigten
     Durchgänge (Farbpunkt). Dasselbe mit DGW (unter DGW3,
-    ohne Zonen), Jurypunkten (unter Judges) und Speed ± gate trend (unter Speed)
+    ohne Zonen), Jurypunkten (unter Judges) und Speed ± gate trend (unter Speed). Gewählte Springer (Quick-Buttons oder
+    Klick auf den Namen) in voller Farbe, die übrigen blass, auch in D3 (`rowSelect`)
   - D3: Rangliste je Durchgang als Säulen über die ganze Breite, der Beste
     rechts, unter der Säule die Flagge aufrecht, darunter der Name gedreht
     (Platz nach dem längsten Namen, Favorit rot), die
@@ -244,12 +245,20 @@ Die Seite liest die DB nur (read-only).
     DGW-Bänder der Ränge (Podest, Top 10 … Top 80; Hover: Durchgang und DGW
     am oberen und unteren Rang), Trenner bei Codex- und Tageswechsel. Springer der
     Favorit-NSA als grosse Kugeln im Farbcode nach Alter (ältester braun,
-    dann rot …), von
+    dann rot, orange, gelb, grün, blau, violett, türkis, pink, schwarz …, `FAV_COLORS`), von
     Durchgang zu Durchgang verbunden (gestrichelt bei ausgelassenem
-    Durchgang, 2 px mit weissem Rand, weisser Ring), Kurzname links mit Linie zur
-    ersten Kugel und rechts der letzten Kugel; Hover: ganze Linie dicker; alle
+    Durchgang, 2 px mit weissem Rand, weisser Ring), rechts der Name wie bei «SJELO over
+    time» mit dem DGW des letzten Durchgangs («WASSER Y. 103.5 · 06C», wenn es nicht der letzte gezeigte ist) und feiner Linie
+    zur letzten Kugel, die Skala links (`dgw3Names`); Auswahl der Linien wie bei «SJELO over
+    time» (`favFocus`, `favSelect`): der Springer unter der Maus in voller Farbe, die übrigen Favoriten blass; Klick auf Linie, Kugel
+    oder Namen hält ihn fest (beliebig viele, nochmals = loslassen), das Gleiche wie die Quick-Buttons (`state.teamHighlight`),
+    gilt für alle Grafiken; «Show all (n compared)» links der Buttons lässt alle los. Klick auf eine weisse Kugel
+    (in D1 / P1 / DGW1 auf jeden Punkt) zeichnet auch die Linie dieses Springers, eigene Farbe (`PICK_COLORS`) und Kurzname; ein Klick
+    heftet in diesen Grafiken darum keinen Tooltip an; alle
     anderen als kleine weisse Kugeln mit dunklem Rand, gleiche DGW
     nebeneinander (Beeswarm); dünne weisse Linien zwischen den Bändern.
+    Judges · Compare rounds: das Gleiche mit den Jurypunkten (`renderDgw3(w, BANDS_JUDGES)`), ohne Durchgänge ohne Jury;
+    Werte weit unter den anderen (Stürze, mehr als 2 Punkte unter den schlechtesten 5 %) als rotes ▼ unten, damit die Skala fein bleibt.
     DGW-Achse rechts. Bänder (alle solchen Diagramme): Podest gold, Top 10–30
     grün, Top 40 mittelblau, Top 50 hellblau, ab Top 60 rot (WC-Qualifikation
     = 50), Top 70, 80 heller
@@ -263,6 +272,7 @@ Die Seite liest die DB nur (read-only).
     Links in doppelter Höhe Rückstand auf den Besten nach Rang (eine Linie
     pro Durchgang im Farbcode, Favorit-NSA mit Flagge), gezeigt bis 50 % von
     HS (auf 5 m abgerundet), wer weiter zurück liegt, erst beim Herauszoomen.
+    Am Ende jeder Linie der Durchgang («07C»). Durchgänge vergleichen wie bei DGW3: Klick auf Linie oder Durchgang in der Legende, «Show all» (`fieldSelect`, `state.roundPick`).
     Rechts oben die DGW-Bänder je Durchgang liegend (Farben wie DGW3),
     0 = die Referenz, links davon −5 m, −10 m … Rückstand, wer besser ist
     rechts davon (+5 m …). Rechts unten Anzahl Springer innerhalb 5 m, 5–10,

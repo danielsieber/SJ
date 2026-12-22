@@ -140,14 +140,15 @@ function favSegments(favLines) {
     });
   }
   return {
-    type: "custom", z: 4, data: segments, encode: { x: [0, 2], y: [1, 3] }, tooltip: { show: false }, clip: true,
+    id: "favLines", type: "custom", z: 4, silent: true, data: segments, encode: { x: [0, 2], y: [1, 3] }, tooltip: { show: false }, clip: true,
     renderItem: (params, api) => {
       const [a, b] = [api.coord([api.value(0), api.value(1)]), api.coord([api.value(2), api.value(3)])];
       const seg = segments[params.dataIndex];
       const shape = { x1: a[0], y1: a[1], x2: b[0], y2: b[1] };
+      const on = favFocus.has(seg.fis);
       return { type: "group", children: [
-        { type: "line", shape, style: { stroke: "#fff", lineWidth: 4.5, lineCap: "round", opacity: 0.9 } },
-        { type: "line", shape, style: { stroke: seg.color, lineWidth: 2, lineDash: seg.dashed ? [6, 4] : null } },
+        { type: "line", shape, style: { stroke: "#fff", lineWidth: 4.5, lineCap: "round", opacity: on ? 0.9 : 0 } },
+        { type: "line", shape, style: { stroke: seg.color, lineWidth: 2, opacity: on ? 1 : 0.2, lineDash: seg.dashed ? [6, 4] : null } },
       ] };
     },
   };
@@ -200,10 +201,12 @@ const BOX_LEGEND =
   '<span><i class="line solid" style="border-top:3px solid #222"></i>median</span>' +
   '<span><i class="line solid"></i>10 % – 90 %</span><span>dot colour: gate</span>';
 // The jumps of a jumper of a favourite NSA joined: one colour per jumper by
-// age (favouriteColors), his short name in the legend.
+// age (favouriteColors), his name («DESCHWANDEN G.») in the legend.
 const windLegend = (favs) => "<span>&uarr; headwind &middot; &darr; tailwind</span>" +
-  [...favs.values()].map((fav) => `<span><i class="line solid" style="border-top:2px solid ${fav.color}"></i>` +
-    `${escapeHtml(fav.short)}</span>`).join("");
+  [...favs].sort(([, a], [, b]) => (a.birth ?? 9999) - (b.birth ?? 9999) || (a.dob || "9999").localeCompare(b.dob || "9999")
+    || a.name.localeCompare(b.name)).map(([fis, fav]) => favName(fis, fav)).join("");   // oldest first, as the quick buttons
+const favName = (fis, fav, more = "") => `<span class="fav-name${more}" data-fis="${fis}" title="Click: compare (again: release)">` +
+  `<i class="line solid" style="border-top:2px solid ${fav.color}"></i>${escapeHtml(shortName({ name_pdf: fav.name }))}</span>`;
 
 function renderDistanceV1(workspace) {
   const { k, hs } = state.comp.hill || {};
@@ -254,6 +257,7 @@ function renderCompared(workspace, cfg) {
   const listOf = (r) => jumpedOf(r).filter(has);
   const favs = favouriteColors(rounds);
   cfg.legend(favs);
+  const names = workspace.lastElementChild;
   const height = Math.max(380, Math.min(rounds.length * 90 + 70, workspace.clientHeight - 80));
   const element = viewSection(workspace, cfg.title, cfg.subtitle, height);
   const [min, max] = stepRange(rounds.flatMap(listOf).map(cfg.value), cfg.step);
@@ -277,7 +281,7 @@ function renderCompared(workspace, cfg) {
   const dot = 10;
   const series = [];
   const boxes = [];
-  const favLines = new Map();   // fis_code -> { color, points: [[value, y], ...], slots: [round index] }
+  const allLines = new Map();   // fis_code -> { jump, points: [[value, y], ...], slots: [round index] }
   rounds.forEach((r, i) => {
     const list = listOf(r).sort((a, b) => cfg.value(a) - cfg.value(b));
     const winds = list.map((j) => j.wind).filter((w) => w !== null && w !== undefined);
@@ -292,16 +296,16 @@ function renderCompared(workspace, cfg) {
       item.label = undefined;
       item.tip = roundTip(j, r);
       items.push(item);
-      if (isFavourite(j)) {
-        if (!favLines.has(j.fis_code)) favLines.set(j.fis_code, { color: favs.get(j.fis_code).color, points: [], slots: [] });
-        favLines.get(j.fis_code).points.push(item.value);
-        favLines.get(j.fis_code).slots.push(i);
-      }
+      if (!allLines.has(j.fis_code)) allLines.set(j.fis_code, { name: j.name_pdf, points: [], slots: [] });
+      allLines.get(j.fis_code).points.push(item.value);
+      allLines.get(j.fis_code).slots.push(i);
     }
-    series.push({ type: "scatter", z: 3, data: items });
+    series.push({ id: `dots${i}`, type: "scatter", z: 3, data: items });
     const d = list.map(cfg.value);
     boxes.push([i, quantile(d, 0.25), quantile(d, 0.5), quantile(d, 0.75), quantile(d, 0.1), quantile(d, 0.9)]);
   });
+  const favLines = new Map([...favs].filter(([fis]) => allLines.has(fis)).map(([fis, fav]) => [fis, { ...allLines.get(fis), color: fav.color }]));
+  const sync = () => favFocus.sync(favLines, (fis, color) => (allLines.has(fis) ? { ...allLines.get(fis), color } : null));
   series.push(favSegments(favLines));   // dashed where a round shown was left out
   series.push(breakSeries(roundBreaks(rounds, true), false, min));   // start, day and codex changes
   series.unshift({
@@ -324,43 +328,144 @@ function renderCompared(workspace, cfg) {
   if (cfg.bands) series.push(distanceBands("x", [min, max], "start"));   // y upside down: letters on top
   option.series = series;
   option.dataZoom = [{ type: "inside", xAxisIndex: 0, filterMode: "none" }];
-  favHover(makeChart(element, option), series, favLines);
+  const chart = makeChart(element, option);
+  const dots = series.filter((s) => s.type === "scatter" && String(s.id).startsWith("dots"));
+  favSelect(chart, favLines, () => sync() || chart.setOption({ series: dots.map((s) => ({ id: s.id, data: [...s.data].sort((a, b) => favFocus.jump(a.jump) - favFocus.jump(b.jump)).map((item) => ({ ...item,
+    z: 3, itemStyle: { ...item.itemStyle, opacity: favFocus.jump(item.jump) ? 1 : 0.18 } })) })) }), undefined, names);
 }
 
-// Hover on a ball or line of a favourite jumper: his whole line drawn thick and
-// rings around all his balls (like the gate line in P1), until the pointer leaves.
-function favHover(chart, series, favLines) {
-  const zr = chart.getZr();
-  let overlay = null;
-  const off = () => {
-    if (overlay) zr.remove(overlay);
-    overlay = null;
-  };
-  chart.on("mouseover", (params) => {
-    off();
-    const data = params.data;
-    const fis = (data && data.jump && data.jump.fis_code) ?? (data && data.fis)
-      ?? (series[params.seriesIndex] || {}).fis ?? (data && !Array.isArray(data) ? undefined
-        : (((series[params.seriesIndex] || {}).data || [])[params.dataIndex] || {}).fis);
-    const line = fis === undefined ? null : favLines.get(fis);
-    if (!line || chart.isDisposed()) return;
-    const px = line.points.map((v) => chart.convertToPixel({ gridIndex: 0 }, v));
-    overlay = new echarts.graphic.Group({ silent: true });
-    if (px.length > 1) {   // white edge, then the line (dashed where a round was left out)
-      overlay.add(new echarts.graphic.Polyline({ silent: true, z: 100, shape: { points: px },
-        style: { stroke: "#fff", lineWidth: 7, fill: null, lineCap: "round", lineJoin: "round" } }));
-      px.slice(1).forEach((b, k) => overlay.add(new echarts.graphic.Line({ silent: true, z: 100,
-        shape: { x1: px[k][0], y1: px[k][1], x2: b[0], y2: b[1] },
-        style: { stroke: line.color, lineWidth: 3.5,
-                 lineDash: line.slots && line.slots[k + 1] - line.slots[k] > 1 ? [8, 5] : null } })));
+// The lines of the favourite jumpers in full colour, the others pale (like SJELO over time): the ones picked (state.teamHighlight,
+// the same as the quick buttons, for all charts) and the one under the pointer; none: all.
+const PICK_COLORS = ["#ad1457", "#00695c", "#6d6d00", "#4a148c", "#546e7a", "#bf6f4a"];
+const favFocus = {
+  hovered: null,
+  has: (fis) => (!state.teamHighlight.size && favFocus.hovered === null) || state.teamHighlight.has(fis) || favFocus.hovered === fis,
+  // a jump: not of a favourite: pale only when somebody is picked (as in the other charts, teamStyle)
+  jump: (j) => (isFavourite(j) || state.teamHighlight.has(j.fis_code) ? favFocus.has(j.fis_code) : !state.teamHighlight.size),
+  // the picked jumpers of other NSAs (a click on their ball): a colour each, kept as long as they are picked
+  colors: new Map(),
+  color: (fis) => {
+    for (const key of [...favFocus.colors.keys()]) if (!state.teamHighlight.has(key)) favFocus.colors.delete(key);
+    if (!favFocus.colors.has(fis)) {
+      const used = [...favFocus.colors.values()];
+      favFocus.colors.set(fis, PICK_COLORS.find((c) => !used.includes(c)) || PICK_COLORS[used.length % PICK_COLORS.length]);
     }
-    px.forEach(([x, y]) => overlay.add(new echarts.graphic.Circle({ silent: true, z: 101,
-      shape: { cx: x, cy: y, r: 9 }, style: { fill: null, stroke: line.color, lineWidth: 2.5 } })));
-    zr.add(overlay);
+    return favFocus.colors.get(fis);
+  },
+  // lines (fis_code -> …): with the picked jumpers of other NSAs, made by make(fis, colour) (null: not here), without the released
+  sync: (lines, make) => {
+    for (const [fis, line] of [...lines]) if (line.picked && !state.teamHighlight.has(fis)) lines.delete(fis);
+    for (const fis of state.teamHighlight) {
+      const line = lines.has(fis) ? null : make(fis, favFocus.color(fis));
+      if (line) lines.set(fis, { ...line, picked: true });
+    }
+  },
+  paint: () => state.charts.forEach((chart) => { if (chart.favPaint && !chart.isDisposed()) chart.favPaint(); }),
+  hover: (fis) => { if (fis !== favFocus.hovered) { favFocus.hovered = fis; favFocus.paint(); } },
+  toggle: (fis) => {
+    if (!state.teamHighlight.delete(fis)) state.teamHighlight.add(fis);
+    favFocus.refresh();
+  },
+  clear: () => { state.teamHighlight.clear(); favFocus.refresh(); },
+  // after a change of the picked: charts with favPaint in place, the others drawn again
+  refresh: () => {
+    renderSubtabs();
+    favFocus.paint();
+    if (document.body.classList.contains("has-maximized")) return;
+    if (state.tab !== "mycharts") {
+      if (state.charts.some((c) => c.favPaint)) return;
+      const top = $("#workspace").scrollTop;
+      renderWorkspace();
+      $("#workspace").scrollTop = top;
+      return;
+    }
+    // My charts: the drawn blocks without such lines again (their dots follow the picked jumpers too)
+    document.querySelectorAll("#workspace .my-item").forEach((block) => {
+      const charts = state.charts.filter((c) => block.contains(c.getDom()));
+      if (!block.dataset.drawn || !charts.length || charts.some((c) => c.favPaint)) return;
+      block.style.minHeight = `${block.offsetHeight}px`;
+      charts.forEach((c) => c.dispose());
+      state.charts = state.charts.filter((c) => !charts.includes(c));
+      block.querySelector(".my-body").replaceChildren();
+      block.draw();
+    });
+  },
+};
+
+// The line (key) of lines (key -> { points }) within 8 px of a place in the chart, or null.
+function nearestLine(chart, lines, x, y) {
+  if (!chart.containPixel({ gridIndex: 0 }, [x, y])) return null;
+  let best = null;
+  for (const [key, line] of lines) {
+    const px = line.points.map((v) => chart.convertToPixel({ gridIndex: 0 }, v));
+    px.forEach(([ax, ay], i) => {
+      const [bx, by] = px[i + 1] || [ax, ay];
+      const u = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1)));
+      const d = Math.hypot(x - ax - u * (bx - ax), y - ay - u * (by - ay));
+      if (d <= 8 && (!best || d < best.d)) best = { key, d };
+    });
+  }
+  return best && best.key;
+}
+
+// Jumpers and Ranking (a row or column per jumper): the picked ones (quick buttons) in full colour, the others pale; a click
+// on a name picks too. paint(on): draws it, on(fis_code); pickAt(x, y): the fis_code of the name there, or null.
+function rowSelect(chart, paint, pickAt) {
+  chart.pinClicks = true;   // a click on a dot or column still pins its tooltip
+  chart.favPaint = () => paint((fis) => !state.teamHighlight.size || state.teamHighlight.has(fis));
+  const zr = chart.getZr();
+  zr.on("mousemove", (e) => { if (!chart.isDisposed() && pickAt(e.offsetX, e.offsetY)) zr.setCursorStyle("pointer"); });
+  zr.on("click", (e) => {
+    const fis = chart.isDisposed() ? null : pickAt(e.offsetX, e.offsetY);
+    if (fis) favFocus.toggle(fis);
   });
-  chart.on("mouseout", off);
-  chart.on("globalout", off);
-  chart.on("datazoom", off);
+  if (state.teamHighlight.size) chart.favPaint();
+}
+const PALE_LABEL = { color: "#bdbdc4", fontSize: 11 };
+// a label «{n|name} … {v|value}» of a jumper: pale, or bold when picked
+const pickedLabel = (text, fis, on) => (!on(fis) ? text.replace(/\{[nfv]\|/g, "{p|")
+  : state.teamHighlight.has(fis) ? text.replace("{n|", "{b|") : text);
+
+// Pointer on a line, a ball or a name (nameAt(x, y): fis_code; names: the legend above the chart) of a favourite jumper: the
+// other lines pale; a click on a line, ball or name keeps him in full colour (again: released). A click on the ball of any other
+// jumper draws his line too. paint(): the balls and names of the chart, favLines brought up to date (the lines: series «favLines»).
+function favSelect(chart, favLines, paint, nameAt = () => null, names = null) {
+  chart.favPaint = () => {
+    paint();
+    chart.setOption({ series: [favSegments(favLines)] });
+    if (!names) return;
+    names.querySelectorAll(".picked").forEach((el) => el.remove());
+    names.insertAdjacentHTML("beforeend", [...favLines].filter(([, line]) => line.picked).map(([fis, line]) => favName(fis, line, " picked")).join(""));
+    names.querySelectorAll("[data-fis]").forEach((el) => { el.style.opacity = favFocus.has(Number(el.dataset.fis)) ? 1 : 0.25; });
+  };
+  if (names) {
+    const of = (e) => { const el = e.target.closest("[data-fis]"); return el ? Number(el.dataset.fis) : null; };
+    names.addEventListener("mousemove", (e) => favFocus.hover(of(e)));
+    names.addEventListener("mouseleave", () => favFocus.hover(null));
+    names.addEventListener("click", (e) => { const fis = of(e); if (fis !== null) favFocus.toggle(fis); });
+  }
+  let ball = null;   // fis_code of the ball clicked (this event comes after the one of zr below)
+  chart.on("click", (p) => { ball = (p.data && p.data.jump && p.data.jump.fis_code) || null; });
+  const at = (x, y) => {
+    const name = nameAt(x, y);
+    return name !== null ? name : nearestLine(chart, favLines, x, y);
+  };
+  const zr = chart.getZr();
+  zr.on("mousemove", (e) => {
+    if (chart.isDisposed()) return;
+    const fis = at(e.offsetX, e.offsetY);
+    if (fis !== null) zr.setCursorStyle("pointer");
+    favFocus.hover(fis);
+  });
+  zr.on("globalout", () => favFocus.hover(null));
+  zr.on("click", (e) => {   // a double click (big chart) toggles twice: no change
+    setTimeout(() => {
+      const fis = chart.isDisposed() ? null : ball ?? at(e.offsetX, e.offsetY);
+      ball = null;
+      if (fis !== null) favFocus.toggle(fis);
+    });
+  });
+  chart.favPaint();
 }
 
 // ---------- V2: jumper over the rounds (D2; DGW in DGW3, Judges, Speed) ----------
@@ -413,7 +518,7 @@ function renderJumperRounds(workspace, cfg, alone = false) {
   const rowPx = 19;
   const element = viewSection(workspace, `${cfg.what}: jumper over the rounds`,
     `${people.length} jumpers · sorted by the median ${cfg.unit} of the rounds shown · filled = competition round, ` +
-    "ring = training, trial, qualification · grey = lowest to highest · tick = median", Math.max(160, people.length * rowPx + 70));
+    "ring = training, trial, qualification · grey = lowest to highest · tick = median · click a name: pick out", Math.max(160, people.length * rowPx + 70));
   const bar = document.createElement("div");
   bar.className = "chart-bar";
   bar.style.width = element.style.width;
@@ -432,13 +537,14 @@ function renderJumperRounds(workspace, cfg, alone = false) {
   stepAxis(option.xAxis, cfg.step, false);
   option.xAxis.axisLabel.margin = 20;   // above the letters P, K, 95, HS of the zones
   const rich = { n: { fontSize: 11, color: "#333" }, f: { color: FAVOURITE, fontWeight: 700, fontSize: 11 },
-                 v: { fontSize: 11, color: "#333" } };
+                 v: { fontSize: 11, color: "#333" }, b: { fontSize: 11, color: "#111", fontWeight: 700 }, p: PALE_LABEL };
+  let on = () => true;   // rowSelect
   const labels = people.map((p, i) => jumperLabel(p.jump, i + 1, cfg.text(p.median), rich));
   Object.assign(option.yAxis, {
     min: -0.5, max: people.length - 0.5, inverse: true, name: "",
     axisTick: { show: false }, axisLine: { show: false },
     splitLine: { show: true, lineStyle: { color: "#f0f0f3" } },
-    axisLabel: { formatter: (v) => (Number.isInteger(v) && labels[v] ? labels[v] : ""), fontSize: 11, rich },
+    axisLabel: { formatter: (v) => (Number.isInteger(v) && labels[v] ? pickedLabel(labels[v], people[v].jump.fis_code, on) : ""), fontSize: 11, rich },
     minInterval: 1, maxInterval: 1,
   });
   const spread = people.map((p, i) => {
@@ -446,12 +552,13 @@ function renderJumperRounds(workspace, cfg, alone = false) {
     return [i, Math.min(...d), Math.max(...d), p.median];
   });
   option.series = [{
-    type: "custom", z: 2, silent: true, data: spread, encode: { x: [1, 2, 3], y: 0 },
+    id: "spread", type: "custom", z: 2, silent: true, data: spread, encode: { x: [1, 2, 3], y: 0 },
     renderItem: (params, api) => {
+      const opacity = on(people[params.dataIndex].jump.fis_code) ? 1 : 0.2;
       const [a, b, m] = [1, 2, 3].map((k) => api.coord([api.value(k), api.value(0)]));
       return { type: "group", children: [
-        { type: "line", shape: { x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, style: { stroke: "#b5b5bd", lineWidth: 3, lineCap: "round" } },
-        { type: "line", shape: { x1: m[0], y1: m[1] - 7, x2: m[0], y2: m[1] + 7 }, style: { stroke: "#222", lineWidth: 2 } },
+        { type: "line", shape: { x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, style: { stroke: "#b5b5bd", lineWidth: 3, lineCap: "round", opacity } },
+        { type: "line", shape: { x1: m[0], y1: m[1] - 7, x2: m[0], y2: m[1] + 7 }, style: { stroke: "#222", lineWidth: 2, opacity } },
       ] };
     },
   }];
@@ -474,7 +581,18 @@ function renderJumperRounds(workspace, cfg, alone = false) {
   });
   if (cfg.bands) option.series.push(distanceBands("x", [min, max], "start"));   // y upside down: letters on top
   option.dataZoom = [{ type: "inside", xAxisIndex: 0, filterMode: "none" }];
-  rowHover(makeChart(element, option), people.length);
+  const chart = makeChart(element, option);
+  rowHover(chart, people.length);
+  const dots = option.series.filter((s) => s.type === "scatter");
+  rowSelect(chart, (picked) => {
+    on = picked;
+    chart.setOption({ series: [{ id: "spread", data: spread }, ...dots.map((s) => ({ name: s.name,
+      data: s.data.map((d) => ({ ...d, itemStyle: { opacity: on(d.jump.fis_code) ? 1 : 0.18 } })) }))] });
+  }, (x, y) => {
+    const grid = chart.getModel().getComponent("grid").coordinateSystem.getRect();
+    const row = x < grid.x && y >= grid.y && y <= grid.y + grid.height ? Math.round(chart.convertFromPixel({ yAxisIndex: 0 }, y)) : -1;
+    return people[row] ? people[row].jump.fis_code : null;
+  });
 }
 
 // Pointer on a name or in the row of a jumper: the whole row (name and dots)
@@ -545,7 +663,7 @@ function renderRanking(workspace, cfg, alone = false) {
   const section = document.createElement("section");
   section.className = "round-row";
   section.innerHTML = `<div class="round-title">${cfg.what}: ranking per round` +
-    `<span>a column per jumper, the best right${cfg.zones ? " · colour = zone" : ""}</span></div>` +
+    `<span>a column per jumper, the best right${cfg.zones ? " · colour = zone" : ""} · click a name: pick out</span></div>` +
     '<div class="charts"></div>';
   workspace.append(section);
   const box = section.querySelector(".charts");
@@ -572,7 +690,9 @@ function renderRanking(workspace, cfg, alone = false) {
     const flags = { c: { fontSize: 9, color: "#333" } };
     list.forEach((j) => { if (state.flags.has(j.country)) flags[`g${j.country}`] = flagRich(j.country); });
     const flagText = (j) => (state.flags.has(j.country) ? `{g${j.country}|}` : `{c|${j.country || ""}}`);
-    const rich = { n: { fontSize: 10, color: "#333" }, f: { color: FAVOURITE, fontWeight: 700, fontSize: 10 } };
+    const rich = { n: { fontSize: 10, color: "#333" }, f: { color: FAVOURITE, fontWeight: 700, fontSize: 10 },
+                   b: { fontSize: 10, color: "#111", fontWeight: 700 }, p: { ...PALE_LABEL, fontSize: 10 } };
+    let on = () => true;   // rowSelect
     const narrow = (width - 90) / list.length < 26;
     const ids = list.map((j) => j.fis_code);
     option.xAxis = [
@@ -580,11 +700,11 @@ function renderRanking(workspace, cfg, alone = false) {
         axisLabel: { interval: 0, margin: 5, rich: flags, formatter: (v, i) => flagText(list[i]) } },
       { type: "category", data: ids, position: "bottom", offset: 22, axisLine: { show: false }, axisTick: { show: false },
         axisLabel: { interval: 0, rotate: 90, fontSize: 10, rich, margin: 4, hideOverlap: false,
-                     formatter: (v, i) => `{${isFavourite(list[i]) ? "f" : "n"}|${names[i]}}` } },
+                     formatter: (v, i) => pickedLabel(`{${isFavourite(list[i]) ? "f" : "n"}|${names[i]}}`, ids[i], on) } },
     ];
     option.dataZoom = [];
     option.series = [
-      { type: "bar", barWidth: "70%", z: 2,
+      { id: "columns", type: "bar", barWidth: "70%", z: 2,
         label: { show: true, position: "top", fontSize: 9, color: "#333", rotate: narrow ? 90 : 0,
                  align: narrow ? "left" : "center", verticalAlign: "middle", distance: narrow ? 4 : 5,
                  formatter: (p) => fmt(p.data.real) },
@@ -598,6 +718,16 @@ function renderRanking(workspace, cfg, alone = false) {
     if (cfg.zones) option.series.push(distanceBands("y", [min, max]));
     const chart = makeChart(element, option);
     const entry = { list, chart };
+    const columns = option.series[0].data;
+    rowSelect(chart, (picked) => {
+      on = picked;
+      chart.setOption({ series: [{ id: "columns", data: columns.map((d) => (on(d.jump.fis_code) ? d
+        : { ...d, itemStyle: { ...d.itemStyle, opacity: 0.18 }, label: { color: PALE_LABEL.color } })) }] });
+    }, (x, y) => {   // the flags and names below the columns
+      const grid = chart.getModel().getComponent("grid").coordinateSystem.getRect();
+      const i = y > grid.y + grid.height && x >= grid.x && x <= grid.x + grid.width ? chart.convertFromPixel({ xAxisIndex: 0 }, x) : -1;
+      return ids[i] ?? null;
+    });
     chart.on("mouseover", (p) => {
       if (p.seriesIndex !== 0) return;
       const fis = list[p.dataIndex].fis_code;
@@ -656,6 +786,48 @@ const FIELD_AHEAD = [[0, 5, "#f2b84b"], [5, 10, "#e09a2a"], [10, 15, "#c47d12"],
 // The three charts of Field · All rounds, each with its own ☆ for My charts (id field.all.<which>).
 const FIELD1_CHARTS = [["rank", "Behind the best by rank"], ["bands", "DGW of the ranks"], ["near", "Jumpers close to the best"]];
 
+// «Behind the best by rank»: the rounds picked (state.roundPick; a click on a line or on its round in the legend, again:
+// released) and the one under the pointer in full colour, the others pale; none: all.
+function fieldSelect(chart, rounds, series, section) {
+  const lines = new Map(rounds.map((r, i) => [r.tab, { points: series[i].data.map((d) => d.value) }]));
+  const names = [...section.querySelectorAll(".round-legend > span")];
+  names.forEach((el) => { el.classList.add("fav-name"); el.title += " · click: compare (again: release)"; });
+  const all = document.createElement("button");
+  all.className = "round-all";
+  section.querySelector(".round-legend").append(all);
+  let hovered = null;
+  const paint = () => {
+    const picked = rounds.filter((r) => state.roundPick.has(r.tab)).length;
+    const on = (tab) => (!picked && hovered === null) || state.roundPick.has(tab) || hovered === tab;
+    chart.setOption({ series: rounds.map((r) => ({ name: r.tab, z: on(r.tab) ? 4 : 3,
+      lineStyle: { opacity: on(r.tab) ? 1 : 0.12 }, itemStyle: { opacity: on(r.tab) ? 1 : 0.12 }, endLabel: { opacity: on(r.tab) ? 1 : 0.2 } })) });
+    names.forEach((el, i) => { el.style.opacity = on(rounds[i].tab) ? 1 : 0.3; });
+    all.hidden = !picked;
+    all.textContent = `Show all (${picked} compared)`;
+  };
+  const hover = (tab) => { if (tab !== hovered && !chart.isDisposed()) { hovered = tab; paint(); } };
+  const toggle = (tab) => { if (!state.roundPick.delete(tab)) state.roundPick.add(tab); paint(); };
+  names.forEach((el, i) => {
+    el.addEventListener("mouseenter", () => hover(rounds[i].tab));
+    el.addEventListener("mouseleave", () => hover(null));
+    el.addEventListener("click", () => toggle(rounds[i].tab));
+  });
+  all.addEventListener("click", () => { state.roundPick.clear(); hovered = null; paint(); });
+  chart.noPin = true;   // the lines are full of dots: a click picks the round
+  const zr = chart.getZr();
+  zr.on("mousemove", (e) => {
+    const tab = chart.isDisposed() ? null : nearestLine(chart, lines, e.offsetX, e.offsetY);
+    if (tab) zr.setCursorStyle("pointer");
+    hover(tab);
+  });
+  zr.on("globalout", () => hover(null));
+  zr.on("click", (e) => {   // a double click (big chart) toggles twice: no change
+    const tab = nearestLine(chart, lines, e.offsetX, e.offsetY);
+    if (tab) toggle(tab);
+  });
+  paint();
+}
+
 // only: one of FIELD1_CHARTS alone (My charts), with the round legend and Top 1/10/30
 function renderField1(workspace, only = null) {
   const withDgw = state.comp.rounds.filter((r) => jumpedOf(r).some(hasDgw));
@@ -698,7 +870,7 @@ function renderField1(workspace, only = null) {
   // ----- left, double height: behind the best by rank -----
   const o1 = baseOption("Rank (DGW)", "Behind the best [m]");
   o1.title = fieldTitle("Behind the best by rank");
-  o1.grid = { left: 60, right: 16, top: 40, bottom: 40 };
+  o1.grid = { left: 60, right: 34, top: 40, bottom: 40 };   // right: «07C» at the end of a line
   const maxN = Math.max(...rounds.map((r) => fieldRanked(r).length));
   Object.assign(o1.xAxis, { min: 1, max: Math.max(2, maxN) });
   stepAxis(o1.xAxis, 1, false);
@@ -714,6 +886,8 @@ function renderField1(workspace, only = null) {
     const jumps = fieldRanked(r);
     const color = roundColor(r);
     return { name: r.tab, type: "line", showSymbol: true, z: 3,
+      endLabel: { show: true, formatter: r.tab, fontSize: 11, fontWeight: 600, color: "#222", distance: 9, textBorderColor: "#fff", textBorderWidth: 3 },
+      labelLayout: { moveOverlap: "shiftY" },
       lineStyle: { width: 1.6, color }, itemStyle: { color, borderColor: "#333", borderWidth: 0.5 },
       data: jumps.map((j, k) => {
         const item = { value: [k + 1, round1(jumps[0].dgw - j.dgw)], symbol: "circle", symbolSize: 4,
@@ -726,7 +900,7 @@ function renderField1(workspace, only = null) {
         return item;
       }) };
   });
-  if (c1) makeChart(c1, o1);
+  if (c1) fieldSelect(makeChart(c1, o1), rounds, o1.series, section);
 
   // ----- top right: DGW bands lying, right-aligned on the best (0), behind him to the left -----
   const o3 = baseOption("Behind the best (DGW) [m]", "");
