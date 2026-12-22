@@ -526,11 +526,18 @@ Die Seite liest die DB nur (read-only).
   hellgrün), Schanze senkrecht oberhalb der Zeitgrafiken.
 - Seite «Lists» (`#page=rankings`, `sie/static/ranking-views.js`, vor app.js
   geladen; `sie/rankings.py`, `GET /api/ranking?list=crl|wrl|period|season|cupseason|cards&gender=M…`):
-  Ranglisten der FIS. Oben Men · Women, darunter
-  in Gruppen (runde Ecken wie Men · Women, in der oberen Leiste):
-  Men: WC · GP · WC Q · WRL ┃ COC W · COC S · COC · COC Q · CRL ┃ FC · FC Q ┃ AC ┃ YC ┃ SJ Ranking,
-  Women: WC · GP · WC Q 45 · WC Q 35 · WRL ┃ ICOC W · ICOC S · ICOC · ICOC Q · ICRL ┃ FC ┃ AC ┃ YC ┃ SJ Ranking
-  (W = winter, S = summer, Q = quota; kurze Namen wegen des Platzes). Kein Tab JWSC mehr (2026-12-14):
+  Ranglisten der FIS. Seit 2026-12-22
+  ohne Tabs und Unter-Tabs: Auswahl im Dropdown der Kopfzeile wie bei Competition und Jumper (`RANKING_LISTS`, Reihenfolge und
+  Namen von Daniel; «M World Cup Quota», «W ICOC Ranking List ICRL», «M Cards Timeline», «M Head to Head Matrix» …), mit Suche
+  (auch die alten Kürzel: WC Q, YC, CRL …) und Filter M / W; ohne Geschlecht, bei beiden Filtern: FIS links, Ski length,
+  SJELO + SJP52 Calculation. Adresse `#page=rankings&ranking=M.cards.now` (`rankingId`, `setRankingId`); die letzte Liste bleibt
+  gespeichert. «Tab» und «Unter-Tab» unten meinen diese Einträge.
+  World Cup U23 (`list=cupseason&cup=WC&part=win&u23=1`, `cup_season(under=23)`): WC-Punkte der Springer mit Jahrgang ab
+  Endjahr der Saison − 23 (2026/27: 2004), gleich wie die U23-PDFs der FIS (geprüft 13.12.2026, M und W).
+  FIS links (`FIS_LINKS`): Dokumente der FIS, Stand 22.12.2026; die FIS ersetzt die Datei meist unter der gleichen Adresse.
+  Ski length (`renderSkiLength`): Rechner und Tabelle nach den Specifications 2026/27 C 1.2.1.1 (BMI 21 = 145 %, je 0.125 BMI
+  0.5 % weniger bis BMI 16; Jugend 140 %), mit allen 2501 Feldern des PDFs verglichen; bei neuer Ausgabe prüfen.
+  Kein Tab JWSC mehr (2026-12-14):
   die Rangliste steht unter Competition, die Quotenplätze unter WC Q (rechts «JWSC»).
   Rechts bei WC, GP, WC Quota und WRL (`wcQuotaSide`): «WC quota for the next period» pro
   Nation (WRL = Plätze der Allocation List, +1 COC/ICOC-Periode, +1 JWSC, höchstens 7,
@@ -542,7 +549,7 @@ Die Seite liest die DB nur (read-only).
   JWSC: der Einzelwettkampf ist der Codex mit den meisten rangierten Springern im ersten Durchgang
   (Lahti 2021: Einzel und Team in einer Mappe, der Teamdurchgang hatte einen Springer mehr).
   YC (Cards; `list=cards`, `api.cards`, `renderCards`): gelbe und rote Karten der Saison aus der Kartenliste der
-  FIS (Tabelle `fis_sanction`, `sie/sanctions.py`), Unter-Tabs wie bei Elo (gespeichert in `sie.cards`):
+  FIS (Tabelle `fis_sanction`, `sie/sanctions.py`), vier Einträge im Dropdown:
   Im Kopf «FIS sanctions list of <Datum>» als Link zur Liste der FIS.
   List (Spaltenköpfe sortieren, Filter Karte/What/Cup/NSA/State und Suche; Titel «x of 64 cards»),
   Suspended / open YC (zurzeit gesperrt mit Ende der Sperre, offene gelbe Karte, Karten pro Nation, pro Regel; alle
@@ -700,8 +707,9 @@ Die Seite liest die DB nur (read-only).
     SJELO und SJP52 gleich: die Listen jedes Montags seit der ersten Rangliste (Männer 04.07.2015),
     zwei Grafiken Punkte und Rang (log), darunter die gemeinsame Zeitleiste wie Jumper › Overview (`jovZoomBand`, Linien und
     Namen der WC-Perioden `periodMarks`, nach VII stärker, ab 17 Perioden nur noch VII). Anfangs die 52 Wochen
-    der Liste. Linien: die 10 Besten der Favoriten-NSA (sonst die 10 Besten) der gewählten Liste oder «My choice» bis
-    10 Springer, für beide gemeinsam (`sie.eloHistory`); ▶ zeichnet langsam; Doppelklick gross. Vergleich (2026-12-22):
+    der Liste. Linien: die 10 Besten der Favoriten-NSA (sonst die 10 Besten) der gewählten Liste und/oder «My choice» bis
+    10 Springer (zwei Schalter, auch beide zugleich: `both=1`, wer in beiden ist nur einmal; ab der 9. Linie gestrichelt, ab der
+    17. gepunktet), für beide Listen gemeinsam (`sie.eloHistory`); ▶ zeichnet langsam; Doppelklick gross. Vergleich (2026-12-22):
     Klick auf Linie oder Namen rechts hält Springer in voller Farbe fest (beliebig viele, nochmals = loslassen, «Show all» = alle),
     der unter der Maus kommt dazu, die übrigen blass; beide Diagramme gemeinsam, auch das Ausblenden in der Legende (`focus`,
     `state.linesPinned` pro Geschlecht für SJELO und SJP52, nicht gespeichert); Skala und Periodenlinien bleiben immer schwarz. SJELO verkettet (mittlere
@@ -740,8 +748,8 @@ Die Seite liest die DB nur (read-only).
   ein Import ersetzt alle Karten der Saison. Schlüssel: `py -m sie.cards_watch --new-key` (Datei
   `<Daten>\cards-upload-key.txt`, zeigt nur den SHA-256), auf dem Server `python -m sie.sanctions --db … --token-sha256 …`.
   Log `<Daten>\cards-watch.log`.
-  Jeden Abend ab 20:00 (Laptop aus: beim nächsten Lauf) eine Windows-Meldung «FIS-Kartenliste holen?» mit Knopf für den
-  Download im Browser, einmal, nicht wenn die Liste dieses Abends schon da ist (`remind`, Stand `<Daten>\cards-watch.json`);
+  Jeden Abend ab 20:00, sobald jemand den Laptop benutzt (aus, Standby, gesperrt: bei einem späteren Lauf),
+  eine Windows-Meldung «FIS-Kartenliste holen?» mit Knopf für den Download im Browser, einmal, nicht wenn die Liste dieses Abends schon da ist (`remind`, Stand `<Daten>\cards-watch.json`);
   scheitert die Übertragung an den Server (HTTPS und SSH), einmal pro Datei «Internet prüfen oder VPN einschalten».
 - Ladezeit (2026-12-21): Die Zwischenspeicher des Servers gelten bis die Daten sich ändern (Tabelle `data_generation`,
   Trigger auf allen Datentabellen, `db.generation_triggers`, `api._db_stamp`), nicht mehr bis zum nächsten Schreiben in die

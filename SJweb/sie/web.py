@@ -149,7 +149,8 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             season = query.get("season") if re.fullmatch(r"\d{4}(/\d{4})?", query.get("season", "")) else None
             data = read(rankings.season_list, cup, gender, season)
         elif kind == "cupseason" and cup in ("WC", "GP", "COC", "ICOC"):
-            data = read(rankings.cup_season, cup, gender, query.get("part", "all"), number("season"))
+            data = read(rankings.cup_season, cup, gender, query.get("part", "all"), number("season"),
+                        under=23 if query.get("u23") == "1" and cup == "WC" else None)
         elif kind == "cards":
             data = read(api.cards, gender, number("season"))
         elif kind == "elo_days":   # SJ Ranking: the days of the lists, for the views without the SJELO list
@@ -162,7 +163,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             # the lists computed are stored in the database (elo_list): next time only the changed ones
             store = lambda g, v, lists: write(tournament.store_lists, g, v, lists)
             return JSONResponse(read(golf.lines, gender, "elo" if query.get("what") == "elo" else "golf", day,
-                                     nsas, chosen, store))
+                                     nsas, chosen, store, both=query.get("both") == "1"))
         elif kind == "golf":   # SJ Ranking › SJP52: the list of the day until; the fields of the competitions from «from»
             until = query.get("until") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get("until", "")) else None
             begin = query.get("from") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get("from", "")) else None

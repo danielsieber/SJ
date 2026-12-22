@@ -11,8 +11,9 @@ with --install) and does the rest:
      (anywhere); if that fails, at home over SSH as get-server-db.bat
   4. on success the files go to <data>\\fis-cards (else they stay for the next run; a Windows notification
      «not sent: check the internet or switch on the VPN», once per file)
-  5. each evening from 20:00 (laptop off then: at the next run) a Windows notification «get the FIS cards list?»
-     with a button for the download in the browser, once; not when a list of this evening is already there
+  5. each evening from 20:00 a Windows notification «get the FIS cards list?» with a button for the download in the
+     browser, once and only while somebody uses the laptop (off, standby, locked: at a later run); not when a list
+     of this evening is already there
 
     py -m sie.cards_watch               # once (what the task runs)
     py -m sie.cards_watch --new-key     # make the upload key of this PC; prints only its SHA-256 for the server:
@@ -32,6 +33,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta
@@ -104,8 +106,8 @@ REMIND_HOUR = 20   # each evening from 20:00 (laptop off: at the next run)
 TOAST_APP = r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe"
 
 
-def notify(title: str, text: str, url: str | None = None, button: str = "") -> None:
-    """A Windows notification; with url a button that opens it in the default browser."""
+def notify(title: str, text: str, url: str | None = None, button: str = "") -> bool:
+    """A Windows notification; with url a button that opens it in the default browser. True: Windows took it."""
     from xml.sax.saxutils import escape, quoteattr
     actions = (f'<actions><action content={quoteattr(button)} activationType="protocol" arguments={quoteattr(url)}/></actions>'
                if url else "")
@@ -119,11 +121,65 @@ def notify(title: str, text: str, url: str | None = None, button: str = "") -> N
         f"[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{TOAST_APP}')"
         ".Show([Windows.UI.Notifications.ToastNotification]::new($x))")
     try:
-        subprocess.run(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", script],
-                       env={**os.environ, "SIE_TOAST": xml}, capture_output=True, timeout=30,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        result = subprocess.run(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", script],
+                                env={**os.environ, "SIE_TOAST": xml}, capture_output=True, timeout=30,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError) as error:
         log(f"notification not shown ({error})")
+        return False
+    if result.returncode != 0:
+        log(f"notification not shown (PowerShell exit {result.returncode})")
+        return False
+    return True
+
+
+WAIT_FOR_USER = 200   # seconds a run waits for a key or the mouse (the task may run 5 minutes)
+
+
+def _last_input() -> int:
+    """Tick count (ms) of the last key or mouse input of this Windows session."""
+    import ctypes
+
+    class LastInput(ctypes.Structure):
+        _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
+
+    info = LastInput()
+    info.cbSize = ctypes.sizeof(info)
+    if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(info)):
+        raise OSError("GetLastInputInfo failed")
+    return info.dwTime
+
+
+def _locked() -> bool:
+    """The lock screen is shown: the input desktop cannot be opened."""
+    import ctypes
+    user32 = ctypes.WinDLL("user32")
+    user32.OpenInputDesktop.restype = ctypes.c_void_p
+    user32.CloseDesktop.argtypes = [ctypes.c_void_p]
+    user32.SwitchDesktop.argtypes = [ctypes.c_void_p]
+    desktop = user32.OpenInputDesktop(0, False, 0x0100)   # DESKTOP_SWITCHDESKTOP
+    if not desktop:
+        return True
+    try:
+        return not user32.SwitchDesktop(desktop)
+    finally:
+        user32.CloseDesktop(desktop)
+
+
+def user_present(wait: float = WAIT_FOR_USER) -> bool:
+    """Somebody uses the laptop now: a key or the mouse since the start of the wait, not locked. In standby (screen off)
+    Windows still runs the task every 10 minutes, but nobody would see the notification (2026-12-22, 20:00)."""
+    try:
+        before = _last_input()
+        end = time.monotonic() + wait
+        while time.monotonic() < end:
+            if _last_input() != before and not _locked():
+                return True
+            time.sleep(2)
+    except (OSError, AttributeError, ImportError) as error:   # not Windows
+        log(f"use of the laptop not known ({error})")
+        return True
+    return False
 
 
 def state_file() -> Path:
@@ -151,8 +207,8 @@ def last_slot(now: datetime) -> datetime:
 
 
 def remind(now: datetime | None = None) -> bool:
-    """Once per evening from 20:00 (laptop off then: at the next run): «get the FIS cards list?» with a button for the
-    download in the browser. Not when a list of this evening is already imported or waits in the download folder."""
+    """Once per evening from 20:00, when somebody uses the laptop (else at a later run): «get the FIS cards list?» with a
+    button for the download in the browser. Not when a list of this evening is already imported or waits in the download folder."""
     now = now or datetime.now()
     slot = last_slot(now)
     state = load_state()
@@ -172,9 +228,12 @@ def remind(now: datetime | None = None) -> bool:
     newest = max([imported or ""] + waiting)
     if newest >= slot.strftime("%Y-%m-%d %H:%M:%S"):
         return False
-    notify("SIE: FIS-Kartenliste holen?",
-           "Die Kartenliste im Browser laden; einlesen und an den Server schicken geht danach von selbst.",
-           sanctions.URL, "Kartenliste laden")
+    if not user_present():
+        return False
+    if not notify("SIE: FIS-Kartenliste holen?",
+                  "Die Kartenliste im Browser laden; einlesen und an den Server schicken geht danach von selbst.",
+                  sanctions.URL, "Kartenliste laden"):
+        return False
     state["reminded"] = now.isoformat(timespec="seconds")
     save_state(state)
     log("reminder shown")
@@ -182,7 +241,6 @@ def remind(now: datetime | None = None) -> bool:
 
 
 def run_once() -> int:
-    remind()
     files = sorted(DOWNLOADS.glob(PATTERN), key=lambda p: sanctions.export_stamp(p.name) or "")
     if not files:
         return 0
@@ -250,7 +308,9 @@ def main(argv: list[str] | None = None) -> int:
         return new_key()
     if args.install:
         return install()
-    return run_once()
+    code = run_once()   # first the list, then the reminder: it may wait for the user
+    remind()
+    return code
 
 
 if __name__ == "__main__":

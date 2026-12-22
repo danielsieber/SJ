@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-22 (H2H, Springer vergleichen, Judges · Compare rounds)
+Zuletzt aktualisiert: 2026-12-22 (Lists mit Dropdown, U23, FIS links, Ski length)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -481,7 +481,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Maximal lottery ausprobiert und verworfen (immer ein Condorcet-Sieger, fast immer SJELO 1.).
 - Nach dem Deploy SJELO-Listen und Jumper form auf dem Server neu gerechnet (nohup, nice; M 1546 / W 608).
 
-## H2H, Springer vergleichen, Judges · Compare rounds (2026-12-22, gepusht, Deploy am gleichen Tag)
+## H2H, Springer vergleichen, Judges · Compare rounds (2026-12-22, deployt 3112bee 18:10, Eintrag 95a8307 im sieberlab-Repo, nicht gepusht)
 
 - Lists › SJ Ranking › H2H: Springer mit Suche, SJELO und SJP52 beider, Tabelle wie die SJELO-Liste (Cup, Round «04C»,
   Difference A − B, Köpfe bleiben stehen). «Over time»: Klick auf Linien oder Namen vergleicht mehrere, beide Diagramme gemeinsam.
@@ -493,6 +493,16 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Stürze als rotes ▼ unten). Springerfarben `FAV_COLORS` (nach Violett türkis, pink, schwarz statt zwei Grautöne).
 - TrueSkill gegen SJELO getestet: kaum besser, SJELO bleibt. Namensliste für SIE in der Claude-Memory dieses PCs.
 - Tests SJweb 175 OK.
+
+## Lists mit Dropdown, U23, FIS links, Ski length (2026-12-22, gepusht, Deploy am gleichen Abend)
+
+- Lists: Dropdown der Kopfzeile statt Tabs und Unter-Tabs (`RANKING_LISTS`, `selectRankingList` in ranking-views.js; 49 Einträge,
+  Suche auch mit alten Kürzeln, Filter M/W, Adresse `#page=rankings&ranking=M.wcu23`). Neu: World Cup U23 (`cup_season(under=23)`,
+  Saison 2026/27 ab Jahrgang 2004, stimmt mit den U23-PDFs der FIS), FIS links (`FIS_LINKS`, Stand 22.12.2026), Ski length
+  (Rechner und BMI-Tabelle der Specifications 2026/27, 200 cm oben; jede Saison prüfen), SJELO + SJP52 Calculation.
+- Over time: Favourite NSA und My choice zugleich (`both=1`, höchstens 20 Linien).
+- Auswahllisten Competition/Jumper ohne 400er-Limite (lädt beim Scrollen nach, `morePicker`).
+- Tests SJweb 179 OK.
 
 ## FIS-Kartenliste vom Laptop (2026-12-21)
 
@@ -506,7 +516,8 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   (`C:\Daten\Skijumping\Web\cards-upload-key.txt`); auf dem zweiten PC eigenen Schlüssel machen und Hash auf dem Server
   setzen (ersetzt den alten: nur ein Schlüssel). Log `cards-watch.log`.
 - Abend-Erinnerung (2026-12-21): ab 20:00 einmal Windows-Meldung «FIS-Kartenliste holen?» mit Knopf (öffnet den FIS-Link im
-  Browser; Download bleibt ein Klick), Laptop aus: beim nächsten Lauf; bei gescheiterter Übertragung «Internet/VPN» einmal pro Datei.
+  Browser; Download bleibt ein Klick), nur wenn jemand den Laptop benutzt (`user_present`, 2026-12-22: im Standby um 20:00
+  ging sie ungesehen durch), sonst bei einem späteren Lauf; bei gescheiterter Übertragung «Internet/VPN» einmal pro Datei.
 
 
 - Deploy 2026-12-17 23:02 (05a644c): Karten 2026/27 aus Datei eingelesen (79, 8 rot), 123 « (n).pdf» im Server-Archiv weg

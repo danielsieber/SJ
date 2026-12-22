@@ -1051,9 +1051,6 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .golf-field .golf-chart, .golf-field .golf-points-chart { min-width: 0; }
 
 .tm-hist-chart.maximized, .golf-points-chart.maximized, .golf-chart.maximized, .jov-chart.maximized { background: #fff; border-radius: 4px; margin: 0; }
-.tm-sub { display: flex; gap: 2px; margin: 0 0 10px; border-bottom: 1px solid #ddd; }
-.tm-sub button { border: 0; background: transparent; padding: 5px 14px; cursor: pointer; border-bottom: 3px solid transparent; }
-.tm-sub button.on { font-weight: 600; border-bottom-color: #2e8b57; }
 /* Lists: the bars and heads above a wide table stay in place when the table is scrolled sideways (holdHeads) */
 .hold-left { position: relative; z-index: 3; will-change: transform; }
 .tournament h4 .tm-ctl { font-weight: normal; font-size: 13px; margin-left: 12px; }
@@ -1212,3 +1209,24 @@ a[data-jumper]:hover, .info-col a[data-jumper]:hover { text-decoration: underlin
 .jumper-overview .jov-chart { min-width: 0; overflow: hidden; }
 .info-page.jumper-overview { overflow-y: hidden; }
 .jumper-overview .jov-zoom { grid-column: 2 / 5; height: 34px; margin-top: -10px; }   /* below the three time charts */   /* no inner vertical scrollbar */
+
+/* Lists › FIS links, Ski length */
+.fis-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px 32px; max-width: 1400px; }
+.fis-links h4 { margin: 10px 0 4px; }
+.fis-links ul { list-style: none; margin: 0; padding: 0; }
+.fis-links li { padding: 3px 0; }
+.ski-calc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin: 4px 0 10px; }
+.ski-calc input[type="number"] { width: 76px; font: inherit; padding: 3px 6px; }
+.ski-result { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
+.ski-result b { font-size: 22px; }
+.ski-scroll { position: relative; overflow: auto; max-height: 62vh; margin-top: 10px; border: 1px solid #ddd; }
+.ski-table { border-collapse: separate; border-spacing: 0; }
+.ski-table th, .ski-table td { padding: 2px 7px; text-align: center; white-space: nowrap; }
+.ski-table small { display: block; color: var(--muted); font-size: 10.5px; font-weight: normal; }
+.ski-table thead th { position: sticky; top: 0; z-index: 2; background: #ececf0; }
+.ski-table tbody th { position: sticky; left: 0; z-index: 1; background: #ececf0; }
+.ski-table thead th:first-child { left: 0; z-index: 3; }
+.ski-table tr.on td { background: #eef3fb; }
+.ski-table tr.on td.on { background: #1d7a3e; color: #fff; font-weight: 700; }
+.ski-table tr.on td.on small { color: #fff; }
+#tabs:empty { display: none; }   /* page Lists: the dropdown instead of the bars */

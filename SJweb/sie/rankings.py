@@ -723,14 +723,17 @@ SEASON_PARTS = {"all": range(1, 8), "win": range(3, 8), "sum": range(1, 3)}
 
 
 def cup_season(connection: sqlite3.Connection, cup: str = "WC", gender: str = "M", part: str = "all",
-               season: int | None = None, today: str | None = None) -> dict:
+               season: int | None = None, today: str | None = None, under: int | None = None) -> dict:
     """The standings of a cup in one season, summed over its periods: WC =
     the World Cup (periods III-VII, as the FIS lists them), GP = the Grand
     Prix (I-II), COC/ICOC: all 7 periods, winter (III-VII) or summer (I-II).
     Per jumper the points per period and event, the sum, the rank (equal
     sums: equal rank) and the rank within the nation; the columns as in the
     CRL (periods with their events). Default: the newest season that has
-    begun (its first competition of the part)."""
+    begun (its first competition of the part).
+    under=23: only the jumpers under 23 (as the U23 standings of the FIS,
+    …U23.pdf): born in the end year of the season less 23, or later
+    (2026/27: 2004); a jumper without a year of birth is left out."""
     gender = "W" if gender == "W" else "M"
     part = part if part in SEASON_PARTS else "all"
     if cup in ("WC", "GP"):
@@ -755,7 +758,12 @@ def cup_season(connection: sqlite3.Connection, cup: str = "WC", gender: str = "M
     window = [(season, p) for p in periods]
     in_season = {k for k, e in events.items() if e["period"] in window}
     rows = []
+    born_from = season + 1 - under if under else None
+    births = ({r["fis_code"]: r["birth_year"] for r in connection.execute("SELECT fis_code, birth_year FROM jumper")}
+              if under else {})
     for jumper in jumpers.values():
+        if under and (births.get(jumper["fis_code"]) or 0) < born_from:
+            continue
         mine = {k: v for k, v in jumper["events"].items() if k in in_season}
         values = [sum(v for k, v in mine.items() if events[k]["period"] == w) for w in window]
         if sum(values):
@@ -776,6 +784,7 @@ def cup_season(connection: sqlite3.Connection, cup: str = "WC", gender: str = "M
         running = {"season": current[0], "label": ROMAN[current[1] - 1], **_progress(events, scored, current)}
     quotas = season_quotas(connection, "WC" if cup in ("WC", "GP") else "COC", gender, window, today, dates)
     return {"kind": "cupseason", "quotas": quotas, "gender": gender, "cup": cups[0], "part": part, "season": season,
+            "under": under, "born_from": born_from,
             # a summer alone: the year (as the FIS: Grand Prix 2026)
             "available": [{"season": s, "label": str(s) if part == "sum" else f"{s}/{str(s + 1)[2:]}"}
                           for s in reversed(seasons)],

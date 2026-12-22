@@ -67,6 +67,22 @@ class CrlTests(unittest.TestCase):
         connection.close()
         connection.close()
 
+    def test_world_cup_u23(self):
+        """Under 23 as the FIS: 2026/27 born 2004 or later; ranked among themselves; no year of birth: left out."""
+        connection = db.connect(":memory:")
+        connection.execute("INSERT INTO cup_standing_event(cup, gender, season, event_no, place, date) "
+                           "VALUES ('WC', 'M', '2026/2027', 1, 'A', '2026-11-28')")
+        for fis, name, birth, points in ((1, "Old", 2003, 100), (2, "Young", 2004, 80), (3, "Younger", 2007, 60), (4, "Unknown", None, 50)):
+            connection.execute("INSERT INTO jumper(fis_code, surname, nsa, gender, birth_year) VALUES (?,?,'AUT','M',?)", (fis, name, birth))
+            connection.execute("INSERT INTO cup_standing(cup, gender, season, name, nsa, fis_code, points) "
+                               "VALUES ('WC', 'M', '2026/2027', ?, 'AUT', ?, ?)", (name, fis, json.dumps({"1": points})))
+        connection.row_factory = lambda cursor, row: {d[0]: v for d, v in zip(cursor.description, row)}
+        data = rankings.cup_season(connection, "WC", "M", "win", today="2026-12-20", under=23)
+        self.assertEqual([(r["name"], r["rank"], r["total"]) for r in data["rows"]], [("Young", 1, 80), ("Younger", 2, 60)])
+        self.assertEqual(data["born_from"], 2004)
+        self.assertEqual(len(rankings.cup_season(connection, "WC", "M", "win", today="2026-12-20")["rows"]), 4)
+        connection.close()
+
     def test_cup_season_from_zero(self):
         connection = db.connect(":memory:")
         events = [("COC", "M", "2025/2026", 1, "A", "2026-03-14"),   # P7 2025/26: the season before

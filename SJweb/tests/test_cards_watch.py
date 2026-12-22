@@ -21,7 +21,8 @@ class ReminderTests(unittest.TestCase):
         self.downloads = root / "dl"
         self.patches = [mock.patch.dict(os.environ, {"SIE_DB": str(self.db)}),
                         mock.patch.object(cards_watch, "DOWNLOADS", self.downloads),
-                        mock.patch.object(cards_watch, "notify")]
+                        mock.patch.object(cards_watch, "notify", return_value=True),
+                        mock.patch.object(cards_watch, "user_present", return_value=True)]
         for p in self.patches:
             p.start()
 
@@ -49,6 +50,23 @@ class ReminderTests(unittest.TestCase):
     def test_laptop_off_at_20_next_morning(self):
         self.imported("2026-12-20 12:00:00")
         self.assertTrue(cards_watch.remind(datetime(2026, 12, 21, 8, 0)))
+
+    def test_standby_at_20_later(self):
+        """Nobody at the laptop at 20:00: not counted as shown, again at the next runs."""
+        self.imported("2026-12-22 12:00:00")
+        cards_watch.user_present.return_value = False
+        self.assertFalse(cards_watch.remind(datetime(2026, 12, 22, 20, 0)))
+        cards_watch.notify.assert_not_called()
+        cards_watch.user_present.return_value = True
+        self.assertTrue(cards_watch.remind(datetime(2026, 12, 22, 20, 40)))
+        cards_watch.notify.assert_called_once()
+
+    def test_windows_did_not_take_it(self):
+        self.imported("2026-12-22 12:00:00")
+        cards_watch.notify.return_value = False
+        self.assertFalse(cards_watch.remind(datetime(2026, 12, 22, 20, 0)))
+        cards_watch.notify.return_value = True
+        self.assertTrue(cards_watch.remind(datetime(2026, 12, 22, 20, 10)))
 
     def test_not_when_this_evenings_list_is_there(self):
         self.imported("2026-12-21 20:30:00")

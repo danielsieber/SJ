@@ -333,10 +333,10 @@ def _form(connection: sqlite3.Connection, gender: str, end: str, start: str, sto
 
 
 def lines(connection: sqlite3.Connection, gender: str = "M", what: str = "golf", day: str | None = None,
-          nsas=(), chosen=(), store=None, limit: int = 10) -> dict:
+          nsas=(), chosen=(), store=None, limit: int = 10, both: bool = False) -> dict:
     """The weekly lists since the first round as lines (Lists › SJ Ranking): what = golf (SJP52) or elo (SJELO).
     Jumpers: the chosen ones, else the best limit of the nations nsas (none: of all) in the list of day
-    (default the last one); index: every jumper with a value, for the choice."""
+    (default the last one); both: these best and then the chosen ones; index: every jumper with a value, for the choice."""
     data = form(connection, gender, None, store, start=tournament.first_day(connection, gender))
     dates = data["dates"]
     at = max((k for k, d in enumerate(dates) if not day or d <= day), default=0)
@@ -354,10 +354,10 @@ def lines(connection: sqlite3.Connection, gender: str = "M", what: str = "golf",
         series = lambda f: ([p.get(f) for p in data["golf_points"]], [r.get(f) for r in data["golf"]])
     names = tournament._names(connection)
     name = lambda f: names.get(f, ("", "", ""))
-    if chosen:
-        shown = [f for f in chosen if f in newest]
-    else:
+    shown = []
+    if both or not chosen:
         shown = sorted((f for f in now if not nsas or name(f)[1] in nsas), key=lambda f: -now[f])[:limit]
+    shown += [f for f in chosen if f in newest and f not in shown]
     jumpers = []
     for f in shown:
         value, rank = series(f)

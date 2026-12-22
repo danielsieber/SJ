@@ -1,5 +1,6 @@
 """Golf: the field strength against the best of the world of the same Elo list."""
 import unittest
+from unittest import mock
 
 from sie import golf
 
@@ -93,6 +94,22 @@ class OlderListTests(unittest.TestCase):
         self.assertEqual(len(data["rows"][0]["events"]), 3)
         self.assertEqual((data["compare_until"], data["rows"][0]["move"], data["rows"][0]["sum_change"]), ("2026-11-30", 0, 100))
         self.assertEqual(data["dates"][-2:], ["2026-12-07", "2026-12-13"])
+
+
+
+class LinesTests(unittest.TestCase):
+    def test_best_and_chosen_together(self):
+        """Over time: the best of the favourite nations, the chosen ones, or both (nobody twice)."""
+        data = {"dates": ["2026-12-14", "2026-12-21"], "golf_points": [{}, {1: 90, 2: 80, 3: 70, 4: 60}],
+                "golf": [{}, {1: 1, 2: 2, 3: 3, 4: 4}], "golf_rated": [0, 4], "period_ends": []}
+        names = {1: ("A", "AUT", ""), 2: ("B", "SUI", ""), 3: ("C", "SUI", ""), 4: ("D", "NOR", "")}
+        with mock.patch.object(golf, "form", return_value=data), mock.patch.object(golf.tournament, "first_day", return_value=None), \
+                mock.patch.object(golf.tournament, "_names", return_value=names):
+            shown = lambda **options: [j["fis_code"] for j in golf.lines(None, "M", "golf", **options)["jumpers"]]
+            self.assertEqual(shown(nsas={"SUI"}), [2, 3])
+            self.assertEqual(shown(nsas={"SUI"}, chosen=[4, 2]), [4, 2])
+            self.assertEqual(shown(nsas={"SUI"}, chosen=[4, 2], both=True), [2, 3, 4])
+            self.assertEqual(shown(chosen=[4], both=True, limit=2), [1, 2, 4])
 
 
 if __name__ == "__main__":

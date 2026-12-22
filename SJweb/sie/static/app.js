@@ -93,7 +93,7 @@ const state = {
   jumperTab: "jumps",        // view of the jumper page («speed.top10», jumper-views.js)
   jumperLast: {},            // jumper page: per section the view last shown
   rankingGender: "M",        // page Lists (rankings, ranking-views.js): Men / Women
-  rankingList: "coc",        // the list shown (RANKING_TABS)
+  rankingList: "coc",        // the list shown (RANKING_LISTS)
   rankingSel: {},            // per "M.coc": the period ("2026|3") or season chosen, else the newest
   rankingSort: {},           // per "M.coc": "total", a period column (index) or a competition ("e:<key>")
   crlOpen: new Set(),        // periods shown with their competitions ("2026|3")
@@ -142,6 +142,7 @@ function loadSettings() {
     if (saved.tab) state.tab = saved.tab;   // normalised in selectCompetition (old names)
     if (saved.lastView && typeof saved.lastView === "object") state.lastView = saved.lastView;
     if (saved.page === "jumper") state.page = "jumper";
+    if (saved.ranking) setRankingId(saved.ranking);   // the list last shown on the page Lists
     if (saved.jumperTab) state.jumperTab = saved.jumperTab;   // normalised in renderJumperTabs (old names)
     if (saved.jumperLast && typeof saved.jumperLast === "object") state.jumperLast = saved.jumperLast;
     state.lastJumperId = saved.jumperId || null;   // shown again when switching to the jumper page
@@ -156,7 +157,7 @@ function saveSettings() {
     genders: [...state.genders], favNsas: [...state.favNsas], myTeam: state.myTeam, tab: state.tab, lastView: state.lastView,
     compId: state.comp ? state.comp.comp_id : null, page: state.page,
     jumperId: state.jumper ? state.jumper.jumper.fis_code : state.lastJumperId || null,
-    jumperTab: state.jumperTab, jumperLast: state.jumperLast,
+    jumperTab: state.jumperTab, jumperLast: state.jumperLast, ranking: rankingId(),
   }));
 }
 
@@ -212,29 +213,27 @@ function filteredJumpers() {
   return found.sort((a, b) => fav(a) - fav(b));   // stable: NSA, name as from the API
 }
 
-const pickerItems = () => (state.page === "jumper"
+const pickerItems = () => (state.page === "rankings"
+  ? filteredRankings().map((x) => ({ id: x.id, text: x.text, selected: x.id === rankingId() }))
+  : state.page === "jumper"
   ? filteredJumpers().map((p) => ({ id: p.fis_code, text: jumperText(p),
                                     selected: state.jumper && state.jumper.jumper.fis_code === p.fis_code }))
   : filteredCompetitions().map((c) => ({ id: c.id, text: c.name,
                                          selected: state.comp && c.id === state.comp.comp_id })));
 
 function selectItem(id) {
-  if (state.page === "jumper") selectJumper(id); else selectCompetition(id);
+  if (state.page === "rankings") selectRankingList(id);
+  else if (state.page === "jumper") selectJumper(Number(id));
+  else selectCompetition(Number(id));
 }
 
-function renderPicker() {
+// The list is drawn in parts of 400: the next part when scrolled near the end (or with ↓ at the end).
+const PICKER_PART = 400;
+let pickerRest = [];
+
+function morePicker() {
   const list = $("#competition-list");
-  const items = pickerItems();
-  list.replaceChildren();
-  if (!items.length) {
-    const li = document.createElement("li");
-    li.className = "empty";
-    li.textContent = state.page === "jumper" ? (state.jumpers ? "No jumper found" : "Loading …")
-      : "No competition found";
-    list.append(li);
-    return;
-  }
-  for (const item of items.slice(0, 400)) {
+  for (const item of pickerRest.splice(0, PICKER_PART)) {
     const li = document.createElement("li");
     li.textContent = item.text;
     li.dataset.id = item.id;
@@ -243,6 +242,27 @@ function renderPicker() {
     li.addEventListener("click", () => { closePanels(); selectItem(item.id); });
     list.append(li);
   }
+}
+
+function renderPicker() {
+  const list = $("#competition-list");
+  const items = pickerItems();
+  pickerRest = [];
+  list.replaceChildren();
+  list.scrollTop = 0;
+  list.onscroll = () => {
+    if (pickerRest.length && list.scrollTop + list.clientHeight > list.scrollHeight - 600) morePicker();
+  };
+  if (!items.length) {
+    const li = document.createElement("li");
+    li.className = "empty";
+    li.textContent = state.page === "jumper" ? (state.jumpers ? "No jumper found" : "Loading …")
+      : state.page === "rankings" ? "No list found" : "No competition found";
+    list.append(li);
+    return;
+  }
+  pickerRest = items;
+  morePicker();
 }
 
 function openPicker() {
@@ -262,9 +282,13 @@ function closePanels() {
 }
 
 function moveActive(step) {
-  const items = [...document.querySelectorAll("#competition-list li[data-id]")];
+  let items = [...document.querySelectorAll("#competition-list li[data-id]")];
   if (!items.length) return;
   let index = items.findIndex((li) => li.classList.contains("active"));
+  if (index + step >= items.length && pickerRest.length) {
+    morePicker();
+    items = [...document.querySelectorAll("#competition-list li[data-id]")];
+  }
   items.forEach((li) => li.classList.remove("active"));
   index = Math.max(0, Math.min(items.length - 1, index + step));
   items[index].classList.add("active");
@@ -513,11 +537,12 @@ async function selectCompetition(id) {
 async function setPage(page) {
   state.page = page;
   document.querySelectorAll("#pages button").forEach((b) => b.classList.toggle("active", b.dataset.page === page));
-  $("#picker").hidden = page === "lists" || page === "compare" || page === "admin" || page === "rankings";
+  $("#picker").hidden = page === "lists" || page === "compare" || page === "admin";
   if (page === "rankings") {
-    renderTabs();
-    history.replaceState(null, "", "#page=rankings");
-    saveSettings();
+    document.querySelector('#genders [data-gender="A"]').hidden = true;
+    $("#search").placeholder = "Search (World Cup, COC, cards, SJELO … · M / W)";
+    $("#search").value = "";
+    renderTabs();   // also the name in the dropdown, the address and the settings
     renderWorkspace();
     return;
   }
@@ -1021,7 +1046,7 @@ function jumperLink(fis, html) {
 
 // Lists: the bars and the head above a wide table move with the sideways scroll of the workspace (stay in place);
 // sticky would stop at the width of the section
-const HOLD_LEFT = "section.ranking > .tm-sub, section.ranking > .rk-head, section.ranking > .sj-view > .rk-head";
+const HOLD_LEFT = "section.ranking > .rk-head, section.ranking > .sj-view > .rk-head";
 function holdHeads() {
   const workspace = $("#workspace");
   const place = () => {
@@ -6009,7 +6034,7 @@ function bindEvents() {
     if (event.key === "Escape") closePanels();
     if (event.key === "Enter") {
       const li = $("#competition-list li.active") || $("#competition-list li[data-id]");
-      if (li) { closePanels(); selectItem(Number(li.dataset.id)); }
+      if (li) { closePanels(); selectItem(li.dataset.id); }
     }
   });
   $("#rounds-button").addEventListener("click", (event) => {
@@ -6200,7 +6225,10 @@ async function start() {
     await setPage("jumper");
   }
   if (hash.get("page") === "compare") await setPage("compare");
-  if (hash.get("page") === "rankings") await setPage("rankings");
+  if (hash.get("page") === "rankings") {
+    if (hash.get("ranking")) setRankingId(hash.get("ranking"));
+    await setPage("rankings");
+  }
   if (hash.get("page") === "admin" && isAdmin()) await setPage("admin");
   if (LIST_KINDS[hash.get("list")]) {
     state.listKind = hash.get("list");

@@ -1,6 +1,6 @@
 "use strict";
 // Page «Lists» (state.page "rankings"): ranking lists of the FIS
-// (/api/ranking, sie/rankings.py). Above Men · Women, below the lists:
+// (/api/ranking, sie/rankings.py), chosen in the dropdown of the title bar (RANKING_LISTS):
 //   WRL        World Ranking List: World Cup + Grand Prix points of the last 7 periods
 //   WC 45/35   World Cup allocation list (top 45, women also 35 for joint events),
 //              at most 5 per nation, the next one moves up; besides the places from COC and JWSC
@@ -13,38 +13,82 @@
 // A click on a column head sorts by it; «+» before a period shows its competitions.
 // Loaded before app.js (uses its functions and state only when called).
 
-const RANKING_TABS = {
-  M: [[["wc", "WC"], ["gp", "GP"], ["wc45", "WC Q"], ["wrl", "WRL"]],
-      [["cocwin", "COC W"], ["cocsum", "COC S"], ["cocall", "COC"], ["cocq", "COC Q"], ["coc", "CRL"]],
-      [["fc", "FC"], ["fcq", "FC Q"]], [["ac", "AC"]], [["cards", "YC"]], [["tournament", "SJ Ranking"]]],
-  W: [[["wc", "WC"], ["gp", "GP"], ["wc45", "WC Q 45"], ["wc35", "WC Q 35"], ["wrl", "WRL"]],
-      [["cocwin", "ICOC W"], ["cocsum", "ICOC S"], ["cocall", "ICOC"], ["icocq", "ICOC Q"], ["icoc", "ICRL"]],
-      [["fc", "FC"]], [["ac", "AC"]], [["cards", "YC"]], [["tournament", "SJ Ranking"]]],
-};
+// The lists in the dropdown (as for Competition and Jumper), in this order; first the men, then the women, then the
+// pages for both. [key, view (cards, SJ Ranking), name men, name women (null: not for women), old short names: searched too]
+const RANKING_LISTS = [
+  ["wc", "", "World Cup", "World Cup", "WC"],
+  ["wc45", "", "World Cup Quota", "World Cup Quota", "WC Q 45"],
+  ["wc35", "", null, "World Cup Quota 35 (joint events)", "WC Q 35"],
+  ["wcu23", "", "World Cup U23", "World Cup U23", "WC U23"],
+  ["wrl", "", "World Ranking List WRL", "World Ranking List WRL", ""],
+  ["gp", "", "Grand Prix GP", "Grand Prix GP", ""],
+  ["cocall", "", "COC", "ICOC", "Continental Cup"],
+  ["cocq", "", "COC Quota", "ICOC Quota", "COC Q ICOC Q"],
+  ["cocsum", "", "COC Summer", "ICOC Summer", "COC S ICOC S"],
+  ["cocwin", "", "COC Winter", "ICOC Winter", "COC W ICOC W"],
+  ["coc", "", "COC Ranking List CRL", "ICOC Ranking List ICRL", "Continental"],
+  ["fc", "", "FIS Cup", "FIS Cup", "FC"],
+  ["fcq", "", "FIS Cup Quota", null, "FC Q"],
+  ["ac", "", "FESA Alpencup", "FESA Alpencup", "AC Alpen Cup"],
+  ["cards", "list", "Cards List", "Cards List", "YC RC"],
+  ["cards", "now", "Cards Suspended / open YC", "Cards Suspended / open YC", "RC"],
+  ["cards", "timeline", "Cards Timeline", "Cards Timeline", "YC RC"],
+  ["cards", "rules", "Cards Rules", "Cards Rules", "YC RC"],
+  ["tournament", "elo", "SJELO", "SJELO", "SJ Ranking"],
+  ["tournament", "levels", "SJELO Levels", "SJELO Levels", "SJ Ranking"],
+  ["tournament", "field", "Field strength", "Field strength", "SJ Ranking"],
+  ["tournament", "golf", "SJP52", "SJP52", "SJ Ranking"],
+  ["tournament", "matrix", "Head to Head Matrix", "Head to Head Matrix", "SJ Ranking H2H"],
+  ["tournament", "h2h", "Head to Head", "Head to Head", "SJ Ranking H2H"],
+];
+// without M / W: shown with both filters
+const GENERAL_LISTS = [["fislinks", "FIS links", "documents rules"], ["skilength", "Ski length", "BMI"],
+  ["calculation", "SJELO + SJP52 Calculation", "SJ Ranking"]];
+// the key used by the women's list, where it has one of its own
+const WOMEN_KEYS = { coc: "icoc", cocq: "icocq" };
+const RANKING_ITEMS = ["M", "W"].flatMap((gender) => RANKING_LISTS.filter((l) => l[gender === "M" ? 2 : 3])
+  .map(([base, view, men, women, find]) => {
+    const key = (gender === "W" && WOMEN_KEYS[base]) || base;
+    return { id: `${gender}.${key}${view ? `.${view}` : ""}`, gender, key, view, find, text: `${gender} ${gender === "M" ? men : women}` };
+  })).concat(GENERAL_LISTS.map(([key, text, find]) => ({ id: key, gender: "", key, view: "", find, text })));
+
+// the list shown: gender, list and the view of cards / SJ Ranking
+function rankingId() {
+  const key = state.rankingList;
+  if (GENERAL_LISTS.some(([k]) => k === key)) return key;
+  const view = key === "cards" ? cardsUi().view : key === "tournament" ? tournamentSettings().view : "";
+  return `${state.rankingGender}.${key}${view ? `.${view}` : ""}`;
+}
+
+// sets the state for a list of the dropdown; false: not known
+function setRankingId(id) {
+  const item = RANKING_ITEMS.find((x) => x.id === id);
+  if (!item) return false;
+  if (item.gender) state.rankingGender = item.gender;
+  state.rankingList = item.key;
+  if (item.key === "cards") cardsUi().view = item.view;
+  if (item.key === "tournament") { tournamentSettings().view = item.view; saveTournament(); }
+  return true;
+}
+
+function selectRankingList(id) {
+  if (!setRankingId(id)) return;
+  renderRankingTabs();
+  renderWorkspace();
+  $("#workspace").scrollTo(0, 0);
+}
+
+// The dropdown: M / W filter (letters or buttons), every other word anywhere in the name or the old short name.
+function filteredRankings() {
+  const words = $("#search").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const letters = new Set(words.filter((w) => ["m", "w"].includes(w)).map((w) => w.toUpperCase()));
+  const texts = words.filter((w) => !["m", "w"].includes(w));
+  return RANKING_ITEMS.filter((x) => (!x.gender || (state.genders.has(x.gender) && (!letters.size || letters.has(x.gender)))) &&
+    texts.every((word) => `${x.text} ${x.find}`.toLowerCase().includes(word)));
+}
+
 // season standings by periods: cup and periods (/api/ranking?list=cupseason)
 const CUP_SEASONS = { wc: ["WC", "win"], gp: ["GP", "sum"], cocall: ["COC", "all"], cocwin: ["COC", "win"], cocsum: ["COC", "sum"] };
-const RANKING_TITLES = {
-  wrl: "World Ranking List: World Cup and Grand Prix points of the last 7 periods",
-  wc45: "World Cup quota: allocation list, top 45 of the WRL, at most 5 per nation",
-  wc35: "World Cup allocation list for joint events (men and women): top 35 of the WRL, at most 5 per nation",
-  coc: "Continental Ranking List: COC points of the last 7 periods, COC quota of the next period",
-  icoc: "Inter-Continental Ranking List: ICOC points of the last 7 periods",
-  cocq: "One COC period: the best of the first 3 nations get a World Cup place in the next period",
-  icocq: "One ICOC period: the best of the first 3 nations get a World Cup place in the next period",
-  fc: "FIS Cup standings of a season",
-  fcq: "One FIS Cup period: the best of the first 3 nations, +1 for the COC quota of the nation",
-  ac: "Alpen Cup standings of a season",
-  wc: "World Cup of a season: periods III–VII, every season from 0",
-  gp: "Grand Prix of a season: periods I–II, every season from 0",
-  cocall: "Continental Cup of a season: all 7 periods, every season from 0",
-  cocwin: "Continental Cup winter of a season: periods III–VII, every season from 0",
-  cocsum: "Continental Cup summer of a season: periods I–II, every season from 0",
-  cards: "Yellow and red cards of the season (FIS sanctions list): suspensions, quota cuts, cards per nation and rule",
-  tournament: "SJ Ranking: SJELO (Ski Jump Elo) and SJP52 (Ski Jump Points of 52 weeks). Overall rating of all cups from the pairwise comparisons of every round (Bradley-Terry, chess Elo scale)",
-};
-// the same list for the other gender
-const RANKING_SWAP = { coc: "icoc", icoc: "coc", cocq: "icocq", icocq: "cocq", wc35: "wc45", fcq: "fc" };
-
 function rankingQuery(key, gender) {
   const sel = state.rankingSel[`${gender}.${key}`] || "";
   const [season, period] = sel.split("|");
@@ -60,6 +104,7 @@ function rankingQuery(key, gender) {
     case "ac": return `list=season&cup=AC${when}`;
     case "cards": return `list=cards${when}`;
     case "tournament": return tournamentQuery();
+    case "wcu23": return `list=cupseason&cup=WC&part=win&u23=1${when}`;
     case "wc": case "gp": case "cocall": case "cocwin": case "cocsum": {
       const [cup, part] = CUP_SEASONS[key];
       return `list=cupseason&cup=${gender === "W" && cup === "COC" ? "ICOC" : cup}&part=${part}${when}`;
@@ -68,48 +113,26 @@ function rankingQuery(key, gender) {
   }
 }
 
+// No bars on this page: the dropdown of the title bar chooses the list; its name there and in the address.
 function renderRankingTabs() {
-  const groups = RANKING_TABS[state.rankingGender];
-  const tabs = groups.flat();
-  if (!tabs.some(([key]) => key === state.rankingList)) state.rankingList = RANKING_SWAP[state.rankingList] || tabs[0][0];
-  const nav = $("#tabs");
-  nav.replaceChildren();
-  const group = document.createElement("div");
-  group.className = "tab-group";
-  for (const [g, name] of [["M", "Men"], ["W", "Women"]]) {
-    const button = document.createElement("button");
-    button.textContent = name;
-    if (g === state.rankingGender) button.classList.add("active");
-    button.addEventListener("click", () => {
-      state.rankingGender = g;
-      renderRankingTabs();
-      renderWorkspace();
-    });
-    group.append(button);
-  }
-  nav.append(group);
-  // the lists in groups (rounded like Men · Women): WC ┃ COC ┃ FC ┃ AC ┃ JWSC
-  for (const lists of groups) {
-    const box = document.createElement("div");
-    box.className = "tab-group";
-    for (const [key, name] of lists) {
-      const button = document.createElement("button");
-      button.textContent = name;
-      button.title = RANKING_TITLES[key];
-      if (key === state.rankingList) button.classList.add("active");
-      button.addEventListener("click", () => { state.rankingList = key; renderRankingTabs(); renderWorkspace(); });
-      box.append(button);
-    }
-    nav.append(box);
-  }
-  const bar = $("#subtabs");
-  bar.replaceChildren();
-  bar.hidden = true;
+  $("#tabs").replaceChildren();
+  $("#subtabs").replaceChildren();
+  $("#subtabs").hidden = true;
+  const id = rankingId();
+  const item = RANKING_ITEMS.find((x) => x.id === id);
+  $("#picker-label").textContent = item ? item.text : "Choose a list …";
+  history.replaceState(null, "", `#page=rankings&ranking=${id}`);
+  saveSettings();
 }
 
 async function renderRankingsPage(workspace) {
   const gender = state.rankingGender;
   const key = state.rankingList;
+  if (key === "fislinks" || key === "skilength" || key === "calculation") {
+    workspace.replaceChildren();
+    ({ fislinks: renderFisLinks, skilength: renderSkiLength, calculation: renderCalculation })[key](workspace);
+    return;
+  }
   const query = `gender=${gender}&${rankingQuery(key, gender)}`;
   if (!state.rankingData || state.rankingData.query !== query) {
     workspace.innerHTML = '<p class="placeholder">Loading …</p>';
@@ -449,6 +472,7 @@ function renderWindowList(workspace, data, key) {
   const cupNames = { WC: "World Cup", GP: "Grand Prix", COC: "Continental Cup", ICOC: "Inter-Continental Cup" };
   const partNames = { all: "", win: " winter", sum: " summer" };
   if (cupSeason) names[key] = `${cupNames[data.cup] || data.cup}${["WC", "GP"].includes(data.cup) ? "" : partNames[data.part]} ${data.part === "sum" ? data.season : seasonShort(data.season)}`;
+  if (data.under) names[key] = `World Cup U23 ${seasonShort(data.season)}`;
   const navInfo = ["Click a period: sort by it; <b>+ / −</b> before a period: its competitions (also those to come, grey)",
     "‹ › or the keys ← →: the period before / after (up to one year ahead: a preview with the points of the period still empty)",
     "The small number after the NSA: rank within the nation", "Name: opens the jumper page"];
@@ -460,8 +484,11 @@ function renderWindowList(workspace, data, key) {
       "Equal sums: equal rank"];
     navInfo[1] = "‹ › or the keys ← →: the season before / after";
     const run = data.running;
-    side = quotaPerPeriod(data.quotas, data.gender, run ? stateLine(`${seasonFull(run.season)} ${run.label}`, run) : "");
-    info.push("Right: the quota per nation valid in each period (from the list after the period before)");
+    if (data.under) {
+      rules.push(`Only the jumpers under 23, as the U23 standings of the FIS: born ${data.born_from} or later (season ${seasonFull(data.season)})`);
+      info.push("The FIS has these standings since 2026/27; the seasons before: the same rule, computed by SIE");
+    } else side = quotaPerPeriod(data.quotas, data.gender, run ? stateLine(`${seasonFull(run.season)} ${run.label}`, run) : "");
+    if (!data.under) info.push("Right: the quota per nation valid in each period (from the list after the period before)");
   } else if (data.kind === "wrl") {
     rules = ["WRL: World Cup points (100 … 1) of the last 5 winter periods and Grand Prix points of the 2 summer periods (World Cup rules art. 4.2.1)",
       "After each period its results replace those of the same period a season before"];
@@ -625,9 +652,7 @@ const CARD_INFO = [
 ];
 const cardsUi = () => {
   if (!state.cardsUi) {
-    let view = "list";
-    try { view = JSON.parse(localStorage.getItem("sie.cards") || "{}").view || "list"; } catch { view = "list"; }
-    state.cardsUi = { view, sort: { key: "date", up: false }, filter: { card: "", what: "", cup: "", nsa: "", status: "", q: "" } };
+    state.cardsUi = { view: "list", sort: { key: "date", up: false }, filter: { card: "", what: "", cup: "", nsa: "", status: "", q: "" } };
   }
   return state.cardsUi;
 };
@@ -745,8 +770,6 @@ function renderCards(workspace, data) {
   const red = all.filter((c) => c.card === "Red").length;
   const section = document.createElement("section");
   section.className = "ranking crl-page cards-page";
-  const sub = `<nav class="tm-sub">${[["list", "List"], ["now", "Suspended / open YC"], ["rules", "Rules"], ["timeline", "Timeline"]]
-    .map(([v, text]) => `<button data-view="${v}" class="${ui.view === v ? "on" : ""}">${text}</button>`).join("")}</nav>`;
   // the season: ‹ › (2025/26 from the DSQ/NPS of the result lists, sie.cards)
   const source = data.derived
     ? '<span title="2025/26: every DSQ/NPS (not training) counts as a yellow card, the next one as a red card; windows to the end of period VII">from the DSQ/NPS of the result lists</span>'
@@ -771,13 +794,8 @@ function renderCards(workspace, data) {
       (!q || `${c.name} ${c.place} ${c.violation} ${c.remark || ""}`.toLowerCase().includes(q));
   };
   const finish = (html) => {
-    section.innerHTML = sub + head + html;
+    section.innerHTML = head + html;
     workspace.append(section);
-    section.querySelectorAll(".tm-sub button").forEach((b) => b.addEventListener("click", () => {
-      ui.view = b.dataset.view;
-      localStorage.setItem("sie.cards", JSON.stringify({ view: ui.view }));
-      renderWorkspace();
-    }));
     wireRankingSection(section);
   };
   const wireFilters = (draw) => section.querySelectorAll("[data-filter]").forEach((el) => el.addEventListener(el.tagName === "INPUT" ? "input" : "change", () => {
@@ -958,10 +976,7 @@ function renderCards(workspace, data) {
 
 // SJELO: fixed since 2026-12-20 (52 weeks, competition and qualification, half-life 4 weeks with jumping; backtest
 // rating-test/training.py); kept in the browser: the view, the size of the matrix and ▲▼
-const SJ_VIEWS = [["elo", "SJELO", "Ski Jump Elo: how strong a jumper is now"], ["golf", "SJP52", "Ski Jump Points: the sum of 52 weeks"],
-  ["field", "Field", "Strength of the field of every competition"], ["levels", "Levels", "SJELO by the level of the cups"],
-  ["h2h", "H2H", "Head-to-head of two jumpers"], ["matrix", "Matrix", "The chances between the best"],
-  ["info", "Calculation", "How SJELO and SJP52 are calculated"]];
+const SJ_VIEWS = ["elo", "golf", "field", "levels", "h2h", "matrix"];
 const TOURNAMENT_DEFAULT = { top: 30, compare: 7, view: "elo" };
 const tournamentSettings = () => {
   if (!state.tournament) {
@@ -970,7 +985,7 @@ const tournamentSettings = () => {
     const keep = Object.fromEntries(["view", "top", "compare"].filter((k) => k in saved).map((k) => [k, saved[k]]));
     state.tournament = { ...TOURNAMENT_DEFAULT, ...keep };
     // before 2026-12-20: «list» and «history»
-    if (!SJ_VIEWS.some(([v]) => v === state.tournament.view)) state.tournament.view = "elo";
+    if (!SJ_VIEWS.includes(state.tournament.view)) state.tournament.view = "elo";
   }
   return state.tournament;
 };
@@ -981,7 +996,7 @@ const saveTournament = () => {
 const dayParam = () => (state.sjDay ? `&until=${state.sjDay}` : "");
 function tournamentQuery() {
   const t = tournamentSettings();
-  if (["golf", "field", "info"].includes(t.view)) return "list=elo_days";   // they load their own data
+  if (["golf", "field"].includes(t.view)) return "list=elo_days";   // they load their own data
   return `list=tournament${dayParam()}&top=${t.top}&compare=${t.compare}`;
 }
 const TOURNAMENT_CHOICES = {
@@ -1039,9 +1054,7 @@ function wireTournament(root, onChange) {
   }));
 }
 function openSjView(view) {
-  tournamentSettings().view = view;
-  saveTournament();
-  renderWorkspace();
+  selectRankingList(`${state.rankingGender}.tournament.${view}`);
 }
 
 function renderTournament(workspace, data) {
@@ -1049,18 +1062,15 @@ function renderTournament(workspace, data) {
   const gender = data.gender === "W" ? "Women" : "Men";
   const section = document.createElement("section");
   section.className = "ranking crl-page tournament";
-  section.innerHTML = `<nav class="tm-sub">${SJ_VIEWS.map(([v, text, title]) =>
-    `<button data-view="${v}" class="${t.view === v ? "on" : ""}" title="${title}">${text}</button>`).join("")}</nav><div class="sj-view"></div>`;
+  section.innerHTML = '<div class="sj-view"></div>';
   workspace.append(section);
-  section.querySelectorAll(".tm-sub button").forEach((b) => b.addEventListener("click", () => openSjView(b.dataset.view)));
   const view = section.querySelector(".sj-view");
-  if (t.view === "info") { view.innerHTML = ELO_INFO; return; }
   if (t.view === "golf" || t.view === "field") {
     view.innerHTML = '<p class="crl-note">Loading …</p>';
     (t.view === "field" ? renderGolfField : renderGolf)(view, data.gender);
     return;
   }
-  const titles = { levels: "SJELO: levels", h2h: "Head-to-head", matrix: "SJELO: tournament of the best" };
+  const titles = { levels: "SJELO Levels", h2h: "Head to Head", matrix: "Head to Head Matrix" };
   const head = dayHead(`${titles[t.view] || "SJELO"} · ${gender}`, data.dates, data.until,
     t.view === "elo" ? tournamentSelect("compare", "▲▼ against") : t.view === "matrix" ? tournamentSelect("top", "Best") : "",
     data.rows.length ? `${data.start ? longDate(data.start) : ""} – ${longDate(data.until)} · ${data.rounds} rounds · ${data.rows.length} jumpers` : "");
@@ -1608,18 +1618,22 @@ function drawGolfFields(box, data) {
 const ELO_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
 // ---------- SJELO and SJP52 over time: the weekly lists since 2015 (golf.lines), moved by the band below ----------
 const LINES_MAX = 10;
+// up to 20 lines: 8 colours, then the same dashed, then dotted
+const lineType = (i) => ["solid", "dashed", "dotted"][Math.floor(i / 8)] || "dotted";
 const linesSettings = () => {
   if (!state.eloHistory) {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem("sie.eloHistory") || "{}"); } catch { saved = {}; }
     // the jumpers chosen (the same for SJELO and SJP52)
-    state.eloHistory = { own: { M: false, W: false, ...(saved.own || {}) }, picks: { M: [], W: [], ...(saved.picks || {}) } };
+    const own = { M: false, W: false, ...(saved.own || {}) };
+    // fav: the favourite NSA (or the best 10), own: my choice; both together possible (before 2026-12-22: one of them)
+    state.eloHistory = { own, fav: { M: !own.M, W: !own.W, ...(saved.fav || {}) }, picks: { M: [], W: [], ...(saved.picks || {}) } };
   }
   return state.eloHistory;
 };
 const saveLines = () => {
-  const { own, picks } = state.eloHistory;
-  localStorage.setItem("sie.eloHistory", JSON.stringify({ own, picks }));
+  const { own, fav, picks } = state.eloHistory;
+  localStorage.setItem("sie.eloHistory", JSON.stringify({ own, fav, picks }));
 };
 
 // what: «elo» or «golf»; window: {day, from} of the list beside: its best 10, at first its 52 weeks.
@@ -1629,24 +1643,35 @@ async function renderLines(box, gender, what, window = {}) {
   const picks = h.picks[gender] || (h.picks[gender] = []);
   const favs = [...state.favNsas];
   const own = h.own[gender] && picks.length > 0;
+  const best = h.fav[gender] || !own;   // one of the two is always shown
   const golf = what === "golf";
   dropCharts(box);
   box.innerHTML = `<div class="rk-head"><h3>${golf ? "SJP52" : "SJELO"} over time</h3><div class="tm-ctls">` +
-    `<span class="tm-seg"><button data-eh="fav" class="${own ? "" : "on"}">${favs.length ? `Favourite NSA (${favs.join(", ")})` : "Best 10"}</button>` +
-    `<button data-eh="own" class="${own ? "on" : ""}">My choice (${picks.length}/${LINES_MAX})</button></span>` +
+    `<span class="tm-seg"><button data-eh="fav" class="${best ? "on" : ""}" title="Show or hide (both together possible)">${favs.length ? `Favourite NSA (${favs.join(", ")})` : "Best 10"}</button>` +
+    `<button data-eh="own" class="${own ? "on" : ""}" title="Show or hide (both together possible)">My choice (${picks.length}/${LINES_MAX})</button></span>` +
     '<button data-eh="play" title="Draw the lines slowly">▶</button>' +
     '<button data-eh="unpin" hidden title="All lines in full colour again"></button></div></div>' +
     '<div class="tm-picks"></div><p class="rk-note tm-hist-note">Loading … (the first time after an update up to a minute)</p>' +
     `<div class="tm-hist-pair stacked"><div class="tm-hist-chart" data-chart="value"></div><div class="tm-hist-chart" data-chart="rank"></div></div>` +
     '<div class="tm-zoom"></div>';
   const reload = () => { saveLines(); renderLines(box, gender, what, window); };
-  box.querySelector('[data-eh="fav"]').addEventListener("click", () => { h.own[gender] = false; reload(); });
-  box.querySelector('[data-eh="own"]').addEventListener("click", () => { h.own[gender] = true; reload(); });
+  box.querySelector('[data-eh="fav"]').addEventListener("click", () => {
+    if (best && !own) return;   // the only one shown stays
+    h.fav[gender] = !best;
+    reload();
+  });
+  box.querySelector('[data-eh="own"]').addEventListener("click", () => {
+    if (!picks.length) { const input = box.querySelector(".tm-eh-add"); if (input) input.focus(); return; }
+    if (own && !best) return;
+    h.fav[gender] = best;
+    h.own[gender] = !own;
+    reload();
+  });
   const note = box.querySelector(".tm-hist-note");
   let data;
   try {
     data = await getJson(`/api/ranking?gender=${gender}&list=lines&what=${what}&day=${window.day || ""}` +
-      (own ? `&fis=${picks.join(",")}` : `&nsa=${favs.join(",")}`));
+      (best ? `&nsa=${favs.join(",")}` : "") + (own ? `&fis=${picks.join(",")}` : "") + (best && own ? "&both=1" : ""));
   } catch (error) {
     if (token === box.linesToken) note.textContent = `Not loaded: ${error.message}`;
     return;
@@ -1661,6 +1686,7 @@ async function renderLines(box, gender, what, window = {}) {
       `<datalist id="tm-eh-list-${gender}">${data.index.map(([f]) => `<option value="${escapeHtml(names.get(f))}"></option>`).join("")}</datalist>` : "");
   pickBox.querySelectorAll(".tm-chip button").forEach((b) => b.addEventListener("click", () => {
     const f = Number(b.parentElement.dataset.fis);
+    h.fav[gender] = best;
     h.picks[gender] = picks.filter((x) => x !== f);
     reload();
   }));
@@ -1668,6 +1694,7 @@ async function renderLines(box, gender, what, window = {}) {
   if (add) add.addEventListener("change", () => {
     const hit = data.index.find(([f]) => names.get(f) === add.value);
     if (!hit || picks.includes(hit[0])) return;
+    h.fav[gender] = best;   // the favourites stay
     picks.push(hit[0]);
     h.own[gender] = true;
     reload();
@@ -1831,7 +1858,7 @@ function linesChart(element, data, key, span, focus) {
             .sort((a, b) => (isRank ? a[0].rank[k] - b[0].rank[k] : b[0].value[k] - a[0].value[k]));
           const gaps = shown.map((j, i) => [j, i]).filter(([j], i) => j[key][k] === null && bridges[i][k] !== null);
           return `<b>List of ${longDate(data.dates[k])}</b> · ${data.rated[k]} jumpers<br>` + rows.map(([j, i]) =>
-            `<span style="display:inline-block;width:14px;border-top:2px ${i >= 8 ? "dashed" : "solid"} ${ELO_COLORS[i % 8]};margin:0 6px 3px 0"></span>` +
+            `<span style="display:inline-block;width:14px;border-top:2px ${lineType(i)} ${ELO_COLORS[i % 8]};margin:0 6px 3px 0"></span>` +
             `<span style="display:inline-block;width:26px;margin-right:5px;text-align:right">${j.rank[k]}.</span>` +
             `${escapeHtml(j.name)} <b>${j.value[k]}</b>`).join("<br>") +
             gaps.map(([j, i]) => `<br><span style="display:inline-block;width:14px;border-top:1px dashed ${ELO_COLORS[i % 8]};` +
@@ -1845,7 +1872,7 @@ function linesChart(element, data, key, span, focus) {
       series: shown.map((j, i) => ({
         name: j.name, type: "line", data: cut(j[key]), connectNulls: false, symbol: "none",
         ...(i === 0 ? { markLine: { ...markLine, animation: false } } : {}),
-        lineStyle: { width: 2, color: ELO_COLORS[i % 8], type: i >= 8 ? "dashed" : "solid", opacity: pale(j) },
+        lineStyle: { width: 2, color: ELO_COLORS[i % 8], type: lineType(i), opacity: pale(j) },
         itemStyle: { color: ELO_COLORS[i % 8] },
         endLabel: { show: true, opacity: pale(j), fontSize: 11, distance: 6, valueAnimation: slowly,
           formatter: (p) => `${label(j)} ${(Array.isArray(p.value) ? p.value[1] : p.value) ?? ""}` },
@@ -1971,3 +1998,138 @@ The sum over one year in full is the idea of tennis (ATP).</p>
 that does not reward the results themselves.</p>
 </section>
 </div>`;
+
+function renderCalculation(workspace) {
+  const section = document.createElement("section");
+  section.className = "ranking crl-page tournament";
+  section.innerHTML = `<div class="rk-head"><h3>SJELO + SJP52 Calculation</h3></div>${ELO_INFO}`;
+  workspace.append(section);
+}
+
+// ---------- FIS links: the documents of the FIS (ski jumping), as listed on its documents page on 2026-12-22 ----------
+// The FIS replaces the file behind the same address (the name in it is often an older season).
+const FIS_ASSET = "https://assets.fis-ski.com/f/252177/";
+const FIS_LINKS = [
+  ["Pages and data", [
+    ["All ski jumping documents", "https://www.fis-ski.com/ski-jumping/documents"],
+    ["Calendar and results", "https://www.fis-ski.com/DB/ski-jumping/calendar-results.html?sectorcode=JP"],
+    ["Homologated hills", "https://www.fis-ski.com/DB/ski-jumping/homologations.html"],
+    ["Sanctions list (yellow and red cards, xlsx)", "https://www.fis-ski.com/DB/v2/download/sanctions/jp"]]],
+  ["Rules", [
+    ["International Competition Rules (ICR)", "x/c67426c343/icr-ski-jumping-2024_e_clean.pdf"],
+    ["World Cup rules men", "x/2d9d6fc3b4/wcrglj-men-2024-e_markedup.pdf"],
+    ["World Cup rules women", "x/4faa6fd6e0/wcrglj-women-2024-e_clean.pdf"],
+    ["Continental Cup rules men", "x/898b0ee5d6/cocj-men-2024-e_clean.pdf"],
+    ["InterContinental Cup rules women", "x/24508acdb0/i-cocj-women-2023-e_clean.pdf"],
+    ["FIS Cup rules", "x/b3e6828cf5/fis-cupj-men-2024_clean.pdf"]]],
+  ["Equipment and sanctions", [
+    ["Specifications for competition equipment", "x/378627bb31/merged-specifications-for-cc_jp_nc_competiton-equipment_2025_26-marked-up.pdf"],
+    ["Sanction system for equipment violations", "x/4ab39d5e95/sanction-system-for-equipment-violation-in-ski-jumping-and-nordic-combined75_final_post-jp-com.pdf"],
+    ["Annex 1: sanction and status guide", "x/71447267ab/annex-1.pdf"],
+    ["Annex 2: jury decisions ski jumping", "x/3778b0fe98/annex-2-sj.pdf"],
+    ["Yellow and red cards: start list procedures", "x/952c98a2c3/rules-for-dsq-or-nps.pdf"],
+    ["Fabric registration list", "x/ea3b16f5c8/fis_fabric-registration-list.pdf"],
+    ["Equipment control requirements", "x/f26b8720b0/fis-equipment-control-room-requirements.pdf"]]],
+  ["Quotas", [
+    ["World Cup quota men", "x/fda54ccac9/jp-wc-quota-2027-3-men-standalone.pdf"],
+    ["World Cup quota women", "x/ef88b362f1/jp-wc-quota-2027-3-2women-standalone.pdf"],
+    ["World Cup quota women, joint events", "x/a1e12100eb/jp-wc-quota-2027-3-2women-common.pdf"],
+    ["Continental Cup quota", "x/cebebb2513/jp-coc-quota-2025-3.pdf"],
+    ["National group and quota start list regulations", "x/0246f35299/national_group_start_list_regulations.pdf"]]],
+  ["Calendars", [
+    ["World Cup men", "x/0b3f0bf049/01-wc_calendar_jp25-26_men.pdf"],
+    ["World Cup women", "x/f590af8aee/01-wc_calendar_jp25-26_women.pdf"],
+    ["Summer Grand Prix", "x/d04d47a970/gp_calendar_jp-25.pdf"],
+    ["COC, ICOC and FIS Cup", "x/c6abf530c9/i-coc_coc-fc_jp_calendar_2024-25_winter_finale.pdf"]]],
+  ["Officials", [
+    ["Nominations TD, TD assistants and judges", "x/0b289e9e3d/copy-of-nominations-2024-2025-30-9-2024.pdf"],
+    ["Guidelines for technical delegates", "x/426c405db0/guidelines-for-jp-tds_2026.pdf"],
+    ["Guidelines for judges", "1a0a773d6e/guidelines-for-jumping-judges_2020.pdf"],
+    ["Judging style guidelines", "x/727b866905/judgingguidelines-2024-09-26.pdf"],
+    ["Video distance measurement", "753c59dd70/guidelines-vdm_eng_deu.pdf"]]],
+  ["Hills", [
+    ["Construction norm for jumping hills", "5ba64e29f2/construction-norm-2018-2.pdf"],
+    ["Bau-Normen für Sprungschanzen (German)", "842346e3d4/bau-norm-2018-2.pdf"],
+    ["Plastic covered jumping hills", "c0c6541e55/instructions-for-the-construction-of-plastic-covered-jumping-hills-edition-2022_english.pdf"],
+    ["Guideline wind protection", "x/97b1d75ae8/guideline-wind-protection.pdf"],
+    ["Infrastructure matrix", "78538bc303/matrix-for-infrastructure-jumping-hills.pdf"]]],
+];
+
+function renderFisLinks(workspace) {
+  const section = document.createElement("section");
+  section.className = "ranking crl-page";
+  section.innerHTML = '<div class="rk-head"><h3>FIS links</h3><span class="rk-note">Documents of the FIS for ski jumping, on fis-ski.com ' +
+    '(as listed there on 22.12.2026)</span></div><div class="fis-links">' + FIS_LINKS.map(([title, links]) =>
+    `<div><h4>${title}</h4><ul>${links.map(([text, url]) =>
+      `<li><a href="${url.startsWith("https:") ? url : FIS_ASSET + url}" target="_blank" rel="noopener">${text}</a></li>`).join("")}</ul></div>`).join("") + "</div>";
+  workspace.append(section);
+}
+
+// ---------- Ski length: the longest ski allowed (Specifications for Competition Equipment 2026/27, C 1.2.1.1 and its table) ----------
+// Table: columns of BMI 21 … 16 in steps of 0.125, each 0.5 % less from 145 to 125 %; the weight of a column to 0.1 kg, the ski
+// to whole cm. Checked against all 2501 fields of the PDF. Whole numbers, so that the halves are rounded up as there.
+const SKI = { from: 140, to: 200, steps: 41 };
+const skiWeight = (h, k) => Math.floor(((168 - k) * h * h + 4000) / 8000) / 10;   // the least weight for column k
+const skiLength = (h, k) => Math.floor((h * (290 - k) + 100) / 200);
+const skiPercent = (k) => (145 - k / 2).toFixed(1);
+
+function renderSkiLength(workspace) {
+  const calc = state.skiCalc = state.skiCalc || { h: 178, w: 60, youth: false };
+  const columns = [...Array(SKI.steps).keys()];
+  const heights = [...Array(SKI.to - SKI.from + 1).keys()].map((i) => SKI.to - i);   // the tallest on top
+  const section = document.createElement("section");
+  section.className = "ranking crl-page";
+  section.innerHTML = '<div class="rk-head"><h3>Ski length</h3><span class="rk-note">Specifications for Competition Equipment 2026/27, C 1.2.1.1</span></div>' +
+    `<div class="ski-calc"><label>Body height <input type="number" data-ski="h" min="${SKI.from}" max="${SKI.to}" step="1" value="${calc.h}"> cm</label>` +
+    `<label>Weight <input type="number" data-ski="w" min="30" max="120" step="0.1" value="${calc.w}"> kg</label>` +
+    `<label><input type="checkbox" data-ski="youth"${calc.youth ? " checked" : ""}> Youth competition</label><div class="ski-result"></div></div>` +
+    rankingInfo([
+      "Longest ski: 145 % of the body height from a BMI of 21 (weight in kg ÷ height in m squared), women and men",
+      "Below BMI 21: 0.5 % less for each 0.125 of BMI, down to 125 % at BMI 16 (end of the table)",
+      "Youth competitions: 140 % of the body height, without the BMI",
+      "Weighed in the ski jumping underwear, without helmet, goggles, gloves, boots, wedges, suit and bib",
+    ], ["Table: the longest ski in cm, small the least weight in kg for it; marked: the height and weight above"]) +
+    '<div class="ski-scroll"><table class="ranking-table ski-table"><thead><tr><th title="Body height in cm">cm</th>' +
+    columns.map((k) => `<th title="BMI ${(168 - k) / 8} or more: ${skiPercent(k)} % of the body height">${skiPercent(k)} %<small>${(168 - k) / 8}</small></th>`).join("") +
+    "</tr></thead><tbody>" + heights.map((h) => `<tr data-h="${h}"><th title="Body height in cm">${h}</th>` +
+      columns.map((k) => `<td>${skiLength(h, k)}<small>${skiWeight(h, k).toFixed(1)}</small></td>`).join("") + "</tr>").join("") + "</tbody></table></div>";
+  workspace.append(section);
+  wireRankingSection(section);
+  const show = (scroll) => {
+    const out = section.querySelector(".ski-result");
+    section.querySelectorAll(".ski-table .on").forEach((x) => x.classList.remove("on"));
+    const { h, w, youth } = calc;
+    if (!(Number.isInteger(h) && h >= SKI.from && h <= SKI.to) || !(w > 0)) {
+      out.innerHTML = `<span class="rk-note">Height in whole cm from ${SKI.from} to ${SKI.to}, and the weight.</span>`;
+      return;
+    }
+    if (youth) {
+      out.innerHTML = `<b>${skiLength(h, 10)} cm</b><span>140 % of the body height (youth: without the BMI)</span>`;
+      return;
+    }
+    const k = columns.find((c) => w >= skiWeight(h, c));
+    const bmi = (w / (h / 100) ** 2).toFixed(2);
+    if (k === undefined) {
+      out.innerHTML = `<b>–</b><span>BMI ${bmi}: below the table, which ends at BMI 16 (${skiWeight(h, SKI.steps - 1).toFixed(1)} kg)</span>`;
+      return;
+    }
+    // the next longer ski: some steps give the same length in whole cm
+    const longer = k ? [...columns].reverse().find((c) => c < k && skiLength(h, c) > skiLength(h, k)) : undefined;
+    out.innerHTML = `<b>${skiLength(h, k)} cm</b><span>${skiPercent(k)} % · BMI ${bmi}</span>` +
+      (longer === undefined ? "" : `<span>${skiLength(h, longer)} cm from ${skiWeight(h, longer).toFixed(1)} kg (+${(skiWeight(h, longer) - w).toFixed(1)} kg)</span>`) +
+      (k ? `<span>the full 145 % (${skiLength(h, 0)} cm) from ${skiWeight(h, 0).toFixed(1)} kg</span>` : "<span>the full length</span>");
+    const row = section.querySelector(`.ski-table tr[data-h="${h}"]`);
+    row.classList.add("on");
+    row.cells[k + 1].classList.add("on");
+    if (scroll) {
+      const box = section.querySelector(".ski-scroll");
+      const cell = row.cells[k + 1];
+      box.scrollTo(cell.offsetLeft - box.clientWidth / 2, cell.offsetTop - box.clientHeight / 2);
+    }
+  };
+  section.querySelectorAll("[data-ski]").forEach((input) => input.addEventListener("input", () => {
+    calc[input.dataset.ski] = input.type === "checkbox" ? input.checked : Number(input.value.replace(",", "."));
+    show(true);
+  }));
+  show(true);
+}

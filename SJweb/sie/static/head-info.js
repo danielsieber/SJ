@@ -20,6 +20,7 @@ const HEAD_SOURCES = {
   fis: "FIS cup points table and SIE (SJP52)",
   text: "description by SIE",
   hills: "FIS homologation certificates and SIE lists",
+  skis: "FIS Specifications for Competition Equipment 2026/27, table for ski length and weight",
 };
 
 const RESULTS = ".results-table:not(.crl-table), .jumper-table";
@@ -125,6 +126,7 @@ const HEAD_INFO = [
   [".crl-wc, .crl-quota, .crl-table", "NSA", "Nation (number: rank in the nation)", "lists"],
   [".crl-wc, .crl-quota, .crl-table", /.*/, null, "lists"],
   [".lists-table", /.*/, null, "hills"],
+  [".ski-table", /.*/, null, "skis"],
 ];
 
 function explainHeads(root = document) {
