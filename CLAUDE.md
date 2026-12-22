@@ -494,7 +494,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - TrueSkill gegen SJELO getestet: kaum besser, SJELO bleibt. Namensliste für SIE in der Claude-Memory dieses PCs.
 - Tests SJweb 175 OK.
 
-## Lists mit Dropdown, U23, FIS links, Ski length (2026-12-22, gepusht, Deploy am gleichen Abend)
+## Lists mit Dropdown, U23, FIS links, Ski length (2026-12-22, deployt 3fa96ad 22:04, Eintrag 75947ef im sieberlab-Repo, nicht gepusht)
 
 - Lists: Dropdown der Kopfzeile statt Tabs und Unter-Tabs (`RANKING_LISTS`, `selectRankingList` in ranking-views.js; 49 Einträge,
   Suche auch mit alten Kürzeln, Filter M/W, Adresse `#page=rankings&ranking=M.wcu23`). Neu: World Cup U23 (`cup_season(under=23)`,
