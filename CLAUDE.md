@@ -539,14 +539,12 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Für das Pixel 8 Pro: `mobile.css`, `mobile.js` (nur Handy, PC unverändert), als App installierbar (`app.webmanifest`). README «Handy».
   Neue Ansichten auch bei 448 × 900 anschauen.
 - Antippen: eigenes Tooltip-Fenster für die nächste Kugel (`chartTap`), ECharts-Tooltip nur noch bei `trigger: "axis"`. Grund: auf dem
-  Pixel kam der Tooltip meist nicht (wohl `innerWidth`, das ein breiter Tooltip vergrössert: Seite neu gezeichnet; jetzt `pageWidth`).
-  Auf dem echten Handy noch nicht bestätigt.
+  Pixel kam der Tooltip meist nicht (wohl `innerWidth`, das ein breiter Tooltip vergrössert: Seite neu gezeichnet; jetzt `pageWidth`). Auf dem Pixel bestätigt.
 
-## Kalender, getrenntes Scrollen, Startplätze, Kartenkorrektur (2026-12-23, lokal fertig, nicht committet, nicht deployt)
+## Kalender, getrenntes Scrollen, Startplätze, Kartenkorrektur (2026-12-23, deployt 7ae564d 21:04, Eintrag 953ac70 im sieberlab-Repo, nicht gepusht)
 
 - Lists › Calendar (ein Eintrag, Männer oben, Frauen unten; Zeitbalken, Standard 3 Monate ab heute − 2 Wochen): Saison als Zeitleiste mit Perioden, Tooltip mit Training/Probe/Quali/Wettkampf und Uhrzeit aus den
-  Programmen der FIS (`sie/programs.py`, `sie/season_calendar.py`, `season-calendar.js`; README). Nach dem Deploy sind die Zeiten
-  erst nach dem nächsten Import da (Update week/night) oder mit `py -m sie.programs`. Skiflug-WM früherer Jahre fehlen in der DB (z. B. Vikersund 2022, Kulm 2024) und darum auch im Kalender.
+  Programmen der FIS (`sie/programs.py`, `sie/season_calendar.py`, `season-calendar.js`; README). Jeder Import liest neue und geänderte Programme (von Hand: `py -m sie.programs`; auf dem Server am 23.12. 60 eingelesen). Skiflug-WM früherer Jahre fehlen in der DB (z. B. Vikersund 2022, Kulm 2024) und darum auch im Kalender.
 - Listen am PC: Tabelle links und Regeln rechts scrollen getrennt (`.crl-left`, `.crl-right`). Startplätze und Artikel-Links: oben
   unter «Periodendaten». Karten bei zwei Wettkämpfen am gleichen Tag über den Codex (Yamamoto). Handy: Antippen und App auf dem
   Pixel vom Benutzer bestätigt.
