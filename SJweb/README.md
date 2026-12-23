@@ -795,7 +795,8 @@ Die Seite liest die DB nur (read-only).
   `<link>` von index.html = `PHONE_MEDIA`); am PC ändert sich nichts.
 - Installieren: in Chrome ⋮ › «Zum Startbildschirm hinzufügen» (`app.webmanifest`, `icons/`; nur über https). Ohne Netz geht nichts.
 - Kopf in zwei Zeilen (hochkant), Leisten seitwärts wischen, Spalten der Übersicht und Grafiken untereinander, in Tabellen bleibt nur der Name stehen.
-- Der Finger scrollt die Seite auch über Grafiken; Antippen zeigt den Tooltip (nichts wird angeheftet), ⤢ macht die Grafik gross
+- Der Finger scrollt die Seite auch über Grafiken; Antippen zeigt den Tooltip der nächsten Kugel (bis 26 px
+  neben dem Finger, roter Ring; eigenes Fenster `chartTap`, bleibt bis zur nächsten Berührung), ⤢ macht die Grafik gross
   (dort ziehen und mit zwei Fingern zoomen), ✕ oder die Zurück-Taste schliesst. Lange drücken zeigt die Erklärung (`title`).
 - Drehen zeichnet neu (`phoneTurned`), eine grosse Grafik bleibt offen.
 

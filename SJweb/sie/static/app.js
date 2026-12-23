@@ -1554,7 +1554,7 @@ function tooltipInWindow(option, element) {
     const area = element.getBoundingClientRect();
     const [width, height] = size.contentSize;
     let left = area.left + point[0] + 16;
-    if (left + width > window.innerWidth - 6) left = area.left + point[0] - width - 16;
+    if (left + width > document.documentElement.clientWidth - 6) left = area.left + point[0] - width - 16;
     let top = area.top + point[1] - height / 2;
     top = Math.max(6, Math.min(top, window.innerHeight - height - 6));
     return [Math.max(6, left) - area.left, top - area.top];

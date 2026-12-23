@@ -31,6 +31,95 @@ function chartTouch(chart, element) {
   element.addEventListener("touchcancel", () => chart.getZr().handler.trigger("mouseup", { which: 1 }), { passive: true });
 }
 
+// A tap on a chart: the tooltip of the ball nearest to the finger, in an own box that stays until the next touch. Not the
+// tooltip of ECharts: that one depends on its simulated mouse and was mostly missing on the phone (Pixel 8 Pro).
+const TAP_MOVE = 14, TAP_TIME = 800, TAP_REACH = 26;   // px, ms, px
+let chartTip = null;
+const closeChartTip = () => { if (chartTip) chartTip.forEach((part) => part.remove()); chartTip = null; };
+
+function chartTap(chart, element) {
+  let start = null, hit = null, last = 0;
+  chart.on("mousedown", (params) => { if (params.componentType === "series") hit = params; });   // bars, boxes, lines
+  element.addEventListener("touchstart", (event) => {
+    hit = null; last = 0;
+    start = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY, at: Date.now() } : null;
+  }, { capture: true, passive: true });
+  const tap = (event, x, y) => {
+    if (event.target.tagName !== "CANVAS" || chart.isDisposed() || Date.now() - last < 600) return;
+    last = Date.now();
+    showChartTip(chart, element, x, y, hit);
+  };
+  element.addEventListener("touchend", (event) => {
+    const at = event.changedTouches[0];
+    if (start && Date.now() - start.at < TAP_TIME && Math.hypot(at.clientX - start.x, at.clientY - start.y) < TAP_MOVE) {
+      tap(event, at.clientX, at.clientY);
+    }
+    start = null;
+  }, { passive: true });
+  element.addEventListener("click", (event) => tap(event, event.clientX, event.clientY));   // the browser saw a tap
+}
+
+// The ball (scatter, or the dot of a line) nearest to a point of the chart, as the params of ECharts, or null.
+function nearestBall(chart, x, y) {
+  let best = null, reach = TAP_REACH;
+  (chart.getOption().series || []).forEach((series, seriesIndex) => {
+    const dots = series.type === "scatter" || (series.type === "line" && series.showSymbol !== false && series.symbol !== "none");
+    if (!dots || series.silent || (series.tooltip && series.tooltip.show === false)) return;
+    (series.data || []).forEach((item, raw) => {
+      let value = item && item.value !== undefined ? item.value : item;
+      if (value === null || value === undefined || value === "-") return;
+      if (!Array.isArray(value)) value = [raw, value];
+      const at = chart.convertToPixel({ seriesIndex }, value);
+      const far = at ? Math.hypot(at[0] - x, at[1] - y) : NaN;
+      if (!(far < reach)) return;
+      // zoomed: not the balls outside the window
+      if (!chart.containPixel("grid", at) && !chart.containPixel("grid", [at[0] + Math.sign(x - at[0]) * 4, at[1] + Math.sign(y - at[1]) * 4])) return;
+      best = { seriesIndex, raw, at };
+      reach = far;
+    });
+  });
+  if (!best) return null;
+  const model = chart.getModel().getSeriesByIndex(best.seriesIndex);
+  const index = model.getData().indexOfRawIndex(best.raw);
+  return index < 0 ? null : { params: model.getDataParams(index), at: best.at };
+}
+
+function showChartTip(chart, element, clientX, clientY, hit) {
+  closeChartTip();
+  const area = element.getBoundingClientRect();
+  const x = clientX - area.left, y = clientY - area.top;
+  const option = [].concat(chart.getOption().tooltip || [])[0];
+  if (!option || option.show === false) return;
+  if (option.trigger === "axis") { chart.dispatchAction({ type: "showTip", x, y }); return; }
+  if (typeof option.formatter !== "function") return;
+  const inside = [-14, 0, 14].some((dx) => [-14, 0, 14].some((dy) => chart.containPixel("grid", [x + dx, y + dy])));   // not from the symbols above
+  const ball = inside ? nearestBall(chart, x, y) : null;
+  const params = ball ? ball.params : hit;
+  const html = params ? option.formatter(params) : "";
+  if (!html) return;
+  const point = ball ? [area.left + ball.at[0], area.top + ball.at[1]] : [clientX, clientY];
+  const box = document.createElement("div");
+  box.className = "phone-tip";
+  box.innerHTML = html;
+  const ring = document.createElement("div");   // which ball it is
+  ring.className = "phone-tip-ring";
+  ring.style.left = `${point[0]}px`;
+  ring.style.top = `${point[1]}px`;
+  chartTip = ball ? [box, ring] : [box];
+  document.body.append(...chartTip);
+  requestAnimationFrame(() => {   // translated by now (i18n.js): above the ball, without room there below it
+    if (box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1) {   // several jumps: swiped, a tap closes
+      box.classList.add("swiped");
+      box.addEventListener("click", closeChartTip);
+    }
+    const { width, height } = box.getBoundingClientRect();
+    const top = point[1] - height - 20 >= 6 ? point[1] - height - 20 : Math.min(point[1] + 20, window.innerHeight - height - 6);
+    box.style.left = `${Math.max(6, Math.min(point[0] - width / 2, pageWidth() - width - 6))}px`;
+    box.style.top = `${Math.max(6, top)}px`;
+    box.style.visibility = "visible";
+  });
+}
+
 // ⤢ in the corner of a chart: over the whole screen (as the double click), there ✕
 function bigButton(element) {
   if (!element.matches(BIG_CHARTS)) return;
@@ -56,14 +145,24 @@ function bigButton(element) {
 const echartsInit = echarts.init;
 echarts.init = (element, ...rest) => {
   const chart = echartsInit(element, ...rest);
-  if (TOUCH.matches) chartTouch(chart, element);
+  if (TOUCH.matches) {
+    chartTouch(chart, element);
+    chartTap(chart, element);
+    const setOption = chart.setOption;
+    chart.setOption = function (option, ...more) {   // the tooltip of one ball comes from chartTap
+      if (option && option.tooltip && option.tooltip.formatter && option.tooltip.trigger !== "axis") option.tooltip.triggerOn = "none";
+      return setOption.call(this, option, ...more);
+    };
+  }
   if (phone()) bigButton(element);
   return chart;
 };
 
 // The phone turned (another width): the page drawn again at the same place. A big chart stays open, the page behind it
 // is drawn again when it is closed.
-let drawnWidth = window.innerWidth, drawLater = false;
+// Not innerWidth: a tooltip beyond the right edge makes that one wider, the page was drawn again and the tooltip gone.
+const pageWidth = () => document.documentElement.clientWidth;
+let drawnWidth = pageWidth(), drawLater = false;
 function phoneTurned() {
   const big = document.querySelector(".maximized");
   if (big) {
@@ -73,8 +172,8 @@ function phoneTurned() {
     drawLater = true;
     return;
   }
-  if (window.innerWidth === drawnWidth && !drawLater) return;   // only the height: the keyboard
-  drawnWidth = window.innerWidth;
+  if (pageWidth() === drawnWidth && !drawLater) return;   // only the height: the keyboard
+  drawnWidth = pageWidth();
   drawLater = false;
   if (document.querySelector(".dgw-overlay") || !state.competitions) return;
   const workspace = document.getElementById("workspace");
@@ -113,9 +212,18 @@ document.addEventListener("DOMContentLoaded", () => {
     }).observe(nav, { childList: true });
   }
 
-  // tooltips of the charts: away when the page scrolls or the finger touches something else
-  document.addEventListener("scroll", () => { if (TOUCH.matches) hideChartTips(); }, { capture: true, passive: true });
+  // tooltips of the charts: away with the next touch or when the finger scrolls (not with every scroll event: a tap can
+  // move the page by a pixel)
+  let down = null;
+  document.addEventListener("touchmove", (event) => {
+    if (event.target.closest && event.target.closest(".phone-tip")) return;
+    const at = event.touches[0];
+    if (down && Math.hypot(at.clientX - down.clientX, at.clientY - down.clientY) > TAP_MOVE) { down = null; hideChartTips(); }
+  }, { capture: true, passive: true });
   document.addEventListener("touchstart", (event) => {
+    down = event.touches[0];
+    if (event.target.closest(".phone-tip")) return;
+    closeChartTip();
     document.querySelector(".phone-title")?.remove();
     if (!event.target.closest("canvas")) hideChartTips();
   }, { capture: true, passive: true });

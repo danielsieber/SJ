@@ -82,6 +82,17 @@ table.info-col, .info-block > table { display: block; }
   border-radius: 10px; font-size: 14px; line-height: 1.4; white-space: pre-line; max-height: 50dvh; overflow-y: auto;
   box-shadow: 0 6px 24px rgba(0, 0, 0, .35); }
 
+/* tooltip of a tapped ball and the ring around it (chartTap in mobile.js) */
+.phone-tip { position: fixed; z-index: 1100; left: 0; top: 0; visibility: hidden; pointer-events: none; box-sizing: border-box;
+  max-width: calc(100vw - 12px); padding: 6px 10px; background: #fff; color: #333; font-size: 14px; line-height: 1.45;
+  border: 2px solid #c03030; border-radius: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, .3); }
+.phone-tip:has(.tip-multi) { font-size: 12.5px; }
+.phone-tip { overflow: auto; max-height: 60dvh; overscroll-behavior: contain; }
+.phone-tip.swiped { pointer-events: auto; }
+.phone-tip .round { font-size: 11px; color: var(--muted); }
+.phone-tip-ring { position: fixed; z-index: 1099; width: 22px; height: 22px; margin: -13px 0 0 -13px; pointer-events: none;
+  border: 2px solid #c03030; border-radius: 50%; }
+
 /* dialogs over the whole width */
 dialog[open] { width: calc(100vw - 16px); max-width: none; max-height: calc(100dvh - 16px); box-sizing: border-box; }
 
