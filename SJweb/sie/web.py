@@ -495,7 +495,10 @@ class LoginGate:
 
     # /api/sanctions/upload: with its own key (sanctions.token_ok), not a login
     OPEN = {"/login", "/api/login", "/api/me", "/static/app.css", "/static/i18n.js", "/static/i18n-texts.js",
-            "/favicon.ico", "/api/sanctions/upload"}
+            "/favicon.ico", "/api/sanctions/upload",
+            # the app on a phone: read by the browser without a login
+            "/static/app.webmanifest", "/static/icons/favicon-32.png", "/static/icons/icon-192.png", "/static/icons/icon-512.png",
+            "/static/icons/icon-maskable-512.png"}
     WHILE_CHANGING = {"/api/me", "/api/password", "/api/logout", "/api/login"}
 
     def __init__(self, app, db_path: Path | None = None, enabled: bool = True):

@@ -1466,7 +1466,12 @@ function chartSize(perRow) {
   const columns = (free >= 1800 ? 3 : 2) + 0.35;
   let width = Math.max(420, Math.floor((free - Math.floor(columns) * 10) / columns));
   if (perRow && perRow <= columns) width = Math.max(420, Math.floor((free - (perRow - 1) * 10) / perRow));
-  const height = Math.round(width / 1.6);
+  let height = Math.round(width / 1.6);
+  if (phone() && workspace.clientWidth < 600) {   // upright: one chart, a bit of the next one, less flat
+    const full = workspace.clientWidth - 16;
+    width = perRow === 1 ? full : full - 24;
+    height = Math.round(width / 1.3);
+  }
   workspace.style.setProperty("--chart-width", `${width}px`);
   workspace.style.setProperty("--chart-height", `${Math.min(height, Math.max(260, workspace.clientHeight - 90))}px`);
 }
@@ -1597,6 +1602,7 @@ function multiTip(items, one, withRound = false) {
 
 function pinOnClick(chart, element) {
   chart.on("click", (params) => {
+    if (phone()) return;   // the tooltip stays until the next touch
     if (chart.noPin || (chart.favPaint && !chart.pinClicks)) return;   // Compare rounds, Field: a click picks (favSelect, fieldSelect)
     if (!params.data || !(params.data.jump || params.data.tip)) return;
     const workspace = $("#workspace");
@@ -1622,6 +1628,8 @@ function toggleMaximized(element) {
   document.body.classList.toggle("has-maximized", on);
   const chart = echarts.getInstanceByDom(element);
   if (chart) chart.resize();
+  element.querySelector(":scope > .chart-big")?.showState();
+  phoneLayer(on ? () => { if (element.classList.contains("maximized")) { toggleMaximized(element); if (element.redraw) element.redraw(); } } : null);
 }
 
 document.addEventListener("keydown", (event) => {
@@ -3392,8 +3400,12 @@ function freezeColumns(table, n) {
   // the scroll area has a padding on the left: stick at its very edge, nothing shows through left of it
   const pad = parseFloat(getComputedStyle($("#workspace")).paddingLeft) || 0;
   const lefts = widths.map((_, i) => widths.slice(0, i).reduce((sum, w) => sum + w, 0) - pad);
+  // a phone: only the name stays
+  const name = phone() ? [...table.tHead.rows[0].cells].slice(0, n).findIndex((cell) => cell.textContent.trim().startsWith("Name")) : -1;
+  if (name >= 0) { lefts[name] = -pad; n = name + 1; }
   for (const row of table.rows) {
     [...row.cells].slice(0, n).forEach((cell, i) => {
+      if (name >= 0 && i !== name) return;
       cell.classList.add("frozen");
       if (i === n - 1) cell.classList.add("frozen-last");
       cell.style.left = `${lefts[i]}px`;
@@ -6183,7 +6195,10 @@ function bindEvents() {
   let resizeTimer = null;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { if (state.comp && state.page === "competition") renderWorkspace(); }, 200);
+    resizeTimer = setTimeout(() => {
+      if (TOUCH.matches) phoneTurned();
+      else if (state.comp && state.page === "competition") renderWorkspace();
+    }, 200);
   });
 }
 
@@ -6288,7 +6303,14 @@ function openDgwOverlay(what) {
   else state.dgwRounds = what.rounds;
   const overlay = document.createElement("div");
   overlay.className = "dgw-overlay";
-  overlay.title = "Double-click: close";
+  if (phone()) {
+    phoneLayer(closeDgwOverlay);
+    const close = document.createElement("button");
+    close.className = "dgw-close";
+    close.textContent = "✕";
+    close.addEventListener("click", closeDgwOverlay);
+    document.body.append(close);
+  } else overlay.title = "Double-click: close";
   // capture: before the double-click of the chart itself (full size)
   overlay.addEventListener("dblclick", (event) => {
     if (event.target.closest("select, button")) return;
@@ -6320,6 +6342,8 @@ function closeDgwOverlay() {
     if (chart) { state.charts = state.charts.filter((c) => c !== chart); chart.dispose(); }
   });
   overlay.remove();
+  document.querySelector(".dgw-close")?.remove();
+  phoneLayer(null);
 }
 
 document.addEventListener("keydown", (event) => {

@@ -530,6 +530,11 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   (lokal `C:\Daten\Skijumping\Web\fis-documents`, Server `/mnt/storage/sie/fis-documents`). Neue Dokumente oder Adressen: `LINKS` ergänzen.
 - Perioden von COC, ICOC und FC pro Saison (`PERIOD_ENDS`), COC-Quote: FIS Cup +1 auf die Basisquote (siehe oben «Periodendaten»).
 
+## Handy-Ansicht (2026-12-23, gepusht)
+
+- Für das Pixel 8 Pro: `mobile.css`, `mobile.js` (nur Handy, PC unverändert), als App installierbar (`app.webmanifest`). README «Handy».
+  Neue Ansichten auch bei 448 × 900 anschauen.
+
 ## Neuer Name Schiispringe.ch (2026-12-23, deployt 28db11e 14:29, Eintrag 02d442e im sieberlab-Repo, nicht gepusht)
 
 - Die Seite heisst Schiispringe.ch (Kopfzeile, Browser-Tab, Login). Adresse weiter skijumping.sie.beer (Domain schiispringe.ch nicht

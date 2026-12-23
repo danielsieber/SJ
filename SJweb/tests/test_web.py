@@ -1,4 +1,6 @@
 import asyncio
+import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -184,6 +186,13 @@ class LoginGateTests(unittest.TestCase):
         self.assertEqual(get(self.app, "/static/app.css")[0], 200)
         self.assertEqual(get(self.app, "/static/i18n.js")[0], 200)   # the login page in three languages
         self.assertEqual(get(self.app, "/static/i18n-texts.js")[0], 200)
+        # the phone styles and the phone script switch at the same screen sizes
+        media = re.search(r'mobile\.css" media="([^"]+)"', (web.STATIC_DIRECTORY / "index.html").read_text(encoding="utf-8")).group(1)
+        self.assertIn(f'matchMedia("{media}")', (web.STATIC_DIRECTORY / "mobile.js").read_text(encoding="utf-8"))
+        # the app on a phone: manifest and icons are read without a login
+        self.assertEqual(get(self.app, "/static/app.webmanifest")[0], 200)
+        for icon in json.loads((web.STATIC_DIRECTORY / "app.webmanifest").read_text(encoding="utf-8"))["icons"]:
+            self.assertEqual(get(self.app, icon["src"])[0], 200, icon["src"])
         self.assertEqual(get(self.app, "/static/app.js")[0], 302)
 
     def test_scripts_and_styles_carry_their_version(self):

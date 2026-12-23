@@ -135,6 +135,7 @@ Login¦Anmelden¦Aamälde
 Logout¦Abmelden¦Abmälde
 Last update¦Letztes Update¦Letschts Update
 Close¦Schliessen¦Zuemache
+Enlarge¦Vergrössern¦Vergrössere
 Click to close¦Klick: schliessen¦Klick: zuemache
 Close (the update keeps running)¦Schliessen (das Update läuft weiter)¦Zuemache (s Update lauft wiiter)
 Password¦Passwort

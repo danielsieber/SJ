@@ -1,0 +1,132 @@
+/* The page on a phone (Pixel 8 Pro: 448 x 997 upright, 997 x 448 sideways). Loaded only there (media of the link in
+   index.html, the same as PHONE_MEDIA in mobile.js); the page on a computer stays as it is. */
+html, body { height: 100dvh; }
+body { overflow: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+* { -webkit-tap-highlight-color: rgba(26, 63, 209, .12); }
+button, .toggle { touch-action: manipulation; }
+
+/* top bar: the page tabs, star, i and menu; below them the picker (competition, jumper, list) */
+#topbar { position: relative; flex-wrap: wrap; height: auto; }
+#topbar > * { height: 44px; }
+#title { display: none; }
+#topbar .spacer { display: none; }
+#pages { order: 1; flex: 1; border-left: 0; }
+#pages button { flex: 1; padding: 0 4px; }
+#fav { order: 2; } #info { order: 3; } #menu { order: 4; border-left: 1px solid var(--bar-border); }
+#topbar::after { content: ""; order: 5; flex-basis: 100%; height: 0; border-top: 1px solid var(--bar-border); }
+#picker { order: 6; flex: 1 1 200px; min-width: 0; }
+#fis-link { order: 7; } #myteam-toggle { order: 8; font-size: 13px; padding: 0 10px; }
+#rounds { order: 9; } #types { order: 10; } #groups { order: 11; }
+#types, #groups { flex: 1 1 auto; border-top: 1px solid var(--bar-border); }
+#types .toggle, #groups .toggle { flex: 1; width: auto; min-width: 34px; }
+#rounds-button { padding: 0 10px; }
+
+/* the panels of the top bar over the whole width */
+#picker, #fav, #info, #menu, #rounds { position: static; }
+#picker-panel { top: 100%; left: 0; right: 0; width: auto; }
+#fav-panel, #info-panel, #menu-panel, #rounds-panel { top: 44px; right: 0; max-height: calc(100dvh - 60px); overflow-y: auto; }
+#rounds-panel { top: 100%; }
+#info-panel { left: 0; width: auto; font-size: 14px; }
+#fav-panel, #menu-panel { width: min(300px, 100vw); }
+#competition-list { max-height: calc(100dvh - 170px); }
+#competition-list li { padding: 10px 12px; white-space: normal; }
+.filters input, #myteam-box input, .h2h-input, dialog input, dialog select { font-size: 16px; }   /* smaller: Android zooms in */
+#menu-panel button { padding: 9px 0; font-size: 16px; }
+#menu-panel #languages button { padding: 0; }
+#menu-panel #languages img { width: 32px; height: 24px; }
+#languages { gap: 16px; }
+#fav-list li, #myteam-box .mt-on, #myteam-box li { padding: 8px 6px; font-size: 15px; }
+#rounds-list li { padding: 9px 10px; }
+.rounds-actions button { padding: 8px 6px; }
+
+/* the two bars: swipe sideways, without scrollbars */
+#tabs, #subtabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+#tabs::-webkit-scrollbar, #subtabs::-webkit-scrollbar { display: none; }
+#tabs:has(.tab-group) { gap: 10px; padding: 4px 6px 0; }
+#tabs button { padding-left: 12px; padding-right: 12px; }
+#subtabs > button { padding-left: 12px; padding-right: 12px; }
+#subtabs { min-height: 40px; }
+#subtabs .hint { display: none; }
+
+/* workspace */
+#workspace { padding: 0 8px 32px; overscroll-behavior: contain; }
+.legend { position: static; gap: 6px 12px; margin: 0 -8px 6px; padding: 6px 8px; font-size: 12px; }
+.charts { overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+.charts > .chart { scroll-snap-align: start; }
+.charts::-webkit-scrollbar { display: none; }
+.chart-big { position: absolute; right: 2px; bottom: 2px; z-index: 5; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 6px;
+  background: rgba(255, 255, 255, .75); color: #555; font-size: 19px; line-height: 34px; }
+.jov-chart:not(.maximized) > .chart-big { top: 0; bottom: auto; }
+.maximized > .chart-big { right: 4px; bottom: 4px; width: 46px; height: 46px; background: var(--accent); color: #fff; font-size: 22px; line-height: 46px; }
+.chart.maximized, .fair-chart.maximized, .tm-hist-chart.maximized, .golf-points-chart.maximized, .golf-chart.maximized,
+.jov-chart.maximized, .hill-profile.maximized { inset: 4px; min-width: 0; touch-action: none; }
+.dgw-overlay { inset: 4px; padding: 4px 6px 12px; }
+
+/* Overview (competition, jumper): the title above its block, the columns below each other or swiped sideways */
+.info-page > section { width: auto; min-width: 0; }
+.info-block { flex-wrap: wrap; row-gap: 8px; }
+.info-block > * { max-width: 100%; }
+.info-block > .info-title { width: 100%; font-size: 16px; }
+.info-block > :not(.info-title) { overflow-x: auto; }
+table.info-col, .info-block > table { display: block; }
+.info-col + .info-col, .jumper-info .info-block.closed .info-col:last-of-type, .info-block.closed .info-col:last-of-type { border: 0; }
+.info-col + .info-col td:first-child { padding-left: 0; }
+.timeline { padding-left: 14px; }
+.jumper-info .jinfo-body { flex: 1 1 100%; }
+
+.dgw-close { position: fixed; z-index: 1001; right: 10px; bottom: 10px; width: 46px; height: 46px; border: 0; border-radius: 6px;
+  background: var(--accent); color: #fff; font-size: 22px; }
+
+/* tooltips: the columns of several jumps below each other */
+.phone-title { position: fixed; z-index: 1100; left: 10px; right: 10px; bottom: 16px; padding: 12px 14px; background: #1d1d1f; color: #fff;
+  border-radius: 10px; font-size: 14px; line-height: 1.4; white-space: pre-line; max-height: 50dvh; overflow-y: auto;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .35); }
+
+/* dialogs over the whole width */
+dialog[open] { width: calc(100vw - 16px); max-width: none; max-height: calc(100dvh - 16px); box-sizing: border-box; }
+
+/* sideways: little height, so everything of the top bar in one line */
+@media (orientation: landscape) {
+  #topbar > * { height: 38px; }
+  #pages { flex: 0 1 auto; }
+  #pages button { padding: 0 9px; }
+  #picker { order: 1; flex: 1 1 110px; border-left: 0; }
+  #types .toggle, #groups .toggle { min-width: 28px; padding: 0 3px; font-size: 13px; }
+  #types, #groups { padding-left: 4px; padding-right: 4px; }
+  #myteam-toggle { font-size: 12px; padding: 0 6px; }
+  #fav-button, #info-button, #topbar .icon { width: 40px; }
+  #fis-link, #myteam-toggle, #rounds { order: 1; }
+  #topbar::after { display: none; }
+  #types, #groups { border-top: 0; flex: 0 0 auto; }
+  #types, #groups { order: 1; }
+  #picker-panel, #rounds-panel { top: 100%; }
+  #fav-panel, #info-panel, #menu-panel { top: 38px; }
+  .charts > .chart { scroll-snap-align: none; }
+}
+
+/* charts never wider than the screen; what stands side by side on a computer comes below each other */
+.chart:not(.maximized), .fair-chart:not(.maximized), .golf-chart:not(.maximized), .golf-points-chart:not(.maximized),
+.tm-hist-chart:not(.maximized), .jinfo-chart { min-width: 0 !important; max-width: calc(100vw - 16px); }
+.chart-bar { max-width: calc(100vw - 16px); }
+@media (max-width: 760px) {
+  .chart-note { height: auto; min-height: 60px; padding: 10px; }
+  .jumper-overview .jov-charts { grid-template-columns: minmax(0, 1fr); flex-basis: 100%; }
+  .jumper-overview .jov-zoom { grid-column: 1; }
+  .jumper-info .jinfo-charts, .tm-hist-pair, .golf-layout, .crl-layout, .golf-field { flex-direction: column; }
+  .golf-layout .crl-right, .crl-right { position: static; min-width: 0; max-width: 100%; max-height: none; width: 100%; }
+}
+@media (max-width: 760px) {
+  .field-grid { grid-template-columns: minmax(0, 1fr); }
+  .field-grid > .chart:first-child { grid-row: auto; }
+  .fair-check-row { flex-direction: column; padding: 6px 0; gap: 10px; }
+}
+.info-col tr:not(:has(td:not(:empty))) { display: none; }   /* empty rows: only to align the columns beside each other */
+.jumper-info .info-block.info-cont::before { left: 0; }
+.doc-table { min-width: 900px; }
+.doc-table td:first-child { min-width: 220px; }
+@media (max-width: 760px) {
+  /* cards timeline: the room for the bars; cup, place and date are in the tooltip and in the list */
+  .ct-col.ct-cup, .ct-col.ct-place, .ct-col.ct-date { display: none; }
+  .ct-col.ct-name { width: 130px; }
+  #workspace .crl-page .ct-tick:not(:nth-child(4n+1)) { visibility: hidden; }
+}
