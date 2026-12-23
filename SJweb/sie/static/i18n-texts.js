@@ -1862,4 +1862,65 @@ the last World Cup period (#)¦die letzte Weltcup-Periode (#)¦di letscht Wältc
 with the dates of the rules #/#¦mit den Daten aus dem Reglement #/#¦mit de Date us em Reglemänt #/#
 World Cup Quota period {}¦Weltcup-Quote Periode {}¦Wältcup-Quote Periode {}
 # of # COC and # of # FC events in P#¦# von # COC- und # von # FC-Events in P#¦# vo # COC- und # vo # FC-Events i P#
+// Open points
+Result list¦Resultatliste¦Resultatlischte
+Discard¦Verwerfen¦Verwärfe
+Open points¦Offene Punkte¦Offeni Pünkt
+Open point¦Offener Punkt¦Offene Punkt
+Open points to check: #¦Offene Punkte zu prüfen: #¦Offeni Pünkt zum Prüefe: #
+Differences found by the update: publish or discard them¦Vom Update gefundene Differenzen: freigeben oder verwerfen¦Vom Update gfundeni Differänze: freigä oder verwärfe
+{} in the result list, but # points in the cup standings¦{} in der Resultatliste, aber # Punkte in der Cup-Wertung¦{} i de Resultatlischte, aber # Pünkt i de Cup-Wertig
+{} in the result list, but # point in the cup standings¦{} in der Resultatliste, aber # Punkt in der Cup-Wertung¦{} i de Resultatlischte, aber # Punkt i de Cup-Wertig
+Rank # in the result list: # points, but # points in the cup standings¦Rang # in der Resultatliste: # Punkte, aber # Punkte in der Cup-Wertung¦Rang # i de Resultatlischte: # Pünkt, aber # Pünkt i de Cup-Wertig
+Rank # in the result list: # point, but # points in the cup standings¦Rang # in der Resultatliste: # Punkt, aber # Punkte in der Cup-Wertung¦Rang # i de Resultatlischte: # Punkt, aber # Pünkt i de Cup-Wertig
+Rank # in the result list: # points, but # point in the cup standings¦Rang # in der Resultatliste: # Punkte, aber # Punkt in der Cup-Wertung¦Rang # i de Resultatlischte: # Pünkt, aber # Punkt i de Cup-Wertig
+Next check: {}¦Nächste Prüfung: {}¦Nächschti Prüefig: {}
+Click: list «Open points»¦Klick: Liste «Offene Punkte»¦Klick: Lischte «Offeni Pünkt»
+To check¦Zu prüfen¦Zum Prüefe
+only admins see these¦nur für Admins sichtbar¦nur für Admins sichtbar
+Solved¦Gelöst¦Glööst
+Solved…¦Gelöst…¦Glööst…
+Dismissed¦Verworfen¦Verworfe
+Publish¦Freigeben¦Freigä
+Reopen¦Wieder öffnen¦Wider uuftue
+# open¦# offen
+No open points¦Keine offenen Punkte¦Kei offeni Pünkt
+Cup standings¦Cup-Wertung¦Cup-Wertig
+# more jumpers have other points than the rank gives¦# weitere Springer haben andere Punkte als nach dem Rang¦# witeri Springer händ anderi Pünkt als nach em Rang
+# more jumper has other points than the rank gives¦# weiterer Springer hat andere Punkte als nach dem Rang¦# witere Springer hät anderi Pünkt als nach em Rang
+Final rank in the FIS result list¦Schlussrang in der Resultatliste der FIS¦Schlussrang i de Resultatlischte vo de FIS
+Points for this rank¦Punkte für diesen Rang¦Pünkt für de Rang
+Points in the FIS cup standings¦Punkte in der Cup-Wertung der FIS¦Pünkt i de Cup-Wertig vo de FIS
+by rank¦nach Rang¦nach Rang
+standings¦Wertung¦Wertig
+solved {}¦gelöst {}¦glööst {}
+The cup standings match the result list again¦Die Cup-Wertung stimmt wieder mit der Resultatliste überein¦D Cup-Wertig stimmt wider mit de Resultatlischte überii
+with every update¦bei jedem Update¦bi jedem Update
+Case¦Fall¦Fall
+New case¦Neuer Fall¦Neue Fall
++ New case¦+ Neuer Fall¦+ Neue Fall
+Jumper and competition¦Springer und Wettkampf¦Springer und Wettkampf
+What does not match¦Was nicht stimmt¦Was nöd stimmt
+Difference between the result list and the cup standings of the FIS¦Differenz zwischen Resultatliste und Cup-Wertung der FIS¦Differänz zwüsche Resultatlischte und Cup-Wertig vo de FIS
+Consequences¦Folgen¦Folge
+Other jumpers with points in the cup standings that do not fit their rank¦Andere Springer, deren Punkte in der Cup-Wertung nicht zum Rang passen¦Anderi Springer, wo iri Pünkt i de Cup-Wertig nöd zum Rang passed
+The documents of the FIS¦Die Dokumente der FIS¦D Dokumänt vo de FIS
+Day the case was found or written¦Tag, an dem der Fall gefunden oder erfasst wurde¦Tag, wo de Fall gfunde oder erfasst worde isch
+Next check¦Nächste Prüfung¦Nächschti Prüefig
+Day we look at it again; found by the comparison: also with every update¦Tag, an dem wir wieder nachschauen; beim Vergleich gefundene Fälle auch bei jedem Update¦Tag, wo mir wider nachelueged; bim Vergliich gfundeni Fäll au bi jedem Update
+Only admins see these buttons¦Nur Admins sehen diese Knöpfe¦Nur Admins gsehnd die Chnöpf
+Every update compares the final ranks of the result lists with the cup standings of the FIS (individual competitions from #/#)¦Jedes Update vergleicht die Schlussränge der Resultatlisten mit den Cup-Wertungen der FIS (Einzelwettkämpfe ab #/#)¦Jedes Update vergliicht d Schlussräng vo de Resultatlischte mit de Cup-Wertige vo de FIS (Einzelwettkämpf ab #/#)
+Our lists show the points of the cup standings unchanged; ⚠ marks the place¦Unsere Listen zeigen die Punkte der Cup-Wertung unverändert; ⚠ markiert die Stelle¦Öiseri Lischte zeiged d Pünkt vo de Cup-Wertig unveränderet; ⚠ markiert d Stell
+A case is solved by itself when the cup standings match the result list again¦Ein Fall gilt von selbst als gelöst, sobald die Cup-Wertung wieder mit der Resultatliste übereinstimmt¦En Fall gilt vo sälber als glööst, sobald d Cup-Wertig wider mit de Resultatlischte überiistimmt
+How was it solved?¦Wie wurde es gelöst?¦Wie isch es glööst worde?
+Codex (#JP#)¦Codex (#JP#)
+FIS code of the jumper¦FIS-Code des Springers¦FIS-Code vom Springer
+Really delete?¦Wirklich löschen?¦Würkli lösche?
+FIS result lists and FIS cup standings, compared by every update¦Resultatlisten und Cup-Wertungen der FIS, von jedem Update verglichen¦Resultatlischte und Cup-Wertige vo de FIS, vo jedem Update vergliche
+The day of the next check is not a date.¦Der Tag der nächsten Prüfung ist kein Datum.¦De Tag vo de nächschte Prüefig isch keis Datum.
+This open point does not exist any more.¦Diesen offenen Punkt gibt es nicht mehr.¦De offe Punkt git's nüme.
+A case and what does not match are needed.¦Es braucht den Fall und was nicht stimmt.¦Es bruucht de Fall und was nöd stimmt.
+The FIS code is a number.¦Der FIS-Code ist eine Zahl.¦De FIS-Code isch e Zahl.
+The codex looks like #JP#.¦Der Codex sieht so aus: #JP#.¦De Codex gseht so uus: #JP#.
+Only cases written by hand can be deleted.¦Nur von Hand erfasste Fälle lassen sich löschen.¦Nur vo Hand erfassti Fäll chönd glöscht wärde.
 `);

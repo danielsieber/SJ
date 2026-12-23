@@ -544,6 +544,13 @@ Die Seite liest die DB nur (read-only).
   HEAD, ob sich der ETag geändert hat, und legt neue Fassungen ab; neue Fassungen und nicht lesbare Adressen stehen als Hinweis
   in der Update history. Ältere Ausgaben: `py -m sie.documents --wayback` (web.archive.org, langsam, wiederholbar). Neue
   Dokumente oder Adressen von Hand in `LINKS` eintragen: die Übersichtsseite der FIS lehnt Programme ab (403).
+  Open points (`open-points.js`, `sie/open_points.py`, `/api/open-points`, Tabelle `open_point`): Fälle, in denen sich die Quellen
+  widersprechen. Nach jedem Einlesen der Cup-Wertungen rechnet `refresh` die Schlussränge (`api._placings`) in Punkte um und vergleicht sie
+  mit der Cup-Wertung (Einzelwettkämpfe ab 2025/26; Zuordnung über Tag ±2 und gemeinsame Springer). Ein Fall pro Codex: Ursache
+  (Punkte trotz DSQ/NPS/DNS, sonst alle Abweichungen) und Folgen (die übrigen Springer). Status: new (nur Admins) → open (freigegeben, mit ⚠
+  in Cup-Listen, Resultaten, Springerseite) → solved (von selbst, wenn alles stimmt, oder von Hand) · dismissed (kommt wieder, wenn sich
+  die Differenz ändert). Admins und die lokale Seite eines PCs können freigeben, Notiz und nächste Prüfung setzen, Fälle von Hand erfassen.
+  Von der Kommandozeile: `py -m sie.open_points [--publish CODEX --check DATUM]`.
   Calendar (`season-calendar.js`, `list=calendar`, `sie/season_calendar.py`): die Saison als Zeitleiste, ein Eintrag ohne
   Geschlecht (im Alphabet unter den Frauen), Männer oben, Frauen unten. Zeilen: Perioden WC · GP/WC/WM/OWG · Linie · Perioden COC/FC · COC/JWSC · FC/EYOF · Linie · AC (mit Kinder/Junioren).
   Balken = Anlass (`eventid`) in der Cup-Farbe, Tage nur mit Training oder Quali blass; Klick heftet den Tooltip mit Links an.
@@ -803,7 +810,7 @@ Die Seite liest die DB nur (read-only).
 
 ### Handy (Pixel 8 Pro)
 
-- Gleiche Seite, gleiche Adresse. `sie/static/mobile.css` und `mobile.js` gelten nur auf schmalen oder niedrigen Touch-Bildschirmen (Media-Abfrage im
+- Gleiche Seite, gleiche Adresse. `sie/static/touch.css` (alle Touch-Bildschirme), `mobile.css` und `mobile.js` gelten nur auf schmalen oder niedrigen Touch-Bildschirmen (Media-Abfrage im
   `<link>` von index.html = `PHONE_MEDIA`); am PC ändert sich nichts.
 - Installieren: in Chrome ⋮ › «Zum Startbildschirm hinzufügen» (`app.webmanifest`, `icons/`; nur über https). Ohne Netz geht nichts.
 - Kopf in zwei Zeilen (hochkant), Leisten seitwärts wischen, Spalten der Übersicht und Grafiken untereinander, in Tabellen bleibt nur der Name stehen.
@@ -811,6 +818,16 @@ Die Seite liest die DB nur (read-only).
   neben dem Finger, roter Ring; eigenes Fenster `chartTap`, bleibt bis zur nächsten Berührung), ⤢ macht die Grafik gross
   (dort ziehen und mit zwei Fingern zoomen), ✕ oder die Zurück-Taste schliesst. Lange drücken zeigt die Erklärung (`title`).
 - Drehen zeichnet neu (`phoneTurned`), eine grosse Grafik bleibt offen.
+
+### iPad
+
+- Installieren: in Safari Teilen › «Zum Home-Bildschirm» (`apple-touch-icon.png`, Name aus `apple-mobile-web-app-title`; nur über https). Die App hat
+  eigene Daten: einmal anmelden, Sprache einmal wählen.
+- Layout wie am PC mit grösseren Flächen (`touch.css`, unten: Touch ab 761 px Breite und 521 px Höhe, gilt auch für Android-Tablets); hochkant bis 1100 px
+  ohne Titel, Springerseite mit Durchgangstypen und Cups in einer zweiten Zeile, Grafiken der Übersicht zwei auf zwei. iPad mini hochkant (744 px)
+  und schmale Split View: Handy-Ansicht.
+- Finger wie am Handy (`touchUi()` in `mobile.js`): Antippen, ⤢, Zurück schliesst die grosse Grafik. Safari kennt kein `contextmenu` beim langen Drücken
+  und nicht immer `dblclick`: `fingersOfSafari` macht beides selbst (`IOS`).
 
 ### Drei Sprachen
 

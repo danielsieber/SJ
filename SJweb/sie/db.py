@@ -26,7 +26,7 @@ def connect(path: Path | str) -> sqlite3.Connection:
 # Tables whose writes do not change the data the pages show: the users, their settings, the stored results
 # of computations, the update history. Every other table counts (data_generation, api._db_stamp).
 NOT_DATA = {"data_generation", "elo_list", "jumper_form", "precomputed", "user", "user_prefs", "login_attempt",
-            "update_run", "todo"}
+            "update_run", "todo", "open_point"}
 
 
 def generation_triggers(connection: sqlite3.Connection) -> None:

@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-23 (Kalender, getrenntes Scrollen, Startplätze)
+Zuletzt aktualisiert: 2026-12-23 (iPad, Offene Punkte)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -22,11 +22,8 @@ Zuletzt aktualisiert: 2026-12-23 (Kalender, getrenntes Scrollen, Startplätze)
   HTTPS-Remote ohne Zugangsdaten (so lassen); Push nur auf Wunsch über diesen PC (bare clone per SSH, mit
   GitHub main mergen, pushen), dabei gehen fremde Commits mit: vorher fragen.
 - Die Doku der Grafiken steht in `SJweb/README.md` (Abschnitt Tabs/Diagramme).
-- **Nach dem 17.01.2027 prüfen: Vinatzer im FIS Cup (Wunsch von Daniel, 2026-12-23).** Vinatzer Clemens (AUT) wurde am 11.12.2026
-  in Notodden (FC, Codex 0396) disqualifiziert, die Cup-Wertung der FIS (`2027JP0397STC.pdf`, 12.12.) gibt ihm trotzdem Rang 5 mit
-  45 Punkten; alle dahinter sind einen Rang zu tief. Nach dem FC Klingenthal (16./17.01.2027) in der neuen Wertung und bei uns
-  (Lists › M FIS Cup) schauen: Vinatzer 0 statt 45, Kullmann 18 statt 16 (P3 total 184 wie in der COC-Quotenliste der FIS),
-  Reisenauer 45 statt 40. Falls die FIS nicht korrigiert hat: Daniel fragen, ob wir es bei uns korrigieren. Danach Notiz löschen.
+- Differenzen zwischen Resultatliste und Cup-Wertung der FIS stehen in Lists › Open points (`sie/open_points.py`), auch Vinatzer (FC Notodden
+  11.12.2026, 0396, nächste Prüfung 17.01.2027). Ist er nach dem FC Klingenthal noch offen: Daniel fragen, ob wir es bei uns korrigieren.
 - **Jede Saison prüfen: Periodendaten (Regel von Daniel, 2026-12-22).** Zu Saisonbeginn (Sommer, vor P1) und nach jeder neuen
   Quotenliste die Daten der 7 Perioden pro Cup und Geschlecht mit den Quotenlisten oder Reglementen der FIS vergleichen. Die FIS
   zählt jede Periode vom ersten bis zum letzten Wettkampf des Cups; WC, COC, ICOC und FC haben darum verschiedene Daten, und sie
@@ -548,6 +545,20 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Listen am PC: Tabelle links und Regeln rechts scrollen getrennt (`.crl-left`, `.crl-right`). Startplätze und Artikel-Links: oben
   unter «Periodendaten». Karten bei zwei Wettkämpfen am gleichen Tag über den Codex (Yamamoto). Handy: Antippen und App auf dem
   Pixel vom Benutzer bestätigt.
+
+## iPad-App (2026-12-23, lokal gebaut, nicht deployt)
+
+- Installierbar aus Safari (Teilen › Zum Home-Bildschirm), Touch-Bedienung wie am Handy, Layout wie am PC: `touch.css`, `mobile.js`; README «iPad».
+  Neue Ansichten auch bei 820 × 1180 und 1180 × 820 anschauen. Nur in Chrome nachgestellt, auf einem echten iPad noch nicht geprüft
+  (langes Drücken, Doppeltipp, PDF öffnen und zurück).
+
+## Offene Punkte (2026-12-23, lokal gebaut, nicht deployt)
+
+- Lists › Open points (`sie/open_points.py`, `open-points.js`, Tabelle `open_point`; README): jeder Import vergleicht die Schlussränge mit den
+  Cup-Wertungen ab 2025/26. Neue Fälle sehen nur Admins (auch ☰ «Offene Punkte zu prüfen: n»), freigegebene alle, mit ⚠ in den Cup-Listen,
+  Resultaten und auf der Springerseite; von selbst gelöst, wenn die Wertung wieder stimmt. Punkte bleiben die der FIS.
+- **Nach dem Deploy auf dem Server:** `python -m sie.open_points --publish 2027JP0396 --check 2027-01-17` (die Server-DB weiss nichts von der
+  lokalen Freigabe). Zu prüfen sind noch Cai (FC Kranj 20.09.2026), Droz Vincent (AC Chaux-Neuve 09.01.2026), Seto (WC Klingenthal 13.12.2025).
 
 ## Neuer Name Schiispringe.ch (2026-12-23, deployt 28db11e 14:29, Eintrag 02d442e im sieberlab-Repo, nicht gepusht)
 

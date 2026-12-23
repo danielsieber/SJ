@@ -191,6 +191,7 @@ class LoginGateTests(unittest.TestCase):
         self.assertIn(f'matchMedia("{media}")', (web.STATIC_DIRECTORY / "mobile.js").read_text(encoding="utf-8"))
         # the app on a phone: manifest and icons are read without a login
         self.assertEqual(get(self.app, "/static/app.webmanifest")[0], 200)
+        self.assertEqual(get(self.app, "/static/icons/apple-touch-icon.png")[0], 200)   # iPad
         for icon in json.loads((web.STATIC_DIRECTORY / "app.webmanifest").read_text(encoding="utf-8"))["icons"]:
             self.assertEqual(get(self.app, icon["src"])[0], 200, icon["src"])
         self.assertEqual(get(self.app, "/static/app.js")[0], 302)

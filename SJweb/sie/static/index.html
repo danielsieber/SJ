@@ -6,8 +6,12 @@
   <title>Schiispringe.ch</title>
   <link rel="icon" href="/static/icons/favicon-32.png">
   <link rel="manifest" href="/static/app.webmanifest">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Schiispringe">
   <meta name="theme-color" content="#e6e6e6">
   <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/touch.css" media="(pointer: coarse), (max-width: 760px)">
   <link rel="stylesheet" href="/static/mobile.css" media="(max-width: 760px), (max-height: 520px) and (pointer: coarse)">
   <script src="/static/i18n.js"></script>
   <script src="/static/i18n-texts.js"></script>
@@ -158,6 +162,7 @@
         <button data-list="hills">Hills</button>
         <button data-list="jumpers">Jumpers</button>
         <button data-list="todo" title="Jumpers and hills an update added, with fields still empty">ToDo</button>
+        <button id="open-points-button" title="Differences found by the update: publish or discard them" hidden></button>
         <div class="menu-section">Tools</div>
         <button id="hill-compare-button">Hill compare</button>
         <div class="menu-section">More</div>
@@ -225,6 +230,7 @@
   <script src="/static/jumper-views.js"></script>
   <script src="/static/ranking-views.js"></script>
   <script src="/static/season-calendar.js"></script>
+  <script src="/static/open-points.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

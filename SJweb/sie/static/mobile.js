@@ -1,8 +1,11 @@
 // The page on a phone: charts with the finger, long press for explanations, back button. Styles: mobile.css.
-// On a computer nothing of this is active (phone(), TOUCH).
+// A tablet (iPad) gets the page of a computer with the same fingers (touch.css). On a computer nothing of this is active.
 const PHONE_MEDIA = matchMedia("(max-width: 760px), (max-height: 520px) and (pointer: coarse)");   // = index.html
 const TOUCH = matchMedia("(pointer: coarse)");
 const phone = () => PHONE_MEDIA.matches;
+const touchUi = () => PHONE_MEDIA.matches || TOUCH.matches;   // phone or tablet
+// Safari on iPad (names itself a Mac) and iPhone: no contextmenu by a long press
+const IOS = /iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const BIG_CHARTS = ".chart, .fair-chart, .tm-hist-chart, .golf-points-chart, .golf-chart, .jov-chart";
 const touchCharts = new Set();
 
@@ -154,7 +157,7 @@ echarts.init = (element, ...rest) => {
       return setOption.call(this, option, ...more);
     };
   }
-  if (phone()) bigButton(element);
+  if (touchUi()) bigButton(element);
   return chart;
 };
 
@@ -185,7 +188,7 @@ function phoneTurned() {
 // A layer over the page (big chart, DGW overlay): the back button of the phone closes it instead of leaving the page.
 let layerClose = null;
 function phoneLayer(close) {
-  if (!phone()) return;
+  if (!touchUi()) return;
   if (close) {
     if (!layerClose) history.pushState({ layer: true }, "");
     layerClose = close;
@@ -205,7 +208,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // the chosen tab in sight when the bars are drawn again
   for (const nav of document.querySelectorAll("#tabs, #subtabs")) {
     new MutationObserver(() => {
-      const active = phone() && nav.querySelector("button.active");
+      const active = touchUi() && nav.querySelector("button.active");
       if (!active) return;
       const at = active.getBoundingClientRect(), box = nav.getBoundingClientRect();
       nav.scrollLeft += at.left + at.width / 2 - box.left - box.width / 2;
@@ -229,16 +232,58 @@ document.addEventListener("DOMContentLoaded", () => {
   }, { capture: true, passive: true });
 
   // long press: the explanation a mouse gets by hovering (title)
-  document.addEventListener("contextmenu", (event) => {
-    if (!TOUCH.matches) return;
-    const element = event.target.closest("[title]");
-    if (!element || !element.title) return;
-    event.preventDefault();
+  const explain = (target) => {
+    const element = target.closest && target.closest("[title]");
+    if (!element || !element.title) return false;
     document.querySelector(".phone-title")?.remove();
     const box = document.createElement("div");
     box.className = "phone-title";
     box.textContent = element.title;
     box.addEventListener("click", () => box.remove());
     document.body.append(box);
+    return true;
+  };
+  document.addEventListener("contextmenu", (event) => {
+    if (TOUCH.matches && !IOS && explain(event.target)) event.preventDefault();
   });
+  if (IOS) fingersOfSafari(explain);
 });
+
+// Safari has no contextmenu for a long press, and a double tap does not always become a dblclick (big charts, DGW)
+const LONG_PRESS = 550, DOUBLE_TAP = 330;   // ms
+function fingersOfSafari(explain) {
+  let timer = null, from = null, shown = false, before = null, native = 0, made = 0;
+  document.addEventListener("dblclick", (event) => {
+    if (!event.isTrusted) return;
+    native = Date.now();
+    if (native - made < 700) event.stopImmediatePropagation();   // came late: the double tap is done already
+  }, true);
+  document.addEventListener("touchstart", (event) => {
+    clearTimeout(timer);
+    shown = false;
+    from = event.touches.length === 1 ? event.touches[0] : null;
+    const target = event.target;
+    if (from && !target.closest(".phone-title")) timer = setTimeout(() => { shown = explain(target); }, LONG_PRESS);
+  }, { capture: true, passive: true });
+  document.addEventListener("touchmove", (event) => {
+    const at = event.touches[0];
+    if (from && Math.hypot(at.clientX - from.clientX, at.clientY - from.clientY) > TAP_MOVE) { clearTimeout(timer); from = null; }
+  }, { capture: true, passive: true });
+  document.addEventListener("touchcancel", () => { clearTimeout(timer); from = null; }, { capture: true, passive: true });
+  document.addEventListener("touchend", (event) => {
+    clearTimeout(timer);
+    if (shown) { event.preventDefault(); event.stopPropagation(); shown = false; before = null; return; }   // only the explanation, no click
+    if (!from) { before = null; return; }
+    const tap = { x: from.clientX, y: from.clientY, at: Date.now(), target: event.target };
+    if (before && tap.target === before.target && tap.at - before.at < DOUBLE_TAP && Math.hypot(tap.x - before.x, tap.y - before.y) < 24) {
+      before = null;
+      if (tap.target.closest("button, input, select, a")) return;
+      setTimeout(() => {
+        if (native < tap.at && tap.target.isConnected) {
+          made = Date.now();
+          tap.target.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, clientX: tap.x, clientY: tap.y }));
+        }
+      }, 120);
+    } else before = tap;
+  }, { capture: true, passive: false });
+}

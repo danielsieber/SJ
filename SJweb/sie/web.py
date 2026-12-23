@@ -41,7 +41,7 @@ from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Re
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from . import api, auto_lists, documents, golf, jumper_info, lists, rankings, sanctions, season_calendar, server_db, tournament, update, users
+from . import api, auto_lists, documents, golf, jumper_info, lists, open_points, rankings, sanctions, season_calendar, server_db, tournament, update, users
 from .db import connect
 from .paths import find_db_path, pdf_archive_directory
 
@@ -337,6 +337,24 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         except users.UserError as error:
             return JSONResponse({"error": str(error)}, status_code=400)
 
+    # ---------- open points (Lists › Open points) ----------
+    def may_edit(request):   # admins, or the local page of a PC
+        user = current_user(request)
+        return is_local(request) or bool(user and user["role"] == "admin")
+
+    async def points(request):
+        """GET: the cases (new and dismissed ones only for admins). POST {action, id, ...}: change one (admins)."""
+        if request.method == "GET":
+            return JSONResponse({"items": await asyncio.to_thread(read, open_points.items, may_edit(request)), "edit": may_edit(request)})
+        if not may_edit(request):
+            return admin_only(request)
+        user = current_user(request)
+        try:
+            data = await request.json()
+            return JSONResponse({"id": write(open_points.change, data, user["name"] if user else "local")})
+        except ValueError as error:   # also PointError
+            return JSONResponse({"error": str(error)}, status_code=400)
+
     # ---------- lists ----------
     def todo_save(connection, data, user, new):
         raise lists.ListError("ToDo items come from the updates; edit the jumper or hill.")
@@ -460,6 +478,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         Route("/api/lists/{kind}", list_change, methods=["POST"]),
         Route("/api/lists/{kind}/{key:path}", list_change, methods=["DELETE"]),
         Route("/pdf/{round_id:int}/{kind}", pdf),
+        Route("/api/open-points", points, methods=["GET", "POST"]),
         Route("/api/documents", document_list),
         Route("/document/{number}", document),
         Route("/flags/{nsa}.svg", flag),
@@ -500,7 +519,7 @@ class LoginGate:
             "/favicon.ico", "/api/sanctions/upload",
             # the app on a phone: read by the browser without a login
             "/static/app.webmanifest", "/static/icons/favicon-32.png", "/static/icons/icon-192.png", "/static/icons/icon-512.png",
-            "/static/icons/icon-maskable-512.png"}
+            "/static/icons/icon-maskable-512.png", "/static/icons/apple-touch-icon.png"}
     WHILE_CHANGING = {"/api/me", "/api/password", "/api/logout", "/api/login"}
 
     def __init__(self, app, db_path: Path | None = None, enabled: bool = True):

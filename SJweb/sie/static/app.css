@@ -1315,3 +1315,24 @@ a[data-jumper]:hover, .info-col a[data-jumper]:hover { text-decoration: underlin
 .sc-tip td small { font-weight: 400; color: var(--muted); }
 .sc-tip .note { display: block; color: var(--muted); font-size: 11.5px; }
 .sc-tip .links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; }
+
+/* Lists › Open points and the sign ⚠ */
+a.point-mark, .ranking-table a.point-mark { margin-left: 3px; color: #b45f06; font-weight: 700; text-decoration: none; }
+.point-mark:hover { color: #7a3e00; }
+.point-table td { vertical-align: top; }
+.point-table td:nth-child(2) { white-space: normal; min-width: 260px; max-width: 460px; }
+.point-table > tbody > tr > td:nth-child(3) { min-width: 210px; }
+.point-table > tbody > tr > td:first-child { white-space: nowrap; }
+.point-table .point-note { margin-top: 4px; color: #555; }
+.point-table .point-due { font-weight: 700; color: var(--favourite); }
+.point-table .point-shown td { background: #fff3d6; }
+.point-table .point-dismissed td { color: #888; }
+.point-table .point-actions { white-space: nowrap; }
+.point-table summary { cursor: pointer; }
+.point-follow { border-collapse: collapse; margin: 6px 0; }
+.point-follow th, .point-follow td, .point-follow td:nth-child(n) { padding: 1px 10px 1px 0; text-align: right; min-width: 0; background: none; border: 0; }
+.point-follow th:first-child, .point-follow td:first-child { text-align: left; }
+.point-dialog header { font-weight: 700; margin-bottom: 10px; }
+.point-dialog form { display: grid; gap: 10px; width: min(520px, 86vw); }
+.point-dialog label { display: grid; gap: 3px; }
+.point-dialog textarea, .point-dialog input { font: inherit; padding: 4px 6px; }

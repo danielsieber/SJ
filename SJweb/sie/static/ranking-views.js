@@ -43,7 +43,7 @@ const RANKING_LISTS = [
 ];
 // without M / W: shown with both filters, after the lists of the women, in alphabetical order
 const GENERAL_LISTS = [["calendar", "Calendar", "season events program schedule timeline M W"], ["documents", "Documents archive", "FIS rules quota calendar PDF"], ["fislinks", "FIS links", "documents rules"],
-  ["calculation", "SJELO + SJP52 Calculation", "SJ Ranking"], ["skilength", "Ski length", "BMI"]]
+  ["openpoints", "Open points", "differences errors FIS standings DSQ"], ["calculation", "SJELO + SJP52 Calculation", "SJ Ranking"], ["skilength", "Ski length", "BMI"]]
   .sort((a, b) => I18N.tr(a[1]).localeCompare(I18N.tr(b[1])));
 // the key used by the women's list, where it has one of its own
 const WOMEN_KEYS = { coc: "icoc", cocq: "icocq" };
@@ -133,7 +133,7 @@ async function renderRankingsPage(workspace) {
   const key = state.rankingList;
   if (key !== "calendar" && GENERAL_LISTS.some(([k]) => k === key)) {
     workspace.replaceChildren();
-    ({ fislinks: renderFisLinks, documents: renderDocuments, skilength: renderSkiLength, calculation: renderCalculation })[key](workspace);
+    ({ fislinks: renderFisLinks, documents: renderDocuments, skilength: renderSkiLength, openpoints: renderOpenPoints, calculation: renderCalculation })[key](workspace);
     return;
   }
   const query = `gender=${gender}&${rankingQuery(key, gender)}`;
@@ -286,6 +286,9 @@ function eventCell(r, e, sortBy, data) {
   const sum = rank ? [`Points for rank ${rank} = ${perRank.toFixed(2)} (win = 100)`, `Field strength = ${e.strength.toFixed(2)} %`,
     `Points for SJP52: ${e.strength.toFixed(2)} % × ${perRank.toFixed(2)} = ${(e.strength * perRank / 100).toFixed(2)} → ${r.events[e.key]}`] : [];
   const tip = [result, ...sum, title, ...lines].filter(Boolean).join("\n");
+  // an open point (result list and standings differ): the points of the standings also beside a card, with ⚠
+  const mark = started || !data ? "" : pointMarkEvent(e.key.includes("|") ? e.key : `${data.cup}|${data.season}|${e.key}`, data.gender, r.fis_code);
+  if (mark) return `<td class="${cls}"${tip ? ` title="${escapeHtml(tip)}"` : ""}>${card}${r.events[e.key] || 0}${mark}</td>`;
   return `<td class="${cls}"${tip ? ` title="${escapeHtml(tip)}"` : ""}>${started ? `${card}${r.events[e.key]}` : card || r.events[e.key] || ""}</td>`;
 }
 

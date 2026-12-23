@@ -1,0 +1,82 @@
+/* Every touch screen, phone and tablet (iPad): the button ⤢ of the charts, the boxes of a tap and a long press (mobile.js).
+   Loaded by the media of the link in index.html; mobile.css (only the phone) comes after it. Tablet: at the end. */
+* { -webkit-tap-highlight-color: rgba(26, 63, 209, .12); }
+button, .toggle, td, th, a, summary { touch-action: manipulation; }   /* no zoom by a double tap */
+html, body { overscroll-behavior: none; }
+/* Safari: a long press on something with an explanation shows that one, not the menu of the link or the selection of text */
+[title] { -webkit-touch-callout: none; }
+th[title], button[title], td[title], a[title], i[title] { -webkit-user-select: none; user-select: none; }
+
+.chart-big { position: absolute; right: 2px; bottom: 2px; z-index: 5; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 6px;
+  background: rgba(255, 255, 255, .75); color: #555; font-size: 19px; line-height: 34px; }
+.jov-chart:not(.maximized) > .chart-big { top: 0; bottom: auto; }
+.maximized > .chart-big { right: 4px; bottom: 4px; width: 46px; height: 46px; background: var(--accent); color: #fff; font-size: 22px; line-height: 46px; }
+.chart.maximized, .fair-chart.maximized, .tm-hist-chart.maximized, .golf-points-chart.maximized, .golf-chart.maximized,
+.jov-chart.maximized, .hill-profile.maximized { inset: 4px; min-width: 0; touch-action: none; }
+.dgw-close { position: fixed; z-index: 1001; right: 10px; bottom: 10px; width: 46px; height: 46px; border: 0; border-radius: 6px;
+  background: var(--accent); color: #fff; font-size: 22px; }
+
+/* tooltips: the columns of several jumps below each other */
+.phone-title { position: fixed; z-index: 1100; left: 10px; right: 10px; bottom: 16px; padding: 12px 14px; background: #1d1d1f; color: #fff;
+  border-radius: 10px; font-size: 14px; line-height: 1.4; white-space: pre-line; max-height: 50dvh; overflow-y: auto;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .35); }
+
+/* + / −: the competitions of a period, big enough for the finger */
+.crl-toggle { min-width: 30px; height: 28px; margin: 0 1px 3px; font-size: 16px; }
+
+/* tooltip of a tapped ball and the ring around it (chartTap in mobile.js) */
+.phone-tip { position: fixed; z-index: 1100; left: 0; top: 0; visibility: hidden; pointer-events: none; box-sizing: border-box;
+  max-width: calc(100vw - 12px); padding: 6px 10px; background: #fff; color: #333; font-size: 14px; line-height: 1.45;
+  border: 2px solid #c03030; border-radius: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, .3); }
+.phone-tip:has(.tip-multi) { font-size: 12.5px; }
+.phone-tip { overflow: auto; max-height: 60dvh; overscroll-behavior: contain; }
+.phone-tip.swiped { pointer-events: auto; }
+.phone-tip .round { font-size: 11px; color: var(--muted); }
+.phone-tip-ring { position: fixed; z-index: 1099; width: 26px; height: 26px; box-sizing: border-box; transform: translate(-50%, -50%); pointer-events: none;
+  border: 2px solid #c03030; border-radius: 50%; }
+
+/* ---------- tablet: the page of a computer, with room for the finger ---------- */
+@media (pointer: coarse) and (min-width: 761px) and (min-height: 521px) {
+  html, body { height: 100dvh; }
+  body { overflow: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  #topbar { height: 46px; }
+  #workspace { overscroll-behavior: contain; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .filters input, #myteam-box input, .h2h-input, .doc-tools input, dialog input, dialog select, dialog textarea { font-size: 16px; }   /* smaller: Safari zooms in */
+  #menu-panel button { padding: 9px 0; font-size: 16px; }
+  #menu-panel #languages button { padding: 0; }
+  #fav-list li, #myteam-box .mt-on, #myteam-box li { padding: 8px 6px; font-size: 15px; }
+  #competition-list li { padding: 10px 12px; }
+  #rounds-list li { padding: 9px 10px; }
+  #fav-panel, #info-panel, #menu-panel, #rounds-panel { max-height: calc(100dvh - 70px); overflow-y: auto; }
+  #tabs, #subtabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+  #tabs::-webkit-scrollbar, #subtabs::-webkit-scrollbar { display: none; }
+  #tabs button, #subtabs > button { flex: none; }
+  #subtabs { min-height: 40px; }
+  .rk-step { min-width: 40px; min-height: 36px; }
+  .rk-pdf, td.pdf a { padding-top: 3px; padding-bottom: 3px; }
+  .phone-title { left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: min(620px, 90vw); bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .phone-tip { max-width: min(760px, calc(100vw - 12px)); }
+  .sc-band { height: 44px; }
+}
+/* upright: the title gives its room to the picker */
+@media (pointer: coarse) and (min-width: 761px) and (max-width: 1100px) {
+  #title { display: none; }
+  #pages { border-left: 0; }
+  #pages button { padding: 0 12px; }
+  #picker { flex: 1 1 200px; min-width: 150px; }
+  #topbar .spacer { flex: 0 0 0; }
+  /* jumper: round types and cups in a second line */
+  #topbar { flex-wrap: wrap; height: auto; }
+  #topbar > * { height: 46px; }
+  #topbar > .spacer { display: none; }
+  #fav, #info, #menu { order: 1; }
+  #topbar:has(> #groups:not([hidden]))::after, #topbar:has(> #types:not([hidden]))::after { content: ""; order: 2; flex-basis: 100%; height: 0;
+    border-top: 1px solid var(--bar-border); }
+  #types, #groups { order: 3; }
+  #types .toggle, #groups .toggle { min-width: 46px; }
+  /* overviews: what is wider than the screen is swiped, the charts two by two */
+  .info-block > :not(.info-title), .jinfo-body > * { max-width: 100%; }
+  .info-block > :not(.info-title) { overflow-x: auto; }
+  .jumper-overview .jov-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); flex-basis: 100%; }
+  .jumper-overview .jov-zoom { grid-column: 1 / -1; }
+}

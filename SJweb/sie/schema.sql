@@ -189,6 +189,24 @@ CREATE TABLE IF NOT EXISTS pdf_link (
     PRIMARY KEY (folder, pdf)
 );
 
+-- Lists › Open points (sie/open_points.py): where the sources contradict each other.
+CREATE TABLE IF NOT EXISTS open_point (
+    id         INTEGER PRIMARY KEY,
+    source     TEXT NOT NULL,               -- standings (found by the import) or manual
+    codex      TEXT,
+    fis_code   INTEGER,                     -- manual: the jumper marked on the pages
+    status     TEXT NOT NULL,               -- new (admins only), open, solved, dismissed (admins only)
+    title      TEXT NOT NULL,
+    text       TEXT,                        -- manual: what does not match
+    data       TEXT,                        -- JSON of the comparison (cup, event, jumpers)
+    note       TEXT,
+    check_on   TEXT,                        -- day of the next check
+    created    TEXT,
+    solved     TEXT,
+    result     TEXT,                        -- how it was solved (empty: the standings match again)
+    changed_by TEXT
+);
+
 -- Event programs of the FIS (<codex>PROG.pdf of the archive, sie/programs.py): what is jumped when.
 CREATE TABLE IF NOT EXISTS event_program (
     codex  TEXT NOT NULL,                   -- of the file (one of the codexes of the event)

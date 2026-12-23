@@ -478,6 +478,7 @@ async function dataUpdated() {
   GOLF_EVENTS.clear();
   state.rankingData = null;
   state.h2hData = null;
+  await loadOpenPoints();
   if (state.jumpers) state.jumpers = (await getJson("/api/jumpers")).jumpers;
   const shown = state.comp, person = state.jumper && state.jumper.jumper;
   if (shown) {
@@ -821,7 +822,9 @@ function teamButtons(container, page) {
     button.setAttribute("aria-label", fav.name);
     // hover: «Marius SIEBER», the letters of the short name bold (teamTip)
     const hint = page === "jumper" ? "" : on ? "click: show all again" : "click: pick out";
-    button.addEventListener("mouseenter", () => teamTip(button, fav, hint));
+    // a finger has no hover (Safari would take the first tap for it): the name by a long press
+    if (TOUCH.matches) button.title = fav.name;
+    else button.addEventListener("mouseenter", () => teamTip(button, fav, hint));
     button.addEventListener("mouseleave", () => teamTip(null));
     button.addEventListener("click", () => {
       teamTip(null);
@@ -1602,7 +1605,7 @@ function multiTip(items, one, withRound = false) {
 
 function pinOnClick(chart, element) {
   chart.on("click", (params) => {
-    if (phone()) return;   // the tooltip stays until the next touch
+    if (touchUi()) return;   // the tooltip stays until the next touch
     if (chart.noPin || (chart.favPaint && !chart.pinClicks)) return;   // Compare rounds, Field: a click picks (favSelect, fieldSelect)
     if (!params.data || !(params.data.jump || params.data.tip)) return;
     const workspace = $("#workspace");
@@ -3300,7 +3303,7 @@ const TABLE_COLUMNS = [
 ];
 
 // One cell of a ranking table; best: best value of the round (bar columns).
-function tableCell(j, [, get, kind, options = {}], best) {
+function tableCell(j, [, get, kind, options = {}], best, codex = null) {
   const classes = [options.group ? "group" : "", options.bold ? "bold" : ""];
   const v = get(j);
   let style = "";
@@ -3321,7 +3324,7 @@ function tableCell(j, [, get, kind, options = {}], best) {
   }
   if (v === null || v === undefined || v === "") return `<td class="${classes.join(" ")}${kind === "html" ? " dgw-parts" : ""}"></td>`;
   if (kind === "text") return `<td class="${classes.join(" ")}">${escapeHtml(v)}</td>`;
-  if (kind === "name") return `<td class="${classes.join(" ")}">${jumperLink(j.fis_code, escapeHtml(v))}${cardMark(j.fis_code, (j.round && j.round.date) || j.date || (state.comp && state.comp.date))}</td>`;
+  if (kind === "name") return `<td class="${classes.join(" ")}">${jumperLink(j.fis_code, escapeHtml(v))}${cardMark(j.fis_code, (j.round && j.round.date) || j.date || (state.comp && state.comp.date))}${pointMark(codex, j.fis_code)}</td>`;
   if (kind === "html") return `<td class="${classes.join(" ")} dgw-parts">${v}</td>`;   // built here, escaped
   if (kind === "pdf") {
     // straight to FIS when the link is known (pdf_link), else through the server
@@ -3438,7 +3441,7 @@ function renderRoundTab(workspace, round) {
     ? Math.max(...jumps.map(get).filter((v) => typeof v === "number")) : null));
   // the jumpers of the earlier round only: as in the result list (no values of the round)
   const cell = (j, column, i) => (j.prev && !PREV_COLUMNS.includes(column[0])
-    ? `<td class="${column[3] && column[3].group ? "group" : ""}"></td>` : tableCell(j, column, best[i]));
+    ? `<td class="${column[3] && column[3].group ? "group" : ""}"></td>` : tableCell(j, column, best[i], round.round_type === "W" ? round.codex : null));
   const count = (get) => jumps.filter((j) => { const v = get(j); return v !== null && v !== undefined && v !== ""; }).length;
   const head = columns.map(([name, get, , options = {}], i) =>
     `<th data-column="${i}" class="${options.group ? "group" : ""} ${i === sortKey.column ? (sortKey.up ? "up" : "down") : ""}"` +
@@ -6137,6 +6140,7 @@ function bindEvents() {
     state.listSearch = "";
     setPage("lists");
   }));
+  $("#open-points-button").addEventListener("click", () => { closePanels(); setRankingId("openpoints"); setPage("rankings"); });
   $("#hill-compare-button").addEventListener("click", () => {
     closePanels();
     setPage("compare");
@@ -6216,6 +6220,7 @@ async function start() {
     showUser();
     if (me.must_change) { openPassword(true); return; }
   } catch (error) { /* the competitions below report the problem */ }
+  await loadOpenPoints();   // the signs ⚠
   await loadMyCharts();   // My charts: from the server (login) or the browser
   try {
     const data = await getJson("/api/competitions");
@@ -6306,7 +6311,7 @@ function openDgwOverlay(what) {
   else state.dgwRounds = what.rounds;
   const overlay = document.createElement("div");
   overlay.className = "dgw-overlay";
-  if (phone()) {
+  if (touchUi()) {
     phoneLayer(closeDgwOverlay);
     const close = document.createElement("button");
     close.className = "dgw-close";

@@ -604,7 +604,7 @@ function cupCompRows() {
         .sort((a, b) => a.round_no - b.round_no)[0] || round;
       const team = event.gender === "A" || ["LAD", "NAT", "MIX"].includes(round.jump.nsa);
       const ranked = !team && Number.isInteger(final) && final <= 30 ? CUP_POINTS[final - 1] : null;
-      results.push({ event, cup, day: round.date || event.date, final, of: first.rank_of, team, ranked, match: null,
+      results.push({ event, cup, codex: round.codex, day: round.date || event.date, final, of: first.rank_of, team, ranked, match: null,
                      pdf: round.source_rl ? `/pdf/${round.round_id}/rl` : null, source: round.source_rl });
     });
   }
@@ -626,7 +626,7 @@ function cupCompRows() {
     // the points of his final rank (standings not yet updated show 0); no rank: of the standings
     const points = r.ranked || (!Number.isInteger(r.final) && !r.team && r.match ? r.match.points : null);
     if (points) {
-      rows.push({ day: r.day, cup: r.cup, points, name: `${r.day}${r.event.name.slice(10)}`, rank: r.final, of: r.of, pdf: r.pdf, source: r.source,
+      rows.push({ day: r.day, cup: r.cup, codex: r.codex, points, name: `${r.day}${r.event.name.slice(10)}`, rank: r.final, of: r.of, pdf: r.pdf, source: r.source,
                   differs: r.match && r.match.points !== points ? r.match.points : null });
     }
   }
@@ -670,7 +670,7 @@ function renderCupComps(w) {
     body += list.map((r, i) => `<tr class="${i === list.length - 1 ? "season-end" : ""}${r.standingsOnly ? " standings-only" : ""}"` +
       `${r.standingsOnly ? ' title="From the cup standings only: no result list here"'
         : r.differs !== null ? ` title="Points of the final rank; the cup standings show ${r.differs} for this day"` : ""}>` +
-      `<td><i class="cup-dot" style="background:${CUP_COLORS[r.cup]}"></i>${escapeHtml(r.name)}</td>` +
+      `<td><i class="cup-dot" style="background:${CUP_COLORS[r.cup]}"></i>${escapeHtml(r.name)}${pointMark(r.codex, state.jumper.jumper.fis_code, true)}</td>` +
       `<td class="pdf">${r.pdf ? `<a href="${escapeHtml(r.pdf)}" target="_blank" rel="noopener" title="FIS result list ${escapeHtml(r.source)}">PDF</a>` : ""}</td>` +
       `<td class="num">${r.rank === null ? "" : rankHtml(`${r.rank}${r.of ? `/${r.of}` : ""}`, true)}</td>${cells([r])}${bar(r)}</tr>`).join("");
   }
@@ -935,7 +935,7 @@ function renderJumperInfo(w) {
       ? `<table class="ranking-table equipment-table"><thead><tr><th>Date</th><th>What</th><th>Event</th><th>Round / codex</th><th>RL</th><th>EQCR</th><th>Card</th><th>Reason</th></tr></thead><tbody>${
         rows.map((r) => `<tr class="${[["DSQ", "NPS"].includes(r.what) ? "out red" : "",
           r.card ? (r.card.card === "Red" ? "card-rc" : "card-yc") : ""].filter(Boolean).join(" ")}" title="${escapeHtml(tip(r))}"><td>${escapeHtml(r.date)}</td>` +
-          `<td class="what">${escapeHtml(r.what)} ${cell(r)}</td><td>${escapeHtml(r.event)}</td><td>${escapeHtml(r.round)}</td>` +
+          `<td class="what">${escapeHtml(r.what)} ${cell(r)}${pointMark(r.codex, state.jumper.jumper.fis_code)}</td><td>${escapeHtml(r.event)}</td><td>${escapeHtml(r.round)}</td>` +
           `${links(r)}<td class="card-text">${cardText(r)}</td><td class="violation">${reasonText(r)}</td></tr>`).join("")}</tbody></table>`
       : '<p class="placeholder">No disqualification or sanction.</p>');
   const page = document.createElement("div");
