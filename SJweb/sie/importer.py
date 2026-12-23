@@ -21,6 +21,7 @@ from .standings import import_standings, import_wc_periods
 from .import_daten import import_pdf_hill
 from .import_ranglisten import import_ranglisten, import_rows
 from .pdf_links import import_pdf_links
+from .programs import import_programs
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -80,6 +81,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"Daten: {import_pdf_hill(connection, books)} PDFs "
                           "(meter value, gate and wind factors)")
                     print(f"Equipment control: {import_reports(connection, archive)} reports read")
+                    print(f"Event programs: {import_programs(connection, archive)} read")
                     print(f"Cup standings: {import_standings(connection, archive)} read")
                     print(f"World Cup periods: {import_wc_periods(connection, archive)} lists read")
                     print(f"FIS links: {import_pdf_links(connection, archive)} (pdf_links.csv)")

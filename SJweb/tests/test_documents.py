@@ -1,5 +1,6 @@
 """The archive of the FIS documents: every version is kept, nothing twice, only files of the index are served."""
 import gzip
+import re
 import tempfile
 import unittest
 import urllib.error
@@ -11,6 +12,17 @@ from tests.test_web import get as get_page
 
 URL = "https://assets.fis-ski.com/f/252177/x/1/coc-2024.pdf"
 LINKS = [("Quotas", [("COC quota: men", "x/1/coc-2024.pdf"), ("A page", "https://www.fis-ski.com/x")])]
+
+
+class RuleLinkTests(unittest.TestCase):
+    def test_addresses_of_the_lists(self):
+        """The links «art. 4.1» in the lists (FIS_RULES in ranking-views.js) have the addresses of LINKS."""
+        script = (Path(documents.__file__).parent / "static" / "ranking-views.js").read_text(encoding="utf-8")
+        found = re.findall(r'url: "(x/[^"]+)", name: "([^"]+)"', script)
+        known = {title: url for _, links in documents.LINKS for title, url in links}
+        self.assertEqual(len(found), 4)
+        for url, title in found:
+            self.assertEqual(known.get(title), url, title)
 
 
 class DocumentTests(unittest.TestCase):

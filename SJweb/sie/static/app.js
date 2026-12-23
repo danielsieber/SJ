@@ -3398,7 +3398,10 @@ function freezeColumns(table, n) {
   I18N.now(table);
   const widths = [...table.tHead.rows[0].cells].slice(0, n).map((cell) => cell.getBoundingClientRect().width);
   // the scroll area has a padding on the left: stick at its very edge, nothing shows through left of it
-  const pad = parseFloat(getComputedStyle($("#workspace")).paddingLeft) || 0;
+  // (Lists in a wide window: the list scrolls in its own box, .crl-left)
+  const own = table.closest(".crl-left");
+  const area = own && getComputedStyle(own).overflowX !== "visible" ? own : $("#workspace");
+  const pad = area === own ? 1 : parseFloat(getComputedStyle(area).paddingLeft) || 0;   // 1: the border of the table
   const lefts = widths.map((_, i) => widths.slice(0, i).reduce((sum, w) => sum + w, 0) - pad);
   // a phone: only the name stays
   const name = phone() ? [...table.tHead.rows[0].cells].slice(0, n).findIndex((cell) => cell.textContent.trim().startsWith("Name")) : -1;

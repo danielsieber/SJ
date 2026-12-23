@@ -924,6 +924,20 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
   .crl-right .rk-info { width: auto; max-width: 420px; border-top: 1px solid #ddd; padding-top: 8px; }
 }
 .rk-info details + details { margin-top: 8px; }
+/* wide window: the list and the right side scroll each on its own (also the list sideways), the page itself stands still */
+@media (min-width: 1000px) and (min-height: 521px) {
+  #workspace:has(.crl-layout) { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+  #workspace .ranking:has(.crl-layout), #workspace .sj-view:has(.crl-layout) { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+  #workspace .crl-layout { flex: 1; min-height: 0; align-items: stretch; }
+  .crl-left, .crl-layout .crl-right { overflow: auto; overscroll-behavior: contain; box-sizing: border-box; padding-bottom: 16px; }
+  .crl-left { flex: 0 1 auto; min-width: 420px; padding-right: 2px; }
+  .crl-left .ranking-table th { top: -1px; }   /* over the border of the table: nothing shows through above */
+  .crl-layout .crl-right { position: relative; top: auto; max-height: none; flex: none; padding-right: 12px; }
+  .golf-layout .crl-right { flex: 1 0 520px; }
+}
+.rk-places { width: auto; max-width: 100%; margin: 4px 0 6px; font-size: 12px; }
+.rk-places th, .rk-places td { padding: 2px 6px; }
+.rk-places td:first-child, .rk-places th:first-child { text-align: left; white-space: normal; }
 .rk-info summary { font-weight: 700; font-size: 13px; cursor: pointer; margin-bottom: 4px; }
 .rk-state { margin: 0 0 6px; font-size: 13px; }
 .rk-state.running { color: #b25d00; font-weight: 700; }
@@ -1247,3 +1261,57 @@ a[data-jumper]:hover, .info-col a[data-jumper]:hover { text-decoration: underlin
 #languages button:hover { background: none; opacity: 1; }
 #languages button.active { opacity: 1; outline: 2px solid var(--accent); outline-offset: 1px; }
 #languages img { display: block; width: 20px; height: 15px; box-shadow: 0 0 0 1px rgba(0,0,0,.2); }
+
+/* Lists › Calendar: the season as a time line (season-calendar.js) */
+.sc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 2px 0 8px; }
+.sc-bar button { height: 28px; min-width: 30px; border: 1px solid #c8c8d0; border-radius: 4px; background: #fff; }
+.sc-zoom { display: inline-flex; gap: 4px; }
+.sc-zoom button { font-size: 16px; }
+.sc-bar button:disabled { color: #bbb; }
+.sc-legend { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12px; color: var(--muted); }
+.sc-legend i { display: inline-block; width: 16px; height: 10px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; }
+.sc-legend i.pale { background: #777; opacity: .4; }
+.sc-scroll { overflow: auto hidden; scrollbar-width: none; background: #fff; border: 1px solid #dcdce0; font-size: 12px; }
+.sc-inner { position: relative; padding-bottom: 6px; }
+.sc-row { display: flex; }
+.sc-label { position: sticky; left: 0; z-index: 4; flex: 0 0 var(--label); width: var(--label); box-sizing: border-box; padding: 3px 6px;
+  background: #fff; border-right: 1px solid #c9c9d1; font-size: 11px; font-weight: 600; line-height: 1.25; }
+.sc-track { position: relative; flex: 1; }
+.sc-axis .sc-track { height: 34px; }
+.sc-axis.low .sc-track { height: 20px; }
+.sc-month { position: absolute; top: 0; box-sizing: border-box; padding-left: 4px; white-space: nowrap; }
+.sc-month b { position: sticky; left: calc(var(--label) + 4px); }
+/* always in sight, also where the calendar is higher than the window */
+.sc-band { position: sticky; bottom: 0; z-index: 6; height: 38px; padding-top: 4px; background: #f4f4f7; box-shadow: 0 40px 0 #f4f4f7; }
+.sc-tick { position: absolute; top: 17px; box-sizing: border-box; height: 17px; padding-left: 2px; font-size: 10px; color: var(--muted); border-left: 1px solid #e2e2e8; }
+.sc-tick.weekend { background: #ececf2; }
+.sc-grid { position: absolute; left: var(--label); right: 0; top: 0; bottom: 0; pointer-events: none; }
+.sc-grid .sc-month { bottom: 0; padding: 0; border-left: 1px solid #dcdce4; }
+.sc-gender { background: #e9e9ee; border-top: 1px solid #c8c8d0; border-bottom: 1px solid #c8c8d0; position: relative; }
+.sc-gender h4 { position: sticky; left: 0; display: inline-block; margin: 0; padding: 3px 6px; font-size: 13px; }
+.sc-periods .sc-label { padding-top: 1px; padding-bottom: 1px; color: var(--muted); }
+.sc-period { position: absolute; top: 2px; bottom: 2px; box-sizing: border-box; background: #dfe3ea; border: solid #fff; border-width: 0 1px; border-radius: 3px;
+  text-align: center; font-weight: 700; font-size: 11px; line-height: 14px; overflow: clip; color: #333; }
+.sc-period b { position: sticky; left: calc(var(--label) + 4px); right: 4px; padding: 0 3px; }
+.sc-line { position: relative; z-index: 5; height: 2px; background: #111; }
+.sc-event { position: absolute; z-index: 1; height: 30px; padding: 0; border: 0; background: none; text-align: left; font: inherit; }
+.sc-days { position: relative; display: block; height: 15px; border-radius: 3px; overflow: hidden;
+  background: color-mix(in srgb, var(--cup) 16%, #fff); }
+.sc-days i { position: absolute; top: 0; bottom: 0; background: var(--cup); }
+.sc-days i.pale { opacity: .42; }
+.sc-place { display: block; width: max-content; overflow: hidden; white-space: nowrap; font-size: 10.5px; line-height: 14px; color: #333; }
+.sc-place.low { margin-top: 12px; }
+.sc-event:hover .sc-days, .sc-event.on .sc-days, .sc-event:focus-visible .sc-days { box-shadow: 0 0 0 2px #333; }
+.sc-event:focus { outline: none; }
+.sc-today { position: absolute; top: 0; bottom: 0; z-index: 3; border-left: 2px dashed #1e7a45; margin-left: -1px; pointer-events: none; }
+.sc-tip { position: fixed; z-index: 1100; box-sizing: border-box; max-width: min(400px, calc(100vw - 12px)); max-height: calc(100vh - 12px); overflow: auto;
+  padding: 8px 12px; background: #fff; border: 1px solid #888; border-radius: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, .25); font-size: 13px; line-height: 1.4; }
+.sc-tip:not(.pinned) { pointer-events: none; }
+.sc-tip table { border-collapse: collapse; margin: 4px 0; }
+.sc-tip th { text-align: left; padding: 4px 0 0; }
+.sc-tip td { padding: 0 8px 0 0; vertical-align: top; }
+.sc-tip td.time { min-width: 38px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.sc-tip tr.W td { font-weight: 700; color: #222; }
+.sc-tip td small { font-weight: 400; color: var(--muted); }
+.sc-tip .note { display: block; color: var(--muted); font-size: 11.5px; }
+.sc-tip .links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; }

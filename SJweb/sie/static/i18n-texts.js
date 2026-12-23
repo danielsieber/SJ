@@ -1256,6 +1256,43 @@ Periods¦Perioden¦Periode
 Periods {}¦Perioden {}¦Periode {}
 after {}¦nach {}
 after # of # competitions¦nach # von # Wettkämpfen¦nach # vo # Wettkämpf
+complete¦vollständig¦komplett
+Calendar¦Kalender¦Kaländer
+Today¦Heute¦Hüt
+Smaller¦Kleiner¦Chliiner
+Larger¦Grösser¦Grösser
+Children¦Kinder¦Chind
+only training / qualification¦nur Training / Qualifikation¦nume Training / Qualifikation
+No competitions in this season¦Keine Wettkämpfe in dieser Saison¦Kei Wettkämpf i dere Saison
+Periods of the World Cup and Grand Prix¦Perioden von Weltcup und Grand Prix¦Periode vo Wältcup und Grand Prix
+Grand Prix, World Cup, World Championships, Olympic Games, Ski Flying World Championships¦Grand Prix, Weltcup, Weltmeisterschaften, Olympische Spiele, Skiflug-WM¦Grand Prix, Wältcup, Wältmeischterschafte, Olympischi Spiel, Skiflug-WM
+Periods of the COC / ICOC and the FIS Cup¦Perioden von COC / ICOC und FIS-Cup¦Periode vo COC / ICOC und FIS-Cup
+Continental Cup / Inter-Continental Cup, Junior World Championships¦Continental Cup / Inter-Continental Cup, Junioren-WM¦Continental Cup / Inter-Continental Cup, Juniore-WM
+FIS Cup, European Youth Olympic Festival¦FIS-Cup, Europäisches Olympisches Jugendfestival (EYOF)¦FIS-Cup, Europäischs Olympischs Jugendfestival (EYOF)
+Alpen Cup, children, juniors¦Alpencup, Kinder, Junioren¦Alpecup, Chind, Juniore
+Program of the FIS (last update {}), local times¦Programm der FIS (Stand {}), Ortszeit¦Programm vo de FIS (Stand {}), Ortsziit
+Program of the FIS, local times¦Programm der FIS, Ortszeit¦Programm vo de FIS, Ortsziit
+Jumped: start of the rounds from the result lists, local times¦Gesprungen: Start der Durchgänge aus den Resultatlisten, Ortszeit¦Gsprunge: Start vo de Durchgäng us de Resultatlischte, Ortsziit
+Without times: only in the FIS calendar¦Ohne Zeiten: nur im FIS-Kalender¦Ohni Ziite: nume im FIS-Kaländer
+Without times: not yet in the program of the FIS¦Ohne Zeiten: noch nicht im Programm der FIS¦Ohni Ziite: na nöd im Programm vo de FIS
+Program of the FIS not yet available¦Programm der FIS noch nicht verfügbar¦Programm vo de FIS na nöd verfüegbar
+Open the competition¦Wettkampf öffnen¦Wettkampf uftue
+Event on the FIS website¦Anlass auf der FIS-Website¦Aalass uf de FIS-Website
+Click: links¦Klick: Links¦Klick: Links
+Period {}¦Periode {}¦Periode {}
+Period {}: {} – {}¦Periode {}: {} – {}¦Periode {}: {} – {}
+Starting places of a nation in #/#, by its places in the allocation list (World Cup rules art. #)¦Startplätze einer Nation #/#, nach ihren Plätzen in der Allocation List (Weltcup-Reglement Art. #)¦Startplätz vonere Nation #/#, nach irne Plätz i de Allocation List (Wältcup-Reglemänt Art. #)
+Places in the list¦Plätze in der Liste¦Plätz i de Lischte
+Single events¦Einzelne Anlässe¦Einzelni Aaläss
+Single events (top #)¦Einzelne Anlässe (Top #)¦Einzelni Aaläss (Top #)
+Joint events men and women¦Gemeinsame Anlässe Männer und Frauen¦Gmeinsami Aaläss Manne und Fraue
+Joint events men and women (top #)¦Gemeinsame Anlässe Männer und Frauen (Top #)¦Gmeinsami Aaläss Manne und Fraue (Top #)
+Four Hills Tournament¦Vierschanzentournee¦Vierschanzetournee
+Each time plus the places from the {} and the JWSC; at most # per nation¦Jeweils dazu die Plätze aus {} und JWSC; höchstens # pro Nation¦Jewiils dezue d Plätz us {} und JWSC; höchschtens # pro Nation
+# places in the list: only nations with at least one point (individual or team) in this or the last season¦# Plätze in der Liste: nur Nationen mit mindestens einem Punkt (Einzel oder Team) in dieser oder der letzten Saison¦# Plätz i de Lischte: nume Natione mit mindeschtens eim Punkt (Einzel oder Team) i dere oder de letschte Saison
+Joint events: Wisla, Titisee-Neustadt, Engelberg, Sapporo, Willingen, Oslo; all others and the Grand Prix as single events¦Gemeinsame Anlässe: Wisla, Titisee-Neustadt, Engelberg, Sapporo, Willingen, Oslo; alle anderen und der Grand Prix wie einzelne Anlässe¦Gmeinsami Aaläss: Wisla, Titisee-Neustadt, Engelberg, Sapporo, Willingen, Oslo; alli andere und de Grand Prix wie einzelni Aaläss
+Four Hills Tournament: only the best # of the allocation list, at most # per nation, no additional places¦Vierschanzentournee: nur die besten # der Allocation List, höchstens # pro Nation, keine zusätzlichen Plätze¦Vierschanzetournee: nume di beschte # vo de Allocation List, höchschtens # pro Nation, kei zuesätzlichi Plätz
+Four Hills Tournament: Oberstdorf, Garmisch-Partenkirchen, Innsbruck, Bischofshofen¦Vierschanzentournee: Oberstdorf, Garmisch-Partenkirchen, Innsbruck, Bischofshofen¦Vierschanzetournee: Oberstdorf, Garmisch-Partenkirchen, Innsbruck, Bischofshofen
 # competitions · click: sort · +: show the competitions¦# Wettkämpfe · Klick: sortieren · +: Wettkämpfe zeigen¦# Wettkämpf · Klick: sortiere · +: Wettkämpf zeige
 +: show the competitions¦+: Wettkämpfe zeigen¦+: Wettkämpf zeige
 −: hide the competitions¦−: Wettkämpfe ausblenden¦−: Wettkämpf usblände
@@ -1332,6 +1369,7 @@ The quota itself is fixed: # per nation (I-COC rules art. {})¦Die Quote selbst 
 One per nation: as the FIS does it (the rules say only «top three»)¦Einer pro Nation: wie es die FIS macht (im Reglement steht nur «top three»)¦Eine pro Nation: wie s d FIS macht (im Reglemänt staht nume «top three»)
 FIS Cup: one per nation (as the FIS does it; the rules say only «top three»)¦FIS-Cup: einer pro Nation (wie es die FIS macht; im Reglement steht nur «top three»)¦FIS-Cup: eine pro Nation (wie s d FIS macht; im Reglemänt staht nume «top three»)
 Equal points at the end of the period: the more victories, then the better ranks in the competitions¦Gleiche Punkte am Ende der Periode: mehr Siege, dann die besseren Ränge in den Wettkämpfen¦Gliichi Pünkt am Ändi vo de Periode: meh Siig, dänn di bessere Räng i de Wettkämpf
+Periods #/# (art. #): {}¦Perioden #/# (Art. #): {}¦Periode #/# (Art. #): {}
 Periods as the FIS lists give them (WCSL/WCAL); not yet listed: with the dates of the rules {}¦Perioden wie in den Listen der FIS (WCSL/WCAL); noch nicht aufgeführt: mit den Daten aus dem Reglement {}¦Periode wie i de Lischte vo de FIS (WCSL/WCAL); na nöd ufgfüehrt: mit de Date us em Reglemänt {}
 Periods as the FIS lists give them (WCSL/WCAL); periods not yet listed: the dates of the rules {}¦Perioden wie in den Listen der FIS (WCSL/WCAL); noch nicht aufgeführte: Daten aus dem Reglement {}¦Periode wie i de Lischte vo de FIS (WCSL/WCAL); na nöd ufgfüehrti: Date us em Reglemänt {}
 Periods with the dates of the rules of each season (#/# on); before: the dates of #/#¦Perioden mit den Daten aus dem Reglement jeder Saison (ab #/#); davor: die Daten von #/#¦Periode mit de Date us em Reglemänt vo jedere Saison (ab #/#); devor: d Date vo #/#
@@ -1542,6 +1580,7 @@ All ski jumping documents¦Alle Skisprung-Dokumente¦Alli Skisprung-Dokumänt
 Calendar and results¦Kalender und Resultate¦Kaländer und Resultat
 Sanctions list (yellow and red cards, xlsx)¦Sanktionsliste (gelbe und rote Karten, xlsx)¦Sanktionslischte (gäli und roti Charte, xlsx)
 International Competition Rules (ICR)¦Internationales Wettkampfreglement (ICR)¦Internationals Wettkampfreglemänt (ICR)
+{}: page # (PDF of the FIS)¦{}: Seite # (PDF der FIS)¦{}: Siite # (PDF vo de FIS)
 World Cup rules men¦Weltcup-Reglement Männer¦Wältcup-Reglemänt Manne
 World Cup rules women¦Weltcup-Reglement Frauen¦Wältcup-Reglemänt Fraue
 Continental Cup rules men¦Continental-Cup-Reglement Männer¦Continental-Cup-Reglemänt Manne

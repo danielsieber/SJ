@@ -42,7 +42,7 @@ const RANKING_LISTS = [
   ["tournament", "h2h", "Head to Head", "Head to Head", "SJ Ranking H2H"],
 ];
 // without M / W: shown with both filters, after the lists of the women, in alphabetical order
-const GENERAL_LISTS = [["documents", "Documents archive", "FIS rules quota calendar PDF"], ["fislinks", "FIS links", "documents rules"],
+const GENERAL_LISTS = [["calendar", "Calendar", "season events program schedule timeline M W"], ["documents", "Documents archive", "FIS rules quota calendar PDF"], ["fislinks", "FIS links", "documents rules"],
   ["calculation", "SJELO + SJP52 Calculation", "SJ Ranking"], ["skilength", "Ski length", "BMI"]]
   .sort((a, b) => I18N.tr(a[1]).localeCompare(I18N.tr(b[1])));
 // the key used by the women's list, where it has one of its own
@@ -63,6 +63,7 @@ function rankingId() {
 
 // sets the state for a list of the dropdown; false: not known
 function setRankingId(id) {
+  id = id.replace(/^[MW]\.calendar$/, "calendar");   // one calendar per gender on 2026-12-23
   const item = RANKING_ITEMS.find((x) => x.id === id);
   if (!item) return false;
   if (item.gender) state.rankingGender = item.gender;
@@ -104,6 +105,7 @@ function rankingQuery(key, gender) {
     case "fc": return `list=season&cup=FC${when}`;
     case "ac": return `list=season&cup=AC${when}`;
     case "cards": return `list=cards${when}`;
+    case "calendar": return `list=calendar${when}`;
     case "tournament": return tournamentQuery();
     case "wcu23": return `list=cupseason&cup=WC&part=win&u23=1${when}`;
     case "wc": case "gp": case "cocall": case "cocwin": case "cocsum": {
@@ -129,7 +131,7 @@ function renderRankingTabs() {
 async function renderRankingsPage(workspace) {
   const gender = state.rankingGender;
   const key = state.rankingList;
-  if (GENERAL_LISTS.some(([k]) => k === key)) {
+  if (key !== "calendar" && GENERAL_LISTS.some(([k]) => k === key)) {
     workspace.replaceChildren();
     ({ fislinks: renderFisLinks, documents: renderDocuments, skilength: renderSkiLength, calculation: renderCalculation })[key](workspace);
     return;
@@ -156,6 +158,7 @@ async function renderRankingsPage(workspace) {
   if (data.kind === "crl" || data.kind === "wrl" || data.kind === "cupseason") renderWindowList(workspace, data, key);
   else if (data.kind === "period") renderPeriodList(workspace, data);
   else if (data.kind === "season") renderSeasonList(workspace, data);
+  else if (data.kind === "calendar") renderSeasonCalendar(workspace, data);
   else if (data.kind === "cards") {
     if (!state.regulations) await loadRegulations();   // the full article in the tooltips
     if (state.page === "rankings" && state.rankingList === key) renderCards(workspace, data);
@@ -192,7 +195,7 @@ const stateLine = (label, p) => (!p || !p.of ? "" : p.done < p.of
 const noEvents = (label, what = "no quota places from this period") =>
   `<p class="rk-empty">No competitions in period ${label}: ${what}.</p>`;
 // list | tables | Rules/Info (narrow window: Rules/Info under the tables)
-const rankingLayout = (table, side, info) => `<div class="crl-layout">${table}<div class="crl-right">` +
+const rankingLayout = (table, side, info) => `<div class="crl-layout"><div class="crl-left">${table}</div><div class="crl-right">` +
   `${side ? `<div class="crl-side">${side}</div>` : ""}${info}</div></div>`;
 // a row of a favourite NSA or of myTeam (row: an object with nsa and fis_code, or the NSA)
 const favClass = (row, more = "") => {
@@ -293,6 +296,46 @@ function rankingInfo(rules, info) {
   return `<div class="rk-info">${rules.length ? block("rules", "Rules", rules) : ""}${block("info", "Info", info)}</div>`;
 }
 
+// «art. 4.1» in the rules and notes of a list: links to the FIS rules, on the page of the article (address as in LINKS of
+// documents.py; the pages of the editions 2026/27, checked 2026-12-23: every season again). Art. 4.x: World Cup, 2.x: COC / ICOC.
+const FIS_RULES = {
+  WC_M: { url: "x/2d9d6fc3b4/wcrglj-men-2024-e_markedup.pdf", name: "World Cup rules men", pages: { 4.1: 6, "4.2.1": 7, "4.2.2": 7 } },
+  WC_W: { url: "x/4faa6fd6e0/wcrglj-women-2024-e_clean.pdf", name: "World Cup rules women", pages: { 4.1: 6, "4.2.1": 7, "4.2.2": 7 } },
+  COC_M: { url: "x/898b0ee5d6/cocj-men-2024-e_clean.pdf", name: "Continental Cup rules men", pages: { 2.3: 2, 2.4: 3, 2.5: 3 } },
+  COC_W: { url: "x/24508acdb0/i-cocj-women-2023-e_clean.pdf", name: "InterContinental Cup rules women", pages: { 2.2: 2, 2.3: 2, 2.4: 3, 2.5: 3 } },
+};
+const STARTING_PLACES_PAGE = 7;   // art. 4.1 goes on there: the additional quota by the type of event
+function linkArticles(section, gender) {
+  I18N.now(section);   // the texts are translated whole, the links come after that
+  section.querySelectorAll(".rk-info li, .crl-note").forEach((box) => {
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const parts = [];
+      let end = 0;
+      for (const m of node.data.matchAll(/\bart\. \d(?:\.\d)+(?:, \d(?:\.\d)+)*/gi)) {
+        for (const a of m[0].matchAll(/(?:art\. )?(\d(?:\.\d)+)/gi)) {
+          const rules = FIS_RULES[`${a[1][0] === "4" ? "WC" : "COC"}_${gender}`];
+          const page = box.querySelector(".rk-places") ? STARTING_PLACES_PAGE : rules.pages[a[1]];
+          if (!page) continue;
+          const link = document.createElement("a");
+          link.href = `https://assets.fis-ski.com/f/252177/${rules.url}#page=${page}`;
+          link.target = "_blank";
+          link.rel = "noopener";
+          link.title = I18N.tr(`${rules.name}: page ${page} (PDF of the FIS)`);
+          link.textContent = a[0];
+          parts.push(node.data.slice(end, m.index + a.index), link);
+          end = m.index + a.index + a[0].length;
+        }
+      }
+      if (!parts.length) continue;
+      box.dataset.noI18n = "";
+      node.replaceWith(...parts, node.data.slice(end));
+    }
+  });
+}
+
 function wireRankingSection(section) {
   // sideways: the columns up to NSA stay (as in Results)
   const table = section.querySelector(".crl-table");
@@ -387,6 +430,26 @@ function wcQuotaSide(q, gender, season) {
   const jwscBlock = `<div><h4>JWSC</h4><p class="crl-note">${j.date ? `individual ${longDate(j.date)} ${escapeHtml(j.place || "")}: the best of the first 3 nations, +1 for the nation`
     : "no individual JWSC competition in the database"}</p>${(j.places || []).length ? sideTable(j.places, (a) => `${a.rank}.`) : ""}</div>`;
   return table + quotaCutBlock(q.quota_cuts) + cocBlock + jwscBlock;
+}
+
+// The starting places of a nation by the type of event (World Cup rules men / women 2026/27 art. 4.1 and 4.2.2: places in the
+// allocation list + additional quota, 0 = basic quota). Checked 2026-12-23, the men also with the FIS quota list for period IV
+// (Four Hills). Every season: compare with the new rules (Lists › Documents archive).
+const STARTING_PLACES = {
+  M: [["Single events", [5, 4, 4, 4, 3, 2]], ["Joint events men and women", [5, 4, 4, 4, 2, 1]], ["Four Hills Tournament", [5, 4, 3, 3, 2, 1]]],
+  W: [["Single events (top 45)", [5, 4, 3, 3, 2, 1]], ["Joint events men and women (top 35)", [5, 4, 3, 2, 2, 1]]],
+};
+function startingPlaceRules(gender) {
+  const women = gender === "W";
+  const row = ([name, places], tag = "td") => `<tr><${tag}>${name}</${tag}>${places.map((n) => `<${tag} class="num">${n}</${tag}>`).join("")}</tr>`;
+  return [`Starting places of a nation in 2026/27, by its places in the allocation list (World Cup rules art. 4.1)` +
+    `<table class="ranking-table rk-places"><thead>${row(["Places in the list", [5, 4, 3, 2, 1, 0]], "th")}</thead>` +
+    `<tbody>${STARTING_PLACES[gender].map((r) => row(r)).join("")}</tbody></table>`,
+    `Each time plus the places from the ${women ? "ICOC" : "COC"} and the JWSC; at most ${women ? 6 : 7} per nation`,
+    "0 places in the list: only nations with at least one point (individual or team) in this or the last season",
+    "Joint events: Wisla, Titisee-Neustadt, Engelberg, Sapporo, Willingen, Oslo; all others and the Grand Prix as single events",
+    women ? "Four Hills Tournament: only the best 40 of the allocation list, at most 5 per nation, no additional places"
+      : "Four Hills Tournament: Oberstdorf, Garmisch-Partenkirchen, Innsbruck, Bischofshofen"];
 }
 
 // Quota cuts of the nations from red cards (FIS sanctions list): a World Cup yellow card in it
@@ -497,10 +560,10 @@ function renderWindowList(workspace, data, key) {
     if (alloc) {
       rules.push(`Allocation list (art. 4.2.2): one place per athlete from the top of the WRL, at most ${data.rules.per_nation} per nation; ` +
         `a nation with ${data.rules.per_nation} is skipped and the next athlete moves up until ${data.rules.top} are reached; equal points on the last place: all of them`,
-        data.top === 35 ? "Women: top 35 for joint events of men and women, top 45 for women's events (art. 4.1)" : "Plus the top 3 of the COC period and of the individual JWSC, one per nation (art. 4.1)",
-        `At most ${data.gender === "W" ? 6 : 7} per nation with the additional quota (art. 4.1)`);
+        data.top === 35 ? "Women: top 35 for joint events of men and women, top 45 for women's events (art. 4.1)" : "Plus the top 3 of the COC period and of the individual JWSC, one per nation (art. 4.1)");
       info.unshift(`Rk: place in the allocation list (green), WRL: rank in the World Ranking List; grey «${data.rules.per_nation + 1}+»: beyond the ${data.rules.per_nation} of his nation; thick line after the last place, below it the places counted on (without green)`);
     }
+    rules.push(...startingPlaceRules(data.gender));
     side = wcQuotaSide(data, data.gender, data.season);
   } else {
     const cup = data.cup === "COC" ? "COC" : "I-COC";
@@ -550,6 +613,7 @@ function renderWindowList(workspace, data, key) {
     rankingLayout(`<table class="ranking-table results-table crl-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`,
       side, rankingInfo(rules, info));
   workspace.append(section);
+  linkArticles(section, data.gender);
   wireRankingSection(section);
 }
 
@@ -605,6 +669,7 @@ function renderPeriodList(workspace, data) {
     rankingLayout(`<table class="ranking-table results-table crl-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`,
       side, rankingInfo(rules, info));
   workspace.append(section);
+  linkArticles(section, data.gender);
   wireRankingSection(section);
 }
 

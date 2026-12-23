@@ -246,7 +246,7 @@ def add_cards(connection: sqlite3.Connection, gender: str, data: dict) -> dict:
         cup = "COC" if cup == "ICOC" else cup
         day = event["date"]
         if cup in CARD_CUPS and day:
-            states = {f: state for f, cards in by_jumper.items() if (state := card_state(cards, day, event["place"]))}
+            states = {f: state for f, cards in by_jumper.items() if (state := card_state(cards, day, event["place"], event.get("codex")))}
             if states:
                 event["cards"] = states
                 shown |= set(states)
@@ -282,13 +282,20 @@ def _superseded_day(text: str | None) -> str | None:
     return f"{found[3]}-{found[2]}-{found[1]}" if found else None
 
 
-def card_state(cards: list, day: str, place: str | None = None) -> dict | None:
+def card_state(cards: list, day: str, place: str | None = None, codex: str | None = None) -> dict | None:
     """The cards of one jumper at a competition on day (as the timeline of Lists › YC):
     band yellow (yellow window), red (red window), yellow-red (a yellow card in a red window),
     dark (a red card in a red window); card: the card given at this competition (Yellow, Red, Red2).
-    A red card ends the yellow window of the yellow card before (both make the red card)."""
-    reds = [c for c in cards if c["card"] == "Red" and c["race_date"] <= day <= (c["valid_until"] or "")]
-    yellows = [c for c in cards if c["card"] == "Yellow" and c["race_date"] <= day <= (c["valid_until"] or "")
+    A red card ends the yellow window of the yellow card before (both make the red card).
+    codex (four digits): two competitions of the cup on this day; a card belongs to one of them and counts from there."""
+    def order(c):   # -1, 0, 1: the card given before, at or after this competition of the day (0 also if unknown)
+        own = str(c.get("codex") or "")[-4:]
+        if not codex or not own or c["race_date"] != day or c["category"] == "QUA" or not _same_place(c["place"], place):
+            return 0
+        return (own > codex) - (own < codex)
+    later = [c for c in cards if order(c) > 0]
+    reds = [c for c in cards if c not in later and c["card"] == "Red" and c["race_date"] <= day <= (c["valid_until"] or "")]
+    yellows = [c for c in cards if c not in later and c["card"] == "Yellow" and c["race_date"] <= day <= (c["valid_until"] or "")
                and not ((s := _superseded_day(c["superseded_by"])) and s <= day)]
     yellow = bool(yellows)
     band = ("dark" if any((c["red_number"] or 1) >= 2 for c in reds) else "yellow-red" if yellow and reds
@@ -297,7 +304,7 @@ def card_state(cards: list, day: str, place: str | None = None) -> dict | None:
     for c in cards:
         # the card of this competition (a qualification the day before at the same place too)
         late = c["category"] == "QUA" and c["race_date"] < day and (date.fromisoformat(day) - date.fromisoformat(c["race_date"])).days <= 1
-        if (c["race_date"] == day or late) and _same_place(c["place"], place):
+        if (c["race_date"] == day or late) and order(c) == 0 and _same_place(c["place"], place):
             given = "Yellow" if c["card"] == "Yellow" else "Red2" if (c["red_number"] or 1) >= 2 else "Red"
     active = [i for i, c in enumerate(cards) if any(c is x for x in reds + yellows)]
     return {"band": band, "active": active, **({"card": given} if given else {})} if band or given else None

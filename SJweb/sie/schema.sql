@@ -189,6 +189,24 @@ CREATE TABLE IF NOT EXISTS pdf_link (
     PRIMARY KEY (folder, pdf)
 );
 
+-- Event programs of the FIS (<codex>PROG.pdf of the archive, sie/programs.py): what is jumped when.
+CREATE TABLE IF NOT EXISTS event_program (
+    codex  TEXT NOT NULL,                   -- of the file (one of the codexes of the event)
+    date   TEXT NOT NULL,
+    time   TEXT,                            -- local time
+    type   TEXT NOT NULL,                   -- T, P, Q, W
+    gender TEXT NOT NULL,                   -- M, W, A (mixed), '' = not said
+    cup    TEXT NOT NULL,                   -- as calendar.cat2, '' = not said
+    team   INTEGER,
+    rounds INTEGER                          -- training rounds, where the program says it
+);
+CREATE INDEX IF NOT EXISTS event_program_codex ON event_program(codex);
+CREATE TABLE IF NOT EXISTS event_program_file (
+    codex   TEXT PRIMARY KEY,
+    size    INTEGER,                        -- file size: read again when it changes
+    updated TEXT                            -- «Last update» of the program
+);
+
 -- Equipment Control Reports (<codex>EQCR.pdf of the archive, sie/equipment.py).
 CREATE TABLE IF NOT EXISTS equipment_control (
     codex       TEXT NOT NULL,              -- '2027JP0300' (round.codex)

@@ -197,6 +197,15 @@ class CardStateTests(unittest.TestCase):
         self.assertEqual(rankings.card_state([q], "2026-12-06", "Wisla (POL)"), {"band": "yellow", "active": [0]})
 
 
+    def test_two_competitions_on_one_day(self):
+        """Lahti COC 09.12.2026, 0388 and 0389: the card only at its own competition."""
+        first = {**self.card("Yellow", "2026-12-09", "2027-12-08", place="Lahti", category="COC"), "codex": "2027JP0388"}
+        state = lambda card, codex: rankings.card_state([card], "2026-12-09", "Lahti (FIN)", codex)
+        self.assertEqual(state(first, "0388"), {"band": "yellow", "active": [0], "card": "Yellow"})
+        self.assertEqual(state(first, "0389"), {"band": "yellow", "active": [0]})
+        self.assertEqual(state({**first, "codex": "2027JP0389"}, "0388"), None)   # not given yet
+        self.assertEqual(state(first, None)["card"], "Yellow")
+
     def test_missed_competitions_of_the_fis_list(self):
         text = ("03.10.2026 Rasnov FC Men's Individual Normal Hill (0309)\n"
                 "25.10.2026 Klingenthal GP Mixed Team Large Hill (0279)\n"

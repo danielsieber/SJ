@@ -82,6 +82,9 @@ table.info-col, .info-block > table { display: block; }
   border-radius: 10px; font-size: 14px; line-height: 1.4; white-space: pre-line; max-height: 50dvh; overflow-y: auto;
   box-shadow: 0 6px 24px rgba(0, 0, 0, .35); }
 
+/* + / −: the competitions of a period, big enough for the finger */
+.crl-toggle { min-width: 30px; height: 28px; margin: 0 1px 3px; font-size: 16px; }
+
 /* tooltip of a tapped ball and the ring around it (chartTap in mobile.js) */
 .phone-tip { position: fixed; z-index: 1100; left: 0; top: 0; visibility: hidden; pointer-events: none; box-sizing: border-box;
   max-width: calc(100vw - 12px); padding: 6px 10px; background: #fff; color: #333; font-size: 14px; line-height: 1.45;
@@ -90,7 +93,7 @@ table.info-col, .info-block > table { display: block; }
 .phone-tip { overflow: auto; max-height: 60dvh; overscroll-behavior: contain; }
 .phone-tip.swiped { pointer-events: auto; }
 .phone-tip .round { font-size: 11px; color: var(--muted); }
-.phone-tip-ring { position: fixed; z-index: 1099; width: 22px; height: 22px; margin: -13px 0 0 -13px; pointer-events: none;
+.phone-tip-ring { position: fixed; z-index: 1099; width: 26px; height: 26px; box-sizing: border-box; transform: translate(-50%, -50%); pointer-events: none;
   border: 2px solid #c03030; border-radius: 50%; }
 
 /* dialogs over the whole width */
@@ -115,6 +118,12 @@ dialog[open] { width: calc(100vw - 16px); max-width: none; max-height: calc(100d
   .charts > .chart { scroll-snap-align: none; }
 }
 
+/* swiped sideways only the big table moves: the tables and Rules/Info below it stay (the workspace scrolls, so the
+   heads of the table stay on top); the layout as wide as the table, else they would not stick to its end */
+.golf-layout, .crl-layout { flex-direction: column; width: max-content; min-width: 100%; }
+.golf-layout .crl-right, .crl-right { position: sticky; left: 0; top: auto; box-sizing: border-box; min-width: 0; max-height: none;
+  width: calc(100vw - 16px); max-width: calc(100vw - 16px); overflow: auto hidden; }
+
 /* charts never wider than the screen; what stands side by side on a computer comes below each other */
 .chart:not(.maximized), .fair-chart:not(.maximized), .golf-chart:not(.maximized), .golf-points-chart:not(.maximized),
 .tm-hist-chart:not(.maximized), .jinfo-chart { min-width: 0 !important; max-width: calc(100vw - 16px); }
@@ -123,8 +132,7 @@ dialog[open] { width: calc(100vw - 16px); max-width: none; max-height: calc(100d
   .chart-note { height: auto; min-height: 60px; padding: 10px; }
   .jumper-overview .jov-charts { grid-template-columns: minmax(0, 1fr); flex-basis: 100%; }
   .jumper-overview .jov-zoom { grid-column: 1; }
-  .jumper-info .jinfo-charts, .tm-hist-pair, .golf-layout, .crl-layout, .golf-field { flex-direction: column; }
-  .golf-layout .crl-right, .crl-right { position: static; min-width: 0; max-width: 100%; max-height: none; width: 100%; }
+  .jumper-info .jinfo-charts, .tm-hist-pair, .golf-field { flex-direction: column; }
 }
 @media (max-width: 760px) {
   .field-grid { grid-template-columns: minmax(0, 1fr); }
@@ -141,3 +149,6 @@ dialog[open] { width: calc(100vw - 16px); max-width: none; max-height: calc(100d
   .ct-col.ct-name { width: 130px; }
   #workspace .crl-page .ct-tick:not(:nth-child(4n+1)) { visibility: hidden; }
 }
+
+/* Lists › Calendar: the band with the time shown, higher for the finger */
+.sc-band { height: 48px; }

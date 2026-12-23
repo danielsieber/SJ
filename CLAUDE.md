@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-23 (drei Sprachen, Documents archive, Periodendaten)
+Zuletzt aktualisiert: 2026-12-23 (Kalender, getrenntes Scrollen, Startplätze)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -41,6 +41,10 @@ Zuletzt aktualisiert: 2026-12-23 (drei Sprachen, Documents archive, Periodendate
   - Stand 2026-12-22: 2024/25, 2025/26 und 2026/27 eingetragen; COC Männer gegen sechs Quotenlisten geprüft (für P2, P3, P5,
     P6 2025/26, P1 und P4 2026/27): Ränge, Punkte, Quoten gleich. Vor 2024/25 nicht geprüft (Daten von 2026/27).
   - COC-Quote: FIS Cup +1 kommt auf die Basisquote 4 (FRA 5, vorher bei uns 4).
+  - Startplätze im Weltcup pro Anlass (einzeln, gemeinsam, Tournee): `STARTING_PLACES` und `startingPlaceRules` in `ranking-views.js`,
+    Weltcup-Reglement Männer/Frauen Art. 4.1 und 4.2.2 (gemeinsame Anlässe). Geprüft 2026-12-23, jede Saison mit dem neuen Reglement vergleichen.
+  - «Art. …» in den Regeln der Listen führt auf die Seite im FIS-Reglement: Adressen und Seitenzahlen in `FIS_RULES` (gleiche Datei),
+    jede Saison prüfen (`linkArticles`).
 
 ## Letzte Arbeit (2026-12-10/11): Inputs 25–35 und Fairness (gepusht, noch nicht deployt)
 
@@ -537,6 +541,15 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Antippen: eigenes Tooltip-Fenster für die nächste Kugel (`chartTap`), ECharts-Tooltip nur noch bei `trigger: "axis"`. Grund: auf dem
   Pixel kam der Tooltip meist nicht (wohl `innerWidth`, das ein breiter Tooltip vergrössert: Seite neu gezeichnet; jetzt `pageWidth`).
   Auf dem echten Handy noch nicht bestätigt.
+
+## Kalender, getrenntes Scrollen, Startplätze, Kartenkorrektur (2026-12-23, lokal fertig, nicht committet, nicht deployt)
+
+- Lists › Calendar (ein Eintrag, Männer oben, Frauen unten; Zeitbalken, Standard 3 Monate ab heute − 2 Wochen): Saison als Zeitleiste mit Perioden, Tooltip mit Training/Probe/Quali/Wettkampf und Uhrzeit aus den
+  Programmen der FIS (`sie/programs.py`, `sie/season_calendar.py`, `season-calendar.js`; README). Nach dem Deploy sind die Zeiten
+  erst nach dem nächsten Import da (Update week/night) oder mit `py -m sie.programs`. Skiflug-WM früherer Jahre fehlen in der DB (z. B. Vikersund 2022, Kulm 2024) und darum auch im Kalender.
+- Listen am PC: Tabelle links und Regeln rechts scrollen getrennt (`.crl-left`, `.crl-right`). Startplätze und Artikel-Links: oben
+  unter «Periodendaten». Karten bei zwei Wettkämpfen am gleichen Tag über den Codex (Yamamoto). Handy: Antippen und App auf dem
+  Pixel vom Benutzer bestätigt.
 
 ## Neuer Name Schiispringe.ch (2026-12-23, deployt 28db11e 14:29, Eintrag 02d442e im sieberlab-Repo, nicht gepusht)
 

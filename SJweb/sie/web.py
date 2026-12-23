@@ -7,7 +7,7 @@ Serves the page (sie/static) and the JSON API:
     /api/competition/{id}      a competition with hill, rounds and jumps
     /api/jumpers               jumpers with jumps (jumper picker)
     /api/jumper/{fis_code}     a jumper with all his jumps per event
-    /api/ranking               Lists: ?list=crl|wrl|period|season|cupseason|cards|tournament|golf|form|h2h|lines&part=all|win|sum&gender=M&cup=COC&season=2026&period=3&top=45&year=2026
+    /api/ranking               Lists: ?list=crl|wrl|period|season|cupseason|calendar|cards|tournament|golf|form|h2h|lines&part=all|win|sum&gender=M&cup=COC&season=2026&period=3&top=45&year=2026
     /api/refresh               POST starts an update (sie/update.py; ?kind=short, season or
                                homologation), GET its progress
     /api/update-runs           the last updates (table update_run; admins)
@@ -41,7 +41,7 @@ from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Re
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from . import api, auto_lists, documents, golf, jumper_info, lists, rankings, sanctions, server_db, tournament, update, users
+from . import api, auto_lists, documents, golf, jumper_info, lists, rankings, sanctions, season_calendar, server_db, tournament, update, users
 from .db import connect
 from .paths import find_db_path, pdf_archive_directory
 
@@ -153,6 +153,8 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
                         under=23 if query.get("u23") == "1" and cup == "WC" else None)
         elif kind == "cards":
             data = read(api.cards, gender, number("season"))
+        elif kind == "calendar":   # the time line of a season, men and women
+            data = read(season_calendar.season_calendar, number("season"))
         elif kind == "elo_days":   # SJ Ranking: the days of the lists, for the views without the SJELO list
             return JSONResponse({"kind": "tournament", "gender": gender, "rows": [],
                                  "available": read(tournament.list_days, gender)[-1:]})

@@ -86,7 +86,7 @@ function nearestBall(chart, x, y) {
 
 function showChartTip(chart, element, clientX, clientY, hit) {
   closeChartTip();
-  const area = element.getBoundingClientRect();
+  const area = (element.querySelector("canvas") || element).getBoundingClientRect();   // inside the border of the chart
   const x = clientX - area.left, y = clientY - area.top;
   const option = [].concat(chart.getOption().tooltip || [])[0];
   if (!option || option.show === false) return;

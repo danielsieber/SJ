@@ -430,6 +430,8 @@ Die Seite liest die DB nur (read-only).
   «PDF»: die FIS-Rangliste des Durchgangs. Spalten wie in den
   Ranglisten ohne Name, NSA, YoB, dafür Round; Ränge als «Rang/von», Balken im
   Vergleich zum Besten des Durchgangs.
+- Lists am PC (ab 1000 px Breite, 2026-12-23): Rangliste (`.crl-left`) und rechte Seite (`.crl-right`) scrollen getrennt, die Seite
+  selbst steht still; breite Tabellen scrollen in der Rangliste seitwärts, die rechte Seite bleibt sichtbar. Schmaler und Handy: eine Seite.
 - Lists: beim Seitwärtsscrollen einer breiten Tabelle bleiben die Unterleiste (SJELO · SJP52 …) und der Kopf (Titel, Datum,
   Auswahl) stehen (`holdHeads`, verschoben um `scrollLeft`; sticky ging nicht, weil der Abschnitt nur fensterbreit ist).
 - Springernamen überall als Link zur Springerseite wie in Lists (2026-12-21): Results, Equipment control (Disqualifikationen,
@@ -542,6 +544,16 @@ Die Seite liest die DB nur (read-only).
   HEAD, ob sich der ETag geändert hat, und legt neue Fassungen ab; neue Fassungen und nicht lesbare Adressen stehen als Hinweis
   in der Update history. Ältere Ausgaben: `py -m sie.documents --wayback` (web.archive.org, langsam, wiederholbar). Neue
   Dokumente oder Adressen von Hand in `LINKS` eintragen: die Übersichtsseite der FIS lehnt Programme ab (403).
+  Calendar (`season-calendar.js`, `list=calendar`, `sie/season_calendar.py`): die Saison als Zeitleiste, ein Eintrag ohne
+  Geschlecht (im Alphabet unter den Frauen), Männer oben, Frauen unten. Zeilen: Perioden WC · GP/WC/WM/OWG · Linie · Perioden COC/FC · COC/JWSC · FC/EYOF · Linie · AC (mit Kinder/Junioren).
+  Balken = Anlass (`eventid`) in der Cup-Farbe, Tage nur mit Training oder Quali blass; Klick heftet den Tooltip mit Links an.
+  Darunter ein Balken wie bei den Over-time-Grafiken (`scBand`): schieben, breiter oder schmaler ziehen (auch −/+, Wischen);
+  Standard 3 Monate ab heute − 2 Wochen («Today» kehrt dahin zurück), frühere Saisons ganz.
+  Was an einem Tag gesprungen wird: Resultatlisten (vorbei), sonst Programm der FIS, sonst nur der Eintrag im FIS-Kalender (ohne Zeiten).
+  Saisons vor dem FIS-Kalender: aus den Wettkämpfen der DB. WC-Perioden, die die FIS noch nicht in einer Liste hat: erster bis
+  letzter Wettkampf in der Periode des Reglements.
+  Programme (`sie/programs.py`, Tabellen `event_program`, `event_program_file`): `<Codex>PROG.pdf` aus dem PDF-Archiv, nur Codexe des
+  FIS-Kalenders, bei jedem Import neue oder geänderte (Dateigrösse); bei Änderung am Lesen `PARSER_VERSION` erhöhen.
   Ski length (`renderSkiLength`): Rechner und Tabelle nach den Specifications 2026/27 C 1.2.1.1 (BMI 21 = 145 %, je 0.125 BMI
   0.5 % weniger bis BMI 16; Jugend 140 %), mit allen 2501 Feldern des PDFs verglichen; bei neuer Ausgabe prüfen.
   Kein Tab JWSC mehr (2026-12-14):
