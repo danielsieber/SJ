@@ -523,14 +523,14 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Auswahllisten Competition/Jumper ohne 400er-Limite (lädt beim Scrollen nach, `morePicker`).
 - Tests SJweb 179 OK.
 
-## Documents archive und Periodendaten (2026-12-22/23, gepusht)
+## Documents archive und Periodendaten (2026-12-22/23, deployt a1d546c 10:41, Eintrag 464bbc1 im sieberlab-Repo, nicht gepusht)
 
 - Lists › Documents archive: alle Dokumente der FIS (Reglemente, Quotenlisten, Kalender, Normen) mit jeder Fassung (`sie/documents.py`,
   Schritt «FIS documents» in Update week/season), «New» zuoberst (3 Monate, 10 sichtbar). Ordner `fis-documents` neben dem PDF-Archiv
   (lokal `C:\Daten\Skijumping\Web\fis-documents`, Server `/mnt/storage/sie/fis-documents`). Neue Dokumente oder Adressen: `LINKS` ergänzen.
 - Perioden von COC, ICOC und FC pro Saison (`PERIOD_ENDS`), COC-Quote: FIS Cup +1 auf die Basisquote (siehe oben «Periodendaten»).
 
-## Drei Sprachen (2026-12-23, gepusht)
+## Drei Sprachen (2026-12-23, deployt a1d546c 10:41, Eintrag 464bbc1 im sieberlab-Repo, nicht gepusht)
 
 - Schwiizertütsch (Standard), Deutsch, Englisch: Flaggen zuoberst im Menü ☰, Wahl pro Browser; das Login ist immer Schwiizertütsch. Der Code schreibt nur Englisch, übersetzt wird bei
   der Anzeige (`i18n.js`, auch Grafiken). **Jeder neue oder geänderte Text im Code gehört in `sie/static/i18n-texts.js`**
