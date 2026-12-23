@@ -546,19 +546,18 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   unter «Periodendaten». Karten bei zwei Wettkämpfen am gleichen Tag über den Codex (Yamamoto). Handy: Antippen und App auf dem
   Pixel vom Benutzer bestätigt.
 
-## iPad-App (2026-12-23, lokal gebaut, nicht deployt)
+## iPad-App (2026-12-23, deployt 310bdd2 22:42, Eintrag 9763b44 im sieberlab-Repo, nicht gepusht)
 
 - Installierbar aus Safari (Teilen › Zum Home-Bildschirm), Touch-Bedienung wie am Handy, Layout wie am PC: `touch.css`, `mobile.js`; README «iPad».
   Neue Ansichten auch bei 820 × 1180 und 1180 × 820 anschauen. Nur in Chrome nachgestellt, auf einem echten iPad noch nicht geprüft
   (langes Drücken, Doppeltipp, PDF öffnen und zurück).
 
-## Offene Punkte (2026-12-23, lokal gebaut, nicht deployt)
+## Offene Punkte (2026-12-23, deployt 310bdd2 22:42, Eintrag 9763b44 im sieberlab-Repo, nicht gepusht)
 
 - Lists › Open points (`sie/open_points.py`, `open-points.js`, Tabelle `open_point`; README): jeder Import vergleicht die Schlussränge mit den
   Cup-Wertungen ab 2025/26. Neue Fälle sehen nur Admins (auch ☰ «Offene Punkte zu prüfen: n»), freigegebene alle, mit ⚠ in den Cup-Listen,
   Resultaten und auf der Springerseite; von selbst gelöst, wenn die Wertung wieder stimmt. Punkte bleiben die der FIS.
-- **Nach dem Deploy auf dem Server:** `python -m sie.open_points --publish 2027JP0396 --check 2027-01-17` (die Server-DB weiss nichts von der
-  lokalen Freigabe). Zu prüfen sind noch Cai (FC Kranj 20.09.2026), Droz Vincent (AC Chaux-Neuve 09.01.2026), Seto (WC Klingenthal 13.12.2025).
+- Vinatzer ist lokal und auf dem Server freigegeben (die beiden DBs wissen nichts voneinander; Kommandozeile: README). Zu prüfen sind noch Cai (FC Kranj 20.09.2026), Droz Vincent (AC Chaux-Neuve 09.01.2026), Seto (WC Klingenthal 13.12.2025).
 
 ## Neuer Name Schiispringe.ch (2026-12-23, deployt 28db11e 14:29, Eintrag 02d442e im sieberlab-Repo, nicht gepusht)
 
