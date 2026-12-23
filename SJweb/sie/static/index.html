@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SIE - Skijumping Irrelevant Engine</title>
   <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/i18n.js"></script>
+  <script src="/static/i18n-texts.js"></script>
+  <script src="/static/i18n-calculation.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
 </head>
 <body>
@@ -56,6 +59,14 @@
         </div>
         <div class="rounds-actions rounds-types" id="rounds-types"></div>
         <ul id="rounds-list" role="listbox"></ul>
+      </div>
+    </div>
+    <div id="fav">
+      <button id="fav-button" aria-haspopup="listbox" title="Favourite NSA">&#9734;</button>
+      <div id="fav-panel" hidden>
+        <div class="fav-head">Favourite NSA <button id="fav-clear">None</button></div>
+        <div id="myteam-box"></div>
+        <ul id="fav-list" role="listbox"></ul>
       </div>
     </div>
     <div id="info">
@@ -123,17 +134,10 @@
         <p class="info-source">Data: FIS result and start lists (PDF), SJ-Listen. Charts: ECharts · flags: flag-icons (MIT).</p>
       </div>
     </div>
-    <div id="fav">
-      <button id="fav-button" aria-haspopup="listbox" title="Favourite NSA">&#9734;</button>
-      <div id="fav-panel" hidden>
-        <div class="fav-head">Favourite NSA <button id="fav-clear">None</button></div>
-        <div id="myteam-box"></div>
-        <ul id="fav-list" role="listbox"></ul>
-      </div>
-    </div>
     <div id="menu">
       <button id="menu-button" class="icon" title="Settings">&#9776;</button>
       <div id="menu-panel" hidden>
+        <div id="languages" data-languages role="group" aria-label="Language"></div>
         <div class="menu-section admin-only local-too">Database</div>
         <button id="refresh-today" class="admin-only" title="Only the competitions of today: new PDFs, known ones only when the FIS changed them (fast)">&#x27F3; Update today</button>
         <button id="refresh-short" class="admin-only" title="Events from today less 3 days (or the last update, if older) to today plus 3 days">&#x27F3; Update week</button>

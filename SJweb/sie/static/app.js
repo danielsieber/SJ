@@ -389,7 +389,7 @@ async function loadUpdateRuns() {
   let runs = [];
   try { runs = (await getJson("/api/update-runs")).runs || []; } catch (error) { box.textContent = error.message; return; }
   if (!runs.length) { box.innerHTML = '<h4>Last updates</h4><p class="muted">No update stored yet.</p>'; return; }
-  const day = (iso) => (iso ? `${["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][new Date(iso).getDay()]} ${iso.slice(8, 10)}.${iso.slice(5, 7)}. ${iso.slice(11, 16)}` : "");
+  const day = (iso) => (iso ? `${I18N.WEEKDAYS[new Date(iso).getDay()]} ${iso.slice(8, 10)}.${iso.slice(5, 7)}. ${iso.slice(11, 16)}` : "");
   const short = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : "");
   const rows = runs.map((run) => {
     const steps = (run.steps || []).map((s) => `${s.label}: ${s.seconds ?? "–"} s (${s.state})`).join("\n");
@@ -3387,6 +3387,7 @@ const cupColumn = (cup) => ["Cup", (j) => (Number.isInteger(j.rank) && j.rank <=
 // sticky, each at the width of the columns before it.
 function freezeColumns(table, n) {
   if (!table || n <= 0) return;
+  I18N.now(table);
   const widths = [...table.tHead.rows[0].cells].slice(0, n).map((cell) => cell.getBoundingClientRect().width);
   // the scroll area has a padding on the left: stick at its very edge, nothing shows through left of it
   const pad = parseFloat(getComputedStyle($("#workspace")).paddingLeft) || 0;
@@ -4468,7 +4469,7 @@ function competitionCertificates(comp) {
 
 const swissDate = (iso) => (iso ? iso.split("-").reverse().join(".") : "");
 // «Sa 12.09.2026»
-const WEEKDAYS = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+const WEEKDAYS = I18N.WEEKDAYS;
 const weekdayDate = (iso) => (iso ? `${WEEKDAYS[new Date(`${iso}T12:00:00`).getDay()]} ${swissDate(iso)}` : "");
 
 // A number with at least `min` decimals (more where the certificate has them).
@@ -5482,6 +5483,7 @@ function infoBlock(title, columns, { closed = false, extra = "", names = [], bef
 // Columns 2 and 3 as wide in all blocks (the third column starts below the
 // one of Hill data).
 function syncInfoColumns(workspace) {
+  I18N.now(workspace);
   for (const c of [0, 1]) {
     const tables = [...workspace.querySelectorAll(`.info-col.c${c}`)];
     const widest = Math.max(0, ...tables.map((t) => t.offsetWidth));
@@ -6900,7 +6902,7 @@ async function renderAdminPage(workspace, shownPassword = null) {
     `<table class="ranking-table admin-table"><thead><tr><th>Name</th><th>Role</th><th>Last login</th><th>Created</th>` +
     `<th title="Failed logins in the last 24 hours">Failed 24 h</th><th></th><th></th></tr></thead><tbody>${rows}</tbody></table>` +
     `<form class="admin-new"><b>New user</b> <input name="name" placeholder="Name" required pattern="[A-Za-z0-9._@\\-]{2,40}">` +
-    `<select name="role"><option>user</option><option>admin</option></select> <button type="submit">Create</button></form>`;
+    `<select name="role"><option value="user">user</option><option value="admin">admin</option></select> <button type="submit">Create</button></form>`;
   workspace.replaceChildren(section);
   const call = async (path, options, done) => {
     try {

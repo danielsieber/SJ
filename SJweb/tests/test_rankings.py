@@ -16,6 +16,17 @@ class PeriodTests(unittest.TestCase):
         self.assertEqual(rankings.period_of("2027-02-21"), (2026, 6))
         self.assertEqual(rankings.period_of("2027-03-20"), (2026, 7))
 
+    def test_period_of_older_seasons(self):
+        """The dates change every season (the rules and quota lists of then)."""
+        for day, period in (("2025-09-14", 1), ("2025-09-20", 1), ("2025-09-26", 2), ("2025-12-14", 3), ("2025-12-28", 4),
+                            ("2026-01-09", 5), ("2026-01-10", 5), ("2026-01-25", 5), ("2026-01-31", 6), ("2026-02-22", 6),
+                            ("2026-03-07", 7)):
+            self.assertEqual(rankings.period_of(day), (2025, period), day)
+        for day, period in (("2024-09-01", 1), ("2024-09-07", 2), ("2024-12-15", 3), ("2025-01-05", 4), ("2025-01-11", 5),
+                            ("2025-02-01", 6), ("2025-03-02", 6), ("2025-03-14", 7)):
+            self.assertEqual(rankings.period_of(day), (2024, period), day)
+        self.assertEqual(rankings.period_dates(2025, 5), ("2026-01-07", "2026-01-25"))
+
     def test_period_dates(self):
         self.assertEqual(rankings.period_dates(2026, 3), ("2026-10-26", "2026-12-20"))
         self.assertEqual(rankings.period_dates(2026, 4), ("2026-12-21", "2027-01-10"))
@@ -43,7 +54,7 @@ class CrlTests(unittest.TestCase):
         self.assertEqual(data["rows"][0]["points"], [0, 0, 0, 50, 0, 80, 0])
         quota = {q["nsa"]: q for q in data["quota"]}
         self.assertEqual((quota["AUT"]["crl"], quota["AUT"]["total"]), (1, 4))   # basic quota 4
-        self.assertEqual(quota["FRA"]["fc"], 1)
+        self.assertEqual((quota["FRA"]["fc"], quota["FRA"]["total"]), (1, 5))   # basic quota 4 + 1, as the FIS list
         self.assertEqual([r.get("q") for r in data["rows"]], [1, 2])
         self.assertEqual([e["future"] for e in data["columns"][-1]["list"]], [False])
         self.assertEqual(data["rows"][0]["events"], {"COC|2025/2026|2": 50, "COC|2026|1": 80})

@@ -41,7 +41,7 @@ from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Re
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from . import api, auto_lists, golf, jumper_info, lists, rankings, sanctions, server_db, tournament, update, users
+from . import api, auto_lists, documents, golf, jumper_info, lists, rankings, sanctions, server_db, tournament, update, users
 from .db import connect
 from .paths import find_db_path, pdf_archive_directory
 
@@ -129,7 +129,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
     def competition(request):
         comp = read(api.competition, request.path_params["comp_id"])
         if comp is None:
-            return JSONResponse({"error": "Wettkampf nicht gefunden"}, status_code=404)
+            return JSONResponse({"error": "Competition not found"}, status_code=404)
         return JSONResponse(comp)
 
     def jumpers(request):
@@ -203,13 +203,13 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
     def jumper(request):
         data = read(api.jumper, request.path_params["fis_code"])
         if data is None:
-            return JSONResponse({"error": "Springer nicht gefunden"}, status_code=404)
+            return JSONResponse({"error": "Jumper not found"}, status_code=404)
         return JSONResponse(data)
 
     def pdf(request):
         source = read(api.round_pdf, request.path_params["round_id"], request.path_params["kind"])
         if source is None:
-            return JSONResponse({"error": "PDF nicht gefunden"}, status_code=404)
+            return JSONResponse({"error": "PDF not found"}, status_code=404)
         folder = archive / source[0]
         # the FIS link: from the database (pdf_link), else from pdf_links.csv of the archive
         url = read(api.pdf_url, source[0], source[1][:-len(".pdf")]) or fis_link(folder, source[1])
@@ -217,7 +217,18 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             return RedirectResponse(url, status_code=302)
         if (folder / source[1]).is_file():
             return FileResponse(folder / source[1], media_type="application/pdf")
-        return JSONResponse({"error": f"{source[1]} nicht im Archiv"}, status_code=404)
+        return JSONResponse({"error": f"{source[1]} not in the archive"}, status_code=404)
+
+    def document_list(request):
+        """Lists > FIS links and Documents archive: the FIS documents with their archived versions."""
+        return JSONResponse(documents.overview(documents.directory(archive)))
+
+    def document(request):
+        """An archived version (the first 16 digits of its SHA-256), shown in the browser."""
+        path = documents.find(documents.directory(archive), request.path_params["number"])
+        if path is None:
+            return JSONResponse({"error": "Not in the documents archive"}, status_code=404)
+        return FileResponse(path, media_type="application/pdf", filename=path.name, content_disposition_type="inline")
 
     def flag(request):
         svg = round_flag(request.path_params["nsa"], request.query_params.get("myteam") == "1")
@@ -336,7 +347,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
     def list_items(request):
         kind = request.path_params["kind"]
         if kind not in LISTS:
-            return JSONResponse({"error": "Liste nicht gefunden"}, status_code=404)
+            return JSONResponse({"error": "List not found"}, status_code=404)
         user = current_user(request)
         data = {"items": write(LISTS[kind][0]), "user": user and user["role"] == "admin" and user["name"]}
         if kind == "hills":   # FIS homologations without a hill in the list
@@ -346,7 +357,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
     async def list_change(request):
         kind = request.path_params["kind"]
         if kind not in LISTS:
-            return JSONResponse({"error": "Liste nicht gefunden"}, status_code=404)
+            return JSONResponse({"error": "List not found"}, status_code=404)
         denied = admin_only(request)
         if denied:
             return denied
@@ -362,7 +373,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         except (lists.ListError, ValueError) as error:
             return JSONResponse({"error": str(error)}, status_code=400)
         except sqlite3.Error as error:
-            return JSONResponse({"error": f"Datenbank: {error}"}, status_code=500)
+            return JSONResponse({"error": f"Database: {error}"}, status_code=500)
 
     updater = update.Updater(db_path, archive)
 
@@ -447,6 +458,8 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         Route("/api/lists/{kind}", list_change, methods=["POST"]),
         Route("/api/lists/{kind}/{key:path}", list_change, methods=["DELETE"]),
         Route("/pdf/{round_id:int}/{kind}", pdf),
+        Route("/api/documents", document_list),
+        Route("/document/{number}", document),
         Route("/flags/{nsa}.svg", flag),
         Mount("/static", StaticFiles(directory=STATIC_DIRECTORY), name="static"),
     ], middleware=[Middleware(Revalidate),
@@ -481,7 +494,8 @@ class LoginGate:
     must be changed first: until then the API answers 403."""
 
     # /api/sanctions/upload: with its own key (sanctions.token_ok), not a login
-    OPEN = {"/login", "/api/login", "/api/me", "/static/app.css", "/favicon.ico", "/api/sanctions/upload"}
+    OPEN = {"/login", "/api/login", "/api/me", "/static/app.css", "/static/i18n.js", "/static/i18n-texts.js",
+            "/favicon.ico", "/api/sanctions/upload"}
     WHILE_CHANGING = {"/api/me", "/api/password", "/api/logout", "/api/login"}
 
     def __init__(self, app, db_path: Path | None = None, enabled: bool = True):

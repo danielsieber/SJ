@@ -20,6 +20,7 @@ const HEAD_SOURCES = {
   fis: "FIS cup points table and SIE (SJP52)",
   text: "description by SIE",
   hills: "FIS homologation certificates and SIE lists",
+  documents: "documents archive of SIE (assets.fis-ski.com, web.archive.org), checked by every update",
   skis: "FIS Specifications for Competition Equipment 2026/27, table for ski length and weight",
 };
 
@@ -127,6 +128,7 @@ const HEAD_INFO = [
   [".crl-wc, .crl-quota, .crl-table", /.*/, null, "lists"],
   [".lists-table", /.*/, null, "hills"],
   [".ski-table", /.*/, null, "skis"],
+  [".doc-table", /.*/, null, "documents"],
 ];
 
 function explainHeads(root = document) {

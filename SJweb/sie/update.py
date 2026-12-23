@@ -35,7 +35,7 @@ period).
 
 Every run is stored in the table update_run (steps with seconds, warnings:
 a PDF saved twice, an older PDF replaced by a newer FIS version, FIS cards not
-read, documents still missing); ☰ › Update history shows the last runs, also
+read, documents still missing, new versions of FIS documents: sie.documents); ☰ › Update history shows the last runs, also
 those of the nightly timer.
 
 Each step runs as its own Python process; its output is kept for the
@@ -252,6 +252,7 @@ def steps(db_path: Path, archive: Path, season: int, kind: str = "season", windo
                 py, "-u", "-m", "sie.importer", "--db", str(db_path), "--archive", str(archive),
                 "--skip-listen", "--changed-since", since]},
             cards_step(db_path),
+            documents_step(archive),
         ]
     result = []
     if lists_in_database(db_path):
@@ -266,6 +267,7 @@ def steps(db_path: Path, archive: Path, season: int, kind: str = "season", windo
         {"label": "Import", "cwd": SJWEB_DIRECTORY, "argv": [
             py, "-u", "-m", "sie.importer", "--db", str(db_path), "--archive", str(archive)]},
         cards_step(db_path),
+        documents_step(archive),
     ]
     return result
 
@@ -274,6 +276,13 @@ def cards_step(db_path: Path) -> dict:
     """The yellow and red cards of the FIS (sie.sanctions), fetched again by every update."""
     return {"label": "FIS cards", "cwd": SJWEB_DIRECTORY, "argv": [
         sys.executable, "-u", "-m", "sie.sanctions", "--db", str(db_path)]}
+
+
+def documents_step(archive: Path) -> dict:
+    """The rules, quota lists and calendars of the FIS (sie.documents): the new versions into the archive of documents."""
+    from . import documents
+    return {"label": "FIS documents", "cwd": SJWEB_DIRECTORY, "argv": [
+        sys.executable, "-u", "-m", "sie.documents", "--folder", str(documents.directory(archive))]}
 
 
 def counts(db_path: Path) -> dict:
@@ -524,6 +533,8 @@ def run_warning(label: str, line: str) -> str | None:
             return f"Workbook failed: {failed['folder']}: {failed['message']}"
     if label == "FIS cards" and line.startswith("FIS cards: not read"):
         return line.strip()
+    if label == "FIS documents" and line.startswith(("FIS documents: not read", "FIS documents: new version")):
+        return line.strip()   # a new edition of rules or a quota list: worth a look (periods, CLAUDE.md)
     return None
 
 

@@ -529,12 +529,19 @@ Die Seite liest die DB nur (read-only).
   Ranglisten der FIS. Seit 2026-12-22
   ohne Tabs und Unter-Tabs: Auswahl im Dropdown der Kopfzeile wie bei Competition und Jumper (`RANKING_LISTS`, Reihenfolge und
   Namen von Daniel; «M World Cup Quota», «W ICOC Ranking List ICRL», «M Cards Timeline», «M Head to Head Matrix» …), mit Suche
-  (auch die alten Kürzel: WC Q, YC, CRL …) und Filter M / W; ohne Geschlecht, bei beiden Filtern: FIS links, Ski length,
-  SJELO + SJP52 Calculation. Adresse `#page=rankings&ranking=M.cards.now` (`rankingId`, `setRankingId`); die letzte Liste bleibt
+  (auch die alten Kürzel: WC Q, YC, CRL …) und Filter M / W; ohne Geschlecht, bei beiden Filtern, am Schluss alphabetisch: Documents archive,
+  FIS links, SJELO + SJP52 Calculation, Ski length. Adresse `#page=rankings&ranking=M.cards.now` (`rankingId`, `setRankingId`); die letzte Liste bleibt
   gespeichert. «Tab» und «Unter-Tab» unten meinen diese Einträge.
   World Cup U23 (`list=cupseason&cup=WC&part=win&u23=1`, `cup_season(under=23)`): WC-Punkte der Springer mit Jahrgang ab
   Endjahr der Saison − 23 (2026/27: 2004), gleich wie die U23-PDFs der FIS (geprüft 13.12.2026, M und W).
-  FIS links (`FIS_LINKS`): Dokumente der FIS, Stand 22.12.2026; die FIS ersetzt die Datei meist unter der gleichen Adresse.
+  FIS links (`documents.LINKS`): Dokumente der FIS, Stand 22.12.2026; die FIS ersetzt die Datei meist unter der gleichen Adresse.
+  Documents archive (`sie/documents.py`, `renderDocuments`, `/api/documents`, `/document/{id}`): jede Ausgabe dieser PDFs bleibt
+  (zuoberst «New»: Dokumente mit neuster Fassung aus den letzten 3 Monaten, 10 sichtbar, Rest auf Knopfdruck; bei einer Suche weg)
+  im Ordner `fis-documents` neben dem PDF-Archiv (`SIE_DOCUMENTS`): `<Gruppe>/<Titel>/<Datum> <Dateiname der FIS>.pdf` und
+  `index.json` (nicht in der DB). Der Update-Schritt «FIS documents» (Update week und season, nicht today) fragt pro Dokument mit
+  HEAD, ob sich der ETag geändert hat, und legt neue Fassungen ab; neue Fassungen und nicht lesbare Adressen stehen als Hinweis
+  in der Update history. Ältere Ausgaben: `py -m sie.documents --wayback` (web.archive.org, langsam, wiederholbar). Neue
+  Dokumente oder Adressen von Hand in `LINKS` eintragen: die Übersichtsseite der FIS lehnt Programme ab (403).
   Ski length (`renderSkiLength`): Rechner und Tabelle nach den Specifications 2026/27 C 1.2.1.1 (BMI 21 = 145 %, je 0.125 BMI
   0.5 % weniger bis BMI 16; Jugend 140 %), mit allen 2501 Feldern des PDFs verglichen; bei neuer Ausgabe prüfen.
   Kein Tab JWSC mehr (2026-12-14):
@@ -624,11 +631,12 @@ Die Seite liest die DB nur (read-only).
     Nationen der COC-/ICOC-Periode und des JWSC-Einzels.
   - COC (CRL) / ICOC (ICRL): COC-Punkte der letzten 7 Perioden (COC-Reglement Art.
     2.3–2.5), dicker Strich nach Rang 50. Herren: grau, wer nicht zählt (Rang > 50 oder
-    über 6 pro Nation, kein Nachrücken), Quote pro Nation (+1 je Nation der
-    FIS-Cup-Top-3, eine pro Nation; 4 bis 7); FIS-Cup-Block mit den Nationen 4–6 grau. Geprüft mit der Quotenliste P3 2026/27.
+    über 6 pro Nation, kein Nachrücken), Quote pro Nation (mindestens die Basisquote 4, dazu +1 je Nation der
+    FIS-Cup-Top-3, eine pro Nation; höchstens 7); FIS-Cup-Block mit den Nationen 4–6 grau. Geprüft mit sechs Quotenlisten
+    der FIS (für P2, P3, P5, P6 2025/26, P1 und P4 2026/27; 2026-12-22: Ränge, Punkte, Quoten gleich).
     Damen: Quote fest 8 pro Nation (I-COC Art. 2.2); ältere Damen-Saisons als COC W.
-    Perioden P1 bis 13.09., P2 bis 25.10., P3 bis 20.12., P4 bis 10.01., P5 bis 31.01.,
-    P6 bis 21.02., P7 bis Saisonende (auch für ältere Saisons).
+    Perioden pro Saison (`PERIOD_ENDS`, jede Saison neu eintragen und prüfen, siehe CLAUDE.md); 2026/27: P1 bis 13.09., P2 bis 25.10., P3 bis 20.12., P4 bis 10.01., P5 bis 31.01.,
+    P6 bis 21.02., P7 bis Saisonende. 2024/25 und 2025/26 mit ihren eigenen Daten; davor die Daten von 2026/27.
   - COC / ICOC / FC Quota: eine Periode mit ihren Wettkämpfen und der Summe, Gleichstand
     nach Siegen, dann Rängen; fett die Beste jeder Nation, grün die ersten 3 davon; Spalte
     Diff: die 3 mit Vorsprung auf die Beste der 4. Nation, die anderen mit Rückstand auf
@@ -780,6 +788,20 @@ Die Seite liest die DB nur (read-only).
 | `GET /api/jumper/{fis_code}` | Springer mit allen Sprüngen je Event |
 | `GET /pdf/{round_id}/rl` | FIS-Rangliste des Durchgangs (`sl`: Startliste): Weiterleitung auf den FIS-Link aus `pdf_links.csv` des PDF-Archivs (`SIE_PDF_ARCHIVE`, sonst `C:\downloaded_FIS_pdf`), sonst das archivierte PDF |
 | `POST /api/refresh` | Update DB starten (ein Lauf aufs Mal); `GET`: Fortschritt |
+
+### Drei Sprachen
+
+- Buttons mit Flaggen zuoberst im Menü ☰ (das Login ist immer Schwiizertütsch, `data-language`); pro Browser (localStorage «sie.lang», Standard Schwiizertütsch), beim
+  Wechsel lädt die Seite neu.
+- Der Code schreibt nur Englisch. `sie/static/i18n.js` übersetzt bei der Anzeige: Texte und Tooltips der Seite
+  (MutationObserver) und die Texte der Grafiken (Canvas).
+- Wörterbuch `sie/static/i18n-texts.js`: eine Zeile pro Text «English¦Deutsch¦Schwiizertütsch» (ohne dritten Teil gilt Deutsch),
+  `#` = Zahl, `{}` = beliebiger Text. Ist ein Text nicht als Ganzes drin, werden seine Teile (zwischen « · », «: », «, » …)
+  übersetzt. **Neue oder geänderte Texte im Code dort nachführen**, sonst bleiben sie englisch. Fehlende finden: in der Konsole
+  `I18N.collect()`, Ansichten öffnen, nochmals `I18N.collect()`.
+- Seite SJELO + SJP52 Calculation: `sie/static/i18n-calculation.js` (Englisch: `ELO_INFO`), alle drei gleich halten.
+- Englisch bleiben: Originaltexte der FIS (Gründe, Regeln, Bemerkungen, Dokumente), Abkürzungen (NSA, DGW, Rk, Jpts …), Namen.
+- Vor dem Messen von Breiten im Code `I18N.now(element)` aufrufen. Test: `tests/test_i18n.py`.
 
 ## Update DB
 

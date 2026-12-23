@@ -182,6 +182,8 @@ class LoginGateTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(b"/api/login", body)
         self.assertEqual(get(self.app, "/static/app.css")[0], 200)
+        self.assertEqual(get(self.app, "/static/i18n.js")[0], 200)   # the login page in three languages
+        self.assertEqual(get(self.app, "/static/i18n-texts.js")[0], 200)
         self.assertEqual(get(self.app, "/static/app.js")[0], 302)
 
     def test_scripts_and_styles_carry_their_version(self):

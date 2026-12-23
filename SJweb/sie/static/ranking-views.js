@@ -41,9 +41,10 @@ const RANKING_LISTS = [
   ["tournament", "matrix", "Head to Head Matrix", "Head to Head Matrix", "SJ Ranking H2H"],
   ["tournament", "h2h", "Head to Head", "Head to Head", "SJ Ranking H2H"],
 ];
-// without M / W: shown with both filters
-const GENERAL_LISTS = [["fislinks", "FIS links", "documents rules"], ["skilength", "Ski length", "BMI"],
-  ["calculation", "SJELO + SJP52 Calculation", "SJ Ranking"]];
+// without M / W: shown with both filters, after the lists of the women, in alphabetical order
+const GENERAL_LISTS = [["documents", "Documents archive", "FIS rules quota calendar PDF"], ["fislinks", "FIS links", "documents rules"],
+  ["calculation", "SJELO + SJP52 Calculation", "SJ Ranking"], ["skilength", "Ski length", "BMI"]]
+  .sort((a, b) => I18N.tr(a[1]).localeCompare(I18N.tr(b[1])));
 // the key used by the women's list, where it has one of its own
 const WOMEN_KEYS = { coc: "icoc", cocq: "icocq" };
 const RANKING_ITEMS = ["M", "W"].flatMap((gender) => RANKING_LISTS.filter((l) => l[gender === "M" ? 2 : 3])
@@ -84,7 +85,7 @@ function filteredRankings() {
   const letters = new Set(words.filter((w) => ["m", "w"].includes(w)).map((w) => w.toUpperCase()));
   const texts = words.filter((w) => !["m", "w"].includes(w));
   return RANKING_ITEMS.filter((x) => (!x.gender || (state.genders.has(x.gender) && (!letters.size || letters.has(x.gender)))) &&
-    texts.every((word) => `${x.text} ${x.find}`.toLowerCase().includes(word)));
+    texts.every((word) => `${x.text} ${I18N.tr(x.text)} ${x.find}`.toLowerCase().includes(word)));
 }
 
 // season standings by periods: cup and periods (/api/ranking?list=cupseason)
@@ -128,9 +129,9 @@ function renderRankingTabs() {
 async function renderRankingsPage(workspace) {
   const gender = state.rankingGender;
   const key = state.rankingList;
-  if (key === "fislinks" || key === "skilength" || key === "calculation") {
+  if (GENERAL_LISTS.some(([k]) => k === key)) {
     workspace.replaceChildren();
-    ({ fislinks: renderFisLinks, skilength: renderSkiLength, calculation: renderCalculation })[key](workspace);
+    ({ fislinks: renderFisLinks, documents: renderDocuments, skilength: renderSkiLength, calculation: renderCalculation })[key](workspace);
     return;
   }
   const query = `gender=${gender}&${rankingQuery(key, gender)}`;
@@ -407,7 +408,7 @@ function quotaPerPeriod(q, gender, stateHtml = "") {
     FC: "FIS Cup: +1 for the COC quota per period" }[q.kind];
   const note = { WC: "valid in the period: allocation list (WRL) + COC + JWSC after the period before",
     COC: gender === "W" ? "places in the top 50 of the ICRL after the period before (the quota itself: 8 per nation)"
-      : "valid in the period, from the lists after the period before: places in the CRL top 50 (at most 6 per nation) + 1 for the first 3 nations of the FIS Cup period; at least 4, at most 7 per nation (COC rules art. 2.3)",
+      : "valid in the period, from the lists after the period before: places in the CRL top 50 (at most 6, at least 4 per nation) + 1 for the first 3 nations of the FIS Cup period; at most 7 per nation (COC rules art. 2.3)",
     FC: "the first 3 nations of the FIS Cup period: +1 for the COC quota of the next period" }[q.kind];
   const projected = q.projected || [];
   const projectionNote = "projection: the list after the period before with the points there are " +
@@ -506,8 +507,8 @@ function renderWindowList(workspace, data, key) {
     rules = [`CRL: ${cup} points (100 … 1) of the last 7 periods (5 winter, 2 summer); after each period its results replace those of the same period a season before (${cup} rules art. 2.4)`,
       `The top ${data.rules.top} of the CRL are taken for the quota of the next period; it is valid for the whole period (art. 2.3, 2.4)`];
     if (quota) {
-      rules.push(`Quota: the top ${data.rules.top} with at most ${data.rules.per_nation} per nation, +1 for the nations of the top ${data.rules.fc_top} of the FIS Cup period; ` +
-        `at least ${data.rules.basic}, at most ${data.rules.max} per nation (art. 2.3)`);
+      rules.push(`Quota: the top ${data.rules.top} with at most ${data.rules.per_nation} per nation, at least ${data.rules.basic} (basic quota), +1 for the nations of the top ${data.rules.fc_top} of the FIS Cup period; ` +
+        `at most ${data.rules.max} per nation (art. 2.3; the basic quota + 1 as the FIS quota lists)`);
     } else {
       rules.push(`The quota itself is fixed: ${data.rules.fixed} per nation (I-COC rules art. 2.2)`);
     }
@@ -517,7 +518,7 @@ function renderWindowList(workspace, data, key) {
       info.push(`Grey: does not count (beyond rank ${data.rules.top}, or beyond the ${data.rules.per_nation} of his nation in the top ${data.rules.top}: nobody moves up, as the FIS quota lists)`,
         "FIS Cup: one per nation (as the FIS does it; the rules say only «top three»)");
     }
-    info.push("Older seasons: the periods with the dates of the rules 2026/27 (their own dates are not known)");
+    info.push("Periods with the dates of the rules of each season (2024/25 on); before: the dates of 2026/27");
     if (quota) {
       const fcHeld = data.fc_progress && data.fc_progress.of;   // no FIS Cup competitions in the period: no +1
       side = `<div><h4>COC quota period ${periodAfter(data.season, data.period)}</h4>${stateLine(periodLabel, data.progress)}<table class="ranking-table crl-quota"><thead><tr><th>NSA</th>` +
@@ -2002,67 +2003,123 @@ that does not reward the results themselves.</p>
 function renderCalculation(workspace) {
   const section = document.createElement("section");
   section.className = "ranking crl-page tournament";
-  section.innerHTML = `<div class="rk-head"><h3>SJELO + SJP52 Calculation</h3></div>${ELO_INFO}`;
+  section.innerHTML = `<div class="rk-head"><h3>SJELO + SJP52 Calculation</h3></div>${(I18N.blocks.calculation || {})[I18N.lang] || ELO_INFO}`;
+  if (I18N.lang !== "en") section.querySelector(".elo-info").dataset.noI18n = "";
   workspace.append(section);
 }
 
 // ---------- FIS links: the documents of the FIS (ski jumping), as listed on its documents page on 2026-12-22 ----------
-// The FIS replaces the file behind the same address (the name in it is often an older season).
-const FIS_ASSET = "https://assets.fis-ski.com/f/252177/";
-const FIS_LINKS = [
-  ["Pages and data", [
-    ["All ski jumping documents", "https://www.fis-ski.com/ski-jumping/documents"],
-    ["Calendar and results", "https://www.fis-ski.com/DB/ski-jumping/calendar-results.html?sectorcode=JP"],
-    ["Homologated hills", "https://www.fis-ski.com/DB/ski-jumping/homologations.html"],
-    ["Sanctions list (yellow and red cards, xlsx)", "https://www.fis-ski.com/DB/v2/download/sanctions/jp"]]],
-  ["Rules", [
-    ["International Competition Rules (ICR)", "x/c67426c343/icr-ski-jumping-2024_e_clean.pdf"],
-    ["World Cup rules men", "x/2d9d6fc3b4/wcrglj-men-2024-e_markedup.pdf"],
-    ["World Cup rules women", "x/4faa6fd6e0/wcrglj-women-2024-e_clean.pdf"],
-    ["Continental Cup rules men", "x/898b0ee5d6/cocj-men-2024-e_clean.pdf"],
-    ["InterContinental Cup rules women", "x/24508acdb0/i-cocj-women-2023-e_clean.pdf"],
-    ["FIS Cup rules", "x/b3e6828cf5/fis-cupj-men-2024_clean.pdf"]]],
-  ["Equipment and sanctions", [
-    ["Specifications for competition equipment", "x/378627bb31/merged-specifications-for-cc_jp_nc_competiton-equipment_2025_26-marked-up.pdf"],
-    ["Sanction system for equipment violations", "x/4ab39d5e95/sanction-system-for-equipment-violation-in-ski-jumping-and-nordic-combined75_final_post-jp-com.pdf"],
-    ["Annex 1: sanction and status guide", "x/71447267ab/annex-1.pdf"],
-    ["Annex 2: jury decisions ski jumping", "x/3778b0fe98/annex-2-sj.pdf"],
-    ["Yellow and red cards: start list procedures", "x/952c98a2c3/rules-for-dsq-or-nps.pdf"],
-    ["Fabric registration list", "x/ea3b16f5c8/fis_fabric-registration-list.pdf"],
-    ["Equipment control requirements", "x/f26b8720b0/fis-equipment-control-room-requirements.pdf"]]],
-  ["Quotas", [
-    ["World Cup quota men", "x/fda54ccac9/jp-wc-quota-2027-3-men-standalone.pdf"],
-    ["World Cup quota women", "x/ef88b362f1/jp-wc-quota-2027-3-2women-standalone.pdf"],
-    ["World Cup quota women, joint events", "x/a1e12100eb/jp-wc-quota-2027-3-2women-common.pdf"],
-    ["Continental Cup quota", "x/cebebb2513/jp-coc-quota-2025-3.pdf"],
-    ["National group and quota start list regulations", "x/0246f35299/national_group_start_list_regulations.pdf"]]],
-  ["Calendars", [
-    ["World Cup men", "x/0b3f0bf049/01-wc_calendar_jp25-26_men.pdf"],
-    ["World Cup women", "x/f590af8aee/01-wc_calendar_jp25-26_women.pdf"],
-    ["Summer Grand Prix", "x/d04d47a970/gp_calendar_jp-25.pdf"],
-    ["COC, ICOC and FIS Cup", "x/c6abf530c9/i-coc_coc-fc_jp_calendar_2024-25_winter_finale.pdf"]]],
-  ["Officials", [
-    ["Nominations TD, TD assistants and judges", "x/0b289e9e3d/copy-of-nominations-2024-2025-30-9-2024.pdf"],
-    ["Guidelines for technical delegates", "x/426c405db0/guidelines-for-jp-tds_2026.pdf"],
-    ["Guidelines for judges", "1a0a773d6e/guidelines-for-jumping-judges_2020.pdf"],
-    ["Judging style guidelines", "x/727b866905/judgingguidelines-2024-09-26.pdf"],
-    ["Video distance measurement", "753c59dd70/guidelines-vdm_eng_deu.pdf"]]],
-  ["Hills", [
-    ["Construction norm for jumping hills", "5ba64e29f2/construction-norm-2018-2.pdf"],
-    ["Bau-Normen für Sprungschanzen (German)", "842346e3d4/bau-norm-2018-2.pdf"],
-    ["Plastic covered jumping hills", "c0c6541e55/instructions-for-the-construction-of-plastic-covered-jumping-hills-edition-2022_english.pdf"],
-    ["Guideline wind protection", "x/97b1d75ae8/guideline-wind-protection.pdf"],
-    ["Infrastructure matrix", "78538bc303/matrix-for-infrastructure-jumping-hills.pdf"]]],
-];
+// The FIS replaces the file behind the same address (the name in it is often an older season): every version is kept in the
+// documents archive (sie/documents.py, LINKS there; the update fetches what changed).
+const documentDate = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+const documentSize = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1000))} kB`);
 
-function renderFisLinks(workspace) {
+function documentsPage(workspace, title, draw) {
   const section = document.createElement("section");
   section.className = "ranking crl-page";
-  section.innerHTML = '<div class="rk-head"><h3>FIS links</h3><span class="rk-note">Documents of the FIS for ski jumping, on fis-ski.com ' +
-    '(as listed there on 22.12.2026)</span></div><div class="fis-links">' + FIS_LINKS.map(([title, links]) =>
-    `<div><h4>${title}</h4><ul>${links.map(([text, url]) =>
-      `<li><a href="${url.startsWith("https:") ? url : FIS_ASSET + url}" target="_blank" rel="noopener">${text}</a></li>`).join("")}</ul></div>`).join("") + "</div>";
+  section.innerHTML = `<div class="rk-head"><h3>${title}</h3><span class="rk-note">Loading …</span></div>`;
   workspace.append(section);
+  getJson("/api/documents").then((data) => { if (section.isConnected) draw(section, data); })
+    .catch((error) => { section.querySelector(".rk-note").textContent = `Not loaded: ${error.message}`; });
+}
+
+function renderFisLinks(workspace) {
+  documentsPage(workspace, "FIS links", (section, data) => {
+    section.querySelector(".rk-note").innerHTML = "Documents of the FIS for ski jumping, on fis-ski.com (as listed there on 22.12.2026) · " +
+      "older editions: list «Documents archive»";
+    section.insertAdjacentHTML("beforeend", '<div class="fis-links">' + data.groups.map((g) =>
+      `<div><h4>${escapeHtml(g.title)}</h4><ul>${g.links.filter((l) => l.url).map((l) =>
+        `<li><a href="${escapeHtml(l.url)}" target="_blank" rel="noopener">${escapeHtml(l.title)}</a></li>`).join("")}</ul></div>`).join("") + "</div>");
+  });
+}
+
+// ---------- Documents archive: every version of the FIS documents, also those the FIS has replaced ----------
+// On top «New»: the documents whose newest version is at most 3 months old, the newest first, 10 of them (the others: a button)
+const NEW_DOCUMENTS = 10;
+const NEW_MONTHS = 3;
+function newSince() {
+  const now = new Date();
+  // the same day 3 months ago, at most the last of that month (31.05. → 28.02.)
+  const day = Math.min(now.getDate(), new Date(now.getFullYear(), now.getMonth() - NEW_MONTHS + 1, 0).getDate());
+  const d = new Date(now.getFullYear(), now.getMonth() - NEW_MONTHS, day);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function renderDocuments(workspace) {
+  const ui = state.documentsUi = state.documentsUi || { find: "", open: new Set() };
+  documentsPage(workspace, "Documents archive", (section, data) => {
+    const all = data.groups.map((g) => ({ ...g, links: g.links.filter((l) => l.versions.length) })).filter((g) => g.links.length);
+    const versions = all.flatMap((g) => g.links.flatMap((l) => l.versions));
+    section.querySelector(".rk-note").textContent = versions.length
+      ? `${all.reduce((n, g) => n + g.links.length, 0)} documents, ${versions.length} versions` +
+        (data.checked ? ` · last check at the FIS ${documentDate(data.checked)} ${data.checked.slice(11, 16)}` : "")
+      : "No documents yet: they come with the next update.";
+    if (!versions.length) return;
+    section.insertAdjacentHTML("beforeend", '<div class="doc-tools"><input type="search" placeholder="Search (title, season, period …)">' +
+      '<button data-doc="all"></button></div>' +
+      '<table class="ranking-table doc-table"><thead><tr><th title="Name of the document; + the older versions">Document</th>' +
+      '<th title="When the FIS put this version online (copies of web.archive.org without a date: the day of the copy)">Date</th>' +
+      '<th title="First lines of the document: the name of the file often has an older season">Beginning of the document</th>' +
+      '<th title="FIS: fetched there; web.archive.org: an older edition from the Internet Archive">From</th>' +
+      '<th title="Size of the file">Size</th></tr></thead><tbody></tbody></table>');
+    const input = section.querySelector("input");
+    const toggleAll = section.querySelector('[data-doc="all"]');
+    const body = section.querySelector("tbody");
+    input.value = ui.find;
+    const keys = all.flatMap((g) => g.links.filter((l) => l.versions.length > 1).map((l) => `${g.title}/${l.title}`));
+    const cells = (v) => `<td class="num">${documentDate(v.date)}</td><td>${escapeHtml(v.about || "–")}</td>` +
+      `<td>${escapeHtml(v.source)}</td><td class="num">${documentSize(v.size)}</td>`;
+    const since = newSince();
+    const fresh = all.flatMap((g) => g.links.map((l) => ({ group: g.title, title: l.title, v: l.versions[0] })))
+      .filter((x) => x.v.date >= since).sort((a, b) => b.v.date.localeCompare(a.v.date));
+    const newRows = () => {
+      if (!fresh.length) return "";
+      const more = fresh.length - NEW_DOCUMENTS;
+      return `<tr class="doc-group doc-new"><th colspan="5">New <small>last ${NEW_MONTHS} months, the newest first</small></th></tr>` +
+        (ui.allNew ? fresh : fresh.slice(0, NEW_DOCUMENTS)).map((x) =>
+          `<tr><td><a href="/document/${x.v.id}" target="_blank" rel="noopener">${escapeHtml(x.title)}</a> <small>${escapeHtml(x.group)}</small></td>${cells(x.v)}</tr>`).join("") +
+        (more > 0 ? `<tr><td colspan="5"><button data-new="1">${ui.allNew ? `Only the newest ${NEW_DOCUMENTS}` : `Show ${more} more`}</button></td></tr>` : "");
+    };
+    const show = () => {
+      const words = ui.find.toLowerCase().split(/\s+/).filter(Boolean);
+      const everything = keys.every((k) => ui.open.has(k));
+      toggleAll.hidden = !keys.length;
+      toggleAll.textContent = everything ? "Hide older versions" : "Show all versions";
+      const rows = all.map((g) => {
+        const lines = g.links.map((l) => {
+          const key = `${g.title}/${l.title}`;
+          const name = `${g.title} ${l.title}`.toLowerCase();
+          const hits = l.versions.filter((v) => {
+            const text = `${name} ${documentDate(v.date)} ${v.date} ${v.about || ""}`.toLowerCase();
+            return words.every((x) => text.includes(x));
+          });
+          const shown = words.length || ui.open.has(key) ? hits : hits.slice(0, 1);
+          return shown.map((v, i) => {
+            const older = v !== l.versions[0];
+            const more = !words.length && !i && l.versions.length > 1
+              ? `<button data-doc="${escapeHtml(key)}" title="${ui.open.has(key) ? "Hide" : "Show"} the older versions">${ui.open.has(key) ? "−" : "+"}</button> ` : "";
+            return `<tr class="${older ? "doc-old" : ""}"><td>${more}<a href="/document/${v.id}" target="_blank" rel="noopener">${escapeHtml(l.title)}</a>` +
+              `${more ? ` <small>${l.versions.length} versions</small>` : ""}</td>${cells(v)}</tr>`;
+          }).join("");
+        }).join("");
+        return lines && `<tr class="doc-group"><th colspan="5">${escapeHtml(g.title)}</th></tr>${lines}`;
+      }).join("");
+      body.innerHTML = (words.length ? "" : newRows()) + rows || '<tr><td colspan="5">No document found</td></tr>';
+    };
+    input.addEventListener("input", () => { ui.find = input.value; show(); });
+    toggleAll.addEventListener("click", () => {
+      const everything = keys.every((k) => ui.open.has(k));
+      ui.open = new Set(everything ? [] : keys);
+      show();
+    });
+    body.addEventListener("click", (event) => {
+      if (event.target.closest("button[data-new]")) { ui.allNew = !ui.allNew; show(); return; }
+      const button = event.target.closest("button[data-doc]");
+      if (!button) return;
+      if (!ui.open.delete(button.dataset.doc)) ui.open.add(button.dataset.doc);
+      show();
+    });
+    show();
+  });
 }
 
 // ---------- Ski length: the longest ski allowed (Specifications for Competition Equipment 2026/27, C 1.2.1.1 and its table) ----------

@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-22 (Lists mit Dropdown, U23, FIS links, Ski length)
+Zuletzt aktualisiert: 2026-12-23 (drei Sprachen, Documents archive, Periodendaten)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -22,6 +22,25 @@ Zuletzt aktualisiert: 2026-12-22 (Lists mit Dropdown, U23, FIS links, Ski length
   HTTPS-Remote ohne Zugangsdaten (so lassen); Push nur auf Wunsch über diesen PC (bare clone per SSH, mit
   GitHub main mergen, pushen), dabei gehen fremde Commits mit: vorher fragen.
 - Die Doku der Grafiken steht in `SJweb/README.md` (Abschnitt Tabs/Diagramme).
+- **Nach dem 17.01.2027 prüfen: Vinatzer im FIS Cup (Wunsch von Daniel, 2026-12-23).** Vinatzer Clemens (AUT) wurde am 11.12.2026
+  in Notodden (FC, Codex 0396) disqualifiziert, die Cup-Wertung der FIS (`2027JP0397STC.pdf`, 12.12.) gibt ihm trotzdem Rang 5 mit
+  45 Punkten; alle dahinter sind einen Rang zu tief. Nach dem FC Klingenthal (16./17.01.2027) in der neuen Wertung und bei uns
+  (Lists › M FIS Cup) schauen: Vinatzer 0 statt 45, Kullmann 18 statt 16 (P3 total 184 wie in der COC-Quotenliste der FIS),
+  Reisenauer 45 statt 40. Falls die FIS nicht korrigiert hat: Daniel fragen, ob wir es bei uns korrigieren. Danach Notiz löschen.
+- **Jede Saison prüfen: Periodendaten (Regel von Daniel, 2026-12-22).** Zu Saisonbeginn (Sommer, vor P1) und nach jeder neuen
+  Quotenliste die Daten der 7 Perioden pro Cup und Geschlecht mit den Quotenlisten oder Reglementen der FIS vergleichen. Die FIS
+  zählt jede Periode vom ersten bis zum letzten Wettkampf des Cups; WC, COC, ICOC und FC haben darum verschiedene Daten, und sie
+  ändern sich jede Saison.
+  - COC Männer: https://assets.fis-ski.com/f/252177/x/cebebb2513/jp-coc-quota-2025-3.pdf (Seite 1, «Calculation based on»).
+    Der Dateiname «2025-3» täuscht: am 22.12.2026 stand darin «Quota list for P4 2026/2027 – Final». Massgebend ist der Titel
+    im PDF, nicht der Name. Übrige Quotenlisten und Reglemente: Lists › FIS links (`LINKS` in `sie/documents.py`).
+  - WC: kommt aus den WCSL/WCAL-PDFs (Tabelle `ranking_period`). COC, ICOC, FC: Grenzen pro Saison in `PERIOD_ENDS`
+    (`sie/rankings.py`); **jede neue Saison dort eintragen** (sonst gelten die Daten von 2026/27). Quellen: COC- und ICOC-Reglement
+    Art. 2.5, FC-Reglement Art. 2.3, Kalender «I-COC + COC + FC» (nach Perioden gegliedert), Seite 1 der Quotenliste.
+  - Die FIS ersetzt die Dateien unter der gleichen Adresse; alle Ausgaben: Lists › Documents archive (Ordner `fis-documents`).
+  - Stand 2026-12-22: 2024/25, 2025/26 und 2026/27 eingetragen; COC Männer gegen sechs Quotenlisten geprüft (für P2, P3, P5,
+    P6 2025/26, P1 und P4 2026/27): Ränge, Punkte, Quoten gleich. Vor 2024/25 nicht geprüft (Daten von 2026/27).
+  - COC-Quote: FIS Cup +1 kommt auf die Basisquote 4 (FRA 5, vorher bei uns 4).
 
 ## Letzte Arbeit (2026-12-10/11): Inputs 25–35 und Fairness (gepusht, noch nicht deployt)
 
@@ -503,6 +522,20 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Over time: Favourite NSA und My choice zugleich (`both=1`, höchstens 20 Linien).
 - Auswahllisten Competition/Jumper ohne 400er-Limite (lädt beim Scrollen nach, `morePicker`).
 - Tests SJweb 179 OK.
+
+## Documents archive und Periodendaten (2026-12-22/23, gepusht)
+
+- Lists › Documents archive: alle Dokumente der FIS (Reglemente, Quotenlisten, Kalender, Normen) mit jeder Fassung (`sie/documents.py`,
+  Schritt «FIS documents» in Update week/season), «New» zuoberst (3 Monate, 10 sichtbar). Ordner `fis-documents` neben dem PDF-Archiv
+  (lokal `C:\Daten\Skijumping\Web\fis-documents`, Server `/mnt/storage/sie/fis-documents`). Neue Dokumente oder Adressen: `LINKS` ergänzen.
+- Perioden von COC, ICOC und FC pro Saison (`PERIOD_ENDS`), COC-Quote: FIS Cup +1 auf die Basisquote (siehe oben «Periodendaten»).
+
+## Drei Sprachen (2026-12-23, gepusht)
+
+- Schwiizertütsch (Standard), Deutsch, Englisch: Flaggen zuoberst im Menü ☰, Wahl pro Browser; das Login ist immer Schwiizertütsch. Der Code schreibt nur Englisch, übersetzt wird bei
+  der Anzeige (`i18n.js`, auch Grafiken). **Jeder neue oder geänderte Text im Code gehört in `sie/static/i18n-texts.js`**
+  («English¦Deutsch¦Schwiizertütsch», `#` = Zahl, `{}` = Text), die Seite Calculation in `i18n-calculation.js`. README «Drei Sprachen».
+- `<option>` immer mit `value` (sonst gilt der übersetzte Text als Wert). FIS-Originaltexte und Abkürzungen bleiben englisch.
 
 ## FIS-Kartenliste vom Laptop (2026-12-21)
 

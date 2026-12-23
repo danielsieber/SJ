@@ -11,10 +11,11 @@ winter); after each period its results replace those of the same period of
 the season before. The top 50 of the CRL (ranks 1-50, at most 6 per nation,
 nobody moves up), the top 3 of the FIS Cup period (one per nation, as
 the FIS does it; the rules say only «top three») give the COC quota of the
-next period: at least 4 (basic quota), at most 7 per nation. The top 3 of the
+next period: at least 4 (basic quota) + the FIS Cup place, at most 7. The top 3 of the
 COC period (at most one per nation, World Cup rules art. 4.1) get a place
 in the World Cup of the next period.
-Checked against the FIS quota list for P3 2026/27 (after P2).
+Checked against the FIS quota lists for P2, P3, P5, P6 2025/26, P1 and P4 2026/27
+(2026-12-22: ranks, points and quotas equal).
 Women (Inter-Continental Cup rules 2026/27, art. 2.2, 2.4): the ICRL is
 built the same way, its top 50 «taken into consideration»; the quota itself
 is fixed: 8 per nation (no formula, no FIS Cup bonus). Older seasons of the
@@ -29,10 +30,9 @@ is skipped and the next athlete moves up until 45 (women: 35 for joint
 events) are reached; equal points on the last place: all of them. Besides:
 the top 3 of the COC period and of the individual JWSC, one per nation.
 
-The periods are cut by the dates of the rules 2026/27, for every season
-(the exact dates of older seasons are not known here):
-P1 to 13 Sep, P2 to 25 Oct, P3 to 20 Dec, P4 to 10 Jan, P5 to 31 Jan,
-P6 to 21 Feb, P7 to the end of the season.
+The periods are cut by the dates of the rules of the season (PERIOD_ENDS;
+the FIS changes them every season: add each new one). Seasons not listed
+there: the dates of 2026/27 (the dates before 2024/25 are not known here).
 """
 
 from __future__ import annotations
@@ -45,8 +45,16 @@ from datetime import date, timedelta
 from . import cards as cards_module
 
 ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII"]
-# the last day of P1 ... P6 (month, day); P7 to the end of the season (April)
-PERIOD_ENDS = [(9, 13), (10, 25), (12, 20), (1, 10), (1, 31), (2, 21)]
+# per season the last day of P1 ... P6 (month, day) of COC, ICOC and FIS Cup; P7 to the end of the season (April).
+# CHECK EVERY SEASON against the FIS rules (COC art. 2.5, ICOC art. 2.5, FIS Cup art. 2.3), the calendar «I-COC + COC + FC»
+# and page 1 of the COC quota list (links: Lists > FIS links). 2024/25 and 2025/26: the editions of then (web.archive.org);
+# a quota list gives the first and last competition of a period, so the ends lie in the gaps between them.
+PERIOD_ENDS = {
+    2024: [(9, 1), (10, 6), (12, 22), (1, 6), (1, 26), (3, 2)],
+    2025: [(9, 21), (10, 26), (12, 21), (1, 6), (1, 25), (3, 1)],
+    2026: [(9, 13), (10, 25), (12, 20), (1, 10), (1, 31), (2, 21)],
+}
+DEFAULT_ENDS = PERIOD_ENDS[2026]
 CRL_CUPS = {"M": ("COC",), "W": ("ICOC", "COC")}   # women: older seasons as COC W
 WRL_CUPS = ("WC", "GP")
 ICOC_QUOTA = 8    # women: fixed quota per nation (I-COC rules art. 2.2)
@@ -72,7 +80,7 @@ def period_of(day: str) -> tuple[int, int]:
     season = season_of(day)
     month, dd = int(day[5:7]), int(day[8:10])
     order = (month - 5) % 12   # May = 0 ... April = 11
-    for number, (end_month, end_day) in enumerate(PERIOD_ENDS, start=1):
+    for number, (end_month, end_day) in enumerate(PERIOD_ENDS.get(season, DEFAULT_ENDS), start=1):
         end_order = (end_month - 5) % 12
         if order < end_order or (order == end_order and dd <= end_day):
             return season, number
@@ -83,11 +91,12 @@ def period_dates(season: int, period: int) -> tuple[str, str]:
     """First and last day of a period (P1 from 1 May, P7 to 30 April)."""
     def day(month, dd):
         return date(season if month >= 5 else season + 1, month, dd)
+    ends = PERIOD_ENDS.get(season, DEFAULT_ENDS)
     start = date(season, 5, 1) if period == 1 else None
     if start is None:
-        month, dd = PERIOD_ENDS[period - 2]
+        month, dd = ends[period - 2]
         start = date.fromordinal(day(month, dd).toordinal() + 1)
-    end = day(*PERIOD_ENDS[period - 1]) if period < 7 else date(season + 1, 4, 30)
+    end = day(*ends[period - 1]) if period < 7 else date(season + 1, 4, 30)
     return start.isoformat(), end.isoformat()
 
 
@@ -503,8 +512,9 @@ def crl(connection: sqlite3.Connection, gender: str = "M", season: int | None = 
     fc_shown = _best_per_nation(_period_ranking(fc_events, fc_jumpers, chosen), WC_SHOWN)
     fc_top = fc_shown[:FC_TOP]
     bonus = {athlete["nsa"]: 1 for athlete in fc_top}
+    # the FIS Cup place comes on top of the basic quota (FIS quota list for P4 2026/27: FRA 4 + 1 = 5, without a place in the CRL)
     quota = [{"nsa": nsa, "crl": per_nation.get(nsa, 0), "fc": bonus.get(nsa, 0),
-              "total": min(QUOTA_MAX, max(BASIC_QUOTA, per_nation.get(nsa, 0) + bonus.get(nsa, 0)))}
+              "total": min(QUOTA_MAX, max(BASIC_QUOTA, per_nation.get(nsa, 0)) + bonus.get(nsa, 0))}
              for nsa in set(per_nation) | set(bonus)]
     quota.sort(key=lambda q: (-q["total"], -q["crl"], q["nsa"]))
     out["quota"] = quota

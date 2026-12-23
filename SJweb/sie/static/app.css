@@ -1230,3 +1230,20 @@ a[data-jumper]:hover, .info-col a[data-jumper]:hover { text-decoration: underlin
 .ski-table tr.on td.on { background: #1d7a3e; color: #fff; font-weight: 700; }
 .ski-table tr.on td.on small { color: #fff; }
 #tabs:empty { display: none; }   /* page Lists: the dropdown instead of the bars */
+.doc-tools { display: flex; gap: 10px; margin: 6px 0 10px; }
+.doc-tools input { width: 320px; font: inherit; padding: 4px 8px; }
+.doc-table td { text-align: left; padding: 4px 10px; }
+.doc-table td.num { text-align: right; white-space: nowrap; }
+.doc-table td:first-child { min-width: 300px; }
+.doc-table td:nth-child(3) { white-space: normal; max-width: 720px; }
+.doc-table .doc-group th { text-align: left; padding: 10px 10px 4px; background: #ececf1; }
+.doc-table small { color: #888; }
+.doc-table .doc-old td:first-child { padding-left: 38px; }
+.doc-table .doc-old td { color: #666; }
+#languages { display: flex; gap: 8px; }
+#menu-panel #languages { padding: 4px 0 8px; border-bottom: 1px solid #ddd; }
+#languages button { flex: none; width: auto; display: flex; padding: 0; margin: 0; border: 0; background: none;
+  cursor: pointer; opacity: .55; }
+#languages button:hover { background: none; opacity: 1; }
+#languages button.active { opacity: 1; outline: 2px solid var(--accent); outline-offset: 1px; }
+#languages img { display: block; width: 20px; height: 15px; box-shadow: 0 0 0 1px rgba(0,0,0,.2); }
