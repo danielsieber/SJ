@@ -559,13 +559,15 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Resultaten und auf der Springerseite; von selbst gelöst, wenn die Wertung wieder stimmt. Punkte bleiben die der FIS.
 - Vinatzer ist lokal und auf dem Server freigegeben (die beiden DBs wissen nichts voneinander; Kommandozeile: README). Zu prüfen sind noch Cai (FC Kranj 20.09.2026), Droz Vincent (AC Chaux-Neuve 09.01.2026), Seto (WC Klingenthal 13.12.2025).
 
-## Springer › Übersicht, «Event» in der Leiste (2026-12-24, gepusht, noch nicht deployt)
+## Springer › Übersicht, «Event» in der Leiste (2026-12-24, deployt 966e054 17:20, Eintrag f6a01a3 im sieberlab-Repo, nicht gepusht)
 
 - Kopfzeile: «Event» statt «Competition» (Auswahl = ganzer Anlass; Competition/Wettkampf nur für den einzelnen Codex). Intern weiter `competition`.
 - Springer-Auswahl nur mit der aktuellen NSA; die Suche findet auch die früheren (`jumperSearchText`).
 - Übersicht: Records zuvorderst; Jumps in the database mit «Events» am Anfang; Disqualifikationen pro Saison als Tabelle (DSQ, NPS, YC, RC;
-  grün ohne DSQ/NPS; zählt alle Durchgänge), Tooltip der Zahl mit den Fällen. `jumper_info.dsq` (pro 100, Feld) entfernt.
+  grün ohne DSQ/NPS, Karten gelb/rot, Blöcke zu 5 Saisons; zählt alle Durchgänge), Tooltip der Zahl mit den Fällen. `jumper_info.dsq` (pro 100, Feld) entfernt.
 - Tabs im schmalen Fenster: Scrollbalken unter den Tabs statt darüber. Tests SJweb 202 OK.
+- iPad-App: iOS legt einen Weichzeichner über den oberen Rand (WebKit-Fehler 301994); dagegen ein Streifen von 20 px (`--strip`, `.ios-app` in
+  `touch.css`). Auf dem echten iPad noch zu bestätigen; reicht es nicht, `--strip` vergrössern.
 
 ## Neuer Name Schiispringe.ch (2026-12-23, deployt 28db11e 14:29, Eintrag 02d442e im sieberlab-Repo, nicht gepusht)
 
