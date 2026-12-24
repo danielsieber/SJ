@@ -52,7 +52,8 @@ All¦Alle¦Alli
 None¦Keine¦Keini
 Comp¦Wettk.
 Comp.¦Wettk.
-Comps¦Wettk.
+Events with a competition jump: a weekend at one hill, often with several competitions¦Events mit einem Wettkampfsprung: ein Wochenende auf einer Schanze, oft mit mehreren Wettkämpfen¦Events mit eme Wettkampfsprung: es Wuchenänd uf ere Schanze, oft mit mehrere Wettkämpf
+Jumps in competition rounds (up to two per competition)¦Sprünge in Wettkampfdurchgängen (bis zu zwei pro Wettkampf)¦Sprüng i Wettkampfdurchgäng (bis zu zwei pro Wettkampf)
 comp.¦Wettk.
 Competition rounds only¦Nur Wettkampfdurchgänge¦Nume Wettkampfdurchgäng
 Info: symbols and formulas¦Info: Symbole und Formeln¦Info: Symbol und Formle
@@ -112,7 +113,7 @@ Update season¦Update Saison
 Update homologations¦Update Homologationen¦Update Homologatione
 Update history¦Update-Verlauf
 Update database¦Datenbank aktualisieren¦Datebank aktualisiere
-Only the competitions of today: new PDFs, known ones only when the FIS changed them (fast)¦Nur die Wettkämpfe von heute: neue PDFs, bekannte nur, wenn die FIS sie geändert hat (schnell)¦Nume d Wettkämpf vo hüt: neui PDFs, bekannti nume, wänn d FIS si gänderet hät (schnäll)
+Only the events of today: new PDFs, known ones only when the FIS changed them (fast)¦Nur die Events von heute: neue PDFs, bekannte nur, wenn die FIS sie geändert hat (schnell)¦Nume d Events vo hüt: neui PDFs, bekannti nume, wänn d FIS si gänderet hät (schnäll)
 Events from today less 3 days (or the last update, if older) to today plus 3 days¦Events von heute minus 3 Tage (oder seit dem letzten Update, falls älter) bis heute plus 3 Tage¦Events vo hüt minus 3 Täg (oder sit em letschte Update, wänn das älter isch) bis hüt plus 3 Täg
 The whole FIS season: calendar, all events¦Die ganze FIS-Saison: Kalender, alle Events¦Di ganz FIS-Saison: Kaländer, alli Events
 The last updates, also those of the night: duration, new PDFs, warnings¦Die letzten Updates, auch die der Nacht: Dauer, neue PDFs, Warnungen¦Di letschte Updates, au die vo de Nacht: Duur, neui PDFs, Warnige
@@ -178,19 +179,20 @@ Not loaded¦Nicht geladen¦Nöd glade
 Not read¦Nicht gelesen¦Nöd gläse
 No jumper found¦Kein Springer gefunden¦Kein Springer gfunde
 No list found¦Keine Liste gefunden¦Kei Lischte gfunde
-No competition found¦Kein Wettkampf gefunden¦Kein Wettkampf gfunde
+No event found¦Kein Event gefunden¦Kein Event gfunde
+Choose an event.¦Wähle einen Event.¦Wähl en Event uus.
 Choose a jumper …¦Springer wählen …¦Springer uswähle …
 Choose a list …¦Liste wählen …¦Lischte uswähle …
 Choose another jumper.¦Wähle einen anderen Springer.¦Nimm en andere Springer.
-Competition could not be loaded¦Wettkampf konnte nicht geladen werden¦De Wettkampf hät nöd chöne glade wärde
-Competitions could not be loaded¦Wettkämpfe konnten nicht geladen werden¦D Wettkämpf händ nöd chöne glade wärde
+Event could not be loaded¦Event konnte nicht geladen werden¦De Event hät nöd chöne glade wärde
+Events could not be loaded¦Events konnten nicht geladen werden¦D Events händ nöd chöne glade wärde
 Jumpers could not be loaded¦Springer konnten nicht geladen werden¦D Springer händ nöd chöne glade wärde
 Jumper could not be loaded¦Springer konnte nicht geladen werden¦De Springer hät nöd chöne glade wärde
 List could not be loaded¦Liste konnte nicht geladen werden¦D Lischte hät nöd chöne glade wärde
 The list could not be loaded¦Die Liste konnte nicht geladen werden¦D Lischte hät nöd chöne glade wärde
 Users could not be loaded¦Benutzer konnten nicht geladen werden¦D Benutzer händ nöd chöne glade wärde
 Certificates could not be loaded¦Zertifikate konnten nicht geladen werden¦D Zertifikat händ nöd chöne glade wärde
-Competition not found¦Wettkampf nicht gefunden¦Wettkampf nöd gfunde
+Event not found¦Event nicht gefunden¦Event nöd gfunde
 Jumper not found¦Springer nicht gefunden¦Springer nöd gfunde
 PDF not found¦PDF nicht gefunden¦PDF nöd gfunde
 List not found¦Liste nicht gefunden¦Lischte nöd gfunde
@@ -323,11 +325,11 @@ saved for My charts¦für meine Grafiken gespeichert¦für mini Grafike gspicher
 Open the view¦Ansicht öffnen¦Aasicht uftue
 Back to the report¦Zurück zum Bericht¦Zrugg zum Bricht
 Order and remove the charts¦Grafiken ordnen und entfernen¦Grafike ordne und wägnäh
-Open competitions with¦Wettkämpfe öffnen mit¦Wettkämpf uftue mit
+Open events with¦Events öffnen mit¦Events uftue mit
 Open jumpers with¦Springer öffnen mit¦Springer uftue mit
 the last view¦der letzten Ansicht¦de letschte Aasicht
 Drag¦Ziehen¦Zieh
-No charts yet. Choose a view and click ☆ in a chart (charts per round) or ☆ My charts in the bar above (whole views); they come here in that order, for every competition.¦Noch keine Grafiken. Wähle eine Ansicht und klicke auf ☆ in einer Grafik (Grafiken pro Durchgang) oder auf ☆ Meine Grafiken in der Leiste oben (ganze Ansichten); sie erscheinen hier in dieser Reihenfolge, für jeden Wettkampf.¦Na kei Grafike. Wähl e Aasicht und klick uf ☆ inere Grafik (Grafike pro Durchgang) oder uf ☆ Mini Grafike i de Leischte obe (ganzi Aasichte); si chömed da i dere Reihefolg, für jede Wettkampf.
+No charts yet. Choose a view and click ☆ in a chart (charts per round) or ☆ My charts in the bar above (whole views); they come here in that order, for every event.¦Noch keine Grafiken. Wähle eine Ansicht und klicke auf ☆ in einer Grafik (Grafiken pro Durchgang) oder auf ☆ Meine Grafiken in der Leiste oben (ganze Ansichten); sie erscheinen hier in dieser Reihenfolge, für jeden Event.¦Na kei Grafike. Wähl e Aasicht und klick uf ☆ inere Grafik (Grafike pro Durchgang) oder uf ☆ Mini Grafike i de Leischte obe (ganzi Aasichte); si chömed da i dere Reihefolg, für jede Event.
 No charts yet. Choose a view and click ☆ My charts in the bar above; the views come here in that order, for every jumper.¦Noch keine Grafiken. Wähle eine Ansicht und klicke auf ☆ Meine Grafiken in der Leiste oben; die Ansichten erscheinen hier in dieser Reihenfolge, für jeden Springer.¦Na kei Grafike. Wähl e Aasicht und klick uf ☆ Mini Grafike i de Leischte obe; d Aasichte chömed da i dere Reihefolg, für jede Springer.
 Add to myTeam¦Zu myTeam¦Zu myTeam
 Remove from myTeam¦Aus myTeam entfernen¦Us myTeam näh
@@ -336,7 +338,7 @@ no jumper yet¦noch kein Springer¦na kein Springer
 Add: name or FIS code¦Hinzufügen: Name oder FIS-Code¦Dezuetue: Name oder FIS-Code
 myTeam could not be saved on the server¦myTeam konnte nicht auf dem Server gespeichert werden¦myTeam hät nöd chöne uf em Server gspicheret wärde
 {} (not used in this view)¦{} (in dieser Ansicht nicht verwendet)¦{} (i dere Aasicht nöd bruucht)
-{} (not in this competition)¦{} (nicht in diesem Wettkampf)¦{} (nöd i dem Wettkampf)
+{} (not in this event)¦{} (nicht in diesem Event)¦{} (nöd i dem Event)
 {} (saved for My charts)¦{} (für meine Grafiken gespeichert)¦{} (für mini Grafike gspicheret)
 {}: all on / off¦{}: alle ein / aus¦{}: alli ii / us
 {} (favourite NSA)¦{} (Favoriten-NSA)¦{} (Favorite-NSA)
@@ -900,6 +902,14 @@ short of P¦vor P
 over # m¦über # m
 within # m¦innerhalb # m
 suit #¦Anzug #¦Aazug #
+valid #–#¦gültig #–#
+suspended # comp.¦gesperrt # Wettk.¦gsperrt # Wettk.
+skis #¦Ski #
+binding #¦Bindung #¦Bindig #
+boots #¦Schuhe #¦Schueh #
+helmet, goggles, gloves #¦Helm, Brille, Handschuhe #¦Helm, Brülle, Händsche #
+other #¦andere #¦anderi #
+not given #¦nicht angegeben #¦nöd aagää #
 Quota cuts¦Quotenkürzungen¦Quotechürzige
 Quota cuts (red cards)¦Quotenkürzungen (rote Karten)¦Quotechürzige (roti Charte)
 quota −#¦Quote −#
@@ -1199,8 +1209,11 @@ grey and italic: only in the cup standings (no result list here, so no PDF and n
 no team competitions (their points count for the nations)¦keine Teamwettkämpfe (deren Punkte zählen für die Nationen)¦kei Teamwettkämpf (dene iri Pünkt zelled für d Natione)
 From the cup standings only: no result list here¦Nur aus der Cup-Wertung: keine Resultatliste hier¦Nume us de Cup-Wertig: kei Resultatlischte da
 from the cup standings PDFs¦aus den PDFs der Cup-Wertungen¦us de PDFs vo de Cup-Wertige
-per # qualification and competition jumps; the field #¦pro # Quali- und Wettkampfsprünge; das Feld #¦pro # Quali- und Wettkampfsprüng; s Fäld #
-(# per #, field #)¦(# pro #, Feld #)¦(# pro #, Fäld #)
+Season (May to April) with at least one jump; green: no DSQ and no NPS¦Saison (Mai bis April) mit mindestens einem Sprung; grün: keine DSQ und keine NPS¦Saison (Mai bis April) mit mindeschtens eim Sprung; grüen: kei DSQ und kei NPS
+Disqualifications of the season, all rounds¦Disqualifikationen der Saison, alle Durchgänge¦Disqualifikatione vo de Saison, alli Durchgäng
+Not permitted to start: of the season, all rounds¦Nicht zum Start zugelassen: in der Saison, alle Durchgänge¦Nöd zum Start zueglaa: i de Saison, alli Durchgäng
+Yellow cards of the season (cards exist from #/#)¦Gelbe Karten der Saison (Karten gibt es ab #/#)¦Gäli Charte vo de Saison (Charte gits ab #/#)
+Red cards of the season (cards exist from #/#)¦Rote Karten der Saison (Karten gibt es ab #/#)¦Roti Charte vo de Saison (Charte gits ab #/#)
 No wind luck: no round with wind, wind points and at least # jumps¦Kein Windglück: kein Durchgang mit Wind, Windpunkten und mindestens # Sprüngen¦Kes Windglück: kein Durchgang mit Wind, Windpünkt und mindeschtens # Sprüng
 (or the server still runs the old version)¦(oder der Server läuft noch mit der alten Version)¦(oder de Server lauft na mit de alte Version)
 // ---------- lists

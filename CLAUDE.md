@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-23 (iPad, Offene Punkte)
+Zuletzt aktualisiert: 2026-12-24 (Springer-Übersicht, «Event»)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -558,6 +558,14 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Cup-Wertungen ab 2025/26. Neue Fälle sehen nur Admins (auch ☰ «Offene Punkte zu prüfen: n»), freigegebene alle, mit ⚠ in den Cup-Listen,
   Resultaten und auf der Springerseite; von selbst gelöst, wenn die Wertung wieder stimmt. Punkte bleiben die der FIS.
 - Vinatzer ist lokal und auf dem Server freigegeben (die beiden DBs wissen nichts voneinander; Kommandozeile: README). Zu prüfen sind noch Cai (FC Kranj 20.09.2026), Droz Vincent (AC Chaux-Neuve 09.01.2026), Seto (WC Klingenthal 13.12.2025).
+
+## Springer › Übersicht, «Event» in der Leiste (2026-12-24, gepusht, noch nicht deployt)
+
+- Kopfzeile: «Event» statt «Competition» (Auswahl = ganzer Anlass; Competition/Wettkampf nur für den einzelnen Codex). Intern weiter `competition`.
+- Springer-Auswahl nur mit der aktuellen NSA; die Suche findet auch die früheren (`jumperSearchText`).
+- Übersicht: Records zuvorderst; Jumps in the database mit «Events» am Anfang; Disqualifikationen pro Saison als Tabelle (DSQ, NPS, YC, RC;
+  grün ohne DSQ/NPS; zählt alle Durchgänge), Tooltip der Zahl mit den Fällen. `jumper_info.dsq` (pro 100, Feld) entfernt.
+- Tabs im schmalen Fenster: Scrollbalken unter den Tabs statt darüber. Tests SJweb 202 OK.
 
 ## Neuer Name Schiispringe.ch (2026-12-23, deployt 28db11e 14:29, Eintrag 02d442e im sieberlab-Repo, nicht gepusht)
 

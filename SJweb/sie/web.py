@@ -129,7 +129,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
     def competition(request):
         comp = read(api.competition, request.path_params["comp_id"])
         if comp is None:
-            return JSONResponse({"error": "Competition not found"}, status_code=404)
+            return JSONResponse({"error": "Event not found"}, status_code=404)
         return JSONResponse(comp)
 
     def jumpers(request):

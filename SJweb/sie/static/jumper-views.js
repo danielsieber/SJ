@@ -895,15 +895,16 @@ function renderJumperInfo(w) {
     row.card = c;
   }
   rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  // the card: the FIS list, else the report, else «YC/RC» of the result list (cards from 2025/26)
+  const cardColour = (r) => (r.card ? (r.card.card === "Red" ? "red-card" : "yellow-card")
+    : r.eqcr && r.eqcr.card ? cardOf(r.eqcr.card).colour : r.listCard);
   const cell = (r) => {
-    // the card: the FIS list, else the report, else «YC/RC» of the result list (cards from 2025/26)
-    const colour = r.card ? (r.card.card === "Red" ? "red-card" : "yellow-card")
-      : r.eqcr && r.eqcr.card ? cardOf(r.eqcr.card).colour : r.listCard;
+    const colour = cardColour(r);
     return colour ? `<i class="card ${colour}" title="${colour === "red-card" ? "Red" : "Yellow"} card"></i>` : "";
   };
-  const cardText = (r) => {
+  const cardLines = (r) => {
     const c = r.card;
-    if (!c) return r.eqcr && r.eqcr.card ? escapeHtml(cardOf(r.eqcr.card).text) : "";
+    if (!c) return r.eqcr && r.eqcr.card ? [cardOf(r.eqcr.card).text] : [];
     const parts = [`${c.card}${c.red_number ? ` (${c.red_number}.)` : ""} · valid ${cardDay(c.valid_from)}–${cardDay(c.valid_until)}`];
     const superseded = /of (\d{2})\.(\d{2})\.(\d{4})/.exec(c.superseded_by || "");
     if (superseded) parts.push(`→ red card ${superseded[1]}.${superseded[2]}.`);
@@ -911,13 +912,15 @@ function renderJumperInfo(w) {
       parts.push(`suspended ${c.suspension_count} comp.${c.suspension_level ? ` (${c.suspension_level})` : ""}, start from ${cardDay(c.start_from)}` +
         `${c.suspension_status ? ` · ${c.suspension_status.toLowerCase()}` : ""}`);
     if (c.quota_cut) parts.push(`${c.nsa} −${c.quota_cut} quota: ${c.quota_events || ""}`);
-    return parts.map(escapeHtml).join("<br>");
+    return parts;
   };
-  const reasonText = (r) => {
+  const cardText = (r) => cardLines(r).map(escapeHtml).join("<br>");
+  const reasonPlain = (r) => {
     const violation = (r.card && r.card.violation) || (r.eqcr && r.eqcr.violation) || r.reason;
     const remark = r.card && r.card.remark ? ` · ${r.card.remark}` : "";
-    return escapeHtml(`${violation || ""}${remark}`);
+    return `${violation || ""}${remark}`;
   };
+  const reasonText = (r) => escapeHtml(reasonPlain(r));
   // tooltip: the suspended competitions, the remark of the report, the full article
   const tip = (r) => {
     const suspended = r.card && r.card.suspended ? `Suspended competitions:\n${r.card.suspended}` : "";
@@ -925,6 +928,11 @@ function renderJumperInfo(w) {
     const violation = (r.card && r.card.violation) || (r.eqcr && r.eqcr.violation) || r.reason;
     return [suspended, remarks, typeof articleText === "function" ? articleText(violation) : violation].filter(Boolean).join("\n\n");
   };
+  // tooltip of a number in the table per season: its cases (when, where, reason, card); a single one with the rule
+  const casesTip = (list) => list.map((r) => [
+    `${r.what} ${longDate(r.date)} · ${r.event.replace(/^\d{4}-\d{2}-\d{2}\s+([MWA]\s+)?/, "")} · ${r.round}`,
+    reasonPlain(r) ? `Reason: ${reasonPlain(r)}` : "Reason: not given",
+    ...cardLines(r), ...(list.length === 1 && tip(r) !== reasonPlain(r) && tip(r) ? ["", tip(r)] : [])].join("\n")).join("\n\n");
   // RL and EQCR in their own columns: the buttons stand one under the other
   const links = (r) => `<td class="pdf">${r.rl ? `<a href="${escapeHtml(r.rl.href)}" target="_blank" rel="noopener" title="${escapeHtml(r.rl.title)}">RL</a>` : ""}</td>` +
     `<td class="pdf">${r.eqcr && r.eqcr.url ? `<a href="${escapeHtml(r.eqcr.url)}" target="_blank" rel="noopener" title="FIS Equipment Control Report ${escapeHtml(r.eqcr.codex)}">EQCR</a>` : ""}</td>`;
@@ -944,7 +952,7 @@ function renderJumperInfo(w) {
     '<div class="info-block jov-ranking"><div class="info-title">Ranking</div><div class="jinfo-body"><div class="jinfo-state"></div>' +
     '<div class="jov-charts"><div class="jov-chart last10"></div><div class="jov-chart lists"></div><div class="jov-chart ranks"></div>' +
     '<div class="jov-chart points"></div><div class="jov-zoom" title="Drag or widen: the time of the three charts"></div></div></div></div>' +
-    `<div class="info-block"><div class="info-title">Disquali-<br>fications<br><small>${rows.length}</small></div><div class="jinfo-body">${dsqSummary(rows)}${disq}</div></div>`;
+    `<div class="info-block"><div class="info-title">Disquali-<br>fications<br><small>${rows.length}</small></div><div class="jinfo-body">${dsqSummary(rows, jumps, cardColour, casesTip)}${disq}</div></div>`;
   w.append(page);
   syncInfoColumns(page);
   sizeCardTimeline(page);
@@ -990,15 +998,18 @@ function personalBlocks(periods) {
   c1.push([["Ski brands", "lab", 3]], ...(periods.length ? [...periods].reverse().map((b) => [[escapeHtml(b.brand)], [span(b.from, b.to)], [String(b.n), "num"]])
     : [[["none in the result lists"], [""], [""]]]));
   const total = p.cups.reduce((t, c) => { ["T", "P", "Q", "W", "jumps", "comps"].forEach((k) => { t[k] = (t[k] || 0) + (c[k] || 0); }); return t; }, {});
-  const statRow = (c, label) => [[label, "lab"], ...["T", "P", "Q", "W", "jumps", "comps"].map((k) => [String(c[k] || 0), "num"]),
-    [c.from ? `${c.from.slice(0, 4)}–${c.to.slice(0, 4)}` : ""]];
+  const years = (c) => [...new Set([c.from.slice(0, 4), c.to.slice(0, 4)])].join("–");
+  const statRow = (c, label) => [[label, "lab"], ...["comps", "T", "P", "Q", "W", "jumps"].map((k) => [String(c[k] || 0), "num"]),
+    [c.from ? years(c) : ""]];
+  const about = (text, title) => `<span title="${title}">${text}</span>`;
   const c2 = [[["Jumps in the database", "lab", 8]],
-    [["Cup", "lab"], ["Train.", "lab num"], ["Trial", "lab num"], ["Quali", "lab num"], ["Comp.", "lab num"], ["Jumps", "lab num"],
-     ["Comps", "lab num"], ["Years", "lab"]],
+    [["Cup", "lab"], [about("Events", "Events with a competition jump: a weekend at one hill, often with several competitions"), "lab num"],
+     ["Train.", "lab num"], ["Trial", "lab num"], ["Quali", "lab num"],
+     [about("Comp.", "Jumps in competition rounds (up to two per competition)"), "lab num"], ["Jumps", "lab num"], ["Years", "lab"]],
     ...p.cups.map((c) => statRow(c, escapeHtml(c.cup))), statRow(total, "Total")];
   return infoBlock("Personal", [c0, c1, cb, career.milestones, career.mates], { names: ["jp0", "jp1", "jpb", "jp2", "jp3"] }) +
     // the 2nd row of the group Personal: a grey line from column 2 (between groups black)
-    infoBlock("", [c2, career.results, career.records, career.hills], { names: ["jc0", "jc1", "jc2", "jc3"] })
+    infoBlock("", [career.records, c2, career.results, career.hills], { names: ["jc0", "jc1", "jc2", "jc3"] })
       .replace('<div class="info-block">', '<div class="info-block info-cont">');
 }
 
@@ -1104,9 +1115,37 @@ function openWindowsText(cards) {
   return parts.length ? parts.join(" · ") : "no open card";
 }
 
-// DSQ per season (his and the field per 100 qualification/competition jumps) and the reasons
-function dsqSummary(rows) {
-  const seasons = ((state.jumper.info && state.jumper.info.dsq) || []).filter((s) => s.dsq);
+// DSQ, NPS and cards per season (May–April; every season with a jump, the newest first), counted from the rows of
+// the table below; green: a season without DSQ and NPS. Cards exist from 2025/26 («–» before).
+const FIRST_CARD_SEASON = 2026;
+function dsqSeasons(rows, jumps, cardColour) {
+  const seasonOf = (day) => Number(String(day).slice(0, 4)) + (Number(String(day).slice(5, 7)) >= 5 ? 1 : 0);
+  const seasons = new Map();
+  const at = (day) => {
+    const s = seasonOf(day);
+    if (!seasons.has(s)) seasons.set(s, { DSQ: [], NPS: [], YC: [], RC: [] });
+    return seasons.get(s);
+  };
+  jumps.filter((x) => x.date).forEach((x) => at(x.date));
+  for (const r of rows.filter((x) => x.date)) {
+    const season = at(r.date);
+    if (r.what === "DSQ" || r.what === "NPS") season[r.what].push(r);
+    const colour = cardColour(r);
+    if (colour) season[colour === "red-card" ? "RC" : "YC"].push(r);
+  }
+  return [...seasons].sort((a, b) => b[0] - a[0]).map(([season, n]) => ({ season, ...n }));
+}
+function dsqSeasonTable(seasons, casesTip) {
+  if (!seasons.length) return "";
+  const number = (cases) => (cases.length ? `<td class="some" title="${escapeHtml(casesTip(cases))}">${cases.length}</td>` : '<td class="none">0</td>');
+  const card = (s, cases) => (s.season < FIRST_CARD_SEASON && !cases.length ? '<td class="none">–</td>' : number(cases));
+  return `<table class="ranking-table dsq-seasons"><thead><tr><th>Season</th><th>DSQ</th><th>NPS</th><th>YC</th><th>RC</th></tr></thead><tbody>${
+    seasons.map((s) => `<tr class="${s.DSQ.length + s.NPS.length ? "" : "clean"}"><td>${s.season - 1}/${String(s.season).slice(2)}</td>` +
+      `${number(s.DSQ)}${number(s.NPS)}${card(s, s.YC)}${card(s, s.RC)}</tr>`).join("")}</tbody></table>`;
+}
+
+// The open cards, DSQ and cards per season, the reasons
+function dsqSummary(rows, jumps, cardColour, casesTip) {
   // the section of the equipment rules (SCE 1 skis, 2 bindings, 3 boots, 4 suit, 10–12 helmet, goggles, gloves), else words
   const SCE = { 1: "skis", 2: "binding", 3: "boots", 4: "suit", 10: "helmet, goggles, gloves", 11: "helmet, goggles, gloves",
     12: "helmet, goggles, gloves" };
@@ -1123,11 +1162,9 @@ function dsqSummary(rows) {
     const key = reasonOf((r.card && r.card.violation) || (r.eqcr && r.eqcr.violation) || r.reason);
     reasons[key] = (reasons[key] || 0) + 1;
   }
-  const seasonText = seasons.map((s) => `${s.season - 1}/${String(s.season).slice(2)}: <b>${s.dsq}</b> ` +
-    `<span title="per 100 qualification and competition jumps; the field ${s.field}">(${(100 * s.dsq / s.jumps).toFixed(1)} per 100, field ${s.field})</span>`).join(" · ");
   const reasonText = Object.entries(reasons).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(" · ");
   return `<div class="jinfo-sum"><div><b>Open now</b> ${openWindowsText(state.jumper.cards || [])}</div>` +
-    (seasonText ? `<div><b>Per season</b> ${seasonText}</div>` : "") + (reasonText ? `<div><b>Reasons</b> ${reasonText}</div>` : "") + "</div>";
+    (reasonText ? `<div><b>Reasons</b> ${reasonText}</div>` : "") + `</div>${dsqSeasonTable(dsqSeasons(rows, jumps, cardColour), casesTip)}`;
 }
 
 // ---------- Overview › Ranking: the last 10 results, SJELO/SJP52 and the ranking lists of the last 7 periods ----------

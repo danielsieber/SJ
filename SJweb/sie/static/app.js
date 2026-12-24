@@ -193,13 +193,10 @@ function filteredCompetitions() {
 }
 
 // Jumper picker: "SUI SIEBER Marius (8072)"; jumpers of the favourite NSAs first.
-// «BLR (AIN) SVIATLOU Pavel (219945)»: the NSA of the list, other NSAs of his
-// result lists in brackets (neutral athletes AIN): the search finds both.
-const jumperText = (p) => {
-  const other = String(p.pdf_nsas || "").split(",").filter((n) => n && n !== p.nsa);
-  return `${p.nsa || "–"}${other.length ? ` (${other.join("/")})` : ""} ${p.surname || ""} ${p.firstname || ""} (${p.fis_code})`
-    .replace(/\s+/g, " ");
-};
+// Only the NSA of today is shown; the search also finds the other NSAs of the result lists (a change
+// of nation, neutral athletes AIN).
+const jumperText = (p) => `${p.nsa || "–"} ${p.surname || ""} ${p.firstname || ""} (${p.fis_code})`.replace(/\s+/g, " ");
+const jumperSearchText = (p) => `${jumperText(p)} ${p.pdf_nsas || ""}`.toLowerCase();
 
 function filteredJumpers() {
   const words = $("#search").value.toLowerCase().split(/\s+/).filter(Boolean);
@@ -208,7 +205,7 @@ function filteredJumpers() {
   const found = (state.jumpers || []).filter((p) =>
     (!p.gender || state.genders.has(p.gender)) &&
     (!letters.size || letters.has(p.gender)) &&
-    texts.every((word) => jumperText(p).toLowerCase().includes(word)));
+    texts.every((word) => jumperSearchText(p).includes(word)));
   const fav = (p) => (state.favNsas.has(p.nsa) || inMyTeam(p.fis_code) ? 0 : 1);
   return found.sort((a, b) => fav(a) - fav(b));   // stable: NSA, name as from the API
 }
@@ -257,7 +254,7 @@ function renderPicker() {
     const li = document.createElement("li");
     li.className = "empty";
     li.textContent = state.page === "jumper" ? (state.jumpers ? "No jumper found" : "Loading …")
-      : state.page === "rankings" ? "No list found" : "No competition found";
+      : state.page === "rankings" ? "No list found" : "No event found";
     list.append(li);
     return;
   }
@@ -513,7 +510,7 @@ async function selectCompetition(id) {
   try {
     state.comp = await getJson(`/api/competition/${id}`);
   } catch (error) {
-    toast(`Competition could not be loaded: ${error.message}`);
+    toast(`Event could not be loaded: ${error.message}`);
     return;
   }
   state.hiddenRounds.clear();
@@ -902,7 +899,7 @@ function renderWorkspace() {
       b.disabled = !of.length;
       b.setAttribute("aria-pressed", of.length ? of.some((r) => !state.hiddenRounds.has(r.tab))
         : state.myCharts.rounds.includes(b.dataset.type));
-      b.title = TYPE_NAMES[b.dataset.type] + (of.length ? " (saved for My charts)" : " (not in this competition)");
+      b.title = TYPE_NAMES[b.dataset.type] + (of.length ? " (saved for My charts)" : " (not in this event)");
     }
   });
   document.querySelectorAll("#groups .toggle").forEach((b) => b.setAttribute("aria-pressed", !state.hiddenGroups.has(b.dataset.group)));
@@ -927,7 +924,7 @@ function renderWorkspace() {
     return;
   }
   if (!state.comp) {
-    workspace.innerHTML = '<p class="placeholder">Choose a competition.</p>';
+    workspace.innerHTML = '<p class="placeholder">Choose an event.</p>';
     return;
   }
   const round = state.tab.startsWith("results.") && state.comp.rounds.find((r) => r.tab === state.tab.slice(8));
@@ -5308,7 +5305,7 @@ function renderMyCharts(workspace) {
   if (!items.length) {
     workspace.innerHTML = '<p class="placeholder">No charts yet. Choose a view and click ☆ in a chart ' +
       '(charts per round) or ☆ My charts in the bar above (whole views); they come here in that order, ' +
-      'for every competition.</p>';
+      'for every event.</p>';
     return;
   }
   if (items.some(([, item]) => item.kind !== "view")) legend(workspace, competitionGates(), "trend");
@@ -5424,7 +5421,7 @@ function myChartsControls(right) {
   edit.title = state.myEdit ? "Back to the report" : "Order and remove the charts";
   edit.addEventListener("click", () => { state.myEdit = !state.myEdit; renderSubtabs(); renderWorkspace(); });
   const start = document.createElement("label");
-  start.innerHTML = 'Open competitions with <select><option value="last">the last view</option>' +
+  start.innerHTML = 'Open events with <select><option value="last">the last view</option>' +
     '<option value="mycharts">My charts</option><option value="info">Overview</option></select>';
   const startSelect = start.querySelector("select");
   startSelect.value = state.myCharts.start;
@@ -6230,7 +6227,7 @@ async function start() {
     showLastUpdate();
     setInterval(showLastUpdate, 60000);
   } catch (error) {
-    toast(`Competitions could not be loaded: ${error.message}`);
+    toast(`Events could not be loaded: ${error.message}`);
     return;
   }
   const hash = new URLSearchParams(location.hash.slice(1));

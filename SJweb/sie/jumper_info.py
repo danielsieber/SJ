@@ -3,7 +3,6 @@
     teammates   the jumpers of his nation and gender born a year around him with a jump in the last year
     status      level (the cup with the most competition rounds of the last year) and the status after the
                 FIS rules 2026/27 (WC / COC / FC, women WC / I-COC) from the cup points of this and the last season
-    dsq         his DSQ/NPS per season and those of the field per 100 jumps (qualification and competition)
     history     Form: the weekly Elo and Golf rank since the first round (golf.form), the WRL and CRL rank
                 after each World Cup period, the cup standings after each event; the best Elo rank, the rank
                 among the jumpers of his year of birth
@@ -67,30 +66,9 @@ def status(connection: sqlite3.Connection, fis_code: int, gender: str) -> dict:
     return {"level": level, "rounds": dict(rounds), "fis": fis, "why": f"{why} (this or the last season)"}
 
 
-def dsq(connection: sqlite3.Connection, fis_code: int, gender: str) -> list[dict]:
-    """Per season (May–April): his DSQ/NPS and qualification/competition jumps; the field per 100 jumps."""
-    season = "CAST(strftime('%Y', r.date) AS INT) + (CAST(strftime('%m', r.date) AS INT) >= 5)"
-    mine = connection.execute(
-        f"SELECT {season} AS s, SUM(j.status IN ('DSQ', 'NPS')) AS d, COUNT(*) AS n FROM jump j JOIN round r "
-        "ON r.round_id = j.round_id WHERE j.fis_code = ? AND r.round_type IN ('W', 'Q') AND r.date IS NOT NULL "
-        "AND (j.status IS NULL OR j.status NOT IN ('DNS')) GROUP BY s", (fis_code,)).fetchall()
-    field = {r["s"]: r for r in connection.execute(
-        f"SELECT {season} AS s, SUM(j.status IN ('DSQ', 'NPS')) AS d, COUNT(*) AS n FROM jump j JOIN round r "
-        "ON r.round_id = j.round_id JOIN competition c ON c.comp_id = r.comp_id WHERE c.gender = ? "
-        "AND r.round_type IN ('W', 'Q') AND r.date IS NOT NULL AND (j.status IS NULL OR j.status NOT IN ('DNS')) "
-        "GROUP BY s", (gender,)).fetchall()}
-    out = []
-    for r in mine:
-        f = field.get(r["s"])
-        out.append({"season": r["s"], "dsq": r["d"] or 0, "jumps": r["n"],
-                    "field": round(100 * (f["d"] or 0) / f["n"], 2) if f and f["n"] else None})
-    return sorted(out, key=lambda x: x["season"])
-
-
 def info(connection: sqlite3.Connection, fis_code: int) -> dict:
     gender = (connection.execute("SELECT gender FROM jumper WHERE fis_code = ?", (fis_code,)).fetchone() or {}).get("gender") or "M"
-    return {"teammates": teammates(connection, fis_code), "status": status(connection, fis_code, gender),
-            "dsq": dsq(connection, fis_code, gender)}
+    return {"teammates": teammates(connection, fis_code), "status": status(connection, fis_code, gender)}
 
 
 # ---------- Form: the history ----------
