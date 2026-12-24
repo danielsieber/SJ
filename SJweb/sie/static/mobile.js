@@ -6,6 +6,9 @@ const phone = () => PHONE_MEDIA.matches;
 const touchUi = () => PHONE_MEDIA.matches || TOUCH.matches;   // phone or tablet
 // Safari on iPad (names itself a Mac) and iPhone: no contextmenu by a long press
 const IOS = /iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+// Opened from the home screen there: the system blurs the upper edge of the page (WebKit bug 301994), see .ios-app in touch.css
+if (IOS) document.documentElement.classList.add("ios");
+if (IOS && (navigator.standalone || matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("ios-app");
 const BIG_CHARTS = ".chart, .fair-chart, .tm-hist-chart, .golf-points-chart, .golf-chart, .jov-chart";
 const touchCharts = new Set();
 

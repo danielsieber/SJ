@@ -1197,12 +1197,15 @@ i.card.name-card { margin-left: 1em; }   /* an em after the name */
 .jumper-info .jinfo-charts .jinfo-chart { flex: 1 1 0; min-width: 380px; max-width: none; }
 .jumper-info .jinfo-sum { font-size: 13px; line-height: 20px; margin: 0 0 8px; }
 .jumper-info .jinfo-sum i.card { margin: 0 3px 0 0; vertical-align: -2px; }
-.ranking-table.dsq-seasons { width: auto; margin: 0 0 10px; }
+.dsq-blocks { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 24px; margin: 0 0 10px; }
+.ranking-table.dsq-seasons { width: auto; }
 .dsq-seasons th, .dsq-seasons td { text-align: center; }
 .ranking-table.dsq-seasons th { cursor: default; position: static; }
 .dsq-seasons td.some { font-weight: 700; cursor: help; }
 .dsq-seasons td.none { color: var(--muted); }
 .ranking-table.dsq-seasons tbody tr.clean td { background-color: #d8efdd; }
+.ranking-table.dsq-seasons tbody td.yc { background-color: #fff4c2; }   /* as the rows of the table below */
+.ranking-table.dsq-seasons tbody td.rc { background-color: #fbdcdc; }
 
 /* The name of a jumper is a link everywhere: black as the text, underlined under the mouse */
 a[data-jumper], .info-col a[data-jumper] { color: inherit; text-decoration: none; }

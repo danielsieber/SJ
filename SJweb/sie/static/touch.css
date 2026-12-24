@@ -16,6 +16,15 @@ th[title], button[title], td[title], a[title], i[title] { -webkit-user-select: n
 .dgw-close { position: fixed; z-index: 1001; right: 10px; bottom: 10px; width: 46px; height: 46px; border: 0; border-radius: 6px;
   background: var(--accent); color: #fff; font-size: 22px; }
 
+/* App from the home screen of iPad and iPhone: iOS blurs the upper edge of the page below the clock. A strip in the colour of the
+   bar lies there (fixed and opaque: Safari takes the colour of such an element), bar and big charts begin below it */
+.ios-app { --strip: calc(env(safe-area-inset-top) + 20px); }
+html.ios-app body { padding-top: var(--strip); }
+.ios-app body::before { content: ""; position: fixed; z-index: 20; top: 0; left: 0; right: 0; height: var(--strip); background: var(--bar); pointer-events: none; }
+html.ios-app .maximized, html.ios-app .dgw-overlay { top: calc(var(--strip) + 4px); }
+/* Safari writes buttons without a colour of their own in blue */
+:where(.ios button:enabled) { color: var(--text); }
+
 /* tooltips: the columns of several jumps below each other */
 .phone-title { position: fixed; z-index: 1100; left: 10px; right: 10px; bottom: 16px; padding: 12px 14px; background: #1d1d1f; color: #fff;
   border-radius: 10px; font-size: 14px; line-height: 1.4; white-space: pre-line; max-height: 50dvh; overflow-y: auto;

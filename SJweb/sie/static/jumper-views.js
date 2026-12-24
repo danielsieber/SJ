@@ -1137,11 +1137,15 @@ function dsqSeasons(rows, jumps, cardColour) {
 }
 function dsqSeasonTable(seasons, casesTip) {
   if (!seasons.length) return "";
-  const number = (cases) => (cases.length ? `<td class="some" title="${escapeHtml(casesTip(cases))}">${cases.length}</td>` : '<td class="none">0</td>');
-  const card = (s, cases) => (s.season < FIRST_CARD_SEASON && !cases.length ? '<td class="none">–</td>' : number(cases));
-  return `<table class="ranking-table dsq-seasons"><thead><tr><th>Season</th><th>DSQ</th><th>NPS</th><th>YC</th><th>RC</th></tr></thead><tbody>${
-    seasons.map((s) => `<tr class="${s.DSQ.length + s.NPS.length ? "" : "clean"}"><td>${s.season - 1}/${String(s.season).slice(2)}</td>` +
-      `${number(s.DSQ)}${number(s.NPS)}${card(s, s.YC)}${card(s, s.RC)}</tr>`).join("")}</tbody></table>`;
+  const number = (cases, cls = "") => (cases.length ? `<td class="some${cls}" title="${escapeHtml(casesTip(cases))}">${cases.length}</td>` : '<td class="none">0</td>');
+  const card = (s, cases, cls) => (s.season < FIRST_CARD_SEASON && !cases.length ? '<td class="none">–</td>' : number(cases, cls));
+  const table = (part) => `<table class="ranking-table dsq-seasons"><thead><tr><th>Season</th><th>DSQ</th><th>NPS</th><th>YC</th><th>RC</th></tr></thead><tbody>${
+    part.map((s) => `<tr class="${s.DSQ.length + s.NPS.length ? "" : "clean"}"><td>${s.season - 1}/${String(s.season).slice(2)}</td>` +
+      `${number(s.DSQ)}${number(s.NPS)}${card(s, s.YC, " yc")}${card(s, s.RC, " rc")}</tr>`).join("")}</tbody></table>`;
+  // blocks of 5 seasons side by side
+  const blocks = [];
+  for (let i = 0; i < seasons.length; i += 5) blocks.push(table(seasons.slice(i, i + 5)));
+  return `<div class="dsq-blocks">${blocks.join("")}</div>`;
 }
 
 // The open cards, DSQ and cards per season, the reasons

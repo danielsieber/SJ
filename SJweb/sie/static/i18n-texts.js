@@ -1684,6 +1684,7 @@ Grand Prix points or Continental Cup points¦Grand-Prix-Punkte oder Continental-
 Individual competitions¦Einzelwettkämpfe¦Einzelwettkämpf
 May–April¦Mai–April
 Open now¦Jetzt offen¦Jetzt offe
+a red card now: the second one (# competitions)¦eine rote Karte jetzt: die zweite (# Wettkämpfe)¦e roti Charte jetzt: di zweiti (# Wettkämpf)
 World Cup Team¦Weltcup-Team¦Wältcup-Team
 Speed vs the fastest¦Speed zum Schnellsten¦Speed zum Schnällschte
 Speed vs the #th fastest¦Speed zum #.-Schnellsten¦Speed zum #.-Schnällschte
