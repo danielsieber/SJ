@@ -559,7 +559,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Resultaten und auf der Springerseite; von selbst gelöst, wenn die Wertung wieder stimmt. Punkte bleiben die der FIS.
 - Vinatzer ist lokal und auf dem Server freigegeben (die beiden DBs wissen nichts voneinander; Kommandozeile: README). Zu prüfen sind noch Cai (FC Kranj 20.09.2026), Droz Vincent (AC Chaux-Neuve 09.01.2026), Seto (WC Klingenthal 13.12.2025).
 
-## Rankings, Vorrechnen, Judges deductions, Levels, Punktekorrekturen (2026-12-26, gepusht, Deploy siehe unten)
+## Rankings, Vorrechnen, Judges deductions, Levels, Punktekorrekturen (2026-12-26, deployt c0d88d3 14:04, Eintrag 195f859 im sieberlab-Repo, nicht gepusht)
 
 - **Vorrechnen** (`sie/precompute.py`, `sie/page_store.py`, README «Vorrechnen»): nachts, nach jedem Update/Kartenimport der Seite und beim Start
   der Seite (Hintergrund, erster Lauf ca. 4 Min.). Zwischenspeicher `sie-pages.db` neben der DB (ca. 120 MB, nicht im Backup, darf gelöscht werden);
