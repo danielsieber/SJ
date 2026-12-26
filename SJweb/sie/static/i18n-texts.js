@@ -1501,7 +1501,8 @@ ahead of each other one head to head¦im Direktduell vor jedem anderen¦im Direk
 Voting rules¦Wahlregeln¦Wahlregle
 Copeland¦Copeland
 cycles A>B>C>A: # of # triads¦Zyklen A>B>C>A: # von # Dreiergruppen¦Zykle A>B>C>A: # vo # Drüergruppe
-Left: every rated jumper by rank and SJELO, coloured by the level. Right: SJELO per level (box: the middle half, line: the median, dots: the jumpers)¦Links: jeder eingestufte Springer nach Rang und SJELO, Farbe nach Stufe. Rechts: SJELO pro Stufe (Box: mittlere Hälfte, Linie: Median, Punkte: Springer)¦Links: jede iigstufti Springer nach Rang und SJELO, Farb nach Stufe. Rächts: SJELO pro Stufe (Box: mittleri Hälfti, Linie: Median, Pünkt: Springer)
+Left: every rated jumper by rank and SJELO, coloured by the level. Right: SJELO per level (box: the middle half, line: the median, short lines: the 10th, 30th and 50th of the level, dots: the jumpers)¦Links: jeder eingestufte Springer nach Rang und SJELO, Farbe nach Stufe. Rechts: SJELO pro Stufe (Box: mittlere Hälfte, Linie: Median, kurze Linien: der 10., 30. und 50. der Stufe, Punkte: Springer)¦Links: jede iigstufti Springer nach Rang und SJELO, Farb nach Stufe. Rächts: SJELO pro Stufe (Box: mittleri Hälfti, Linie: Median, churzi Linie: de 10., 30. und 50. vo de Stufe, Pünkt: Springer)
+Right, point at a jumper: the line shows his SJELO across all levels, the tooltip the position it means in each¦Rechts auf einen Springer zeigen: Die Linie zeigt sein SJELO über alle Stufen, der Tooltip die Position, der es in jeder entspricht¦Rächts uf en Springer zeige: D Linie zeigt sis SJELO über alli Stufe, de Tooltip d Position, wo s i jedere entspricht
 of a jumper is the cup of most of their competition rounds (competition, qualification) in the # weeks: {}; «other»: none of them (e.g. only Grand Prix, the summer World Cup)¦eines Springers ist der Cup, in dem er in den # Wochen die meisten Durchgänge (Wettkampf, Qualifikation) sprang: {}; «andere»: keiner davon (z. B. nur Grand Prix, der Sommer-Weltcup)¦vomene Springer isch de Cup, wo er i de # Wuche di meischte Durchgäng (Wettkampf, Qualifikation) gsprunge isch: {}; «anderi»: keine devo (z. B. nume Grand Prix, de Summer-Wältcup)
 of a jumper is the cup of most of their competition rounds (competition, qualification) in the # weeks: {} (no FC for women); «other»: none of them (e.g. only Grand Prix, the summer World Cup)¦einer Springerin ist der Cup, in dem sie in den # Wochen die meisten Durchgänge (Wettkampf, Qualifikation) sprang: {} (kein FC bei den Frauen); «andere»: keiner davon (z. B. nur Grand Prix, der Sommer-Weltcup)¦vonere Springerin isch de Cup, wo si i de # Wuche di meischte Durchgäng (Wettkampf, Qualifikation) gsprunge isch: {} (kein FC bi de Fraue); «anderi»: keine devo (z. B. nume Grand Prix, de Summer-Wältcup)
 The level¦Die Stufe¦D Stufe
@@ -1937,4 +1938,127 @@ A case and what does not match are needed.¦Es braucht den Fall und was nicht st
 The FIS code is a number.¦Der FIS-Code ist eine Zahl.¦De FIS-Code isch e Zahl.
 The codex looks like #JP#.¦Der Codex sieht so aus: #JP#.¦De Codex gseht so uus: #JP#.
 Only cases written by hand can be deleted.¦Nur von Hand erfasste Fälle lassen sich löschen.¦Nur vo Hand erfassti Fäll chönd glöscht wärde.
+// Lists › Judges deductions (judging.js)
+Judges deductions¦Abzüge der Sprungrichter¦Abzüg vo de Sprungrichter
+Style Judging Guidelines of the FIS¦Richtlinien der FIS zur Bewertung der Haltungsnoten¦Richtlinie vo de FIS zur Bewärtig vo de Haltigsnote
+Style Judging Guidelines of the FIS (15.06.2024)¦Richtlinien der FIS zur Bewertung der Haltungsnoten (15.06.2024)¦Richtlinie vo de FIS zur Bewärtig vo de Haltigsnote (15.06.2024)
+Each of the five judges starts at 20 and takes off points for flight, landing and outrun, in steps of 0.5¦Jeder der fünf Sprungrichter beginnt bei 20 und zieht für Flug, Landung und Ausfahrt Punkte ab, in Schritten von 0.5¦Jede vo de föif Sprungrichter fangt bi 20 aa und zieht für Flug, Landig und Uusfahrt Pünkt ab, i Schritt vo 0.5
+The highest and the lowest of the five marks do not count; the other three together: at most 60 points¦Die höchste und die tiefste der fünf Noten zählen nicht; die anderen drei zusammen: höchstens 60 Punkte¦Di höchscht und di tüüfscht vo de föif Note zelled nöd; di andere drüü zäme: höchschtens 60 Pünkt
+Several faults of a part add up, but never to more than its maximum¦Mehrere Fehler eines Teils werden zusammengezählt, aber nie über sein Maximum hinaus¦Mehreri Fähler vomene Teil wärded zämezellt, aber nie über sis Maximum use
+Checked against:¦Verglichen mit:¦Vergliche mit:
+International Competition Rules, October 2026, art. 431¦Internationales Reglement (ICR), Oktober 2026, Art. 431¦Internationals Reglemänt (ICR), Oktober 2026, Art. 431
+Shortened in our own words; the PDF of the FIS is binding¦Gekürzt und in eigenen Worten; massgebend ist das PDF der FIS¦Kürzt und i eigene Wort; massgäbend isch s PDF vo de FIS
+at most 5.0¦höchstens 5.0¦höchschtens 5.0
+at most 7.0¦höchstens 7.0¦höchschtens 7.0
+Deduction¦Abzug¦Abzug
+Fault¦Fehler¦Fähler
+Points off for¦Abzug für¦Abzug für
+Without a fault¦Ohne Fehler¦Ohni Fähler
+Points one judge takes off for this fault, depending on how large it is¦Punkte, die ein Sprungrichter für diesen Fehler abzieht, je nach Grösse¦Pünkt, wo en Sprungrichter für de Fähler abzieht, je nach Grössi
+What the judge looks at¦Worauf der Sprungrichter schaut¦Uf was de Sprungrichter lueget
+What counts as this fault¦Was als dieser Fehler zählt¦Was als de Fähler zellt
+What it looks like without a deduction¦Wie es ohne Abzug aussieht¦Wie's ohni Abzug uusgseht
+Flight¦Flug¦Flug
+Landing¦Landung¦Landig
+Outrun phase¦Ausfahrt¦Uusfahrt
+From the takeoff to the start of the landing movement¦Vom Absprung bis zum Einleiten der Landung¦Vom Absprung bis zum Iileite vo de Landig
+From the start of the landing movement until the whole weight is on the hill¦Vom Einleiten der Landung, bis das ganze Gewicht auf dem Hang ist¦Vom Iileite vo de Landig, bis s ganz Gwicht uf em Hang isch
+From the landing to the fall line¦Von der Landung bis zur Sturzgrenze¦Vo de Landig bis zur Sturzgränze
+Flight position¦Flugposition¦Flugposition
+Body and skis do not form a dynamic flight position¦Mit Körper und Ski keine dynamische Flughaltung¦Mit Körper und Schii kei dynamischi Flughaltig
+Too aggressive or too passive¦Zu aggressiv oder zu passiv¦Z aggressiv oder z passiv
+No aesthetic overall impression¦Kein ästhetischer Gesamteindruck¦Kein ästhetische Gsamtiidruck
+Dynamic takeoff, smooth change into an aerodynamic flight position¦Dynamischer Absprung, fliessender Übergang in eine aerodynamische Flugposition¦Dynamische Absprung, flüssige Übergang in e aerodynamischi Flugposition
+Keeps the speed forwards and gets the most lift¦Behält das Tempo nach vorne und erzeugt am meisten Auftrieb¦Bhaltet s Tempo nach vorne und erzüügt am meischte Uuftriib
+Balance¦Balance¦Balance
+Unsteady¦Unsicher¦Unsicher
+Too many or unnecessary movements of the body¦Zu viele oder unnötige Körperbewegungen¦Z vil oder unnötigi Körperbewegige
+Stable flight¦Stabiler Flug¦Stabile Flug
+Arms and legs¦Arme und Beine¦Ärm und Bei
+Arms or legs not symmetrical¦Arme oder Beine nicht symmetrisch¦Ärm oder Bei nöd symmetrisch
+Knees bent¦Knie gebeugt¦Chnü poge
+Arms, legs and hips symmetrical during the whole flight¦Arme, Beine und Hüfte im ganzen Flug symmetrisch¦Ärm, Bei und Hüft im ganze Flug symmetrisch
+Legs stretched¦Beine gestreckt¦Bei gstreckt
+Skis¦Ski¦Schii
+Skis not symmetrical (not in the same plane)¦Ski nicht symmetrisch (nicht auf einer Ebene)¦Schii nöd symmetrisch (nöd uf einere Ebeni)
+Skis symmetrical¦Ski symmetrisch¦Schii symmetrisch
+Approach to landing¦Landeanflug¦Landeaaflug
+Knees bent too early or too much¦Knie zu früh oder zu stark gebeugt¦Chnü z früe oder z starch poge
+Arms rotate¦Arme rudern¦Ärm ruedered
+Upper body does not come up¦Oberkörper richtet sich nicht auf¦Oberkörper richtet sich nöd uuf
+Hips too far back or too far forward¦Hüfte zu weit hinten oder zu weit vorne¦Hüft z wiit hine oder z wiit vorne
+Skis not symmetrical or not brought together¦Ski nicht symmetrisch oder nicht zusammengeführt¦Schii nöd symmetrisch oder nöd zämegfüert
+Knees slightly bent¦Knie leicht gebeugt¦Chnü liecht poge
+Arms and legs symmetrical¦Arme und Beine symmetrisch¦Ärm und Bei symmetrisch
+Upper body comes up, hips move forward¦Oberkörper richtet sich auf, Hüfte geht nach vorne¦Oberkörper richtet sich uuf, Hüft gaat füre
+Skis symmetrical, brought together until parallel¦Ski symmetrisch, parallel zusammengeführt¦Schii symmetrisch, parallel zämegfüert
+Telemark with faults¦Telemark mit Fehlern¦Telemark mit Fähler
+Step already too large at touchdown¦Schrittstellung schon beim Aufsetzen zu gross¦Schrittstellig scho bim Uufsetze z gross
+Step after touchdown too small for a full Telemark, or too large¦Schrittstellung nach dem Aufsetzen zu klein für einen vollen Telemark oder zu gross¦Schrittstellig nach em Uufsetze z chlii für en volle Telemark oder z gross
+Legs too stiff: the pressure is not absorbed¦Beine zu steif: Landedruck nicht abgefedert¦Bei z stiif: Landedruck nöd abgfäderet
+Upper body bent over the front foot, or the weight mostly on one foot¦Oberkörper über den vorderen Fuss gebeugt oder Gewicht vor allem auf einem Fuss¦Oberkörper über de vorder Fuess poge oder Gwicht vor allem uf eim Fuess
+Telemark not held long enough¦Telemark nicht lange genug gehalten¦Telemark nöd lang gnueg ghalte
+Small step just before or at touchdown¦Leichte Schrittstellung kurz vor oder beim Aufsetzen¦Liechti Schrittstellig churz vor oder bim Uufsetze
+Then a larger step to the full Telemark: about the length of a foot, knees clearly bent¦Dann grösser bis zum vollen Telemark: etwa eine Fusslänge, Knie deutlich gebeugt¦Dänn grösser bis zum volle Telemark: öppe e Fuesslängi, Chnü dütlich poge
+Upper body upright, weight equal on both feet¦Oberkörper aufrecht, Gewicht gleichmässig auf beiden Füssen¦Oberkörper uufrächt, Gwicht gliichmässig uf beidne Füess
+Held long enough to show full control¦Lange genug gehalten, um volle Kontrolle zu zeigen¦Lang gnueg ghalte, zum volli Kontrolle zeige
+No Telemark¦Kein Telemark¦Kein Telemark
+Feet parallel at touchdown¦Füsse beim Aufsetzen parallel¦Füess bim Uufsetze parallel
+Also when the step comes afterwards (too late)¦Auch wenn die Schrittstellung erst danach kommt (zu spät)¦Au wänn d Schrittstellig erscht nachher chunt (z spaat)
+Instead of the deduction for a Telemark with faults¦Statt des Abzugs für einen Telemark mit Fehlern¦Statt em Abzug für en Telemark mit Fähler
+It stays at 3.0 with:¦Es bleibt bei 3.0 mit:¦Es bliibt bi 3.0 mit:
+Knees bent only a little to absorb the pressure¦Knie nur leicht gebeugt, um den Druck abzufedern¦Chnü nur liecht poge, zum de Druck abfädere
+Upper body upright, quickly up again¦Oberkörper aufrecht, schnell wieder oben¦Oberkörper uufrächt, schnäll wider obe
+Arms, legs and hips¦Arme, Beine und Hüfte¦Ärm, Bei und Hüft
+Used to keep the balance¦Zum Halten des Gleichgewichts gebraucht¦Zum s Gliichgwicht halte bruucht
+Arms not symmetrical after the landing¦Arme nach der Landung nicht symmetrisch¦Ärm nach de Landig nöd symmetrisch
+Upper body or hips too far forward or back¦Oberkörper oder Hüfte zu weit vorne oder hinten¦Oberkörper oder Hüft z wiit vorne oder hine
+Squat, above all without a Telemark: the deeper and longer, the more¦Hocke, vor allem ohne Telemark: je tiefer und länger, desto mehr¦Hocki, vor allem ohni Telemark: je tüüfer und länger, desto meh
+Calm and symmetrical, up again after the landing¦Ruhig und symmetrisch, nach der Landung wieder aufgerichtet¦Rueig und symmetrisch, nach de Landig wider uufgrichtet
+Not parallel at or after touchdown¦Beim oder nach dem Aufsetzen nicht parallel¦Bim oder nach em Uufsetze nöd parallel
+Do not touch down at the same time¦Setzen nicht gleichzeitig auf¦Setzed nöd gliichziitig uuf
+More than two ski widths apart¦Mehr als zwei Skibreiten auseinander¦Meh als zwei Schiibreitene usenand
+One or both skis on edge¦Ein oder beide Ski aufgekantet¦Ein oder beid Schii uufkantet
+Skis further apart than the step is long¦Skiabstand grösser als die Schrittstellung¦Schiiabstand grösser als d Schrittstellig
+Parallel, at most two ski widths apart¦Parallel, höchstens zwei Skibreiten auseinander¦Parallel, höchschtens zwei Schiibreitene usenand
+Flat on the hill¦Vollflächig aufgesetzt¦Vollflächig uufgsetzt
+Minor faults¦Leichte Fehler¦Liechti Fähler
+Unsteady for a short time¦Kurze Zeit unsicher¦Churzi Ziit unsicher
+Skis not flat or not parallel¦Ski nicht vollflächig aufgesetzt oder nicht parallel¦Schii nöd vollflächig uufgsetzt oder nöd parallel
+Slightly off the straight line down¦Leicht neben der Fall-Linie (nicht geradeaus)¦Liecht näbet de Fall-Linie (nöd graduus)
+Body not upright before braking¦Körper vor dem Bremsen nicht aufgerichtet¦Körper vor em Brämse nöd uufgrichtet
+Up from the landing, body almost upright, knees slightly bent¦Nach der Landung aufgerichtet, Körper fast senkrecht, Knie leicht gebeugt¦Nach de Landig uufgrichtet, Körper fascht sänkrächt, Chnü liecht poge
+Straight down the middle of the hill¦Geradeaus der Fall-Linie nach¦Graduus de Fall-Linie naa
+Skis parallel, at most two ski widths apart, or in a snowplough¦Ski parallel, höchstens zwei Skibreiten auseinander, oder im Schneepflug¦Schii parallel, höchschtens zwei Schiibreitene usenand, oder im Schneepflueg
+Weight equal on both skis¦Gewicht gleichmässig auf beiden Ski¦Gwicht gliichmässig uf beidne Schii
+Arms and legs relaxed until past the fall line¦Arme und Beine entspannt bis über die Sturzgrenze¦Ärm und Bei entspannt bis über d Sturzgränze
+Significant faults¦Deutliche Fehler¦Dütlichi Fähler
+Clearly unsteady or out of balance¦Deutlich unsicher oder aus dem Gleichgewicht¦Dütlich unsicher oder us em Gliichgwicht
+Far off the straight line down¦Weit neben der Fall-Linie¦Wiit näbet de Fall-Linie
+Major faults¦Schwere Fehler¦Schwääri Fähler
+Very unsteady, or danger of a fall before or at the fall line¦Sehr unsicher oder Sturzgefahr vor oder an der Sturzgrenze¦Sehr unsicher oder Sturzgfaar vor oder a de Sturzgränze
+One hand touches the hill or a ski (landing or outrun)¦Eine Hand berührt den Hang oder einen Ski (Landung oder Ausfahrt)¦E Hand berüert de Hang oder en Schii (Landig oder Uusfahrt)
+Loss of control¦Kontrollverlust¦Kontrollverluscht
+Both hands, the back or the bottom touch the hill or the skis (landing or outrun)¦Beide Hände, Rücken oder Gesäss berühren den Hang oder die Ski (Landung oder Ausfahrt)¦Beid Händ, Rugge oder Gsäss berüered de Hang oder d Schii (Landig oder Uusfahrt)
+Fall¦Sturz¦Sturz
+Fall before or on the fall line¦Sturz vor oder auf der Sturzgrenze¦Sturz vor oder uf de Sturzgränze
+// Lists › Rankings (all_rankings.py)
+Rankings¦Rankings¦Rankings
+Rank in the ranking the list is sorted by¦Rang in der Rangliste, nach der sortiert ist¦Rang i de Ranglischte, wo dernaa sortiert isch
+SJELO: how strong a jumper is now¦SJELO: wie stark ein Springer jetzt ist¦SJELO: wie starch en Springer jetzt isch
+SJP52: points of the last 52 weeks¦SJP52: Punkte der letzten 52 Wochen¦SJP52: Pünkt vo de letschte 52 Wuche
+World Cup standings¦Weltcup-Stand¦Wältcup-Stand
+World Ranking List: World Cup and Grand Prix of 7 periods, the running one up to this day¦World Ranking List: Weltcup und Grand Prix von 7 Perioden, die laufende bis zu diesem Tag¦World Ranking List: Wältcup und Grand Prix vo 7 Periode, di laufend bis zu dem Tag
+Grand Prix standings¦Grand-Prix-Stand¦Grand-Prix-Stand
+Continental Cup standings, summer and winter (women: ICOC)¦Continental-Cup-Stand, Sommer und Winter (Frauen: ICOC)¦Continental-Cup-Stand, Summer und Winter (Fraue: ICOC)
+Continental Cup standings, winter only (women: ICOC)¦Continental-Cup-Stand, nur Winter (Frauen: ICOC)¦Continental-Cup-Stand, nume Winter (Fraue: ICOC)
+Continental Ranking List: Continental Cup of 7 periods, the running one up to this day (women: ICRL)¦Continental Ranking List: Continental Cup von 7 Perioden, die laufende bis zu diesem Tag (Frauen: ICRL)¦Continental Ranking List: Continental Cup vo 7 Periode, di laufend bis zu dem Tag (Fraue: ICRL)
+FIS Cup standings¦FIS-Cup-Stand¦FIS-Cup-Stand
+FESA Alpencup standings¦Stand im FESA Alpencup¦Stand im FESA Alpencup
+{}: rank by SJELO among the jumpers born in # or later¦{}: Rang nach SJELO unter den Springern mit Jahrgang # oder jünger¦{}: Rang nach SJELO under de Springer mit Jahrgang # oder jünger
+Points and rank (Rk) in every ranking as it stood on this day: each Monday or the last update (‹ › or the keys ← →)¦Punkte und Rang (Rk) in jeder Rangliste, wie sie an diesem Tag stand: jeder Montag oder das letzte Update (‹ › oder die Tasten ← →)¦Pünkt und Rang (Rk) i jedere Ranglischte, wie si a dem Tag gstande isch: jede Mäntig oder s letschte Update (‹ › oder d Taschte ← →)
+Click a head: sort by this ranking¦Klick auf einen Kopf: nach dieser Rangliste sortieren¦Klick uf en Chopf: nach dere Ranglischte sortiere
+Cups: the season of the day with the competitions held up to then; before the first competition of a season the final standings of the season before (the season stands below the name)¦Cups: die Saison des Tages mit den Wettkämpfen bis dahin; vor dem ersten Wettkampf einer Saison der Schlussstand der Saison davor (die Saison steht unter dem Namen)¦Cups: d Saison vom Tag mit de Wettkämpf bis dänn; vor em erschte Wettkampf vonere Saison de Schlussstand vo de Saison devor (d Saison staat under em Name)
+U23 to U16: the rank by SJELO among the jumpers of this age; below the name: born in this year or later (as the FIS counts it)¦U23 bis U16: der Rang nach SJELO unter den Springern dieses Alters; unter dem Namen: ab diesem Jahrgang (wie die FIS zählt)¦U23 bis U16: de Rang nach SJELO under de Springer vo dem Alter; under em Name: ab dem Jahrgang (wie d FIS zellt)
+Name of the jumper¦Name des Springers¦Name vom Springer
 `);

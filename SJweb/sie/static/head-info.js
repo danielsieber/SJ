@@ -22,6 +22,7 @@ const HEAD_SOURCES = {
   hills: "FIS homologation certificates and SIE lists",
   documents: "documents archive of SIE (assets.fis-ski.com, web.archive.org), checked by every update",
   points: "FIS result lists and FIS cup standings, compared by every update",
+  judging: "Style Judging Guidelines of the FIS (15.06.2024)",
   skis: "FIS Specifications for Competition Equipment 2026/27, table for ski length and weight",
 };
 
@@ -29,6 +30,16 @@ const RESULTS = ".results-table:not(.crl-table), .jumper-table";
 // [where (CSS selector of the table), head text or pattern, text when the head has no title (null: keep it), source,
 //  optional: a pattern its own title must match (the small «Rk» columns of one section)]
 const HEAD_INFO = [
+  [".all-rankings", "Rk", null, "lists"],
+  [".all-rankings", "Name", "Name of the jumper", "lists"],
+  [".all-rankings", "NSA", "Nation (national ski association)", "lists"],
+  [".all-rankings", /^(SJELO|U\d\d)/, null, "elo"],
+  [".all-rankings", /^SJP52/, null, "sjp"],
+  [".all-rankings", /^(WC|WRL|GP|COC|I?CRL|FC|AC)/, null, "standings"],
+  [".judge-table", "Deduction", "Points one judge takes off for this fault, depending on how large it is", "judging"],
+  [".judge-table", "Fault", "What the judge looks at", "judging"],
+  [".judge-table", "Points off for", "What counts as this fault", "judging"],
+  [".judge-table", "Without a fault", "What it looks like without a deduction", "judging"],
   [RESULTS, /^Rk/, null, "sie", /^(Speed rank of the same gate|Wind rank|Judges rank)/],
   // the jumps of a round (Competition › Results, Jumper › Jumps)
   [RESULTS, /^Rk(\/\d+)?$/, "Rank", "rlRank"],

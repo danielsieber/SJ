@@ -209,16 +209,17 @@ def precompute(connection: sqlite3.Connection, log=print) -> None:
 
 
 def _precompute(connection: sqlite3.Connection, log, now) -> None:
+    state = tournament.api.data_stamp(connection)
     for gender in ("M", "W"):
         began = time.perf_counter()
         store = lambda g, v, lists: tournament.store_lists(connection, g, v, lists)
         last = tournament._last_day(connection)
         data = golf.form(connection, gender, None, store, start=tournament.first_day(connection, gender))
         # the weekly lists of all jumpers (SJ Ranking › … over time), the SJP52 list and the field strengths
-        golf.save_stored(connection, f"form/{gender}", last, data)
+        golf.save_stored(connection, f"form/{gender}", last, data, state)
         for begin, compare in golf.STORED_CALLS:
             golf.save_stored(connection, f"golf/{gender}/{begin}/{compare}", last,
-                             golf.golf(connection, gender, None, begin, store, compare))
+                             golf.golf(connection, gender, None, begin, store, compare), state)
         data = {**data, "_last": {f: ranks[-1] for f, ranks in data["elo"].items() if ranks and ranks[-1]}}
         lists, years = list_ranks(connection, gender), _birth_years(connection, gender)
         jumpers = set(data["elo"]) | {f for g in data["golf"] for f in g}

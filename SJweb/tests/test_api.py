@@ -86,6 +86,35 @@ class ApiTests(unittest.TestCase):
         api.drop_unmeasured_judges(jumps)
         self.assertEqual([(j["jpts"], j["j_a"]) for j in jumps], [(None, None), (21.0, 7.0)])
 
+    def test_placeholder_marks_not_judged(self):
+        marks = {f"j_{x}": 20.0 for x in "abcde"}
+        jump = {"jpts": 60.0, "dpts": 50.0, "wpts": 4.5, "gate_pts": None, "rpts": 114.5, **marks}
+        jumps = [dict(jump) for _ in range(5)]
+        api.drop_placeholder_judges(jumps)
+        self.assertEqual([(j["jpts"], j["j_e"], j["rpts"]) for j in jumps], [(None, None, 54.5)] * 5)
+        jumps = [dict(jump) for _ in range(5)] + [{**jump, "jpts": 54.0, "j_a": 18.0}]   # a judged round
+        api.drop_placeholder_judges(jumps)
+        self.assertEqual(jumps[0]["jpts"], 60.0)
+
+    def test_single_round_total_and_no_jump(self):
+        connection = db.connect(":memory:")
+        connection.execute("INSERT INTO competition(comp_id, name) VALUES (9, 'x')")
+        connection.executemany("INSERT INTO round(round_id, comp_id, jump_id, round_no, round_type, codex, source_rl) "
+                               "VALUES (?, 9, ?, ?, ?, ?, ?)",
+                               [(91, "r1", 1, "W", "C1", "C1RL"), (92, "r2", 2, "W", "C2", "C2RL1"),
+                                (93, "r3", 3, "W", "C3", "C3RL"), (94, "r4", 4, "P", "C1", "C1RTRIA")])
+        connection.executemany("INSERT INTO jump(round_id, fis_code, bib, distance, dpts, jpts, wpts, rpts, status) "
+                               "VALUES (?,?,?,?,?,?,?,?,?)",
+                               [(91, 1, "1", 100.0, 60.0, 50.0, 2.5, None, None), (91, 2, "2", None, None, None, None, None, "DNS"),
+                                (92, 1, "1", 100.0, 60.0, 50.0, 2.5, None, None), (93, 1, "1-1", 100.0, 60.0, 50.0, 2.5, None, None),
+                                (94, 1, "1", 0.0, None, None, 0.0, 0.0, None)])
+        connection.row_factory = lambda cursor, row: {d[0]: v for d, v in zip(cursor.description, row)}
+        rounds = [{"round_id": n} for n in (91, 92, 93, 94)]
+        for round_ in rounds:
+            api.load_round(connection, round_, None)
+        self.assertEqual([[j["total"] for j in r["jumps"]] for r in rounds], [[112.5, None], [None], [None], [None]])
+        self.assertEqual([rounds[3]["jumps"][0][k] for k in ("distance", "wind", "rpts")], [None, None, None])
+
     def test_rank_after_cut(self):
         """Round 1: A 1st, B 2nd, C 3rd, D 4th; round 2 only A, B: B DSQ -> C is 2nd, D 3rd."""
         connection = db.connect(":memory:")

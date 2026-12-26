@@ -15,6 +15,14 @@ LINKS = [("Quotas", [("COC quota: men", "x/1/coc-2024.pdf"), ("A page", "https:/
 
 
 class RuleLinkTests(unittest.TestCase):
+    def test_addresses_of_the_judges_deductions(self):
+        """The two PDFs of Lists › Judges deductions (judging.js) have the addresses of LINKS."""
+        script = (Path(documents.__file__).parent / "static" / "judging.js").read_text(encoding="utf-8")
+        known = {address for _, links in documents.LINKS for _, address in links}
+        used = re.findall(r"https://assets\.fis-ski\.com/f/252177/([^\"#`]+)", script)
+        self.assertEqual(len(used), 2)
+        self.assertLessEqual(set(used), known)
+
     def test_addresses_of_the_lists(self):
         """The links «art. 4.1» in the lists (FIS_RULES in ranking-views.js) have the addresses of LINKS."""
         script = (Path(documents.__file__).parent / "static" / "ranking-views.js").read_text(encoding="utf-8")

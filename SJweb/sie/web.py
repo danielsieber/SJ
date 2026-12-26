@@ -7,7 +7,7 @@ Serves the page (sie/static) and the JSON API:
     /api/competition/{id}      a competition with hill, rounds and jumps
     /api/jumpers               jumpers with jumps (jumper picker)
     /api/jumper/{fis_code}     a jumper with all his jumps per event
-    /api/ranking               Lists: ?list=crl|wrl|period|season|cupseason|calendar|cards|tournament|golf|form|h2h|lines&part=all|win|sum&gender=M&cup=COC&season=2026&period=3&top=45&year=2026
+    /api/ranking               Lists: ?list=crl|wrl|period|season|cupseason|calendar|cards|tournament|golf|form|h2h|lines|rankings&part=all|win|sum&gender=M&cup=COC&season=2026&period=3&top=45&year=2026
     /api/refresh               POST starts an update (sie/update.py; ?kind=short, season or
                                homologation), GET its progress
     /api/update-runs           the last updates (table update_run; admins)
@@ -41,7 +41,7 @@ from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Re
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from . import api, auto_lists, documents, golf, jumper_info, lists, open_points, rankings, sanctions, season_calendar, server_db, tournament, update, users
+from . import all_rankings, api, auto_lists, documents, golf, jumper_info, lists, open_points, page_store, precompute, rankings, sanctions, season_calendar, server_db, tournament, update, users
 from .db import connect
 from .paths import find_db_path, pdf_archive_directory
 
@@ -133,7 +133,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         return JSONResponse(comp)
 
     def jumpers(request):
-        return JSONResponse({"jumpers": read(api.jumpers)})
+        return Response(read(page_store.jumpers, db_path), media_type="application/json")
 
     def ranking(request):
         query = request.query_params
@@ -158,6 +158,10 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         elif kind == "elo_days":   # SJ Ranking: the days of the lists, for the views without the SJELO list
             return JSONResponse({"kind": "tournament", "gender": gender, "rows": [],
                                  "available": read(tournament.list_days, gender)[-1:]})
+        elif kind == "rankings":   # Lists › Rankings: points and rank in every ranking on the day until
+            until = query.get("until") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get("until", "")) else None
+            store = lambda g, v, lists: write(tournament.store_lists, g, v, lists)
+            return JSONResponse(read(all_rankings.all_rankings, gender, until, store))
         elif kind == "lines":   # Lists › SJ Ranking: the weekly SJELO (what=elo) or SJP52 (what=golf) since 2015
             day = query.get("day") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get("day", "")) else None
             nsas = {x for x in query.get("nsa", "").upper().split(",") if x}
@@ -170,6 +174,8 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             until = query.get("until") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get("until", "")) else None
             begin = query.get("from") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get("from", "")) else None
             store = lambda g, v, lists: write(tournament.store_lists, g, v, lists)
+            if query.get("part") == "events" and begin and until:   # Overview › Short
+                return JSONResponse(read(golf.field_strengths, gender, begin, until, store))
             data = read(golf.golf, gender, until, begin, store, min(number("compare") or 0, 90))
             if query.get("part") == "list":     # SJP52: the list without the fields of the competitions
                 data = {k: v for k, v in data.items() if k != "events"}
@@ -188,8 +194,8 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             if kind == "h2h":
                 return JSONResponse(read(tournament.head_to_head, number("a") or 0, number("b") or 0, gender, until=until))
             compare = min(number("compare") if number("compare") is not None else 7, 365)
-            return JSONResponse({**read(tournament.tournament, gender, top=number("top") or 30, until=until, compare=compare),
-                                 "dates": read(tournament.list_days, gender)})
+            return Response(read(page_store.sjelo, db_path, gender, until, compare, number("top") or 30),
+                            media_type="application/json")
         else:
             data = read(rankings.crl, gender, number("season"), number("period"))
         if data.get("kind") != "cards":
@@ -203,10 +209,10 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         return JSONResponse({"hills": read(api.hill_profiles)})
 
     def jumper(request):
-        data = read(api.jumper, request.path_params["fis_code"])
-        if data is None:
+        body = read(page_store.jumper, db_path, request.path_params["fis_code"])
+        if body is None:
             return JSONResponse({"error": "Jumper not found"}, status_code=404)
-        return JSONResponse(data)
+        return Response(body, media_type="application/json")
 
     def pdf(request):
         source = read(api.round_pdf, request.path_params["round_id"], request.path_params["kind"])
@@ -395,7 +401,9 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         except sqlite3.Error as error:
             return JSONResponse({"error": f"Database: {error}"}, status_code=500)
 
-    updater = update.Updater(db_path, archive)
+    refresher = precompute.Refresher(db_path)   # the stored pages, in the background (on with main)
+    updater = update.Updater(db_path, archive, refresher.start)
+    golf.STALE_OK[0] = lambda: refresher.running or bool(updater.job and updater.job.running)
 
     def refresh(request):
         """POST starts an update (kind short, season or homologation; one job at a time), GET its progress."""
@@ -416,7 +424,9 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         if not data or len(data) > 5_000_000:
             return JSONResponse({"error": "No file or too big."}, status_code=400)
         try:
-            return JSONResponse(await asyncio.to_thread(sanctions.import_bytes, db_path, data))
+            result = await asyncio.to_thread(sanctions.import_bytes, db_path, data)
+            refresher.start()
+            return JSONResponse(result)
         except Exception as error:   # not the FIS list
             return JSONResponse({"error": f"Not read: {error}"}, status_code=400)
 
@@ -432,7 +442,9 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             return JSONResponse({"error": "No file or too big."}, status_code=400)
         name = request.headers.get("x-file-name", "")
         try:
-            return JSONResponse(await asyncio.to_thread(sanctions.import_named, db_path, data, name))
+            result = await asyncio.to_thread(sanctions.import_named, db_path, data, name)
+            refresher.start()
+            return JSONResponse(result)
         except Exception as error:   # not the FIS list
             return JSONResponse({"error": f"Not read: {error}"}, status_code=400)
 
@@ -446,6 +458,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             backup = server_db.fetch(db_path)
         except (RuntimeError, OSError, sqlite3.Error) as error:
             return JSONResponse({"error": str(error)}, status_code=500)
+        refresher.start()
         return JSONResponse({"summary": server_db.summary(db_path), "backup": backup and backup.name})
 
     def update_runs(request):
@@ -488,6 +501,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
                               session_cookie="sie_session", max_age=30 * 24 * 3600, same_site="lax",
                               https_only=os.environ.get("SIE_SECURE_COOKIE", "").strip() in ("1", "true", "yes")),
                    Middleware(LoginGate, db_path=db_path, enabled=require_login)])
+    app.state.refresher = refresher
     return app
 
 
@@ -586,7 +600,10 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--db", help="SQLite database (default: SIE_DB or C:\\SJdata\\sie.db)")
     args = parser.parse_args(argv)
-    uvicorn.run(create_app(args.db), host=args.host, port=args.port)
+    app = create_app(args.db)
+    app.state.refresher.enabled = True
+    app.state.refresher.start()   # after a deploy or with another database: compute what is outdated
+    uvicorn.run(app, host=args.host, port=args.port)
 
 
 if __name__ == "__main__":

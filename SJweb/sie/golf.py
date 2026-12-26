@@ -49,25 +49,47 @@ def store_version() -> str:
     return f"2/{tournament.MODEL_VERSION}/{SCALE}/{DECAY}/{WEEKS}/{FIELD}/{ACTIVE}"
 
 
-def load_stored(connection: sqlite3.Connection, name: str, last: str):
-    """A result stored by the nightly update for the day of the last round (None: none, older or another version)."""
+# While sie.precompute works (set by the web server): the stored results of before, not half a minute of computing.
+STALE_OK = [lambda: False]
+
+
+def load_stored(connection: sqlite3.Connection, name: str, last: str) -> tuple:
+    """(result, fresh): a result stored by sie.precompute for the state of the data (api.data_stamp); while a new
+    one is on its way the older one, not fresh (not to keep in memory); (None, False): none or another version."""
     try:
         row = connection.execute("SELECT version, last_day, payload FROM precomputed WHERE name = ?", (name,)).fetchone()
     except sqlite3.Error:   # an older database without the table
-        return None
+        return None, False
     if not row:
-        return None
+        return None, False
     row = list(row.values()) if isinstance(row, dict) else row
-    if row[0] != store_version() or row[1] != last:
-        return None
-    return pickle.loads(zlib.decompress(row[2]))
+    version, _, state = row[0].partition("#")
+    fresh = row[1] == last and state == (api.data_stamp(connection) or "")
+    if version != store_version() or not (fresh or STALE_OK[0]()):
+        return None, False
+    return pickle.loads(zlib.decompress(row[2])), fresh
 
 
-def save_stored(connection: sqlite3.Connection, name: str, last: str, data) -> None:
+def stored_names() -> list[str]:
+    return [name for gender in ("M", "W") for name in
+            (f"form/{gender}", *(f"golf/{gender}/{begin}/{compare}" for begin, compare in STORED_CALLS))]
+
+
+def stored_fresh(connection: sqlite3.Connection) -> bool:
+    """Everything sie.precompute stores in the database is of this state of the data and this version."""
+    from . import jumper_info
+    state = f"{store_version()}#{api.data_stamp(connection) or ''}"
+    versions = dict(tuple(r) for r in connection.execute("SELECT name, version FROM precomputed"))
+    forms = {r[0] for r in connection.execute("SELECT DISTINCT version FROM jumper_form")}
+    return all(versions.get(name) == state for name in stored_names()) and forms <= {jumper_info.form_version()}
+
+
+def save_stored(connection: sqlite3.Connection, name: str, last: str, data, state: str | None) -> None:
+    """state: api.data_stamp before the computation."""
     from .db import now
     with connection:
         connection.execute("INSERT OR REPLACE INTO precomputed(name, version, last_day, payload, computed) VALUES (?,?,?,?,?)",
-                           (name, store_version(), last, zlib.compress(pickle.dumps(data, protocol=4), 6), now()))
+                           (name, f"{store_version()}#{state or ''}", last, zlib.compress(pickle.dumps(data, protocol=4), 6), now()))
 
 
 def _points(rank: int) -> float:
@@ -174,9 +196,9 @@ def golf(connection: sqlite3.Connection, gender: str = "M", until: str | None = 
     if key[0] and key in _CACHE:
         return _CACHE[key]
     if until is None and (begin, compare) in STORED_CALLS:
-        stored = load_stored(connection, f"golf/{gender}/{begin}/{compare}", last)
+        stored, fresh = load_stored(connection, f"golf/{gender}/{begin}/{compare}", last)
         if stored is not None:
-            if key[0]:
+            if key[0] and fresh:
                 _CACHE[key] = stored
             return stored
     events = _events(connection, gender, (date.fromisoformat(start) - timedelta(days=1)).isoformat(), newest)
@@ -233,6 +255,20 @@ def golf(connection: sqlite3.Connection, gender: str = "M", until: str | None = 
         while len(_CACHE) > 8:
             _CACHE.pop(next(iter(_CACHE)))
     return result
+
+
+def field_strengths(connection: sqlite3.Connection, gender: str, begin: str, until: str, store=None) -> dict:
+    """Overview › Short: the field strengths of the competitions from begin to until, from the stored ones of all
+    competitions (Field) when there are."""
+    first = STORED_CALLS[1][0]
+    last = tournament._last_day(connection)
+    stored = begin >= first and load_stored(connection, f"golf/{gender}/{first}/0", tournament._last_day(connection))[0]
+    if stored:
+        data = golf(connection, gender, None, first, store, 0)
+    else:
+        data = golf(connection, gender, until, begin, store, 0)
+    return {**{k: v for k, v in data.items() if k not in ("rows", "columns", "card_list", "dates")},
+            "events": [e for e in data["events"] if begin <= e["date"] <= until]}
 
 
 def _monday(day: str) -> date:
@@ -294,11 +330,11 @@ def form(connection: sqlite3.Connection, gender: str = "M", until: str | None = 
     with _FORM_LOCK:
         key = (tournament.api._db_stamp(connection), gender, end, start)
         if not (key[0] and key in _FORM):
-            stored = (load_stored(connection, f"form/{gender}", end)
-                      if until is None and start == tournament.first_day(connection, gender) else None)
+            stored, fresh = (load_stored(connection, f"form/{gender}", end)
+                             if until is None and start == tournament.first_day(connection, gender) else (None, False))
             if stored is None:
                 return _form(connection, gender, end, start, store, key)
-            if key[0]:
+            if key[0] and fresh:
                 _FORM[key] = stored
                 while len(_FORM) > 2:
                     _FORM.pop(next(iter(_FORM)))

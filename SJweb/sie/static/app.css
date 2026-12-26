@@ -1052,6 +1052,13 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .tm-chip button { border: 0; background: transparent; cursor: pointer; color: #888; }
 .tm-eh-add { width: 240px; }
 .tm-hist-chart { width: 100%; height: 460px; margin-top: 12px; }
+.lv-pos { margin-top: 6px; border-collapse: collapse; }
+.lv-pos th, .lv-pos td { padding: 1px 0 1px 18px; text-align: right; font-variant-numeric: tabular-nums; }
+.lv-pos th { color: #777; font-weight: 400; border-bottom: 1px solid #ccc; }
+.lv-pos th:first-child, .lv-pos td:first-child { padding-left: 0; text-align: left; }
+.lv-pos i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+.lv-pos .own { font-weight: 700; }
+.lv-pos .none { color: #999; }
 /* Elo and rank side by side; one below the other on narrow screens */
 .tm-hist-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)); gap: 16px; }
 .tm-hist-pair .tm-hist-chart { min-width: 0; }
@@ -1270,6 +1277,26 @@ a[data-jumper]:hover, .info-col a[data-jumper]:hover { text-decoration: underlin
 #languages button:hover { background: none; opacity: 1; }
 #languages button.active { opacity: 1; outline: 2px solid var(--accent); outline-offset: 1px; }
 #languages img { display: block; width: 20px; height: 15px; box-shadow: 0 0 0 1px rgba(0,0,0,.2); }
+
+/* Lists › Rankings: points and rank per ranking */
+.all-rankings td { white-space: nowrap; }
+.all-rankings .ar-points { padding-right: 4px; }
+.all-rankings td.ar-points { color: var(--muted); }
+.all-rankings .ar-rank { padding-left: 4px; border-right: 1px solid #d4d4da; }
+
+/* Lists › Judges deductions (judging.js) */
+.jd-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 18px 0 4px; font-size: 16px; }
+.jd-title .rk-note { font-weight: normal; }
+.jd-most { color: #b3261e; }
+.judge-table { width: 100%; max-width: 1250px; table-layout: fixed; }
+.judge-table th, .judge-table td { padding: 5px 10px; text-align: left; vertical-align: top; white-space: normal; }
+.judge-table th:nth-child(1) { width: 90px; }
+.judge-table th:nth-child(2) { width: 170px; }
+.judge-table .jd-points { font-weight: 700; white-space: nowrap; }
+.judge-table .jd-fault { font-weight: 600; }
+.judge-table ul { margin: 0; padding-left: 16px; }
+.ranking-table.judge-table tbody tr td.jd-good { background: #eef6ee; }
+.judge-table .jd-good small { display: none; }
 
 /* Lists › Calendar: the season as a time line (season-calendar.js) */
 .sc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 2px 0 8px; }

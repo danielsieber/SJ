@@ -16,6 +16,7 @@
 // The lists in the dropdown (as for Competition and Jumper), in this order; first the men, then the women, then the
 // pages for both. [key, view (cards, SJ Ranking), name men, name women (null: not for women), old short names: searched too]
 const RANKING_LISTS = [
+  ["rankings", "", "Rankings", "Rankings", "all overview points rank U23 U20 U18 U17 U16"],
   ["wc", "", "World Cup", "World Cup", "WC"],
   ["wc45", "", "World Cup Quota", "World Cup Quota", "WC Q 45"],
   ["wc35", "", null, "World Cup Quota 35 (joint events)", "WC Q 35"],
@@ -43,7 +44,8 @@ const RANKING_LISTS = [
 ];
 // without M / W: shown with both filters, after the lists of the women, in alphabetical order
 const GENERAL_LISTS = [["calendar", "Calendar", "season events program schedule timeline M W"], ["documents", "Documents archive", "FIS rules quota calendar PDF"], ["fislinks", "FIS links", "documents rules"],
-  ["openpoints", "Open points", "differences errors FIS standings DSQ"], ["calculation", "SJELO + SJP52 Calculation", "SJ Ranking"], ["skilength", "Ski length", "BMI"]]
+  ["openpoints", "Open points", "differences errors FIS standings DSQ"], ["calculation", "SJELO + SJP52 Calculation", "SJ Ranking"], ["skilength", "Ski length", "BMI"],
+  ["judging", "Judges deductions", "style points marks flight landing telemark outrun fall Haltungsnoten Punktrichter Sprungrichter"]]
   .sort((a, b) => I18N.tr(a[1]).localeCompare(I18N.tr(b[1])));
 // the key used by the women's list, where it has one of its own
 const WOMEN_KEYS = { coc: "icoc", cocq: "icocq" };
@@ -107,6 +109,7 @@ function rankingQuery(key, gender) {
     case "cards": return `list=cards${when}`;
     case "calendar": return `list=calendar${when}`;
     case "tournament": return tournamentQuery();
+    case "rankings": return `list=rankings${dayParam()}`;
     case "wcu23": return `list=cupseason&cup=WC&part=win&u23=1${when}`;
     case "wc": case "gp": case "cocall": case "cocwin": case "cocsum": {
       const [cup, part] = CUP_SEASONS[key];
@@ -133,7 +136,7 @@ async function renderRankingsPage(workspace) {
   const key = state.rankingList;
   if (key !== "calendar" && GENERAL_LISTS.some(([k]) => k === key)) {
     workspace.replaceChildren();
-    ({ fislinks: renderFisLinks, documents: renderDocuments, skilength: renderSkiLength, openpoints: renderOpenPoints, calculation: renderCalculation })[key](workspace);
+    ({ fislinks: renderFisLinks, documents: renderDocuments, skilength: renderSkiLength, judging: renderJudging, openpoints: renderOpenPoints, calculation: renderCalculation })[key](workspace);
     return;
   }
   const query = `gender=${gender}&${rankingQuery(key, gender)}`;
@@ -164,6 +167,7 @@ async function renderRankingsPage(workspace) {
     if (state.page === "rankings" && state.rankingList === key) renderCards(workspace, data);
   }
   else if (data.kind === "tournament") renderTournament(workspace, data);
+  else if (data.kind === "rankings") renderAllRankings(workspace, data);
 }
 
 // ---------- shared pieces ----------
@@ -1408,7 +1412,8 @@ function eloLevelsText(data) {
     `(competition, qualification) in the 52 weeks: ${levels.join(" · ")}` +
     `${data.gender === "W" ? " (no FC for women)" : ""}; «other»: none of them (e.g. only Grand Prix, the summer World Cup)`,
     "Left: every rated jumper by rank and SJELO, coloured by the level. Right: SJELO per level " +
-    "(box: the middle half, line: the median, dots: the jumpers)",
+    "(box: the middle half, line: the median, short lines: the 10th, 30th and 50th of the level, dots: the jumpers)",
+    "Right, point at a jumper: the line shows his SJELO across all levels, the tooltip the position it means in each",
     `Median SJELO ${levels.map((l) => `${l} <b>${Math.round(med[l])}</b>`).join(" · ")}: ${steps.join("; ")}`,
     `Best of the level in the overall list: ${levels.slice(1).map((l) => `${l} rank ${best[l]}`).join(", ")}`,
     "The model can only compare the levels through jumpers in the same rounds (COC jumpers in the World Cup, " +
@@ -1416,10 +1421,38 @@ function eloLevelsText(data) {
   return `<div class="rk-info tm-levels-info">${rankingInfo([], items).replace(/^<div class="rk-info">|<\/div>$/g, "")}</div>`;
 }
 
+// The cups in the tooltips of the levels, always in this order
+const LEVEL_CUPS = ["WC", "COC", "GP", "FC", "AC"];
+
 function drawEloLevels(section, data) {
   const levels = levelsOf(data);
-  const tip = (r) => `<b>${escapeHtml(r.name)}</b> ${escapeHtml(r.nsa || "")}<br>Rank ${r.rank} · SJELO ${r.elo} ±${r.se}<br>` +
-    `Level ${levelName(r.level)} · ${Object.entries(r.cups).map(([c, n]) => `${c} ${n}`).join(" · ")} rounds`;
+  const cups = levels.filter((l) => l !== "other");
+  const elosOf = Object.fromEntries(levels.map((l) => [l, data.rows.filter((r) => r.level === l).map((r) => r.elo).sort((a, b) => b - a)]));
+  // both charts: per cup the rank his SJELO means there, the jumpers of the level and his rounds; bold: the cup of his level,
+  // grey: cups without a round of his; GP, JWSC … have no level, so only the rounds
+  const tip = (r) => {
+    const shown = [...LEVEL_CUPS.filter((l) => cups.includes(l) || r.cups[l]), ...Object.keys(r.cups).filter((l) => !LEVEL_CUPS.includes(l))];
+    const rows = shown.map((l) => {
+      const n = cups.includes(l) ? elosOf[l].length : 0;
+      const at = n && 1 + elosOf[l].filter((e) => e > r.elo).length;
+      return `<tr class="${l === r.level ? "own" : r.cups[l] ? "" : "none"}"><td><i style="background:${n ? LEVEL_COLORS[l] : "transparent"}"></i>${l}</td>` +
+        `<td>${!n ? "–" : at > n ? `&gt; ${n}` : at}</td><td>${n || "–"}</td><td>${r.cups[l] || "–"}</td></tr>`;
+    }).join("");
+    return `<b>${escapeHtml(r.name)}</b>${r.nsa ? ` (${escapeHtml(r.nsa)})` : ""}<br>SJELO ${r.elo} ±${r.se}<br><span>Rank ${r.rank}</span>` +
+      `<table class="lv-pos"><tr><th>Cup</th><th>Rank</th><th>Total</th><th>Rounds</th></tr>${rows}</table>`;
+  };
+  // the favourites (NSA, myTeam): a ball in the colour of the level with the flag
+  const asJump = (r) => ({ fis_code: r.fis_code, country: r.nsa });
+  const favourites = data.rows.filter((r) => isFavourite(asJump(r)));
+  const ballSeries = (valueOf) => [
+    { type: "scatter", z: 5, symbolSize: 18, data: favourites.map((r) => ({ value: valueOf(r), r,
+      itemStyle: { color: sphere(LEVEL_COLORS[r.level]), borderColor: isMyTeam(asJump(r)) ? RING_COLOR : "#333",
+        borderWidth: isMyTeam(asJump(r)) ? 2.4 : 0.6, borderType: isMyTeam(asJump(r)) ? "dashed" : "solid" } })) },
+    { type: "scatter", z: 6, silent: true, symbolSize: 13, data: favourites.filter((r) => hasFlag(asJump(r)))
+      .map((r) => ({ value: valueOf(r), r, symbol: flagSymbol(asJump(r)) })) }];
+  const PLACES = [10, 30, 50];   // short lines in the box chart: half as long as those of the first and the last
+  const BOX = 0.55;              // width of the boxes, share of the band
+  const places = levels.flatMap((l, i) => PLACES.filter((n) => n <= elosOf[l].length).map((n) => [i, elosOf[l][n - 1], n]));
   const grid = { left: 56, right: 16, top: 56, bottom: 36 };
   const axis = { splitLine: { lineStyle: { color: "#e6e6e6" } } };
   // help lines without a label: every 100 Elo (both charts), every 10 ranks (left)
@@ -1442,22 +1475,28 @@ function drawEloLevels(section, data) {
       series: levels.map((l) => ({ name: levelName(l), type: "scatter", symbolSize: 7,
         itemStyle: { color: LEVEL_COLORS[l], borderColor: "#fff", borderWidth: 1 },
         data: data.rows.filter((r) => r.level === l).map((r) => ({ value: [r.rank, r.elo], r })) }))
-        .concat([helpLines(lines(10, data.rows.length, 10, "xAxis"))]),
+        .concat([helpLines(lines(10, data.rows.length, 10, "xAxis"))], ballSeries((r) => [r.rank, r.elo])),
     },
     box: {
       title: { text: "SJELO per level", left: 0, top: 0, textStyle: { fontSize: 13 } },
-      grid, tooltip: { trigger: "item", formatter: (p) => (p.seriesType === "boxplot"
-        ? `<b>${p.name}</b><br>Median ${Math.round(p.data[3])}<br>Middle half ${Math.round(p.data[2])} – ${Math.round(p.data[4])}` +
-          `<br>Range ${Math.round(p.data[1])} – ${Math.round(p.data[5])}`
-        : tip(p.data.r)) },
-      xAxis: { type: "category", data: levels.map((l) => `${levelName(l)} (${data.rows.filter((r) => r.level === l).length})`) },
-      yAxis: { type: "value", scale: true, ...axis },
-      series: [helpLines(), { type: "boxplot", z: 3, boxWidth: ["40%", "55%"], itemStyle: { color: "transparent", borderColor: "#555", borderWidth: 1.5 },
-        data: levels.map((l) => quartiles(data.rows.filter((r) => r.level === l).map((r) => r.elo))) },
-      { type: "scatter", symbolSize: 5, z: 2,
-        // spread sideways (golden ratio of the rank), so the dots of one level do not cover each other
-        data: data.rows.map((r) => ({ value: [levels.indexOf(r.level) + (((r.rank * 0.618034) % 1) - 0.5) * 0.5, r.elo], r,
-          itemStyle: { color: LEVEL_COLORS[r.level], opacity: 0.75 } })) }],
+      grid, tooltip: { trigger: "item", triggerOn: "none", formatter: (p) => (p.data && p.data.r ? tip(p.data.r) : "") },
+      // second axis (hidden): places between the middles of the bands, for the balls side by side
+      xAxis: [{ type: "category", data: levels.map((l) => `${levelName(l)} (${elosOf[l].length})`) },
+              { type: "value", show: false, min: -0.5, max: levels.length - 0.5 }],
+      yAxis: { type: "value", scale: true, axisLine: { show: false }, axisTick: { show: false }, ...axis },
+      series: [helpLines(), { type: "boxplot", z: 3, silent: true, boxWidth: [`${BOX * 100}%`, `${BOX * 100}%`], itemStyle: { color: "transparent", borderColor: "#555", borderWidth: 1.5 },
+        data: levels.map((l) => quartiles(elosOf[l])) },
+      { type: "custom", z: 4, silent: true, xAxisIndex: 1, data: places, renderItem: (params, api) => {
+        const [x, y] = api.coord([api.value(0), api.value(1)]);
+        const half = api.size([1, 0])[0] * BOX / 4;
+        return { type: "group", children: [
+          { type: "line", shape: { x1: x - half, y1: y, x2: x + half, y2: y }, style: { stroke: "#555", lineWidth: 1.5 } },
+          { type: "text", x: x + half + 3, y, style: { text: `${api.value(2)}.`, fontSize: 10, fill: "#555", verticalAlign: "middle",
+            backgroundColor: "rgba(247,247,249,0.9)", padding: [0, 1] } }] };
+      } },
+      { type: "scatter", symbolSize: 5, z: 2, xAxisIndex: 1, data: data.rows.map((r) => ({ value: [levels.indexOf(r.level), r.elo], r,
+          itemStyle: { color: LEVEL_COLORS[r.level], opacity: 0.75 } })) },
+      ...ballSeries((r) => [levels.indexOf(r.level), r.elo]).map((s) => ({ ...s, xAxisIndex: 1 }))],
     },
   };
   section.querySelectorAll(".tm-hist-chart[data-chart]").forEach((element) => {
@@ -1466,9 +1505,84 @@ function drawEloLevels(section, data) {
     const chart = echarts.init(element);
     chart.setOption(option);
     state.charts.push(chart);
-    new ResizeObserver(() => chart.resize()).observe(element);
+    const pointer = element.dataset.chart === "box" ? levelPointer(chart, option, levels, favourites) : null;
+    if (pointer) pointer.spread();
+    new ResizeObserver(() => { if (chart.isDisposed()) return; chart.resize(); if (pointer) pointer.spread(); }).observe(element);
     element.addEventListener("dblclick", () => toggleMaximized(element));
   });
+}
+
+// The box chart of the levels: the jumper at the pointer (a ball under it, else the nearest SJELO in the column) with
+// his tooltip and a line over all levels; balls that would cover each other side by side (spread).
+function levelPointer(chart, option, levels, favourites) {
+  const BALLS = option.series.length - 2, DOTS = option.series.length - 3;
+  const px = (seriesIndex, value) => chart.convertToPixel({ seriesIndex }, value);
+  const zr = chart.getZr();
+  let line = null, shown = null;
+  const clear = () => {
+    if (line && !chart.isDisposed()) zr.remove(line);
+    line = shown = null;
+  };
+  const draw = (elo) => {
+    clear();
+    const y = px(DOTS, [0, elo])[1];
+    line = new echarts.graphic.Line({ silent: true, z: 7, shape: { x1: px(DOTS, [-0.5, elo])[0], y1: y, x2: px(DOTS, [levels.length - 0.5, elo])[0], y2: y },
+      style: { stroke: "#222", lineWidth: 1.2, lineDash: [5, 3] } });
+    zr.add(line);
+  };
+  const hide = () => { clear(); if (!chart.isDisposed()) chart.dispatchAction({ type: "hideTip" }); };
+  // a tap (chartTap in mobile.js) takes the text from the formatter: the line with it, away with the next touch
+  const text = option.tooltip.formatter;
+  const formatter = (p) => {
+    if (TOUCH.matches && p.data && p.data.r) {
+      draw(p.data.r.elo);
+      document.addEventListener("touchstart", clear, { once: true, capture: true });
+    }
+    return text(p);
+  };
+  chart.setOption({ tooltip: { formatter } });
+  const at = (x, y) => {
+    const near = (seriesIndex, far) => option.series[seriesIndex].data.reduce((best, item, dataIndex) => {
+      const d = far(px(seriesIndex, item.value), item);
+      return d < best.d ? { d, seriesIndex, dataIndex, elo: item.r.elo } : best;
+    }, { d: Infinity });
+    const ball = near(BALLS, (p) => Math.hypot(p[0] - x, p[1] - y));
+    if (ball.d <= 10) return ball;
+    const column = Math.round(chart.convertFromPixel({ seriesIndex: DOTS }, [x, y])[0]);
+    return near(DOTS, (p, item) => (item.value[0] === column ? Math.abs(p[1] - y) : Infinity));
+  };
+  if (!TOUCH.matches) {
+    zr.on("mousemove", (event) => {
+      const [x, y] = [event.offsetX, event.offsetY];
+      const found = chart.containPixel({ gridIndex: 0 }, [x, y]) ? at(x, y) : null;
+      if (!found || found.dataIndex === undefined) { if (shown) hide(); return; }
+      const key = `${found.seriesIndex}|${found.dataIndex}`;
+      if (key === shown) return;
+      draw(found.elo);
+      shown = key;
+      chart.dispatchAction({ type: "showTip", seriesIndex: found.seriesIndex, dataIndex: found.dataIndex });
+    });
+    zr.on("globalout", hide);
+  }
+  const spread = () => {
+    clear();
+    const band = px(DOTS, [1, 0])[0] - px(DOTS, [0, 0])[0];
+    const placed = [];
+    const places = new Map();
+    favourites.forEach((r) => {
+      const [x, y] = px(DOTS, [levels.indexOf(r.level), r.elo]);
+      // 0, +1, -1, +2, -2 … balls to the side until it is free
+      let dx = 0;
+      for (let k = 1; k < 30 && placed.some((p) => Math.hypot(p[0] - x - dx, p[1] - y) < 17); k += 1) {
+        dx = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 17;
+      }
+      placed.push([x + dx, y]);
+      places.set(r, levels.indexOf(r.level) + dx / band);
+    });
+    for (const series of option.series.slice(BALLS)) series.data.forEach((item) => { item.value = [places.get(item.r), item.r.elo]; });
+    chart.setOption({ series: option.series.map((s, i) => (i < BALLS ? {} : { data: s.data })) });
+  };
+  return { spread };
 }
 
 // ---------- Elo › Golf: a list like the golf world ranking (sie/golf.py) ----------
@@ -2188,6 +2302,56 @@ function renderDocuments(workspace) {
     });
     show();
   });
+}
+
+// ---------- Rankings: every jumper with his points and rank in all rankings on a day (sie/all_rankings.py) ----------
+const ALL_RANKINGS = {   // the tooltip of the heads
+  SJELO: "SJELO: how strong a jumper is now",
+  SJP52: "SJP52: points of the last 52 weeks",
+  WC: "World Cup standings", WRL: "World Ranking List: World Cup and Grand Prix of 7 periods, the running one up to this day",
+  GP: "Grand Prix standings", COC: "Continental Cup standings, summer and winter (women: ICOC)",
+  "COC Winter": "Continental Cup standings, winter only (women: ICOC)",
+  CRL: "Continental Ranking List: Continental Cup of 7 periods, the running one up to this day (women: ICRL)", FC: "FIS Cup standings", AC: "FESA Alpencup standings",
+};
+
+function renderAllRankings(workspace, data) {
+  const sortKey = `${data.gender}.rankings`;
+  const at = Math.max(0, data.columns.findIndex((c) => c.key === state.rankingSort[sortKey]));   // sorted by this ranking
+  const section = document.createElement("section");
+  section.className = "ranking crl-page";
+  const young = (c) => c.born !== undefined;   // U23 … U16: only the rank, the points are those of SJELO
+  const about = (c) => (young(c) ? `${c.key}: rank by SJELO among the jumpers born in ${c.born} or later`
+    : `${ALL_RANKINGS[c.key]}${c.season ? ` · ${c.season}` : ""}`);
+  const head = '<th class="num" title="Rank in the ranking the list is sorted by">Rk</th><th>Name</th><th>NSA</th>' + data.columns.map((c, i) => {
+    const cls = `sortable${i === at ? " down" : ""}`;
+    const title = `${about(c)} · ${c.count} jumpers · click: sort`;
+    const name = c.key === "CRL" && data.gender === "W" ? "ICRL" : c.key;
+    if (young(c)) return `<th class="pts ar-rank ${cls}" data-rank="${c.key}" title="${title}">${name}<small>${c.born}+</small></th>`;
+    return `<th class="pts ar-points ${cls}" data-rank="${c.key}" title="${title}">${name}<small>${c.season ? c.season.replace(/^20(?=\d\d\/)/, "") : "Points"}</small></th>` +
+      `<th class="pts ar-rank ${cls}" data-rank="${c.key}" title="Rank · ${title}">Rk</th>`;
+  }).join("");
+  const rankIn = (r) => (r.values[at] ? r.values[at][1] : Infinity);
+  const rows = [...data.rows].sort((a, b) => (rankIn(a) === rankIn(b) ? 0 : rankIn(a) - rankIn(b)));   // equal: the order of SJELO
+  const body = rows.map((r) => `<tr class="${favClass(r)}"><td class="num">${r.values[at] ? `${r.values[at][1]}.` : ""}</td>${nameCell(r)}${nsaCell(r)}` +
+    data.columns.map((c, i) => {
+      const v = r.values[i];
+      const sorted = i === at ? " sorted" : "";
+      return (young(c) ? "" : `<td class="pts ar-points${sorted}">${v ? v[0] : ""}</td>`) + `<td class="pts ar-rank${sorted}">${v ? v[1] : ""}</td>`;
+    }).join("") + "</tr>").join("");
+  section.innerHTML = dayHead(`Rankings · ${data.gender === "W" ? "Women" : "Men"}`, data.dates, data.until, "", `${data.rows.length} jumpers`) +
+    rankingInfo([], [
+      "Points and rank (Rk) in every ranking as it stood on this day: each Monday or the last update (‹ › or the keys ← →)",
+      "Click a head: sort by this ranking",
+      "Cups: the season of the day with the competitions held up to then; before the first competition of a season the final standings of the season before (the season stands below the name)",
+      "U23 to U16: the rank by SJELO among the jumpers of this age; below the name: born in this year or later (as the FIS counts it)",
+    ]) + `<table class="ranking-table results-table crl-table all-rankings"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  workspace.append(section);
+  wireRankingSection(section);
+  wireDay(section, () => renderWorkspace());
+  section.querySelectorAll("th[data-rank]").forEach((th) => th.addEventListener("click", () => {
+    state.rankingSort[sortKey] = th.dataset.rank;
+    renderWorkspace();
+  }));
 }
 
 // ---------- Ski length: the longest ski allowed (Specifications for Competition Equipment 2026/27, C 1.2.1.1 and its table) ----------

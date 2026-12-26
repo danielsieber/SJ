@@ -87,7 +87,8 @@ der FIS-Kalender gefiltert nach Saison und Codex (`racecodex=`), dort ein Klick 
 Die Seite liest die DB nur (read-only).
 
 - Oben: Titel, Seiten-Tabs Competition / Jumper, Wettkampfauswahl
-  (neueste zuoberst, keine zukünftigen) mit Suchfeld und Toggles M / W / A
+  (neueste zuoberst, keine zukünftigen; beim Öffnen der Seite immer der neueste, ausser
+  bei einem Link mit `#comp=` oder beim Neuladen innert 3 Stunden, `oldAddress`) mit Suchfeld und Toggles M / W / A
   (A = Mixed; ein einzelnes M, W oder A in der Suche filtert das Geschlecht,
   andere Wörter dürfen irgendwo im Namen stehen), Info-Knopf ⓘ (Symbole,
   Formeln, Ränge und Balken), Stern für die Favorit-NSA
@@ -208,6 +209,11 @@ Die Seite liest die DB nur (read-only).
     gemessen: kein Wert, kein Rang, nicht im Trend (`drop_unmeasured_speed`).
     Ebenso Jurypunkte unter 18 (Mittel unter 6): keine Jpts, keine Noten
     A–E, kein Rang; die Roundpoints bleiben (`drop_unmeasured_judges`).
+    Durchgänge mit fünfmal 20.0 bei allen Sprüngen (Platzhalter, AC Oberstdorf
+    0291–0294, Probe) gelten als nicht bewertet, Roundpoints ohne Noten
+    (`drop_placeholder_judges`); 0.0 m ist kein Sprung (`drop_empty_jumps`).
+    Einzelwettkämpfe mit nur einem Durchgang (COC Val di Fiemme 0458): Total =
+    Roundpoints (`add_single_round_total`). Die DB bleibt überall unverändert.
     Label: Flagge bzw. Skimarke und Median (2 Stellen), sortiert nach dem
     Median im Durchgang. Unten «Speed: jumper over the rounds» (wie D2)
   - Wind: Wind × Startposition (mit Verbindungslinie, oben σ der Änderung von
@@ -532,7 +538,7 @@ Die Seite liest die DB nur (read-only).
   ohne Tabs und Unter-Tabs: Auswahl im Dropdown der Kopfzeile wie bei Competition und Jumper (`RANKING_LISTS`, Reihenfolge und
   Namen von Daniel; «M World Cup Quota», «W ICOC Ranking List ICRL», «M Cards Timeline», «M Head to Head Matrix» …), mit Suche
   (auch die alten Kürzel: WC Q, YC, CRL …) und Filter M / W; ohne Geschlecht, bei beiden Filtern, am Schluss alphabetisch: Documents archive,
-  FIS links, SJELO + SJP52 Calculation, Ski length. Adresse `#page=rankings&ranking=M.cards.now` (`rankingId`, `setRankingId`); die letzte Liste bleibt
+  FIS links, Judges deductions, SJELO + SJP52 Calculation, Ski length. Adresse `#page=rankings&ranking=M.cards.now` (`rankingId`, `setRankingId`); die letzte Liste bleibt
   gespeichert. «Tab» und «Unter-Tab» unten meinen diese Einträge.
   World Cup U23 (`list=cupseason&cup=WC&part=win&u23=1`, `cup_season(under=23)`): WC-Punkte der Springer mit Jahrgang ab
   Endjahr der Saison − 23 (2026/27: 2004), gleich wie die U23-PDFs der FIS (geprüft 13.12.2026, M und W).
@@ -563,6 +569,14 @@ Die Seite liest die DB nur (read-only).
   FIS-Kalenders, bei jedem Import neue oder geänderte (Dateigrösse); bei Änderung am Lesen `PARSER_VERSION` erhöhen.
   Ski length (`renderSkiLength`): Rechner und Tabelle nach den Specifications 2026/27 C 1.2.1.1 (BMI 21 = 145 %, je 0.125 BMI
   0.5 % weniger bis BMI 16; Jugend 140 %), mit allen 2501 Feldern des PDFs verglichen; bei neuer Ausgabe prüfen.
+  Rankings (`renderAllRankings`, `sie/all_rankings.py`, `list=rankings&until=…`): M und W, eine Zeile pro Springer mit Punkten und Rang in
+  SJELO, SJP52, WC, WRL, GP, COC, COC Winter, CRL (Frauen ICRL), FC, AC am gewählten Tag (jeder Montag oder letztes Update, gleicher Tag wie SJ Ranking);
+  Klick auf einen Kopf sortiert. Cups: Saison des Tages mit den Wettkämpfen bis dahin, vor dem ersten Wettkampf der Schlussstand der
+  Saison davor (Saison unter dem Kopf). WRL und CRL: 7 Perioden, die laufende bis zum Tag. U23, U20, U18, U17, U16: Rang nach SJELO
+  unter den Springern ab Jahrgang Endjahr der Saison − Alter.
+  Judges deductions (`sie/static/judging.js`): Abzüge der Sprungrichter für Flug, Landung und Ausfahrt, dazu wie es ohne Fehler
+  aussieht. Quelle: Style Judging Guidelines der FIS (15.06.2024, am 26.12.2026 noch die neuesten; Daniels «Haltungsnoten 24.pdf» ist
+  die deutsche Fassung davon), verglichen mit dem ICR Oktober 2026 Art. 431. Jede Saison prüfen, auch die zwei Adressen in der Datei.
   Kein Tab JWSC mehr (2026-12-14):
   die Rangliste steht unter Competition, die Quotenplätze unter WC Q (rechts «JWSC»).
   Rechts bei WC, GP, WC Quota und WRL (`wcQuotaSide`): «WC quota for the next period» pro
@@ -719,7 +733,11 @@ Die Seite liest die DB nur (read-only).
     meisten Wettkampfdurchgängen (W, Q) im Fenster, WC · COC · FC · AC (Frauen WC · COC · AC; AC violett), Gleichstand
     die höhere, sonst «other» (z. B. nur Grand Prix, der Weltcup im Sommer). Kurzer Text mit Median-Elo je Stufe, Chance pro Sprung (1 / (1 + 10^(−Δ/400))) und bestem
     Gesamtrang je Stufe; Grafiken Rang × Elo und Elo je Stufe (Box und Punkte), nebeneinander; Hilfslinien ohne
-    Beschriftung alle 100 Elo, links alle 10 Ränge.
+    Beschriftung alle 100 Elo, links alle 10 Ränge. Favoriten (NSA, myTeam) als Kugel in der Farbe der Stufe mit Flagge, rechts
+    nebeneinander, wo sie sich decken würden. Rechts kurze Linien für den 10., 30. und 50. jeder Stufe (halb so lang wie die des
+    Ersten und Letzten); der Zeiger nimmt den nächsten Springer der Spalte: waagrechte Linie über alle Stufen, im Tooltip die
+    Position seines SJELO in jedem Cup (`levelPointer`). Tooltip beider Grafiken: Tabelle Cup · Rang · Total · Durchgänge
+    in der Reihenfolge WC · COC · GP · FC · AC (Rang = wo sein SJELO dort läge; Cup der Stufe fett, ohne eigene Durchgänge grau).
     SJELO: Tabelle (hinter der NSA der Rang in der Nation, `nsa_rank`; Runden pro Cup im Tooltip von Rds), rechts «SJELO over
     time» wie bei SJP52. A merkt sich den ersten Springer (blau), B öffnet H2H mit beiden (`state.eloDuel`).
     H2H (`renderEloDuel`, `list=h2h&a=&b=&until=`): ein Sprung, zwei Sprünge, Elo-Differenz, Punkte, rechts die letzten 40 direkten
@@ -788,6 +806,17 @@ Die Seite liest die DB nur (read-only).
 - Ranking-Daten der Springer (2026-12-21): das nächtliche Update speichert pro Springer die Wochenlisten (SJELO/SJP52,
   WRL/CRL, Cups) in `jumper_form` (`jumper_info.precompute`, zlib-JSON, lokal 2154 Springer, 9 MB, 43 s); ein Besuch liest
   eine Zeile (1 ms statt ca. 30 s). Stand der letzten Nacht; ohne Zeile wird wie bisher gerechnet.
+- Vorrechnen (2026-12-26, `sie/precompute.py`, `sie/page_store.py`): Was eine Seite sonst rechnen müsste, liegt bereit.
+  `py -m sie.precompute` rechnet nur Fehlendes und Veraltetes (`--force`: auch die Ranglisten der Springer). Es läuft
+  im nächtlichen Update, nach jedem Update und Kartenimport der Seite (auch «Update today») und beim Start der Seite
+  (Deploy, neue Version, Get server DB), dann im Hintergrund als eigener Prozess mit tiefer Priorität (`Refresher`).
+  Unterdessen zeigen SJELO/SJP52 über die Zeit den Stand davor (`golf.STALE_OK`).
+  - `sie-pages.db` neben der Datenbank: nur ein Zwischenspeicher, darf gelöscht werden, kommt nicht ins Backup.
+    Springerseite pro Anlass und Springer (`page_jump`), Springerliste, SJELO-Listen der letzten 52 Montage und der besuchten.
+  - Gültig pro Anlass: `comp_change.n` (Trigger in `db.EVENTS_OF`: Durchgänge, Sprünge, Schanze, Springerliste,
+    FIS-Links) und die Prüfsumme des Codes (`EVENT_CODE`, `LIST_CODE`). Nach einem Update werden nur die geänderten Anlässe neu gerechnet.
+    `precomputed` ist gültig für `api.data_stamp` (Resultate und Karten) statt nur für den letzten Tag.
+  - `deploy/update.sh` wartet nicht auf den Hintergrundlauf: läuft er noch, sagt es «Update DB job is running»; später nochmals.
 - Spaltenköpfe (2026-12-21): jeder Kopf jeder Tabelle hat einen Tooltip mit der Rechnung und der Quelle der Daten
   («Source: FIS result list …», «computed by SIE …»); an einem Ort in `sie/static/head-info.js` (`HEAD_INFO` je Tabelle
   und Kopf, `HEAD_SOURCES`), ein MutationObserver setzt sie (`explainHeads`). Ein Kopf mit eigenem `title` behält ihn und

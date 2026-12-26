@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-24 (Springer-Übersicht, «Event»)
+Zuletzt aktualisiert: 2026-12-26 (Rankings, Vorrechnen)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -558,6 +558,20 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Cup-Wertungen ab 2025/26. Neue Fälle sehen nur Admins (auch ☰ «Offene Punkte zu prüfen: n»), freigegebene alle, mit ⚠ in den Cup-Listen,
   Resultaten und auf der Springerseite; von selbst gelöst, wenn die Wertung wieder stimmt. Punkte bleiben die der FIS.
 - Vinatzer ist lokal und auf dem Server freigegeben (die beiden DBs wissen nichts voneinander; Kommandozeile: README). Zu prüfen sind noch Cai (FC Kranj 20.09.2026), Droz Vincent (AC Chaux-Neuve 09.01.2026), Seto (WC Klingenthal 13.12.2025).
+
+## Rankings, Vorrechnen, Judges deductions, Levels, Punktekorrekturen (2026-12-26, gepusht, Deploy siehe unten)
+
+- **Vorrechnen** (`sie/precompute.py`, `sie/page_store.py`, README «Vorrechnen»): nachts, nach jedem Update/Kartenimport der Seite und beim Start
+  der Seite (Hintergrund, erster Lauf ca. 4 Min.). Zwischenspeicher `sie-pages.db` neben der DB (ca. 120 MB, nicht im Backup, darf gelöscht werden);
+  gültig pro Anlass über `comp_change` (Trigger, `db.EVENTS_OF`) und die Prüfsumme des Codes. Neue Tabelle, deren Änderung die Springerseite betrifft: in
+  `EVENTS_OF` eintragen. `update.sh` lehnt ab, solange der Hintergrundlauf nach dem Start noch rechnet (einige Minuten warten).
+  Noch beim ersten Mal 1–3 s: SJP52 an einem älteren Datum, H2H.
+- Lists › Rankings (M, W; `sie/all_rankings.py`): Punkte und Rang in SJELO, SJP52, WC, WRL, GP, COC, COC Winter, CRL/ICRL, FC, AC, Rang U23–U16 (nach SJELO), pro Montag.
+- Lists › Judges deductions (`judging.js`): Abzüge der Sprungrichter (FIS-Richtlinien 15.06.2024, ICR Oktober 2026).
+- SJELO › Levels: Favoriten als Kugeln mit Flagge, Linie über alle Cups, Tooltip als Tabelle (Cup, Rang, Total, Durchgänge).
+- Beim Öffnen der Seite immer der neueste Event (die Adresse gilt 3 Stunden, `oldAddress`).
+- Punktekorrekturen (`api.py`): Weite 0.0 ist kein Sprung, fünfmal 20.0 bei allen = nicht gewertet, Total bei nur einem Durchgang. 21 Springerseiten
+  ohne Datum (FC Rasnov 2019) öffnen wieder. Tests SJweb 213 OK.
 
 ## Springer › Übersicht, «Event» in der Leiste (2026-12-24, deployt 966e054 17:20, Eintrag f6a01a3 im sieberlab-Repo, nicht gepusht)
 

@@ -405,6 +405,13 @@ CREATE TABLE IF NOT EXISTS ranking_period (
 -- Lists › Elo › Over time: one stored list per gender, ageing and day (sie/tournament.py).
 -- fingerprint: the model version and the jumps it reads (count, checksum); another one: computed again
 -- Counts the changes of the data (triggers, sie/db.py generation_triggers): the key of the caches of the pages
+-- comp_change: the state of an event: n = data_generation.n at its last change (its rounds, jumps, hill, FIS links or
+-- the list entry of a jumper; triggers, sie.db). The stored jumper pages (sie.page_store) are valid for one state.
+CREATE TABLE IF NOT EXISTS comp_change (
+    comp_id INTEGER PRIMARY KEY,
+    n       INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS data_generation (
     id  INTEGER PRIMARY KEY CHECK (id = 1),
     n   INTEGER NOT NULL

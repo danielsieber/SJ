@@ -78,6 +78,8 @@ def fetch(local: Path) -> Path | None:
             backups.mkdir(exist_ok=True)
             backup = backups / f"sie vor Server-Kopie {datetime.now():%Y-%m-%d %H%M}.db"
             copy_db(local, backup)
+            from . import page_store
+            page_store.clear(local)   # the stored pages of the old database
         local.parent.mkdir(parents=True, exist_ok=True)
         copy_db(download, local)
     return backup

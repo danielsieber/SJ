@@ -30,8 +30,8 @@ today. New PDFs are downloaded; PDFs already in the archive only when their size
 at the FIS changed (one HEAD request each, `--check-changes`). The workbooks of
 the event folders from today to today + 6 days (a folder is named after the
 last day of its event; only those with new PDFs are made again), the import of
-what changed. No FIS cards, no SJELO precompute (a visit computes the running
-period).
+what changed. No FIS cards. The stored pages (sie.precompute) follow in the
+background, as after every update of the page.
 
 Every run is stored in the table update_run (steps with seconds, warnings:
 a PDF saved twice, an older PDF replaced by a newer FIS version, FIS cards not
@@ -320,8 +320,8 @@ class RunLock:
     """One update at a time per database: a lock file next to it, held while
     a job runs (the page and the nightly timer are separate processes)."""
 
-    def __init__(self, db_path: Path):
-        self.path = Path(db_path).with_name("update.lock")
+    def __init__(self, db_path: Path, name: str = "update.lock"):
+        self.path = Path(db_path).with_name(name)
         self.handle = None
 
     def acquire(self) -> bool:
@@ -364,7 +364,10 @@ class UpdateJob:
     """One run of the chain; the page polls status()."""
 
     def __init__(self, db_path: Path, archive: Path, user: str | None = None, season: int | None = None,
-                 kind: str = "season"):
+                 kind: str = "season", after=None):
+        """after(force): the web server computes the stored pages in the background after the run (sie.precompute);
+        without it (terminal, timer) the run does it as its last step."""
+        self.after = after
         self.db_path = Path(db_path)
         self.archive = Path(archive)
         self.user = user
@@ -450,21 +453,13 @@ class UpdateJob:
             connection = db.connect(self.db_path)
             try:
                 found = auto_lists.run(connection, self.archive, self.log.append)
-                if self.kind != "today":   # Update today: for speed (a visit computes the running period)
-                    self.log.append("── SJELO over time ──")
-                    from . import tournament
-                    try:   # the default lists stored: a visit only computes the period running
-                        tournament.precompute(connection, self.log.append)
-                    except Exception as error:   # not worth stopping the update
-                        self.log.append(f"SJELO over time not stored: {error!r}")
-                    self.log.append("── Jumper form ──")
-                    from . import jumper_info
-                    try:   # Jumper › Overview › Ranking at once instead of about 30 s
-                        jumper_info.precompute(connection, self.log.append)
-                    except Exception as error:
-                        self.log.append(f"Jumper form not stored: {error!r}")
             finally:
                 connection.close()
+            # Update today without anything new: only what is missing
+            self.force = self.kind != "today" or bool(new_pdfs) or before != after
+            if self.after is None:
+                from . import precompute
+                precompute.run(self.db_path, self.log.append, self.force)
             self.missing = missing_jumpers(self.db_path)
             what = (f"{self.window[0]:%d.%m.} – {self.window[1]:%d.%m.%Y}" if self.window
                     else f"Season {self.season}")
@@ -502,6 +497,8 @@ class UpdateJob:
             self.finished = datetime.now().replace(microsecond=0).isoformat()
             self.seconds = round(time.perf_counter() - begun)
             save_run(self)
+            if self.after:
+                self.after(getattr(self, "force", False))
 
     def status(self, since: int = 0) -> dict:
         lines = list(self.log)
@@ -591,7 +588,8 @@ def recent_runs(db_path: Path, limit: int = 30) -> list[dict]:
 class Updater:
     """At most one job at a time per server."""
 
-    def __init__(self, db_path: Path, archive: Path):
+    def __init__(self, db_path: Path, archive: Path, after=None):
+        self.after = after   # UpdateJob
         self.db_path = Path(db_path)
         self.archive = Path(archive)
         self.job: UpdateJob | None = None
@@ -601,7 +599,7 @@ class Updater:
         with self.lock:
             if self.job and self.job.running:
                 return False, self.job
-            self.job = UpdateJob(self.db_path, self.archive, user, kind=kind)
+            self.job = UpdateJob(self.db_path, self.archive, user, kind=kind, after=self.after)
             self.job.thread.start()
             return True, self.job
 

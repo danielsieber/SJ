@@ -26,7 +26,17 @@ def connect(path: Path | str) -> sqlite3.Connection:
 # Tables whose writes do not change the data the pages show: the users, their settings, the stored results
 # of computations, the update history. Every other table counts (data_generation, api._db_stamp).
 NOT_DATA = {"data_generation", "elo_list", "jumper_form", "precomputed", "user", "user_prefs", "login_attempt",
-            "update_run", "todo", "open_point"}
+            "update_run", "todo", "open_point", "comp_change"}
+
+# Tables whose changes belong to events (comp_change, for the stored pages): the events of the row {row} (NEW or OLD).
+EVENTS_OF = {
+    "jump": "SELECT comp_id FROM round WHERE round_id = {row}.round_id",
+    "round": "SELECT {row}.comp_id",
+    "competition": "SELECT {row}.comp_id",
+    "hill": "SELECT comp_id FROM competition WHERE hill_id = {row}.hill_id",
+    "jumper": "SELECT DISTINCT r.comp_id FROM jump j JOIN round r ON r.round_id = j.round_id WHERE j.fis_code = {row}.fis_code",
+    "pdf_link": "SELECT comp_id FROM competition WHERE name = {row}.folder",
+}
 
 
 def generation_triggers(connection: sqlite3.Connection) -> None:
@@ -42,9 +52,20 @@ def generation_triggers(connection: sqlite3.Connection) -> None:
                 continue
             for event in ("INSERT", "UPDATE", "DELETE"):
                 name = f"gen_{event.lower()}_{table}"
+                more = ""
+                if table in EVENTS_OF:   # in the same trigger: the order of two triggers is not defined
+                    if name in triggers:   # of an older version, without comp_change
+                        connection.execute(f'DROP TRIGGER "{name}"')
+                    name = f"gen2_{event.lower()}_{table}"
+                    for row in {"INSERT": ("NEW",), "DELETE": ("OLD",), "UPDATE": ("OLD", "NEW")}[event]:
+                        events = EVENTS_OF[table].format(row=row)
+                        more += (f"DELETE FROM comp_change WHERE comp_id IN ({events}); "
+                                 "INSERT INTO comp_change(comp_id, n) SELECT comp_id, (SELECT n FROM data_generation WHERE id = 1) "
+                                 f"FROM ({events.replace(f'SELECT {row}.comp_id', f'SELECT {row}.comp_id AS comp_id')}) "
+                                 "WHERE comp_id IS NOT NULL; ")
                 if name not in triggers:
                     connection.execute(f'CREATE TRIGGER "{name}" AFTER {event} ON "{table}" '
-                                       "BEGIN UPDATE data_generation SET n = n + 1 WHERE id = 1; END")
+                                       f"BEGIN UPDATE data_generation SET n = n + 1 WHERE id = 1; {more}END")
 
 
 

@@ -26,10 +26,13 @@ def import_pdf_links(connection: sqlite3.Connection, archive: Path) -> int:
     for links in sorted(Path(archive).glob("*/pdf_links.csv")):
         folder = links.parent.name
         rows = [(folder, pdf, url) for pdf, url in fis_links(links.parent).items()]
+        before = {tuple(r) for r in connection.execute("SELECT folder, pdf, url FROM pdf_link WHERE folder = ?", (folder,))}
+        count += len(rows)
+        if before == set(rows):   # unchanged: the stored pages stay valid
+            continue
         with connection:
             connection.execute("DELETE FROM pdf_link WHERE folder = ?", (folder,))
             connection.executemany("INSERT OR REPLACE INTO pdf_link(folder, pdf, url) VALUES (?, ?, ?)", rows)
-        count += len(rows)
     return count
 
 

@@ -88,6 +88,7 @@ def _rows(connection: sqlite3.Connection, gender: str, start: str, end: str):
         from jump j join round r using (round_id) join competition c using (comp_id)
           join jumper p on p.fis_code = j.fis_code
         where (j.status is null or j.status = 'Not Qualified') and p.gender = ?
+          and (j.distance is null or j.distance > 0)   -- 0.0 m: no jump
           and r.date > ? and r.date <= ?""", (gender, start, end)).fetchall()
     return [tuple(row.values()) if isinstance(row, dict) else tuple(row) for row in rows]
 
@@ -666,7 +667,8 @@ def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str 
         dates, labels = history_dates(start, end, step)[-limit:], None
     if not dates:
         return {"kind": "elo_history", "gender": gender, "variant": variant, "step": step, "dates": [],
-                "labels": [], "rated": [], "lists": [], "shift": [], "jumpers": [], "jaggedness": None, "seconds": 0}
+                "labels": [], "rated": [], "lists": [], "shift": [], "jumpers": [], "jaggedness": None, "seconds": 0,
+                "computed": 0, "stored": 0}
     began = time.perf_counter()
     reach = days if mode in ("days", "freeze", "weeks") else 31 * days if mode == "active" else 120 * days
     first = (date.fromisoformat(dates[0]) - timedelta(days=reach + 400)).isoformat()

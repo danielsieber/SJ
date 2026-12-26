@@ -155,10 +155,24 @@ function loadSettings() {
 function saveSettings() {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify({
     genders: [...state.genders], favNsas: [...state.favNsas], myTeam: state.myTeam, tab: state.tab, lastView: state.lastView,
-    compId: state.comp ? state.comp.comp_id : null, page: state.page,
+    page: state.page,
     jumperId: state.jumper ? state.jumper.jumper.fis_code : state.lastJumperId || null,
     jumperTab: state.jumperTab, jumperLast: state.jumperLast, ranking: rankingId(),
   }));
+  try { sessionStorage.setItem(ADDRESS_KEY, JSON.stringify({ hash: location.hash, time: Date.now() })); } catch { /* no storage */ }
+}
+
+// The address this tab wrote itself hours ago (tab left open or restored by the browser): not a link,
+// the page starts with the newest event. A reload soon after keeps the event.
+const ADDRESS_KEY = "sie.address";
+const ADDRESS_HOURS = 3;
+function oldAddress() {
+  try {
+    const own = JSON.parse(sessionStorage.getItem(ADDRESS_KEY) || "null");
+    return !!own && own.hash === location.hash && Date.now() - own.time > ADDRESS_HOURS * 3600000;
+  } catch {
+    return false;
+  }
 }
 
 function toast(message) {
@@ -6235,7 +6249,8 @@ async function start() {
   if (hash.get("comp")) state.page = "competition";
   if (hash.get("jumper") || hash.get("page") === "jumper") state.page = "jumper";
   const page = state.page;
-  const wanted = Number(hash.get("comp")) || saved.compId;
+  // the event of a link, otherwise the newest one (not the one looked at last)
+  const wanted = oldAddress() ? null : Number(hash.get("comp"));
   const first = state.competitions.find((c) => c.id === wanted) || filteredCompetitions()[0];
   state.page = "competition";
   if (first) await selectCompetition(first.id);

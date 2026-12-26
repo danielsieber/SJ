@@ -304,6 +304,8 @@ def load_round(connection: sqlite3.Connection, round_: dict, hill: dict | None) 
         "FROM jump j LEFT JOIN jumper p ON p.fis_code = j.fis_code "
         "WHERE j.round_id = ? ORDER BY j.start_order", (round_["round_id"],)
     ).fetchall()
+    drop_empty_jumps(jumps)
+    drop_placeholder_judges(jumps)
     add_order_and_names(jumps)
     add_gate_in_effect(jumps)
     drop_unmeasured_speed(jumps)
@@ -312,6 +314,7 @@ def load_round(connection: sqlite3.Connection, round_: dict, hill: dict | None) 
     add_coach_request(jumps, round_["gate_points"], hill)
     add_distance_points(jumps, hill)
     add_round_points(jumps)
+    add_single_round_total(connection, round_["round_id"], jumps)
     drop_unmeasured_judges(jumps)   # after the round points: they keep the points of the list
     add_dgw(jumps, hill)
     add_median_deviation(jumps)
@@ -372,6 +375,45 @@ def cached_round(connection: sqlite3.Connection, round_: dict, hill: dict | None
 MIN_SPEED = 50.0   # km/h: below it the speed was not measured (0.0 in some lists)
 MIN_JPTS = 18.0    # judges points: below it (a mean mark under 6) not judged (0 in some lists)
 JUDGE_COLUMNS = ("j_a", "j_b", "j_c", "j_d", "j_e")
+
+
+def drop_empty_jumps(jumps: list[dict]) -> None:
+    """A distance of 0.0 m (Lejskova, AC Seefeld 0423, trial: gate 0, no speed) is no jump: no values and
+    no ranks of it (the DB keeps them)."""
+    for jump in jumps:
+        if jump["distance"] is not None and jump["distance"] <= 0:
+            for column in ("speed", "speed_rank", "distance", "distance_rank", "dpts", "jpts", *JUDGE_COLUMNS, "gate",
+                           "gate_jury", "coach_gate", "gate_pts", "wind", "wpts", "rpts", "round_rank", "total"):
+                jump[column] = None
+
+
+def drop_placeholder_judges(jumps: list[dict]) -> None:
+    """A round where every jump has five times 20.0 (AC Oberstdorf 0291-0294, trials) was not judged: no marks,
+    no judges points, and the round points without them. A single jump with five times 20.0 stays."""
+    judged = [j for j in jumps if j["jpts"] is not None]
+    if len(judged) < 5 or any(j[column] != 20 for j in judged for column in JUDGE_COLUMNS):
+        return
+    for jump in judged:
+        if jump["rpts"] is not None and jump["dpts"] is not None:
+            jump["rpts"] = max(0.0, round(jump["dpts"] + (jump["wpts"] or 0) + (jump["gate_pts"] or 0), 1)) + 0.0
+        for column in ("jpts", *JUDGE_COLUMNS):
+            jump[column] = None
+
+
+def add_single_round_total(connection: sqlite3.Connection, round_id: int, jumps: list[dict]) -> None:
+    """An individual competition with one round only (COC Val di Fiemme 0458): its total, not in the DB, is the
+    round points. Only from the final list (…RL, not RL1: the second round may follow); not in team events
+    (bib «8-2»)."""
+    if any(j["total"] is not None or "-" in str(j["bib"] or "") for j in jumps):
+        return
+    row = connection.execute(
+        "SELECT r.source_rl AS source, (SELECT COUNT(*) FROM round o WHERE o.comp_id = r.comp_id AND o.codex = r.codex "
+        "AND o.round_type = 'W') AS rounds FROM round r WHERE r.round_id = ? AND r.round_type = 'W'",
+        (round_id,)).fetchone()
+    if row and row["rounds"] == 1 and str(row["source"] or "").endswith("RL"):
+        for jump in jumps:
+            if jump["status"] not in NOT_JUMPED:
+                jump["total"] = jump["rpts"]
 
 
 def drop_unmeasured_speed(jumps: list[dict]) -> None:
@@ -463,79 +505,112 @@ def final_results(rounds: list[dict], mine: dict[int, dict]) -> list[tuple[int |
     return [(value, source[codex]) for codex, value in results.items() if value is not None]
 
 
+def data_stamp(connection: sqlite3.Connection) -> str | None:
+    """The state of the results and cards (comp_change, sie.db): the same as long as nothing of them changes."""
+    try:
+        n = connection.execute("SELECT COUNT(*) AS events, SUM(n) AS s, MAX(n) AS n FROM comp_change").fetchone()
+        c = connection.execute("SELECT COUNT(*) AS cards, MAX(fetched) AS f FROM fis_sanction").fetchone()
+    except sqlite3.Error:   # an older database
+        return None
+    return "/".join(str(v) for row in (n, c) for v in (row.values() if isinstance(row, dict) else row))
+
+
 def jumper(connection: sqlite3.Connection, fis_code: int) -> dict | None:
     """A jumper with all his jumps: per event (newest first) the rounds he
     jumped (ascending) with his jump, the field size and the best values of
-    the round (for the bars)."""
-    person = connection.execute("SELECT * FROM jumper WHERE fis_code = ?", (fis_code,)).fetchone()
-    rows = connection.execute(
-        "SELECT DISTINCT r.comp_id FROM jump j JOIN round r ON r.round_id = j.round_id "
-        "WHERE j.fis_code = ?", (fis_code,)
-    ).fetchall()
-    if person is None and not rows:
+    the round (for the bars). The page reads it from page_store.jumper (the events stored)."""
+    comps = jumper_competitions(connection, fis_code)
+    rest = jumper_rest(connection, fis_code)
+    if not rest.pop("known") and not comps:
         return None
-    events = []
-    for row in rows:
-        comp = connection.execute(
-            "SELECT comp_id, name, date, gender, category, hill_id FROM competition WHERE comp_id = ?",
-            (row["comp_id"],)
-        ).fetchone()
-        hill = connection.execute("SELECT * FROM hill WHERE hill_id = ?", (comp["hill_id"],)).fetchone()
-        if hill:
-            hill["hs95"] = hs95(hill["hs"])
-        comp["hill"] = {"k": hill["k"], "hs": hill["hs"], "pts_per_m": hill["pts_per_m"]} if hill else None
-        rounds = connection.execute(
-            "SELECT round_id, jump_id, round_no, round_type, date, codex, source_rl FROM round "
-            "WHERE comp_id = ? ORDER BY round_no", (comp["comp_id"],)
-        ).fetchall()
-        round_labels(rounds)
-        comp["rounds"] = []
-        mine = {}
-        loaded = []
-        for round_ in rounds:
-            if not connection.execute("SELECT 1 FROM jump WHERE round_id = ? AND fis_code = ?",
-                                      (round_["round_id"], fis_code)).fetchone():
-                continue
-            cached_round(connection, round_, hill)
-            loaded.append(round_)
-        add_speed_deviation(loaded)   # the gate trend over the rounds of the event he jumped
-        for round_ in loaded:
-            jumps = round_.pop("jumps")
-            round_.pop("gate_points")
-            for j in jumps:
-                j["points"] = round_points(j)
-            round_["jump"] = next(j for j in jumps if j["fis_code"] == fis_code)
-            mine[round_["round_id"]] = round_["jump"]
-            round_["rank_of"] = sum((j["rank"] or j["round_rank"]) is not None for j in jumps)
-            # No gate in the list (no gate/wind compensation, e.g. OPA, FC): DGW unknown.
-            round_["no_gate"] = all(j["gate"] is None for j in jumps)
-            round_["best"] = {key: max((j[key] for j in jumps if j[key] is not None
-                                        and j["status"] not in NOT_JUMPED), default=None)
-                              for key in BEST_KEYS}
-            # The 1st, 10th and 30th value of the round (references Top 1 / 10 / 30):
-            # points, DGW, distance and ±Med of the speed (the fastest, gate corrected).
-            for key in REFERENCE_KEYS:
-                ranked = sorted((j[key] for j in jumps if j.get(key) is not None
-                                 and j["status"] not in NOT_JUMPED), reverse=True)
-                round_["best"][key] = ranked[0] if ranked else None
-                round_["best"][f"{key}_10"] = ranked[9] if len(ranked) >= 10 else None
-                round_["best"][f"{key}_30"] = ranked[29] if len(ranked) >= 30 else None
-            round_["median"] = round_medians(jumps)
-            round_["wind_slope"] = wind_slope(jumps, hill)
-            round_["jpts_trend"] = jpts_trend(jumps)
-            comp["rounds"].append(round_)
-        add_pdf_urls(connection, comp["name"], comp["rounds"])
-        results = [(rank_after_cut(connection, rounds, round_id, fis_code) or value
-                    if isinstance(value, int) else value, round_id)
-                   for value, round_id in final_results(rounds, mine)]
-        comp["results"] = [value for value, _ in results]
-        comp["result_rounds"] = [round_id for _, round_id in results]   # the jump behind each result
-        events.append(comp)
-    events.sort(key=lambda c: (c["date"] or "", c["name"]), reverse=True)
-    return {"jumper": person or {"fis_code": fis_code}, "events": events,
+    return {"events": [competition_entries(connection, c["comp_id"], fis_code)[fis_code] for c in comps], **rest}
+
+
+def jumper_competitions(connection: sqlite3.Connection, fis_code: int) -> list[dict]:
+    """comp_id and state (n, comp_change) of his events, the newest first."""
+    sql = ("SELECT c.comp_id, c.date, c.name, {n} AS n FROM competition c {join} WHERE c.comp_id IN "
+           "(SELECT r.comp_id FROM jump j JOIN round r ON r.round_id = j.round_id WHERE j.fis_code = ?)")
+    try:
+        rows = connection.execute(sql.format(n="COALESCE(x.n, 0)", join="LEFT JOIN comp_change x ON x.comp_id = c.comp_id"),
+                                  (fis_code,)).fetchall()
+    except sqlite3.OperationalError:   # an older database without comp_change
+        rows = connection.execute(sql.format(n="NULL", join=""), (fis_code,)).fetchall()
+    return sorted(rows, key=lambda c: (c["date"] or "", c["name"]), reverse=True)
+
+
+def jumper_rest(connection: sqlite3.Connection, fis_code: int) -> dict:
+    """The jumper page without the events; known: he is in the list of jumpers."""
+    person = connection.execute("SELECT * FROM jumper WHERE fis_code = ?", (fis_code,)).fetchone()
+    return {"known": person is not None, "jumper": person or {"fis_code": fis_code},
             "sanctions": jumper_sanctions(connection, fis_code), "cards": jumper_cards(connection, fis_code),
             "cups": jumper_cups(connection, fis_code), "personal": jumper_personal(connection, fis_code),
             "info": jumper_info.info(connection, fis_code)}
+
+
+def competition_entries(connection: sqlite3.Connection, comp_id: int, only: int | None = None) -> dict[int, dict]:
+    """{fis_code: the event on his jumper page} of every jumper (only: of this one)."""
+    comp = connection.execute(
+        "SELECT comp_id, name, date, gender, category, hill_id FROM competition WHERE comp_id = ?", (comp_id,)).fetchone()
+    hill = connection.execute("SELECT * FROM hill WHERE hill_id = ?", (comp["hill_id"],)).fetchone()
+    if hill:
+        hill["hs95"] = hs95(hill["hs"])
+    comp["hill"] = {"k": hill["k"], "hs": hill["hs"], "pts_per_m": hill["pts_per_m"]} if hill else None
+    rounds = connection.execute(
+        "SELECT round_id, jump_id, round_no, round_type, date, codex, source_rl FROM round "
+        "WHERE comp_id = ? ORDER BY round_no", (comp_id,)).fetchall()
+    round_labels(rounds)
+    jumped: dict = defaultdict(set)
+    for r in connection.execute("SELECT j.round_id, j.fis_code FROM round r JOIN jump j ON j.round_id = r.round_id "
+                                "WHERE r.comp_id = ?" + ("" if only is None else " AND j.fis_code = ?"),
+                                (comp_id,) if only is None else (comp_id, only)).fetchall():
+        jumped[r["fis_code"]].add(r["round_id"])
+    # the values of a round depend on the rounds he jumped (the gate trend of the speed): once per set of rounds
+    groups: dict = defaultdict(list)
+    for fis_code, ids in jumped.items():
+        groups[frozenset(ids)].append(fis_code)
+    out = {}
+    for ids, jumpers_ in groups.items():
+        loaded = [dict(r) for r in rounds if r["round_id"] in ids]
+        for round_ in loaded:
+            cached_round(connection, round_, hill)
+        add_speed_deviation(loaded)   # the gate trend over the rounds of the event he jumped
+        fields = [_round_field(round_, hill) for round_ in loaded]
+        add_pdf_urls(connection, comp["name"], loaded)
+        for fis_code in jumpers_:
+            his = [{**round_, "jump": field[fis_code]} for round_, field in zip(loaded, fields)]
+            mine = {round_["round_id"]: round_["jump"] for round_ in his}
+            results = [(rank_after_cut(connection, rounds, round_id, fis_code) or value
+                        if isinstance(value, int) else value, round_id)
+                       for value, round_id in final_results(rounds, mine)]
+            out[fis_code] = {**comp, "rounds": his, "results": [value for value, _ in results],
+                             "result_rounds": [round_id for _, round_id in results]}   # the jump behind each result
+    return out
+
+
+def _round_field(round_: dict, hill: dict | None) -> dict[int, dict]:
+    """The values of the field into the round (its jumps taken out); returns {fis_code: jump}."""
+    jumps = round_.pop("jumps")
+    round_.pop("gate_points")
+    for j in jumps:
+        j["points"] = round_points(j)
+    round_["rank_of"] = sum((j["rank"] or j["round_rank"]) is not None for j in jumps)
+    # No gate in the list (no gate/wind compensation, e.g. OPA, FC): DGW unknown.
+    round_["no_gate"] = all(j["gate"] is None for j in jumps)
+    round_["best"] = {key: max((j[key] for j in jumps if j[key] is not None
+                                and j["status"] not in NOT_JUMPED), default=None)
+                      for key in BEST_KEYS}
+    # The 1st, 10th and 30th value of the round (references Top 1 / 10 / 30):
+    # points, DGW, distance and ±Med of the speed (the fastest, gate corrected).
+    for key in REFERENCE_KEYS:
+        ranked = sorted((j[key] for j in jumps if j.get(key) is not None
+                         and j["status"] not in NOT_JUMPED), reverse=True)
+        round_["best"][key] = ranked[0] if ranked else None
+        round_["best"][f"{key}_10"] = ranked[9] if len(ranked) >= 10 else None
+        round_["best"][f"{key}_30"] = ranked[29] if len(ranked) >= 30 else None
+    round_["median"] = round_medians(jumps)
+    round_["wind_slope"] = wind_slope(jumps, hill)
+    round_["jpts_trend"] = jpts_trend(jumps)
+    return {j["fis_code"]: j for j in jumps}
 
 
 def round_medians(jumps: list[dict]) -> dict:
@@ -614,9 +689,9 @@ def jumper_personal(connection: sqlite3.Connection, fis_code: int) -> dict:
     date: from the first jump for the new one) and the jumps and competitions per cup and type of round
     (T training, P trial, Q qualification, W competition; jumps made, competitions with a jump made)."""
     rows = connection.execute(
-        "SELECT j.name_pdf, j.nsa, j.status, r.date, r.round_type, r.comp_id, c.category FROM jump j "
+        "SELECT j.name_pdf, j.nsa, j.status, COALESCE(r.date, c.date) AS date, r.round_type, r.comp_id, c.category FROM jump j "
         "JOIN round r ON r.round_id = j.round_id JOIN competition c ON c.comp_id = r.comp_id "
-        "WHERE j.fis_code = ? ORDER BY r.date, r.round_no", (fis_code,)).fetchall()
+        "WHERE j.fis_code = ? ORDER BY COALESCE(r.date, c.date), r.round_no", (fis_code,)).fetchall()
     # every spelling once (first and last jump, jumps); the nations as runs in order (a change: the date
     # of the first jump for the new nation)
     by_name: dict = {}
