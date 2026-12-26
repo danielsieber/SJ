@@ -222,6 +222,33 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(job.steps[1]["argv"][-4:], ["--start", "2026-12-13", "--end", "2026-12-25"])
         self.assertEqual(job.status()["title"], "Update today")
 
+    def test_hourly_only_with_new_pdfs(self):
+        def job(output):
+            job = update.UpdateJob(self.path, Path(self.directory.name), "hourly", 2027, kind="today", only_new=True)
+            job.steps = [step("FIS PDFs 19.12.", f"print({output!r})"), step("Import", "print('imported')")]
+            job.run()
+            return job
+        with mock.patch("sie.precompute.run") as pages:
+            nothing = job("Fertig")
+            self.assertTrue(nothing.ok)
+            self.assertEqual([s["state"] for s in nothing.steps], ["done", "skipped"])
+            self.assertEqual(update.recent_runs(self.path), [])   # not in the history
+            pages.assert_not_called()
+            new = job("  2026-12-19 M WC X HS100: 2027JP0001RL.pdf")
+            self.assertEqual([s["state"] for s in new.steps], ["done", "done"])
+            self.assertTrue(pages.call_args.args[2])   # the stored pages again
+            newer = job("  replaced older version: 2026-12-19 M WC X HS100: 2027JP0001RL.pdf (old one in _replaced)")
+            self.assertEqual(newer.steps[1]["state"], "done")
+        self.assertFalse((self.path.parent / "refreshing").exists())
+
+    def test_event_today(self):
+        connection = db.connect(self.path)
+        with connection:
+            connection.execute("INSERT INTO calendar(codex, date) VALUES ('2027JP0001', '2026-12-19')")
+        connection.close()
+        self.assertTrue(update.event_today(self.path, date(2026, 12, 19)))
+        self.assertFalse(update.event_today(self.path, date(2026, 12, 20)))
+
     def test_short_without_last_update_is_the_season(self):
         job = update.UpdateJob(self.path, Path("/a"), kind="short")
         self.assertEqual((job.kind, job.window), ("season", None))

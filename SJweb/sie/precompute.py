@@ -16,7 +16,28 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
+
+
+MARK_SECONDS = 1800   # an older mark was left by a process that was stopped
+
+
+def mark(db_path: Path, on: bool) -> None:
+    """The file «refreshing» next to the database: an update is at work in a process of its own (a timer), new results
+    are on their way. The pages show the lists of before meanwhile (golf.STALE_OK)."""
+    path = Path(db_path).with_name("refreshing")
+    try:
+        path.touch() if on else path.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def marked(db_path: Path) -> bool:
+    try:
+        return time.time() - Path(db_path).with_name("refreshing").stat().st_mtime < MARK_SECONDS
+    except OSError:
+        return False
 
 
 def run(db_path: Path, log=print, force: bool = False) -> None:

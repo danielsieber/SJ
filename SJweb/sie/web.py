@@ -403,7 +403,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
 
     refresher = precompute.Refresher(db_path)   # the stored pages, in the background (on with main)
     updater = update.Updater(db_path, archive, refresher.start)
-    golf.STALE_OK[0] = lambda: refresher.running or bool(updater.job and updater.job.running)
+    golf.STALE_OK[0] = lambda: refresher.running or bool(updater.job and updater.job.running) or precompute.marked(db_path)
 
     def refresh(request):
         """POST starts an update (kind short, season or homologation; one job at a time), GET its progress."""

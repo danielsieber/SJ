@@ -47,6 +47,7 @@ between the page and the nightly timer.
     py -m sie.update            # Update season in the terminal
     py -m sie.update --short    # Update week
     py -m sie.update --nightly  # the timer: Update season on Fridays, else Update week
+    py -m sie.update --hourly   # the timer Friday to Sunday, 16 to 21 h: Update today, only when the FIS has new PDFs
 
 «Update homologations» (kind 'homologation') runs sie.homologation the same
 way: the FIS homologations and their certificates into the table homologation.
@@ -355,6 +356,20 @@ class RunLock:
             self.handle = None
 
 
+def event_today(db_path: Path, today: date | None = None) -> bool:
+    """An event today in the FIS calendar or its programs (also a day with training only)."""
+    day = (today or date.today()).isoformat()
+    try:
+        connection = sqlite3.connect(f"file:{Path(db_path).as_posix()}?mode=ro", uri=True)
+        try:
+            return any(connection.execute(f"SELECT 1 FROM {table} WHERE date = ? LIMIT 1", (day,)).fetchone()
+                       for table in ("calendar", "event_program"))
+        finally:
+            connection.close()
+    except sqlite3.Error:   # not known: better look
+        return True
+
+
 def nightly_kind(today: date | None = None) -> str:
     """The timer: Update season on Fridays, else Update week."""
     return "season" if (today or date.today()).weekday() == 4 else "short"
@@ -364,10 +379,12 @@ class UpdateJob:
     """One run of the chain; the page polls status()."""
 
     def __init__(self, db_path: Path, archive: Path, user: str | None = None, season: int | None = None,
-                 kind: str = "season", after=None):
-        """after(force): the web server computes the stored pages in the background after the run (sie.precompute);
+                 kind: str = "season", after=None, only_new: bool = False):
+        """only_new (the hourly timer): stops after the PDFs when none is new, and such a run is not kept in the history.
+        after(force): the web server computes the stored pages in the background after the run (sie.precompute);
         without it (terminal, timer) the run does it as its last step."""
         self.after = after
+        self.only_new = only_new
         self.db_path = Path(db_path)
         self.archive = Path(archive)
         self.user = user
@@ -397,6 +414,7 @@ class UpdateJob:
         return self.finished is None
 
     def run(self) -> None:
+        from . import precompute
         env = dict(os.environ, SIE_DB=str(self.db_path), SIE_PDF_ARCHIVE=str(self.archive),
                    PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
         new_pdfs: dict[str, list[str]] = {}
@@ -409,8 +427,13 @@ class UpdateJob:
             for step in self.steps:
                 step["state"] = "skipped"
             self.finished = datetime.now().replace(microsecond=0).isoformat()
-            save_run(self)
+            if self.only_new:   # the other run brings the new PDFs
+                self.ok = True
+            else:
+                save_run(self)
             return
+        keep = True
+        precompute.mark(self.db_path, True)
         try:
             before = counts(self.db_path)
             if self.late:
@@ -442,6 +465,14 @@ class UpdateJob:
                     self.warnings.append(self.summary)
                     return
                 step["state"] = "done"
+                if (self.only_new and step is self.steps[0] and not new_pdfs
+                        and not any(w.startswith("Newer FIS version") for w in self.warnings)):
+                    keep = False
+                    self.ok = True
+                    self.summary = "No new PDFs."
+                    for later in self.steps[1:]:
+                        later["state"] = "skipped"
+                    return
             after = counts(self.db_path)
             self.ok = True
             if self.kind == "homologation":
@@ -458,7 +489,6 @@ class UpdateJob:
             # Update today without anything new: only what is missing
             self.force = self.kind != "today" or bool(new_pdfs) or before != after
             if self.after is None:
-                from . import precompute
                 precompute.run(self.db_path, self.log.append, self.force)
             self.missing = missing_jumpers(self.db_path)
             what = (f"{self.window[0]:%d.%m.} – {self.window[1]:%d.%m.%Y}" if self.window
@@ -492,11 +522,13 @@ class UpdateJob:
             self.summary = f"Error: {error}"
             self.log.append(repr(error))
         finally:
+            precompute.mark(self.db_path, False)
             lock.release()
             self.process = None
             self.finished = datetime.now().replace(microsecond=0).isoformat()
             self.seconds = round(time.perf_counter() - begun)
-            save_run(self)
+            if keep:
+                save_run(self)
             if self.after:
                 self.after(getattr(self, "force", False))
 
@@ -615,11 +647,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--today", action="store_true", help="Update today: only the competitions of today (fast)")
     parser.add_argument("--nightly", action="store_true",
                         help="the timer: Update season on Fridays, else Update week")
+    parser.add_argument("--hourly", action="store_true",
+                        help="the timer on Friday to Sunday, 16 to 21 h: Update today when there is an event and new PDFs")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):   # Windows console into a file: cp1252 cannot write «──»
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    kind = nightly_kind() if args.nightly else "today" if args.today else "short" if args.short else "season"
-    job = UpdateJob(find_db_path(), pdf_archive_directory(), user="nightly" if args.nightly else None, kind=kind)
+    if args.hourly and not event_today(find_db_path()):
+        print("No event today.")
+        return 0
+    kind = nightly_kind() if args.nightly else "today" if args.today or args.hourly else "short" if args.short else "season"
+    job = UpdateJob(find_db_path(), pdf_archive_directory(), user="nightly" if args.nightly else "hourly" if args.hourly else None,
+                    kind=kind, only_new=args.hourly)
     print(f"{KINDS[job.kind]} ({datetime.now():%a %d.%m.%Y %H:%M})", flush=True)
     if job.window:
         print(f"{KINDS[job.kind]}: {job.window[0]} – {job.window[1]}")

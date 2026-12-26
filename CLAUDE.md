@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-26 (Rankings, Vorrechnen)
+Zuletzt aktualisiert: 2026-12-26 (Rankings, Vorrechnen, stündliche Prüfung)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -558,6 +558,11 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Cup-Wertungen ab 2025/26. Neue Fälle sehen nur Admins (auch ☰ «Offene Punkte zu prüfen: n»), freigegebene alle, mit ⚠ in den Cup-Listen,
   Resultaten und auf der Springerseite; von selbst gelöst, wenn die Wertung wieder stimmt. Punkte bleiben die der FIS.
 - Vinatzer ist lokal und auf dem Server freigegeben (die beiden DBs wissen nichts voneinander; Kommandozeile: README). Zu prüfen sind noch Cai (FC Kranj 20.09.2026), Droz Vincent (AC Chaux-Neuve 09.01.2026), Seto (WC Klingenthal 13.12.2025).
+
+## Stündliche Prüfung Fr–So 16–21 Uhr (2026-12-26, gepusht)
+
+- `sie-hourly.timer` (Server) startet `py -m sie.update --hourly`: nur an Tagen mit Event, «Update today» nur bei neuen PDFs oder neuerer
+  Fassung (`UpdateJob(only_new=True)`, `event_today`); Läufe ohne Neues nicht im Update history. README «Stündliche Prüfung». Tests SJweb 215 OK.
 
 ## Rankings, Vorrechnen, Judges deductions, Levels, Punktekorrekturen (2026-12-26, deployt c0d88d3 14:04, Eintrag 195f859 im sieberlab-Repo, nicht gepusht)
 

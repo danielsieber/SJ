@@ -919,6 +919,12 @@ die Units des laufenden Stands neu.
 - Versionen: `requirements.lock` (genau die venv des Servers);
   `requirements.txt` bleibt die lose Liste für den PC. Eine neue Version nur
   bewusst in der Lock-Datei ändern.
+- Stündliche Prüfung (2026-12-26): `sie-hourly.timer` startet Freitag bis Sonntag um 16, 17, 18, 19, 20 und 21 Uhr
+  `py -m sie.update --hourly`. Ohne Event an diesem Tag (FIS-Kalender, Programme) endet er sofort, ohne die FIS zu fragen. Sonst sucht
+  er die PDFs von heute; nur bei neuen PDFs oder einer neueren Fassung läuft «Update today» ganz durch (Mappen, Import, Vorrechnen).
+  Läufe ohne Neues stehen nicht im Update history, Protokoll: `journalctl --user -u sie-hourly.service`. Scheitert ein Lauf nach dem
+  Laden der PDFs, holt das nächtliche Update den Rest nach. Während ein Timer arbeitet, liegt die Datei `refreshing` neben der DB:
+  Die Seite zeigt so lange die Listen von vorher, statt sie selbst zu rechnen.
 - Nächtliches Update: `sie-update.timer` startet `py -m sie.update --nightly`
   jede Nacht zu einer zufälligen Zeit zwischen 01:13 und 06:54: «Update
   short», freitags «Update season». «Update week»: die Events von heute

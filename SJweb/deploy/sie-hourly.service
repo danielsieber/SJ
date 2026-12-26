@@ -1,0 +1,16 @@
+[Unit]
+Description=SIE - Friday to Sunday evening: new PDFs of today at the FIS, then Update today
+RequiresMountsFor=/mnt/storage
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/sieberlab/services/sie/app/SJweb
+Environment=SIE_DB=/srv/sieberlab/services/sie/data/sie.db
+Environment=SIE_PDF_ARCHIVE=/mnt/storage/sie/pdf-archive
+Environment=SJPDF_DATA_DIR=/srv/sieberlab/services/sie/data/sjpdf
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/srv/sieberlab/.venvs/sie/bin/python -m sie.update --hourly
+TimeoutStartSec=50min
+Nice=10
+NoNewPrivileges=true
+UMask=0077
