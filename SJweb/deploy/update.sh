@@ -15,7 +15,7 @@
 #    (sie-before-<commit>-<time>.db; kept, not pruned).
 # 4. Fast-forwards the checkout, installs requirements.lock (exact versions,
 #    only when it changed), installs the units (sie.service, daily backup timer,
-#    nightly update timer, hourly timer Friday to Sunday evening),
+#    nightly update timer, hourly timer in the evening),
 #    restarts sie.service (about 5 s offline) and checks /login.
 # 5. If the page does not come back: the old commit, units and versions again,
 #    restart, exit 1. The database copy of step 3 stays for a manual restore.

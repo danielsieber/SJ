@@ -1,8 +1,8 @@
 [Unit]
-Description=SIE - every hour from 16 to 21 h, Friday to Sunday: new PDFs of today at the FIS?
+Description=SIE - every hour from 16 to 21 h: new PDFs of today at the FIS?
 
 [Timer]
-OnCalendar=Fri..Sun *-*-* 16..21:00
+OnCalendar=*-*-* 16..21:00
 RandomizedDelaySec=2min
 AccuracySec=10s
 # a missed hour: the next one or the night

@@ -1,5 +1,5 @@
 [Unit]
-Description=SIE - Friday to Sunday evening: new PDFs of today at the FIS, then Update today
+Description=SIE - every hour in the evening: new PDFs of today at the FIS, then Update today
 RequiresMountsFor=/mnt/storage
 
 [Service]

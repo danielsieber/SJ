@@ -47,7 +47,7 @@ between the page and the nightly timer.
     py -m sie.update            # Update season in the terminal
     py -m sie.update --short    # Update week
     py -m sie.update --nightly  # the timer: Update season on Fridays, else Update week
-    py -m sie.update --hourly   # the timer Friday to Sunday, 16 to 21 h: Update today, only when the FIS has new PDFs
+    py -m sie.update --hourly   # the timer every day, 16 to 21 h: Update today, only when the FIS has new PDFs
 
 «Update homologations» (kind 'homologation') runs sie.homologation the same
 way: the FIS homologations and their certificates into the table homologation.
@@ -648,7 +648,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--nightly", action="store_true",
                         help="the timer: Update season on Fridays, else Update week")
     parser.add_argument("--hourly", action="store_true",
-                        help="the timer on Friday to Sunday, 16 to 21 h: Update today when there is an event and new PDFs")
+                        help="the timer every day, 16 to 21 h: Update today when there is an event and new PDFs")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):   # Windows console into a file: cp1252 cannot write «──»
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")

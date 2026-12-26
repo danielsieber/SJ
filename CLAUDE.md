@@ -559,7 +559,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Resultaten und auf der Springerseite; von selbst gelöst, wenn die Wertung wieder stimmt. Punkte bleiben die der FIS.
 - Vinatzer ist lokal und auf dem Server freigegeben (die beiden DBs wissen nichts voneinander; Kommandozeile: README). Zu prüfen sind noch Cai (FC Kranj 20.09.2026), Droz Vincent (AC Chaux-Neuve 09.01.2026), Seto (WC Klingenthal 13.12.2025).
 
-## Stündliche Prüfung Fr–So 16–21 Uhr (2026-12-26, deployt de827e3 14:15, Eintrag 8c11b08 im sieberlab-Repo, nicht gepusht)
+## Stündliche Prüfung jeden Tag 16–21 Uhr (2026-12-26, deployt de827e3 14:15, Eintrag 8c11b08 im sieberlab-Repo, nicht gepusht)
 
 - `sie-hourly.timer` (Server) startet `py -m sie.update --hourly`: nur an Tagen mit Event, «Update today» nur bei neuen PDFs oder neuerer
   Fassung (`UpdateJob(only_new=True)`, `event_today`); Läufe ohne Neues nicht im Update history. README «Stündliche Prüfung». Tests SJweb 215 OK.
