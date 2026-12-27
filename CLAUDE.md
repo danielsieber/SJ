@@ -559,7 +559,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Resultaten und auf der Springerseite; von selbst gelöst, wenn die Wertung wieder stimmt. Punkte bleiben die der FIS.
 - Vinatzer ist lokal und auf dem Server freigegeben (die beiden DBs wissen nichts voneinander; Kommandozeile: README). Zu prüfen sind noch Cai (FC Kranj 20.09.2026), Droz Vincent (AC Chaux-Neuve 09.01.2026), Seto (WC Klingenthal 13.12.2025).
 
-## Feldstärke nach der Startliste, SJP, Ski length (2026-12-27, gepusht, Deploy folgt)
+## Feldstärke nach der Startliste, SJP, Ski length (2026-12-27, deployt 5722d65 17:35, Eintrag 660f6d2 im sieberlab-Repo, nicht gepusht)
 
 - **Feldstärke** (`golf.field_strengths`, `sie/start_lists.py`, Tabelle `start_list`): definitiv nach der ganzen Startliste der Quali (auch Ausgeschiedene, DNS,
   DSQ), ohne Quali nach der des 1. Durchgangs; provisorisch nach der des Trainings. Die Quali hat im Weltcup einen eigenen Codex und gehört zum
@@ -568,7 +568,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   letzten Nacht. SJELO sofort. Ändert sich der Aufbau der gespeicherten Daten: `golf.FORMAT` erhöhen; ändert sich nur die Regel: `FIELD_RULE`.
 - Namen: **SJP** = Punkte eines Wettkampfs, **SJP52** = Summe über 52 Wochen. Overview › Short: Tabelle Rang → SJP beim Darüberfahren oder Antippen.
 - Jumper › Jumps: Klick auf einen Durchgang öffnet die Resultate des Events mit markiertem Springer. Ski length: Bindung, FIS-Links, Formel, Grafik, BMI.
-- Tests SJweb 223 OK.
+- Tests SJweb 223 OK. Vor dem Deploy immer auch alle in einem Prozess laufen lassen (`discover`, wie `update.sh`): einzeln pro Datei fallen Störungen zwischen Tests nicht auf.
 
 ## Stündliche Prüfung jeden Tag 16–21 Uhr (2026-12-26, deployt 6970537 14:22, Eintrag 97bcd1b im sieberlab-Repo, nicht gepusht)
 
