@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from sie import api, db, golf, page_store, precompute
 
@@ -87,12 +88,10 @@ class PageStoreTest(unittest.TestCase):
             self.assertEqual(golf.load_stored(reader, "form/M", "2026-12-12"), ({"a": 1}, True))
             with self.connection:
                 self.connection.execute("UPDATE jump SET distance = 99 WHERE round_id = 21 AND fis_code = 2")
-            self.assertEqual(golf.load_stored(reader, "form/M", "2026-12-12"), (None, False))
-            before, golf.STALE_OK[0] = golf.STALE_OK[0], lambda: True
-            try:
+            with mock.patch.object(golf, "STALE_OK", [lambda: False]):   # the web server switches it on
+                self.assertEqual(golf.load_stored(reader, "form/M", "2026-12-12"), (None, False))
+            with mock.patch.object(golf, "STALE_OK", [lambda: True]):
                 self.assertEqual(golf.load_stored(reader, "form/M", "2026-12-12"), ({"a": 1}, False))
-            finally:
-                golf.STALE_OK[0] = before
         finally:
             reader.close()
 

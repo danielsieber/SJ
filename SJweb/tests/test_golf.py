@@ -78,7 +78,8 @@ class OlderListTests(unittest.TestCase):
                   for k, day in enumerate(("2026-11-28", "2026-12-05", "2026-12-12"))]
         period = {"label": "2026/27 III", "day": "2026-12-13", "begin": "2026-11-12", "complete": False}
         history_of = {**history(0), "dates": ["2026-03-29", "2026-11-11"]}
-        with mock.patch.object(golf, "_events", lambda c, g, a, b: [dict(e) for e in events if a < e["date"] <= b]), \
+        with mock.patch.object(golf, "STALE_OK", [lambda: False]), \
+             mock.patch.object(golf, "_events", lambda c, g, a, b: [dict(e) for e in events if a < e["date"] <= b]), \
              mock.patch.object(golf, "_starts", lambda *a, **k: None), \
              mock.patch.object(golf.rankings, "add_cards", lambda c, g, data: data), \
              mock.patch.object(golf.tournament, "_last_day", lambda c: "2026-12-13"), \

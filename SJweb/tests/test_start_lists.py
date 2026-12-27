@@ -107,6 +107,9 @@ class FieldTests(unittest.TestCase):
     def test_stored_until_the_night(self):
         reader = api.open_readonly(self.path)
         self.addCleanup(reader.close)
+        stale = mock.patch.object(golf, "STALE_OK", [lambda: False])   # a test of the pages before switched it on
+        stale.start()
+        self.addCleanup(stale.stop)
         golf.save_stored(self.connection, "golf/M/None/7", "2026-12-26", {"until": "2026-12-26"}, "older")
         self.assertEqual(golf._list_day(reader, "M"), "2026-12-27")   # the update: the last results
         with mock.patch.object(golf, "STALE_OK", [lambda: True]):
