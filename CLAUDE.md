@@ -561,7 +561,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Seto (WC Klingenthal 13.12.2025, DSQ zu spät gestartet) ist richtig (Daniel, 2026-12-27): `api.DSQ_KEEPS`, vorher `LIST_RANKS`; der Fall löst sich beim nächsten Import. Alle
   anderen DSQ im Final 2025/26 (Material) verloren laut Cup-Ständen auch den 1. Durchgang, das Datum `DSQ_LOSES_ALL` (2025-05-01) bleibt.
 
-## Speed pro Wochenende, Messfehler, Seto (2026-12-27, gepusht, Deploy läuft)
+## Speed pro Wochenende, Messfehler, Seto (2026-12-27, deployt 0c13922 22:19, Eintrag 8d500a6 im sieberlab-Repo, nicht gepusht)
 
 - Springer › Speed › «Pro Wochenende» (zuvorderst, `speed.weekends`, `renderSpeedWeekends`): eine Zeile pro Event, eine Säule pro Durchgang (Speed ± Gate-Trend).
 - Speed mehr als 6 km/h neben dem Gate-Trend gilt überall als nicht gemessen (`SPEED_OFF`, `api.add_speed_deviation`; 52 Werte, Belshaw 109.8 Sapporo Q
