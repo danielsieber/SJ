@@ -559,7 +559,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Resultaten und auf der Springerseite; von selbst gelöst, wenn die Wertung wieder stimmt. Punkte bleiben die der FIS.
 - Vinatzer ist lokal und auf dem Server freigegeben (die beiden DBs wissen nichts voneinander; Kommandozeile: README). Zu prüfen sind noch Cai (FC Kranj 20.09.2026), Droz Vincent (AC Chaux-Neuve 09.01.2026), Seto (WC Klingenthal 13.12.2025).
 
-## SwissSki, Wochenlisten vom Sonntag, Nacht-Update 05–06 Uhr (2026-12-27, gepusht, noch nicht deployt)
+## SwissSki, Wochenlisten vom Sonntag, Nacht-Update 05–06 Uhr (2026-12-27, deployt 19a4825 20:12, Eintrag c533f1c im sieberlab-Repo, nicht gepusht)
 
 - **Wochenlisten** (SJELO, SJP52, Rankings) tragen das Datum des Sonntags: alle Sprünge bis und mit Sonntag, gerechnet am Montagmorgen (vorher Montag).
   `sie-update.timer`: 05:00–06:00, nach den Wettkämpfen in Amerika.
@@ -568,7 +568,8 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Dokumenten-Archiv, Gruppe SwissSki (`sie/swiss_documents.py`): Kaderstatus, Selektionsrichtlinien, Swiss Olympic Card (nur Springer, Abfrage Juni/Juli,
   ohne Kartennummern). Frühere Saisons einmal pro Rechner: `py -m sie.documents --swiss-past` (ca. 8 Min.; **auf dem zweiten PC noch zu machen**).
   Kaderstatus 2018/19 und 2019/20 nirgends gefunden. Tests SJweb 237 OK.
-- Zu prüfen: Oberstdorf, ob die Quali 0328 (28.12.) vor dem Wettkampf 0022 (29.12.) die Feldstärke gibt.
+- Zu prüfen: Oberstdorf, ob die Quali 0328 (28.12.) vor dem Wettkampf 0022 (29.12.) die Feldstärke gibt (Startliste eingelesen, Zuordnung stimmt).
+- Noch nicht deployt: Startlisten nehmen den Wettkampftag statt des Druckdatums im PDF (`start_lists.head`; für die Quali ohne Wirkung).
 
 ## Feldstärke nach der Startliste, SJP, Ski length (2026-12-27, deployt 5722d65 17:35, Eintrag 660f6d2 im sieberlab-Repo, nicht gepusht)
 

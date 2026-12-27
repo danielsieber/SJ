@@ -13,6 +13,8 @@ class HeadTests(unittest.TestCase):
     def test_day_and_team(self):
         text = "FIS CONTINENTAL CUP\n7th Competition SUN 27 DEC 2026\nLARGE HILL INDIVIDUAL\nBIB NAME\n1 TEAM Joe"
         self.assertEqual(start_lists.head(text), {"day": "2026-12-27", "individual": True})
+        printed = "report created  SUN 27 DEC 2026 19:04\nPage 1/3\nMON 28 DEC 2026\nMen Individual KO Large Hill\nBIB"
+        self.assertEqual(start_lists.head(printed)["day"], "2026-12-28")
         self.assertFalse(start_lists.head("SAT 2 JAN 2027\nLARGE HILL TEAM\nBIB")["individual"])
 
     def test_key(self):

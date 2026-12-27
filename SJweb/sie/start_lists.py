@@ -32,7 +32,7 @@ def key(name: str) -> str:
 
 def head(text: str) -> dict:
     """day and individual (not a team event) of the first page."""
-    top = text.split("BIB", 1)[0]
+    top = re.sub(r"report created.*", "", text.split("BIB", 1)[0])   # the day of the printing can stand first
     m = DAY.search(top)
     month = m and MONTHS.get(m[2].upper())
     return {"day": f"{m[3]}-{month:02d}-{int(m[1]):02d}" if month else None,
