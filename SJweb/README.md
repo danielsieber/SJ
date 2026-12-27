@@ -568,7 +568,7 @@ Die Seite liest die DB nur (read-only).
   Programme (`sie/programs.py`, Tabellen `event_program`, `event_program_file`): `<Codex>PROG.pdf` aus dem PDF-Archiv, nur Codexe des
   FIS-Kalenders, bei jedem Import neue oder geänderte (Dateigrösse); bei Änderung am Lesen `PARSER_VERSION` erhöhen.
   Ski length (`renderSkiLength`): Rechner und Tabelle nach den Specifications 2026/27 C 1.2.1.1 (BMI 21 = 145 %, je 0.125 BMI
-  0.5 % weniger bis BMI 16; Jugend 140 %), mit allen 2501 Feldern des PDFs verglichen; bei neuer Ausgabe prüfen.
+  0.5 % weniger bis BMI 16; Jugend 140 %), mit allen 2501 Feldern des PDFs verglichen; Bindung C 2.3.1.1: höchstens 57 % der Skilänge ab Spitze (`skiFront`); Links auf die Seiten des PDFs (`skiRule`); rechts neben der Tabelle Grafik Skilänge nach Gewicht (`skiWeightChart`, Ausschnitt um die Eingabe: ± 3 kg, Ski ± 5 cm, Grösse ± 2 cm; Auswahl per Klick wie SJELO); bei neuer Ausgabe prüfen.
   Rankings (`renderAllRankings`, `sie/all_rankings.py`, `list=rankings&until=…`): M und W, eine Zeile pro Springer mit Punkten und Rang in
   SJELO, SJP52, WC, WRL, GP, COC, COC Winter, CRL (Frauen ICRL), FC, AC am gewählten Tag (jeder Montag oder letztes Update, gleicher Tag wie SJ Ranking);
   Klick auf einen Kopf sortiert. Cups: Saison des Tages mit den Wettkämpfen bis dahin, vor dem ersten Wettkampf der Schlussstand der

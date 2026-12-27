@@ -1250,14 +1250,25 @@ a[data-jumper]:hover, .info-col a[data-jumper]:hover { text-decoration: underlin
 .ski-result { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
 .ski-result b { font-size: 22px; }
 .ski-scroll { position: relative; overflow: auto; max-height: 62vh; margin-top: 10px; border: 1px solid #ddd; }
+.ski-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 16px; margin-top: 10px; }
+.ski-pair .ski-scroll { height: 0; min-height: 100%; max-height: none; margin-top: 0; }   /* as high as the chart beside it */
+@media (max-width: 900px) {   /* one below the other */
+  .ski-pair { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .ski-pair .ski-scroll { height: auto; min-height: 0; max-height: 62vh; }
+}
+.ski-chart-title { margin: 0 0 2px; }
+.crl-note.ski-chart-note { max-width: none; margin-top: 0; }
+.ski-chart { height: clamp(440px, 66vh, 700px); background: #fff; border: 1px solid #ddd; }
+.ski-unpin { margin-left: 10px; }
 .ski-table { border-collapse: separate; border-spacing: 0; }
 .ski-table th, .ski-table td { padding: 2px 7px; text-align: center; white-space: nowrap; }
+.ski-table tbody td { cursor: pointer; }
 .ski-table small { display: block; color: var(--muted); font-size: 10.5px; font-weight: normal; }
 .ski-table thead th { position: sticky; top: 0; z-index: 2; background: #ececf0; }
 .ski-table tbody th { position: sticky; left: 0; z-index: 1; background: #ececf0; }
 .ski-table thead th:first-child { left: 0; z-index: 3; }
 .ski-table tr.on td { background: #eef3fb; }
-.ski-table tr.on td.on { background: #1d7a3e; color: #fff; font-weight: 700; }
+.ski-table tr.on td.on, .ski-table tbody tr.on:hover td.on { background: #1d7a3e !important; color: #fff; font-weight: 700; }   /* also in the yellow row under the mouse */
 .ski-table tr.on td.on small { color: #fff; }
 #tabs:empty { display: none; }   /* page Lists: the dropdown instead of the bars */
 .doc-tools { display: flex; gap: 10px; margin: 6px 0 10px; }
@@ -1266,8 +1277,9 @@ a[data-jumper]:hover, .info-col a[data-jumper]:hover { text-decoration: underlin
 .doc-table td.num { text-align: right; white-space: nowrap; }
 .doc-table td:first-child { min-width: 300px; }
 .doc-table td:nth-child(3) { white-space: normal; max-width: 720px; }
-.doc-table .doc-group th { text-align: left; padding: 10px 10px 4px; background: #ececf1; }
+.doc-table .doc-group th { text-align: left; padding: 7px 10px; background: #bcc4d3; font-size: 1.05em; }
 .doc-table small { color: #888; }
+.doc-table .doc-group small { color: #4a5160; }
 .doc-table .doc-old td:first-child { padding-left: 38px; }
 .doc-table .doc-old td { color: #666; }
 #languages { display: flex; gap: 8px; }

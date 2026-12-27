@@ -1231,14 +1231,14 @@ World Ranking List WRL¦Weltrangliste WRL¦Wältranglischte WRL
 World Ranking List¦Weltrangliste¦Wältranglischte
 Grand Prix GP¦Grand Prix GP
 Grand Prix #¦Grand Prix #
-COC Quota¦COC-Quote
-ICOC Quota¦ICOC-Quote
+COC Quota WC¦COC-Quote WC
+ICOC Quota WC¦ICOC-Quote WC
 FIS Cup Quota¦FIS-Cup-Quote
 COC Summer¦COC Sommer¦COC Summer
 ICOC Summer¦ICOC Sommer¦ICOC Summer
 COC Winter¦COC Winter
 ICOC Winter¦ICOC Winter
-COC Ranking List CRL¦COC-Rangliste CRL¦COC-Ranglischte CRL
+COC Quota COC (CRL)¦COC-Quote COC (CRL)
 ICOC Ranking List ICRL¦ICOC-Rangliste ICRL¦ICOC-Ranglischte ICRL
 Continental Cup summer #¦Continental Cup Sommer #¦Continental Cup Summer #
 Inter-Continental Cup summer #¦Inter-Continental Cup Sommer #¦Inter-Continental Cup Summer #
@@ -1635,10 +1635,22 @@ Longest ski: # % of the body height from a BMI of # (weight in kg ÷ height in m
 # % of the body height (youth: without the BMI)¦# % der Körpergrösse (Jugend: ohne BMI)¦# % vo de Körpergrössi (Jugend: ohni BMI)
 BMI # or more: # % of the body height¦BMI # oder mehr: # % der Körpergrösse¦BMI # oder meh: # % vo de Körpergrössi
 Below BMI #: # % less for each # of BMI, down to # % at BMI # (end of the table)¦Unter BMI #: # % weniger pro # BMI, bis # % bei BMI # (Ende der Tabelle)¦Under BMI #: # % weniger pro # BMI, bis # % bi BMI # (Ändi vo de Tabälle)
+Maximum ski length = body height × (# % − # % × steps), rounded to whole cm; steps = (# − BMI) ÷ #, rounded up (none from BMI #, at most #)¦Maximale Skilänge = Körpergrösse × (# % − # % × Stufen), auf ganze cm gerundet; Stufen = (# − BMI) ÷ #, aufgerundet (keine ab BMI #, höchstens #)¦Maximali Skilängi = Körpergrössi × (# % − # % × Stufe), uf ganzi cm grundet; Stufe = (# − BMI) ÷ #, ufgrundet (keini ab BMI #, höchschtens #)
+Example with # cm and # kg: BMI #, (# − #) ÷ # = #, so # steps: # cm × # % = #, so # cm¦Beispiel mit # cm und # kg: BMI #, (# − #) ÷ # = #, also # Stufen: # cm × # % = #, also # cm¦Biispiil mit # cm und # kg: BMI #, (# − #) ÷ # = #, also # Stufe: # cm × # % = #, also # cm
+Least weight of a step = its BMI × body height in m squared, rounded to # kg¦Mindestgewicht einer Stufe = ihr BMI × Körpergrösse in m im Quadrat, auf # kg gerundet¦Mindeschtgwicht vonere Stufe = ire BMI × Körpergrössi i m im Quadrat, uf # kg grundet
 Weighed in the ski jumping underwear, without helmet, goggles, gloves, boots, wedges, suit and bib¦Gewogen in der Skisprung-Unterwäsche, ohne Helm, Brille, Handschuhe, Schuhe, Keile, Anzug und Startnummer¦Gwoge i de Skisprung-Underwösch, ohni Helm, Brülle, Händsche, Schue, Chiil, Aazug und Startnummere
 Youth competitions: # % of the body height, without the BMI¦Jugendwettkämpfe: # % der Körpergrösse, ohne BMI¦Jugendwettkämpf: # % vo de Körpergrössi, ohni BMI
 Youth competition¦Jugendwettkampf
-Table: the longest ski in cm, small the least weight in kg for it; marked: the height and weight above¦Tabelle: längster Ski in cm, klein das nötige Mindestgewicht in kg; markiert: Grösse und Gewicht von oben¦Tabälle: längschte Ski i cm, chlii s nötige Mindeschtgwicht i kg; markiert: Grössi und Gwicht vo obe
+Table: the longest ski in cm, small the least weight in kg for it; marked: the height and weight above; on a field: the binding position; a click on a field: its height and weight above¦Tabelle: längster Ski in cm, klein das nötige Mindestgewicht in kg; markiert: Grösse und Gewicht von oben; auf einem Feld: die Bindungsposition; Klick auf ein Feld: seine Grösse und sein Gewicht oben eintragen¦Tabälle: längschte Ski i cm, chlii s nötige Mindeschtgwicht i kg; markiert: Grössi und Gwicht vo obe; uf emene Feld: d Bindigsposition; Klick ufs Feld: sini Grössi und sis Gwicht obe iiträge
+Table¦Tabelle¦Tabälle
+Specifications for Competition Equipment: page # (PDF of the FIS)¦Specifications for Competition Equipment: Seite # (PDF der FIS)¦Specifications for Competition Equipment: Siite # (PDF vo de FIS)
+Around the values above: weight ± # kg, ski ± # cm, a line per body height ± # cm · click lines or names on the right to compare them (again: release)¦Rund um die Werte von oben: Gewicht ± # kg, Ski ± # cm, eine Linie pro Körpergrösse ± # cm · Klick auf Linien oder Namen rechts: vergleichen (nochmals: loslassen)¦Rund um d Wärt vo obe: Gwicht ± # kg, Ski ± # cm, e Linie pro Körpergrössi ± # cm · Klick uf Linie oder Näme rächts: vergliiche (namal: loslah)
+· longest ski¦· längster Ski¦· längschte Ski
+Longest ski over the weight¦Längster Ski nach Gewicht¦Längschte Ski nach Gwicht
+Weight [kg]¦Gewicht [kg]¦Gwicht [kg]
+Ski length [cm]¦Skilänge [cm]¦Skilängi [cm]
+binding: at most # cm from the ski tip to the shoe cap (# %)¦Bindung: höchstens # cm von der Skispitze bis zur Schuhspitze (# %)¦Bindig: höchschtens # cm vo de Skispitze bis zur Schuehspitze (# %)
+Binding: at most # % of the ski length from the ski tip to the shoe cap (leather part), rounded to whole cm; for a shorter ski # % of its own length¦Bindung: höchstens # % der Skilänge von der Skispitze bis zur Schuhspitze (Lederteil), auf ganze cm gerundet; bei einem kürzeren Ski # % seiner eigenen Länge¦Bindig: höchschtens # % vo de Skilängi vo de Skispitze bis zur Schuehspitze (Läderteil), uf ganzi cm grundet; bi eme chürzere Ski # % vo sinere eigete Längi
 the full # % (# cm) from # kg¦die vollen # % (# cm) ab # kg¦di volle # % (# cm) ab # kg
 the full length¦die volle Länge¦di voll Längi
 # cm from # kg¦# cm ab # kg
