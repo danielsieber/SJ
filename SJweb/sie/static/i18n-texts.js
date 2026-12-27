@@ -763,7 +763,7 @@ FIS sanctions list (xlsx); 2025/26: SIE counts every DSQ/NPS as a card (yellow, 
 computed by SIE from the FIS result lists with the FIS rules (cup points, periods, quotas); checked against the FIS lists¦von SIE aus den FIS-Resultatlisten mit den Regeln der FIS berechnet (Cup-Punkte, Perioden, Quoten); mit den FIS-Listen verglichen¦vo SIE us de FIS-Resultatlischte mit de Regle vo de FIS grächnet (Cup-Pünkt, Periode, Quote); mit de FIS-Lischte vergliche
 computed by SIE (SJELO): every competition and qualification round of the 52 weeks, pair by pair¦von SIE berechnet (SJELO): jeder Wettkampf- und Qualifikationsdurchgang der 52 Wochen, Paar für Paar¦vo SIE grächnet (SJELO): jede Wettkampf- und Qualifikationsdurchgang vo de 52 Wuche, Paar für Paar
 computed by SIE (SJP52): final ranks of 52 weeks × field strength from SJELO¦von SIE berechnet (SJP52): Schlussränge von 52 Wochen × Feldstärke aus SJELO¦vo SIE grächnet (SJP52): Schlussräng vo 52 Wuche × Fäldstärchi us SJELO
-FIS cup points table and SIE (SJP52)¦Cup-Punktetabelle der FIS und SIE (SJP52)¦Cup-Punktetabälle vo de FIS und SIE (SJP52)
+FIS cup points table and SIE (SJP)¦Cup-Punktetabelle der FIS und SIE (SJP)¦Cup-Punktetabälle vo de FIS und SIE (SJP)
 description by SIE¦Beschreibung von SIE¦Beschriibig vo SIE
 FIS homologation certificates and SIE lists¦Homologationszertifikate der FIS und Listen von SIE¦Homologationszertifikat vo de FIS und Lischte vo SIE
 documents archive of SIE (assets.fis-ski.com, web.archive.org), checked by every update¦Dokumenten-Archiv von SIE (assets.fis-ski.com, web.archive.org), von jedem Update geprüft¦Dokumänte-Archiv vo SIE (assets.fis-ski.com, web.archive.org), vo jedem Update prüeft
@@ -777,6 +777,7 @@ Equipment control¦Materialkontrolle¦Materialkontrolle
 Equipment¦Material
 Field strength¦Feldstärke¦Fäldstärchi
 # points for the win¦# Punkte für den Sieg¦# Pünkt für de Siig
+# SJP points for the win¦# SJP-Punkte für den Sieg¦# SJP-Pünkt für de Siig
 points for the win¦Punkte für den Sieg¦Pünkt für de Siig
 Points for the win¦Punkte für den Sieg¦Pünkt für de Siig
 Jumpers / Jumps¦Springer / Sprünge¦Springer / Sprüng
@@ -821,7 +822,13 @@ The real gate slope of Fairness in metres (wind taken out)¦Die reale Gate-Steig
 The real headwind slope of Fairness in metres (gate taken out)¦Die reale Aufwind-Steigung aus Fairness in Metern (ohne Gate)¦Di real Ufwind-Stiigig us Fairness i Meter (ohni Gate)
 The real tailwind slope of Fairness in metres (gate taken out)¦Die reale Rückenwind-Steigung aus Fairness in Metern (ohne Gate)¦Di real Ruggewind-Stiigig us Fairness i Meter (ohni Gate)
 No field strength: only individual competitions of WC, GP, COC, FC and AC with a rated field¦Keine Feldstärke: nur Einzelwettkämpfe von WC, GP, COC, FC und AC mit eingestuftem Feld¦Kei Fäldstärchi: nume Einzelwettkämpf vo WC, GP, COC, FC und AC mit iigstuftem Fäld
-SJELO30: mean SJELO of the best 30 starters · 100 points: the best 30 of the world all start¦SJELO30: mittleres SJELO der besten 30 Starter · 100 Punkte: Die besten 30 der Welt starten alle¦SJELO30: mittlers SJELO vo de beschte 30 Starter · 100 Pünkt: Di beschte 30 vo de Wält started alli
+SJP points for the SJP52 list per rank¦SJP-Punkte für die SJP52-Rangliste pro Rang¦SJP-Pünkt für d SJP52-Ranglischte pro Rang
+provisional¦provisorisch
+Provisional: start list of the training¦Provisorisch: Startliste des Trainings¦Provisorisch: Startlischte vom Training
+Final: start list of the qualification¦Definitiv: Startliste der Quali¦Definitiv: Startlischte vo de Quali
+Final: start list of the 1st round¦Definitiv: Startliste des 1. Durchgangs¦Definitiv: Startlischte vom 1. Durchgang
+best # of the world: #¦beste # der Welt: #¦beschti # vo de Wält: #
+100 points for the win: the best # of the world all start¦100 Punkte für den Sieg: Die besten # der Welt starten alle¦100 Pünkt für de Siig: Di beschte # vo de Wält started alli
 best # of the world #¦beste # der Welt #¦beschti # vo de Wält #
 SJELO list of {}¦SJELO-Liste vom {}¦SJELO-Lischte vom {}
 fair¦fair
@@ -1447,7 +1454,7 @@ yellow window (# months)¦gelbes Fenster (# Monate)¦gäls Fänschter (# Mönet)
 red window after a red card (# months: a second red card means # competitions)¦rotes Fenster nach einer roten Karte (# Monate: eine zweite rote Karte bedeutet # Wettkämpfe)¦rots Fänschter nach ere rote Charte (# Mönet: e zweiti roti Charte heisst # Wettkämpf)
 // SJ Ranking
 List: the sum of all competitions of # weeks, all in full: every start can only add points¦Liste: Summe aller Wettkämpfe von # Wochen, alle voll: jeder Start kann nur Punkte bringen¦Lischte: Summe vo allne Wettkämpf vo # Wuche, alli voll: jede Start cha nume Pünkt bringe
-List: of a Monday or of the last update (‹ › or the keys ← →); ▲▼ against the list of {}¦Liste: von einem Montag oder vom letzten Update (‹ › oder die Tasten ← →); ▲▼ gegenüber der Liste vom {}¦Lischte: vomene Mäntig oder vom letschte Update (‹ › oder d Taschte ← →); ▲▼ gägenüber de Lischte vom {}
+List: of a Monday or of the last night (‹ › or the keys ← →); ▲▼ against the list of {}¦Liste: von einem Montag oder von der letzten Nacht (‹ › oder die Tasten ← →); ▲▼ gegenüber der Liste vom {}¦Lischte: vomene Mäntig oder vo de letschte Nacht (‹ › oder d Taschte ← →); ▲▼ gägenüber de Lischte vom {}
 The list of this day: each Monday, and the last update¦Liste dieses Tages: jeden Montag und nach dem letzten Update¦Lischte vo dem Tag: jede Mäntig und nach em letschte Update
 Against the list of {}¦Gegenüber der Liste vom {}¦Gägenüber de Lischte vom {}
 ▲▼ against the list of {}¦▲▼ gegenüber der Liste vom {}¦▲▼ gägenüber de Lischte vom {}
@@ -1536,8 +1543,8 @@ All weeks¦Alle Wochen¦Alli Wuche
 A competition replaces one of the same cup in the same week a year ago, whatever the place (Engelberg 2026 the one of Engelberg 2025); what is not replaced drops out when the week is over¦Ein Wettkampf ersetzt einen des gleichen Cups in der gleichen Woche vor einem Jahr, egal wo (Engelberg 2026 den von Engelberg 2025); was nicht ersetzt wird, fällt weg, wenn die Woche vorbei ist¦En Wettkampf ersetzt eine vom gliiche Cup i de gliiche Wuche vor eme Jahr, egal wo (Engelberg 2026 dä vo Engelberg 2025); was nöd ersetzt wird, gheit wäg, wänn d Wuche verbii isch
 Columns: the World Cup periods up to the one of the list; grey, not in the sums: in the oldest the competitions already replaced, in the newest the ones after the day of the list¦Spalten: Weltcup-Perioden bis zu der der Liste; grau und nicht in den Summen: in der ältesten die schon ersetzten Wettkämpfe, in der neusten die nach dem Tag der Liste¦Spalte: Wältcup-Periode bis zu dere vo de Lischte; grau und nöd i de Summe: i de ältischte di scho ersetzte Wettkämpf, i de neuschte die nach em Tag vo de Lischte
 Like the golf world ranking (OWGR): points by the rank and the strength of the field; the sum over one year as in tennis (ATP), but of all competitions¦Wie die Golf-Weltrangliste (OWGR): Punkte nach Rang und Stärke des Feldes; Summe über ein Jahr wie im Tennis (ATP), aber von allen Wettkämpfen¦Wie d Golf-Wältranglischte (OWGR): Pünkt nach Rang und Stärchi vom Fäld; Summe über es Jahr wie im Tennis (ATP), aber vo allne Wettkämpf
-Points of a competition: factor × 100 × 0.92 ^ (rank − 1): 1st 100, 10th 47, 30th 9, 50th 2; qualification only: a competition with 0 points¦Punkte eines Wettkampfs: Faktor × 100 × 0.92 ^ (Rang − 1): 1. 100, 10. 47, 30. 9, 50. 2; nur Qualifikation: ein Wettkampf mit 0 Punkten¦Pünkt vomene Wettkampf: Faktor × 100 × 0.92 ^ (Rang − 1): 1. 100, 10. 47, 30. 9, 50. 2; nume Qualifikation: en Wettkampf mit 0 Pünkt
-Factor = 10 ^ ((field − world) / 600): field = mean SJELO of the best 30 starters, world = mean SJELO of the best 30 jumpers of the same SJELO list (the Monday before the competition) who jumped in the last 10 weeks with jumping: 100 for the win when the best 30 of the world all start, {} to {} for most World Cups of the men; whole points per competition¦Faktor = 10 ^ ((Feld − Welt) / 600): Feld = mittleres SJELO der besten 30 Starter, Welt = mittleres SJELO der besten 30 Springer der gleichen SJELO-Liste (Montag vor dem Wettkampf), die in den letzten 10 Springwochen sprangen: 100 für den Sieg, wenn die besten 30 der Welt alle starten, {} bis {} bei den meisten Weltcups der Männer; ganze Punkte pro Wettkampf¦Faktor = 10 ^ ((Fäld − Wält) / 600): Fäld = mittlers SJELO vo de beschte 30 Starter, Wält = mittlers SJELO vo de beschte 30 Springer vo de gliiche SJELO-Lischte (Mäntig vor em Wettkampf), wo i de letschte 10 Springwuche gsprunge sind: 100 für de Siig, wänn di beschte 30 vo de Wält alli started, {} bis {} bi de meischte Wältcups vo de Manne; ganzi Pünkt pro Wettkampf
+Points of a competition (SJP): factor × 100 × 0.92 ^ (rank − 1): 1st 100, 10th 47, 30th 9, 50th 2; qualification only: a competition with 0 points¦Punkte eines Wettkampfs (SJP): Faktor × 100 × 0.92 ^ (Rang − 1): 1. 100, 10. 47, 30. 9, 50. 2; nur Qualifikation: ein Wettkampf mit 0 Punkten¦Pünkt vomene Wettkampf (SJP): Faktor × 100 × 0.92 ^ (Rang − 1): 1. 100, 10. 47, 30. 9, 50. 2; nume Qualifikation: en Wettkampf mit 0 Pünkt
+Factor = 10 ^ ((field − world) / 600): field = mean SJELO of the best 30 on the start list of the qualification (without one: of the 1st round), world = mean SJELO of the best 30 jumpers of the same SJELO list (the Monday before the competition) who jumped in the last 10 weeks with jumping: 100 for the win when the best 30 of the world all start, {} to {} for most World Cups of the men; whole points per competition¦Faktor = 10 ^ ((Feld − Welt) / 600): Feld = mittleres SJELO der besten 30 der Startliste der Quali (ohne Quali: des 1. Durchgangs), Welt = mittleres SJELO der besten 30 Springer der gleichen SJELO-Liste (Montag vor dem Wettkampf), die in den letzten 10 Springwochen sprangen: 100 für den Sieg, wenn die besten 30 der Welt alle starten, {} bis {} bei den meisten Weltcups der Männer; ganze Punkte pro Wettkampf¦Faktor = 10 ^ ((Fäld − Wält) / 600): Fäld = mittlers SJELO vo de beschte 30 vo de Startlischte vo de Quali (ohni Quali: vom 1. Durchgang), Wält = mittlers SJELO vo de beschte 30 Springer vo de gliiche SJELO-Lischte (Mäntig vor em Wettkampf), wo i de letschte 10 Springwuche gsprunge sind: 100 für de Siig, wänn di beschte 30 vo de Wält alli started, {} bis {} bi de meischte Wältcups vo de Manne; ganzi Pünkt pro Wettkampf
 Backtest {} (the competitions of the next # weeks): # % of the pairs right for men (SJELO # %), # % for women (SJELO # %); rank changes per week in the top #: # (men) and # (women), SJELO # and #¦Rückblick-Test {} (Wettkämpfe der nächsten # Wochen): # % der Paare richtig bei den Männern (SJELO # %), # % bei den Frauen (SJELO # %); Rangwechsel pro Woche in den Top #: # (Männer) und # (Frauen), SJELO # und #¦Ruckblick-Tescht {} (Wettkämpf vo de nöchschte # Wuche): # % vo de Paar richtig bi de Manne (SJELO # %), # % bi de Fraue (SJELO # %); Rangwächsel pro Wuche i de Top #: # (Manne) und # (Fraue), SJELO # und #
 SJELO: how strong a jumper is now; SJP52: what he achieved in a year, easy to explain¦SJELO: wie stark ein Springer jetzt ist; SJP52: was er in einem Jahr erreicht hat, einfach zu erklären¦SJELO: wie starch en Springer jetzt isch; SJP52: was er imene Jahr erreicht hät, eifach z erchläre
 replaced by this season: does not count¦von dieser Saison ersetzt: zählt nicht¦vo dere Saison ersetzt: zellt nöd
@@ -1546,18 +1553,18 @@ replaced¦ersetzt
 Field strength # %¦Feldstärke # %¦Fäldstärchi # %
 Field strength = # %¦Feldstärke = # %¦Fäldstärchi = # %
 Points for rank # = # (win = #)¦Punkte für Rang # = # (Sieg = #)¦Pünkt für Rang # = # (Siig = #)
-Points for SJP52: {}¦Punkte für SJP52: {}¦Pünkt für SJP52: {}
+SJP points: {}¦SJP-Punkte: {}¦SJP-Pünkt: {}
 SJELO list of # (the Monday before the competition)¦SJELO-Liste vom # (Montag vor dem Wettkampf)¦SJELO-Lischte vom # (Mäntig vor em Wettkampf)
 Mean SJELO of the best # starters¦Mittleres SJELO der besten # Starter¦Mittlers SJELO vo de beschte # Starter
 Mean SJELO of the world's top #¦Mittleres SJELO der Top # der Welt¦Mittlers SJELO vo de Top # vo de Wält
 # % = the world's best # all start; # SJELO less = # %¦# % = Die besten # der Welt starten alle; # SJELO weniger = # %¦# % = Di beschte # vo de Wält started alli; # SJELO weniger = # %
 World's top: only who jumped a competition or qualification in the # weeks with jumping before, or starts here¦Welt-Top: nur wer in den # Springwochen davor Wettkampf oder Quali sprang oder hier startet¦Wält-Top: nume wer i de # Springwuche devor Wettkampf oder Quali gsprunge isch oder da startet
 SJP52: field of the competitions¦SJP52: Feld der Wettkämpfe¦SJP52: Fäld vo de Wettkämpf
-Points per rank: SJP52 and World Cup¦Punkte pro Rang: SJP52 und Weltcup¦Pünkt pro Rang: SJP52 und Wältcup
-Points per rank: SJP52 when the best 30 of the world start, against the World Cup points¦Punkte pro Rang: SJP52, wenn die besten 30 der Welt starten, gegenüber den Weltcup-Punkten¦Pünkt pro Rang: SJP52, wänn di beschte 30 vo de Wält started, gägenüber de Wältcup-Pünkt
-SJP52 when the best 30 of the world all start¦SJP52, wenn die besten 30 der Welt alle starten¦SJP52, wänn di beschte 30 vo de Wält alli started
+Points per rank: SJP and World Cup¦Punkte pro Rang: SJP und Weltcup¦Pünkt pro Rang: SJP und Wältcup
+Points per rank: SJP when the best 30 of the world start, against the World Cup points¦Punkte pro Rang: SJP, wenn die besten 30 der Welt starten, gegenüber den Weltcup-Punkten¦Pünkt pro Rang: SJP, wänn di beschte 30 vo de Wält started, gägenüber de Wältcup-Pünkt
+SJP when the best 30 of the world all start¦SJP, wenn die besten 30 der Welt alle starten¦SJP, wänn di beschte 30 vo de Wält alli started
 bold: the largest difference¦fett: die grösste Differenz¦fett: di gröscht Differänz
-after rank # the World Cup gives #, SJP52¦nach Rang # gibt der Weltcup #, SJP52¦nach Rang # git de Wältcup #, SJP52
+after rank # the World Cup gives #, SJP¦nach Rang # gibt der Weltcup #, SJP¦nach Rang # git de Wältcup #, SJP
 World Cup points¦Weltcup-Punkte¦Wältcup-Pünkt
 Points per rank¦Punkte pro Rang¦Pünkt pro Rang
 best field¦bestes Feld¦beschts Fäld
@@ -1731,7 +1738,7 @@ gate #¦Gate #
 wind and judges points¦Wind und Haltungspunkte¦Wind und Haltigspünkt
 + myTeam¦+ myTeam
 Coach Request¦Coach Request
-SJP52 points for the win¦SJP52-Punkte für den Sieg¦SJP52-Pünkt für de Siig
+SJP points for the win¦SJP-Punkte für den Sieg¦SJP-Pünkt für de Siig
 Bib # {}¦Bib # {}
 Source: {}¦Quelle: {}¦Quälle: {}
 ±Trend: the speed less the gate trend of the competition, in km/h.¦±Trend: Speed minus Gate-Trend des Wettkampfs, in km/h.¦±Trend: Speed minus Gate-Trend vom Wettkampf, i km/h.
@@ -1804,7 +1811,7 @@ FC # rounds¦FC # Durchgänge¦FC # Durchgäng
 AC # rounds¦AC # Durchgänge¦AC # Durchgäng
 JWSC # rounds¦JWSC # Durchgänge¦JWSC # Durchgäng
 WSC # rounds¦WSC # Durchgänge¦WSC # Durchgäng
-Points of a competition: factor × # × # ^ (rank − #): #st #, #th #, #th #, #th #; qualification only: a competition with # points¦Punkte eines Wettkampfs: Faktor × # × # ^ (Rang − #): #. #, #. #, #. #, #. #; nur Qualifikation: ein Wettkampf mit # Punkten¦Pünkt vomene Wettkampf: Faktor × # × # ^ (Rang − #): #. #, #. #, #. #, #. #; nume Qualifikation: en Wettkampf mit # Pünkt
+Points of a competition (SJP): factor × # × # ^ (rank − #): #st #, #th #, #th #, #th #; qualification only: a competition with # points¦Punkte eines Wettkampfs (SJP): Faktor × # × # ^ (Rang − #): #. #, #. #, #. #, #. #; nur Qualifikation: ein Wettkampf mit # Punkten¦Pünkt vomene Wettkampf (SJP): Faktor × # × # ^ (Rang − #): #. #, #. #, #. #, #. #; nume Qualifikation: en Wettkampf mit # Pünkt
 the best # starters against the best # of the world¦die besten # Starter gegen die besten # der Welt¦di beschte # Starter gäge di beschte # vo de Wält
 #: all of them start¦#: alle davon starten¦#: alli devo started
 the world's best # all start¦die besten # der Welt starten alle¦di beschte # vo de Wält started alli

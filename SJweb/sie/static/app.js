@@ -899,6 +899,7 @@ function disposeCharts() {
 
 function renderWorkspace() {
   disposeCharts();
+  closeFieldTip();
   const workspace = $("#workspace");
   workspace.replaceChildren();
   renderRoundChips();
@@ -5024,7 +5025,7 @@ function renderShort(page) {
     `${j.name_pdf || j.fis_code} ${j.nsa || ""} · gate ${j.gate ?? "?"} (${j.gate_jury ?? "?"}) · ${j.distance ?? "–"} m`).join("\n");
   const left = [
     [[`<b>${escapeHtml(`${comp.place} ${comp.hill_label || ""} ${comp.category || ""} ${shortKind(comp)}`.trim())}</b>`, "", 2]],
-    [L('Field strength <small>SJP52 points for the win</small>'), ['<span class="short-golf muted">…</span>']],
+    [L('Field strength <small>SJP points for the win</small>'), ['<span class="short-golf muted">…</span>']],
     [L("Jumpers / Jumps"), [`${new Set(jumped.map((j) => j.fis_code)).size} / ${jumped.length}`]],
     [L("Nations"), [`<span title="${escapeHtml(perNation.map(([nsa, set]) => `${nsa} ${set.size}`).join("\n"))}">${perNation.length}</span>`]],
     [L("Coach requests successful"), [`<span title="${escapeHtml(coachNames)}">${coach.length && !known ? "?" : success} / ${coach.length}</span>` +
@@ -5112,34 +5113,69 @@ function judgesPerMetre(comp) {
   return sxx ? { b: sxy / sxx, n, rounds } : null;
 }
 
-// The Golf value of the event (sie/golf.py): what the win gives in the Golf list (100: the best 30
-// of the world all start) by the strength of the field, at the day of the event; per individual competition.
+// The field strength of the event (golf.field_strengths): the SJP points for the win (100: the best 30 of the
+// world all start), per individual competition; provisional from the start list of the training, final from the
+// one of the qualification, without one of the 1st round. Hover (touch: a tap) on the row: the points of every rank.
+// SJP: the points of one competition; SJP52: their sum over 52 weeks, the list.
+const FIELD_SOURCES = { T: "Provisional: start list of the training", Q: "Final: start list of the qualification",
+  R1: "Final: start list of the 1st round" };
 const GOLF_EVENTS = new Map();   // comp_id -> the request
 async function shortGolf(element, comp) {
-  const codexes = new Set(comp.rounds.map((r) => r.codex).filter(Boolean));
-  const days = comp.rounds.map((r) => r.date).filter(Boolean).sort();
   let data = null;
-  if (["M", "W"].includes(comp.gender) && days.length) {
+  if (["M", "W"].includes(comp.gender)) {
     if (!GOLF_EVENTS.has(comp.comp_id)) {
-      GOLF_EVENTS.set(comp.comp_id, getJson(`/api/ranking?gender=${comp.gender}&list=golf&part=events&from=${days[0]}&until=${days[days.length - 1]}`));
+      GOLF_EVENTS.set(comp.comp_id, getJson(`/api/ranking?gender=${comp.gender}&list=golf&part=events&comp=${comp.comp_id}`));
     }
     try { data = await GOLF_EVENTS.get(comp.comp_id); } catch { GOLF_EVENTS.delete(comp.comp_id); }
   }
-  const events = data ? data.events.filter((e) => codexes.has(e.codex)) : [];
+  const events = data ? data.events : [];
   if (!events.length) {
     element.textContent = "–";
     element.title = "No field strength: only individual competitions of WC, GP, COC, FC and AC with a rated field";
     return;
   }
-  // several competitions: each with its weekday («Sa 98.5 · So 100.0»); tooltip on the whole row: SJELO30
+  // several competitions: each with its weekday («Sa 98.5 · So 100.0»)
   element.classList.remove("muted");
   element.innerHTML = events.map((e) => (events.length > 1 ? `${weekdayDate(e.date).slice(0, 2)} ` : "") +
-    `<b>${e.winner.toFixed(1)}</b>`).join(" · ");
-  const n = data.rules.field;
-  element.title = "";
-  element.closest("tr").title = events.map((e) => `${longDate(e.date)} ${e.codex.slice(-4)}: SJELO${n} ${e.field}, best ${n} of the world ${e.world} ` +
-    `(${signed(e.gap)}) → ${e.winner.toFixed(1)} points for the win · SJELO list of ${longDate(e.elo_date)}`).join("\n") +
-    `\nSJELO${n}: mean SJELO of the best ${n} starters · 100 points: the best ${n} of the world all start`;
+    `<b>${e.winner.toFixed(1)}</b>`).join(" · ") + (events[0].provisional ? " <small>provisional</small>" : "");
+  const row = element.closest("tr");
+  row.classList.add("field-row");
+  row.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") fieldTip(row, events, data.rules); });
+  row.addEventListener("pointerleave", (event) => { if (event.pointerType === "mouse") closeFieldTip(); });
+  row.addEventListener("click", () => (document.querySelector(".field-tip") ? closeFieldTip() : fieldTip(row, events, data.rules)));
+}
+
+const closeFieldTip = () => document.querySelector(".field-tip")?.remove();
+document.addEventListener("click", (event) => { if (!event.target.closest(".field-row")) closeFieldTip(); });
+
+function fieldTip(row, events, rules) {
+  closeFieldTip();
+  const last = Math.max(...events.map((e) => e.points.length));
+  const blocks = phone() ? 3 : 4, high = Math.ceil(last / blocks);
+  const several = events.length > 1;
+  const names = events.map((e) => (several ? weekdayDate(e.date).slice(0, 2) : "SJP"));
+  const range = (n) => [...Array(n).keys()];
+  const head = range(blocks).map(() => `<th>Rank</th>${names.map((n) => `<th>${n}</th>`).join("")}`).join("");
+  const body = range(high).map((i) => `<tr>${range(blocks).map((b) => {
+    const rank = b * high + i + 1;
+    return rank > last ? `<td colspan="${1 + events.length}"></td>`
+      : `<td class="rank">${rank}.</td>${events.map((e) => `<td><b>${e.points[rank - 1] || 0}</b></td>`).join("")}`;
+  }).join("")}</tr>`).join("");
+  const notes = events.map((e) => `<p>${several ? `<b>${weekdayDate(e.date)}</b> ` : ""}` +
+    `<span>${FIELD_SOURCES[e.source]}</span>, <span>${e.starters} starters</span><br>` +
+    `<span>Mean SJELO of the best ${e.rated} starters: ${e.field}</span> · <span>best ${e.rated} of the world: ${e.world}</span><br>` +
+    `<span>SJELO list of ${longDate(e.elo_date)}</span></p>`).join("");
+  const box = document.createElement("div");
+  box.className = "field-tip";
+  box.innerHTML = `<h4>SJP points for the SJP52 list per rank</h4><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>${notes}` +
+    `<p class="muted">100 points for the win: the best ${rules.field} of the world all start</p>`;
+  document.body.append(box);
+  I18N.now(box);
+  // below the row, above it where there is no room
+  const at = row.getBoundingClientRect(), size = box.getBoundingClientRect();
+  const wide = document.documentElement.clientWidth, tall = window.innerHeight;
+  box.style.left = `${Math.max(6, Math.min(at.left, wide - size.width - 6))}px`;
+  box.style.top = `${Math.max(6, at.bottom + 6 + size.height <= tall - 6 ? at.bottom + 6 : tall - size.height - 6)}px`;
 }
 
 // Fairness (Info): one row each for headwind, tailwind and gate: the values

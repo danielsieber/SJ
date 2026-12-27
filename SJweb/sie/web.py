@@ -174,8 +174,8 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             until = query.get("until") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get("until", "")) else None
             begin = query.get("from") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", query.get("from", "")) else None
             store = lambda g, v, lists: write(tournament.store_lists, g, v, lists)
-            if query.get("part") == "events" and begin and until:   # Overview › Short
-                return JSONResponse(read(golf.field_strengths, gender, begin, until, store))
+            if query.get("part") == "events" and number("comp"):   # Overview › Short
+                return JSONResponse(read(golf.field_strengths, number("comp"), store))
             data = read(golf.golf, gender, until, begin, store, min(number("compare") or 0, 90))
             if query.get("part") == "list":     # SJP52: the list without the fields of the competitions
                 data = {k: v for k, v in data.items() if k != "events"}
@@ -403,7 +403,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
 
     refresher = precompute.Refresher(db_path)   # the stored pages, in the background (on with main)
     updater = update.Updater(db_path, archive, refresher.start)
-    golf.STALE_OK[0] = lambda: refresher.running or bool(updater.job and updater.job.running) or precompute.marked(db_path)
+    golf.STALE_OK[0] = lambda: True   # SJP52: the lists of the last night until the next one
 
     def refresh(request):
         """POST starts an update (kind short, season or homologation; one job at a time), GET its progress."""

@@ -224,7 +224,7 @@ function eventHead(e, sortBy, options = {}) {
     ` – ${c.violation || ""}`).concat(cuts.map(([nsa, n]) => `${nsa}: quota −${n} (red card)`));
   const surname = (name) => { const last = String(name).split(" ")[0]; return last.length > 8 ? `${last.slice(0, 7)}.` : last; };
   return `<th class="pts sortable event${e.future ? " future" : ""}${e.replaced || e.later ? " replaced" : ""}${sortBy === `e:${e.key}` ? " down" : ""}" data-sort="e:${e.key}" ` +
-    `title="${escapeHtml(e.place)} · ${e.date}${e.future ? " (still to come)" : ""}${e.cup_label ? ` · ${e.cup_label} ${e.codex} · ${e.winner} points for the win` : ""}` +
+    `title="${escapeHtml(e.place)} · ${e.date}${e.future ? " (still to come)" : ""}${e.cup_label ? ` · ${e.cup_label} ${e.codex} · ${e.winner} SJP points for the win` : ""}` +
     `${e.replaced ? " · replaced by this season: does not count" : e.later ? " · after the day of this list: does not count" : ""} · click: sort${cardLines.length ? `\n${escapeHtml(cardLines.join("\n"))}` : ""}">` +
     (e.cup_label ? `<small class="cup" style="color:${golfColor(e.cup_label)}">${e.cup_label}</small>` : "") +
     `${escapeHtml(headPlace(e.place))}<small>${shortDate(e.date)}</small>` +
@@ -289,7 +289,7 @@ function eventCell(r, e, sortBy, data) {
   // how the points come about (the sum takes whole points)
   const perRank = rank ? golfPoints(rank, data.rules.decay) : 0;
   const sum = rank ? [`Points for rank ${rank} = ${perRank.toFixed(2)} (win = 100)`, `Field strength = ${e.strength.toFixed(2)} %`,
-    `Points for SJP52: ${e.strength.toFixed(2)} % × ${perRank.toFixed(2)} = ${(e.strength * perRank / 100).toFixed(2)} → ${r.events[e.key]}`] : [];
+    `SJP points: ${e.strength.toFixed(2)} % × ${perRank.toFixed(2)} = ${(e.strength * perRank / 100).toFixed(2)} → ${r.events[e.key]}`] : [];
   const tip = [result, ...sum, title, ...lines].filter(Boolean).join("\n");
   // an open point (result list and standings differ): the points of the standings also beside a card, with ⚠
   const mark = started || !data ? "" : pointMarkEvent(e.key.includes("|") ? e.key : `${data.cup}|${data.season}|${e.key}`, data.gender, r.fis_code);
@@ -1613,15 +1613,15 @@ async function renderGolf(box, gender) {
   const head = dayHead(`SJP52 · ${gender === "W" ? "Women" : "Men"}`, data.dates, data.until, tournamentSelect("compare", "▲▼ against"),
     `competitions from ${longDate(data.window_start)} · ${data.rows.length} jumpers`);
   const info = rankingInfo([
-    `Points of a competition: factor × 100 × ${r.decay} ^ (rank − 1): 1st 100, 10th 47, 30th 8.9, 50th 1.7; qualification only: a competition with 0 points`,
-    `Factor = 10 ^ ((field − world) / ${r.scale}): field = mean SJELO of the best ${r.field} starters, world = mean SJELO of the best ${r.field} jumpers of the same SJELO list (the Monday before the competition) who jumped in the last ${r.active} weeks with jumping: 100 for the win when the best ${r.field} of the world all start, 80 to 99 for most World Cups of the men; whole points per competition`,
+    `Points of a competition (SJP): factor × 100 × ${r.decay} ^ (rank − 1): 1st 100, 10th 47, 30th 8.9, 50th 1.7; qualification only: a competition with 0 points`,
+    `Factor = 10 ^ ((field − world) / ${r.scale}): field = mean SJELO of the best ${r.field} on the start list of the qualification (without one: of the 1st round), world = mean SJELO of the best ${r.field} jumpers of the same SJELO list (the Monday before the competition) who jumped in the last ${r.active} weeks with jumping: 100 for the win when the best ${r.field} of the world all start, 80 to 99 for most World Cups of the men; whole points per competition`,
     `List: the sum of all competitions of ${r.weeks} weeks, all in full: every start can only add points`,
     "A competition replaces one of the same cup in the same week a year ago, whatever the place (Engelberg 2026 the one of Engelberg 2025); what is not replaced drops out when the week is over",
   ], [
     "Like the golf world ranking (OWGR): points by the rank and the strength of the field; the sum over one year as in tennis (ATP), but of all competitions",
     "Backtest 2023-07 … 2026-12 (the competitions of the next 8 weeks): 74 % of the pairs right for men (SJELO 77 %), 75 % for women (SJELO 80 %); rank changes per week in the top 50: 0.7 (men) and 0.5 (women), SJELO 1.5 and 0.8",
     "SJELO: how strong a jumper is now; SJP52: what he achieved in a year, easy to explain",
-    "List: of a Monday or of the last update (‹ › or the keys ← →)" + (data.compare ? `; ▲▼ against the list of ${longDate(data.compare_until)}` : ""),
+    "List: of a Monday or of the last night (‹ › or the keys ← →)" + (data.compare ? `; ▲▼ against the list of ${longDate(data.compare_until)}` : ""),
     "Columns: the World Cup periods up to the one of the list; grey, not in the sums: in the oldest the competitions already replaced, in the newest the ones after the day of the list",
     "Click a period: sort by it; <b>+ / −</b> before a period: its competitions (point at a cell: the rank); point at the sum: the number of competitions",
   ]);
@@ -1649,7 +1649,7 @@ async function renderGolfField(box, gender) {
   const r = data.rules;
   dropCharts(box);
   box.innerHTML = `<div class="rk-head"><h3>SJP52: field of the competitions · ${gender === "W" ? "Women" : "Men"}</h3></div><div class="tm-hist-pair golf-field">` +
-    `<div><h4>Points for the win</h4><p class="crl-note">the best ${r.field} starters against the best ${r.field} of the world ` +
+    `<div><h4>SJP points for the win</h4><p class="crl-note">the best ${r.field} starters against the best ${r.field} of the world ` +
     '(100: all of them start) · drag or widen the band below · double-click: big<br><span class="golf-best"></span></p>' +
     `<div class="golf-chart"></div><div class="tm-zoom"></div></div>${golfPointsHtml(r.decay)}</div>`;
   if (data.events.length) drawGolfFields(box, data);
@@ -1722,12 +1722,12 @@ function golfPointsHtml(decay) {
   const cells = (k) => `<td class="num">${k}.</td><td class="num"><b>${golfPoints(k, decay).toFixed(1)}</b></td>` +
     `<td class="num">${CUP_POINTS[k - 1]}</td><td class="num${k === widest ? " widest" : ""}">${k === 1 ? "0.0" : `+${diff(k).toFixed(1)}`}</td>`;
   const half = Math.ceil(ranks.length / 2);
-  const head = '<th class="num">Rk</th><th class="num">SJP52</th><th class="num" title="World Cup points">WC</th><th class="num" title="SJP52 − World Cup">Diff</th>';
+  const head = '<th class="num">Rk</th><th class="num">SJP</th><th class="num" title="World Cup points">WC</th><th class="num" title="SJP − World Cup">Diff</th>';
   const rows = ranks.slice(0, half).map((k) => `<tr>${cells(k)}<td class="gap"></td>${k + half <= ranks.length ? cells(k + half) : '<td colspan="4"></td>'}</tr>`).join("");
   const later = [35, 40, 50].map((k) => `${k}th ${golfPoints(k, decay).toFixed(1)}`).join(", ");
-  return `<div class="golf-points"><h4>Points per rank: SJP52 and World Cup</h4><p class="crl-note">SJP52 when the best 30 of the world all start ` +
+  return `<div class="golf-points"><h4>Points per rank: SJP and World Cup</h4><p class="crl-note">SJP when the best 30 of the world all start ` +
     `(win = 100); another field: × its points for the win ÷ 100 · each rank ${Math.round((1 - decay) * 100)} % less than the one before` +
-    ` · after rank 30 the World Cup gives 0, SJP52 ${later} · bold: the largest difference</p>` +
+    ` · after rank 30 the World Cup gives 0, SJP ${later} · bold: the largest difference</p>` +
     '<div class="golf-points-chart"></div>' +
     `<table class="ranking-table golf-points-table"><thead><tr>${head}<th class="gap"></th>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -1738,14 +1738,14 @@ function drawGolfPoints(element, decay) {
   const line = (name, color, type, valueOf) => ({ name, type: "line", symbol: "none", lineStyle: { width: 2, color, type },
     itemStyle: { color }, data: ranks.map((k) => [k, valueOf(k)]) });
   const option = {
-    legend: { top: 0, left: 0, data: ["SJP52", "World Cup"] },
+    legend: { top: 0, left: 0, data: ["SJP", "World Cup"] },
     grid: { left: 40, right: 16, top: 34, bottom: 36 },
     tooltip: { trigger: "axis", formatter: (items) => `<b>Rank ${items[0].value[0]}</b>` +
-      items.map((p) => `<br>${p.marker}${p.seriesName}: <b>${p.seriesName === "SJP52" ? p.value[1].toFixed(1) : p.value[1]}</b>`).join("") },
+      items.map((p) => `<br>${p.marker}${p.seriesName}: <b>${p.seriesName === "SJP" ? p.value[1].toFixed(1) : p.value[1]}</b>`).join("") },
     xAxis: { type: "value", min: 1, max: 50, interval: 1, name: "Rank", nameLocation: "middle", nameGap: 22, splitLine: { show: false },
              axisTick: { show: false }, axisLabel: { formatter: (v) => (v === 1 || v % 5 === 0 ? v : "") } },
     yAxis: { type: "value", min: 0, max: 100, splitLine: { lineStyle: { color: "#e6e6e6" } } },
-    series: [line("SJP52", "#257de0", "solid", (k) => golfPoints(k, decay)),
+    series: [line("SJP", "#257de0", "solid", (k) => golfPoints(k, decay)),
              line("World Cup", golfColor("WC"), "dashed", (k) => CUP_POINTS[k - 1] || 0)],
   };
   tooltipInWindow(option, element);
@@ -1759,7 +1759,7 @@ function drawGolfPoints(element, decay) {
 function drawGolfFields(box, data) {
   const element = box.querySelector(".golf-chart");
   const cups = GOLF_CUPS.filter((c) => data.events.some((e) => e.cup === c));
-  const tip = (e) => `<b>${escapeHtml(e.place)}</b> ${longDate(e.date)} · ${e.category}<br>Points for the win: <b>${e.winner.toFixed(1)}</b>` +
+  const tip = (e) => `<b>${escapeHtml(e.place)}</b> ${longDate(e.date)} · ${e.category}<br>SJP points for the win: <b>${e.winner.toFixed(1)}</b>` +
     `<br>SJELO${data.rules.field}: ${e.field} · world ${e.world} (list of ${longDate(e.elo_date)})<br>${e.starters} starters`;
   const last = data.until;
   const span = { first: jovMs(data.events[0].date), start: Math.max(jovMs(data.events[0].date), jovMs(yearBefore(last))), end: jovMs(last), last,
@@ -2095,7 +2095,7 @@ const ELO_INFO = `
 <p><b>SJELO</b> (Ski Jump Elo): every jump is a small duel against everybody else in the same round. Who lands ahead of someone takes
 points from him, who lands behind gives some away. Beating a strong jumper brings a lot, beating a weak one little.
 Old jumps count less and less. SJELO says: <i>how strong is he right now?</i></p>
-<p><b>SJP52</b> (Ski Jump Points of 52 weeks): like the golf world ranking. Every competition gives points by the rank, a strong field more than a weak
+<p><b>SJP52</b> (Ski Jump Points of 52 weeks): like the golf world ranking. Every competition gives points by the rank (SJP), a strong field more than a weak
 one: a World Cup win against all the best 100 points, a Continental Cup win maybe 30. The list is the sum of the
 last 52 weeks. SJP52 says: <i>what has he achieved in a year, and against whom?</i></p>
 <p class="elo-info-sum">SJELO measures strength from all the duels; SJP52 counts results, weighted by the strength of the field.</p>
@@ -2116,12 +2116,13 @@ is not rated until somebody links it.</li>
 </ul>
 <p><b>SJP52</b></p>
 <ol>
-<li><b>Field strength</b>: per competition the mean SJELO of the best 30 starters, against the best 30 of the world in
+<li><b>Field strength</b>: per competition the mean SJELO of the best 30 on the start list of the qualification
+(so also who was eliminated there; without a qualification: of the 1st round), against the best 30 of the world in
 the same SJELO list. The world: only who started in the last 10 weeks with jumping (no injured).</li>
-<li><b>Points for the win</b>: 100 when the best 30 of the world all start; every 600 SJELO less in the field divides by 10.
+<li><b>SJP for the win</b>: 100 when the best 30 of the world all start; every 600 SJELO less in the field divides by 10.
 World Cup men usually 80–99, COC about 30.</li>
-<li><b>Points per rank</b>: each rank 8 % less than the one before: 10th 47 % of the winner, 30th 9 %, 50th 1.7 %.</li>
-<li><b>List</b>: the <i>sum</i> of all competitions of 52 weeks, all in full. A competition replaces one of the same cup in the
+<li><b>SJP per rank</b>: each rank 8 % less than the one before: 10th 47 % of the winner, 30th 9 %, 50th 1.7 %.</li>
+<li><b>List SJP52</b>: the <i>sum</i> of the SJP of all competitions of 52 weeks, all in full. A competition replaces one of the same cup in the
 same week a year ago, whatever the place: Engelberg 2026 takes the place of Engelberg 2025. Nothing fades over the summer,
 and a weak Grand Prix never costs points. The other side: who starts often collects more, who was injured has less.</li>
 </ol>
@@ -2151,7 +2152,7 @@ connected, so pairs that never met are defined too.</li>
 gap<sub>e</sub> = mean SJELO (top 30 starters) − mean SJELO (top 30 active of L), f<sub>e</sub> = 10<sup>gap<sub>e</sub> / 600</sup> ≤ 1.
 The same list matters: the whole SJELO level sinks over the summer; with the absolute SJELO the same field gave fewer
 points in November than in March.</li>
-<li><b>Points</b>: p<sub>e</sub>(rank) = 100 · f<sub>e</sub> · 0.92<sup>rank − 1</sup>.</li>
+<li><b>SJP</b>: p<sub>e</sub>(rank) = 100 · f<sub>e</sub> · 0.92<sup>rank − 1</sup>.</li>
 <li><b>List</b>: G = Σ p<sub>e</sub> over the competitions of 52 calendar weeks (Monday to Sunday), p<sub>e</sub> in whole points. In the
 running week the k-th competition of a cup replaces the k-th of the same week a year ago. G grows with the number of starts.</li>
 <li><b>Properties</b>: in the backtest a bit weaker at predicting pairs than SJELO (74 % against 77 %), but with fewer

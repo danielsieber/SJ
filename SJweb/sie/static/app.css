@@ -979,6 +979,17 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .team-tip { position: fixed; z-index: 1000; padding: 4px 9px; background: #fff; border: 1px solid #bbb; border-radius: 4px;
   box-shadow: 0 2px 6px rgba(0,0,0,.18); font-size: 13px; font-weight: 400; white-space: nowrap; pointer-events: none; }
 .team-tip b { font-weight: 800; }
+/* Overview › Short: the SJP points per rank of the field (fieldTip) */
+.field-row { cursor: help; }
+.field-tip { position: fixed; z-index: 1100; box-sizing: border-box; max-width: calc(100vw - 12px); max-height: calc(100vh - 12px); overflow: auto; padding: 8px 12px;
+  background: #fff; border: 1px solid #bbb; border-radius: 6px; box-shadow: 0 3px 12px rgba(0,0,0,.22); font-size: 13px; pointer-events: none; }
+.field-tip h4 { margin: 0 0 4px; font-size: 13px; }
+.field-tip table { border-collapse: collapse; }
+.field-tip th { padding: 1px 6px; border-bottom: 1px solid #c8c8d0; font-weight: 600; text-align: right; }
+.field-tip td { padding: 1px 6px; text-align: right; font-variant-numeric: tabular-nums; }
+.field-tip td.rank { color: var(--muted); }
+.field-tip th:last-child, .field-tip td:last-child { padding-right: 0; }
+.field-tip p { margin: 6px 0 0; font-size: 12px; }
 .team-tip small { color: var(--muted); }
 .team-tip .hint { font-size: 11px; color: var(--muted); }
 .crl-quota.per-period td.projected, .crl-quota.per-period th.projected { color: #9a9aa2; }

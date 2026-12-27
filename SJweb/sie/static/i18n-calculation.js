@@ -5,7 +5,7 @@ I18N.blocks = { calculation: { de: `
 <p><b>SJELO</b> (Ski Jump Elo): Jeder Sprung ist ein kleines Duell gegen alle anderen im gleichen Durchgang. Wer vor jemandem landet, nimmt
 ihm Punkte ab, wer dahinter landet, gibt welche ab. Einen starken Springer zu schlagen bringt viel, einen schwachen wenig.
 Alte Sprünge zählen immer weniger. SJELO sagt: <i>Wie stark ist er gerade jetzt?</i></p>
-<p><b>SJP52</b> (Ski Jump Points über 52 Wochen): wie die Golf-Weltrangliste. Jeder Wettkampf gibt Punkte nach Rang, ein starkes Feld mehr als ein
+<p><b>SJP52</b> (Ski Jump Points über 52 Wochen): wie die Golf-Weltrangliste. Jeder Wettkampf gibt Punkte nach Rang (SJP), ein starkes Feld mehr als ein
 schwaches: ein Weltcupsieg gegen alle Besten 100 Punkte, ein Sieg im Continental Cup vielleicht 30. Die Liste ist die Summe der
 letzten 52 Wochen. SJP52 sagt: <i>Was hat er in einem Jahr erreicht, und gegen wen?</i></p>
 <p class="elo-info-sum">SJELO misst die Stärke aus allen Duellen; SJP52 zählt Resultate, gewichtet mit der Stärke des Feldes.</p>
@@ -26,12 +26,13 @@ wird nicht eingestuft, bis jemand sie verbindet.</li>
 </ul>
 <p><b>SJP52</b></p>
 <ol>
-<li><b>Feldstärke</b>: pro Wettkampf das mittlere SJELO der besten 30 Starter, verglichen mit den besten 30 der Welt in
+<li><b>Feldstärke</b>: pro Wettkampf das mittlere SJELO der besten 30 der Startliste der Quali
+(also auch wer dort ausschied; ohne Quali: des 1. Durchgangs), verglichen mit den besten 30 der Welt in
 der gleichen SJELO-Liste. Zur Welt gehört nur, wer in den letzten 10 Springwochen gestartet ist (keine Verletzten).</li>
-<li><b>Punkte für den Sieg</b>: 100, wenn die besten 30 der Welt alle starten; je 600 SJELO weniger im Feld teilen durch 10.
+<li><b>SJP für den Sieg</b>: 100, wenn die besten 30 der Welt alle starten; je 600 SJELO weniger im Feld teilen durch 10.
 Weltcup Männer meist 80–99, COC etwa 30.</li>
-<li><b>Punkte pro Rang</b>: jeder Rang 8 % weniger als der davor: 10. 47 % des Siegers, 30. 9 %, 50. 1.7 %.</li>
-<li><b>Liste</b>: die <i>Summe</i> aller Wettkämpfe von 52 Wochen, alle voll. Ein Wettkampf ersetzt einen des gleichen Cups in der
+<li><b>SJP pro Rang</b>: jeder Rang 8 % weniger als der davor: 10. 47 % des Siegers, 30. 9 %, 50. 1.7 %.</li>
+<li><b>Liste SJP52</b>: die <i>Summe</i> der SJP aller Wettkämpfe von 52 Wochen, alle voll. Ein Wettkampf ersetzt einen des gleichen Cups in der
 gleichen Woche vor einem Jahr, egal wo: Engelberg 2026 tritt an die Stelle von Engelberg 2025. Über den Sommer verblasst nichts,
 und ein schwacher Grand Prix kostet nie Punkte. Die Kehrseite: Wer oft startet, sammelt mehr, wer verletzt war, hat weniger.</li>
 </ol>
@@ -61,7 +62,7 @@ zusammenhängend, darum sind auch Paare bestimmt, die sich nie trafen.</li>
 Abstand<sub>e</sub> = mittleres SJELO (Top 30 Starter) − mittleres SJELO (Top 30 Aktive von L), f<sub>e</sub> = 10<sup>Abstand<sub>e</sub> / 600</sup> ≤ 1.
 Die gleiche Liste ist wichtig: Das ganze SJELO-Niveau sinkt über den Sommer; mit dem absoluten SJELO gab das gleiche Feld im
 November weniger Punkte als im März.</li>
-<li><b>Punkte</b>: p<sub>e</sub>(Rang) = 100 · f<sub>e</sub> · 0.92<sup>Rang − 1</sup>.</li>
+<li><b>SJP</b>: p<sub>e</sub>(Rang) = 100 · f<sub>e</sub> · 0.92<sup>Rang − 1</sup>.</li>
 <li><b>Liste</b>: G = Σ p<sub>e</sub> über die Wettkämpfe von 52 Kalenderwochen (Montag bis Sonntag), p<sub>e</sub> in ganzen Punkten. In der
 laufenden Woche ersetzt der k-te Wettkampf eines Cups den k-ten der gleichen Woche vor einem Jahr. G wächst mit der Zahl der Starts.</li>
 <li><b>Eigenschaften</b>: im Rückblick-Test bei der Vorhersage von Paaren etwas schwächer als SJELO (74 % gegen 77 %), aber mit weniger
@@ -97,7 +98,7 @@ der nicht selbst die Resultate belohnt.</p>
 <p><b>SJELO</b> (Ski Jump Elo): Jede Sprung isch es chliises Duell gäge alli andere im gliiche Durchgang. Wer vor öpperem landet, nimmt
 em Pünkt ab, wer dehinder landet, git weli ab. En starche Springer schlah bringt vill, en schwache wenig.
 Alti Sprüng zelled immer weniger. SJELO seit: <i>Wie starch isch er grad jetzt?</i></p>
-<p><b>SJP52</b> (Ski Jump Points über 52 Wuche): wie d Golf-Wältranglischte. Jede Wettkampf git Pünkt nach Rang, es starchs Fäld meh als es
+<p><b>SJP52</b> (Ski Jump Points über 52 Wuche): wie d Golf-Wältranglischte. Jede Wettkampf git Pünkt nach Rang (SJP), es starchs Fäld meh als es
 schwachs: en Wältcupsiig gäge alli Beschte 100 Pünkt, en Siig im Continental Cup villicht 30. D Lischte isch d Summe vo de
 letschte 52 Wuche. SJP52 seit: <i>Was hät er imene Jahr erreicht, und gäge wer?</i></p>
 <p class="elo-info-sum">SJELO misst d Stärchi us allne Duell; SJP52 zellt Resultat, gwichtet mit de Stärchi vom Fäld.</p>
@@ -118,12 +119,13 @@ wird nöd iigstuft, bis öpper si verbindet.</li>
 </ul>
 <p><b>SJP52</b></p>
 <ol>
-<li><b>Fäldstärchi</b>: pro Wettkampf s mittlere SJELO vo de beschte 30 Starter, vergliche mit de beschte 30 vo de Wält i
+<li><b>Fäldstärchi</b>: pro Wettkampf s mittlere SJELO vo de beschte 30 vo de Startlischte vo de Quali
+(also au wer det usgschiden isch; ohni Quali: vom 1. Durchgang), vergliche mit de beschte 30 vo de Wält i
 de gliiche SJELO-Lischte. Zur Wält ghört nume, wer i de letschte 10 Springwuche gstartet isch (kei Verletzti).</li>
-<li><b>Pünkt für de Siig</b>: 100, wänn di beschte 30 vo de Wält alli started; je 600 SJELO weniger im Fäld teiled dur 10.
+<li><b>SJP für de Siig</b>: 100, wänn di beschte 30 vo de Wält alli started; je 600 SJELO weniger im Fäld teiled dur 10.
 Wältcup Manne meischtens 80–99, COC öppe 30.</li>
-<li><b>Pünkt pro Rang</b>: jede Rang 8 % weniger als dä devor: 10. 47 % vom Sieger, 30. 9 %, 50. 1.7 %.</li>
-<li><b>Lischte</b>: d <i>Summe</i> vo allne Wettkämpf vo 52 Wuche, alli voll. En Wettkampf ersetzt eine vom gliiche Cup i de
+<li><b>SJP pro Rang</b>: jede Rang 8 % weniger als dä devor: 10. 47 % vom Sieger, 30. 9 %, 50. 1.7 %.</li>
+<li><b>Lischte SJP52</b>: d <i>Summe</i> vo de SJP vo allne Wettkämpf vo 52 Wuche, alli voll. En Wettkampf ersetzt eine vom gliiche Cup i de
 gliiche Wuche vor eme Jahr, egal wo: Engelberg 2026 chunnt a d Stell vo Engelberg 2025. Über de Summer verblasst nüt,
 und en schwache Grand Prix choschtet nie Pünkt. D Cheersiite: Wer vil startet, sammlet meh, wer verletzt gsi isch, hät weniger.</li>
 </ol>
@@ -153,7 +155,7 @@ zäme, drum sind au Paar bestimmt, wo sich nie troffe händ.</li>
 Abstand<sub>e</sub> = mittlers SJELO (Top 30 Starter) − mittlers SJELO (Top 30 Aktivi vo L), f<sub>e</sub> = 10<sup>Abstand<sub>e</sub> / 600</sup> ≤ 1.
 Di gliich Lischte isch wichtig: S ganze SJELO-Niveau sinkt über de Summer; mit em absolute SJELO hät s gliiche Fäld im
 Novämber weniger Pünkt ggä als im März.</li>
-<li><b>Pünkt</b>: p<sub>e</sub>(Rang) = 100 · f<sub>e</sub> · 0.92<sup>Rang − 1</sup>.</li>
+<li><b>SJP</b>: p<sub>e</sub>(Rang) = 100 · f<sub>e</sub> · 0.92<sup>Rang − 1</sup>.</li>
 <li><b>Lischte</b>: G = Σ p<sub>e</sub> über d Wettkämpf vo 52 Kaländerwuche (Mäntig bis Sunntig), p<sub>e</sub> i ganze Pünkt. I de
 laufende Wuche ersetzt de k-ti Wettkampf vomene Cup de k-ti vo de gliiche Wuche vor eme Jahr. G wachst mit de Zahl vo de Starts.</li>
 <li><b>Eigeschafte</b>: im Ruckblick-Tescht bi de Vorhersag vo Paar öppis schwächer als SJELO (74 % gäge 77 %), aber mit weniger

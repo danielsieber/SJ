@@ -31,7 +31,7 @@ at the FIS changed (one HEAD request each, `--check-changes`). The workbooks of
 the event folders from today to today + 6 days (a folder is named after the
 last day of its event; only those with new PDFs are made again), the import of
 what changed. No FIS cards. The stored pages (sie.precompute) follow in the
-background, as after every update of the page.
+background, as after every update of the page; SJP52 is computed again in the night.
 
 Every run is stored in the table update_run (steps with seconds, warnings:
 a PDF saved twice, an older PDF replaced by a newer FIS version, FIS cards not
@@ -433,7 +433,6 @@ class UpdateJob:
                 save_run(self)
             return
         keep = True
-        precompute.mark(self.db_path, True)
         try:
             before = counts(self.db_path)
             if self.late:
@@ -486,8 +485,8 @@ class UpdateJob:
                 found = auto_lists.run(connection, self.archive, self.log.append)
             finally:
                 connection.close()
-            # Update today without anything new: only what is missing
-            self.force = self.kind != "today" or bool(new_pdfs) or before != after
+            # Update today: SJP52 follows in the night (golf.STALE_OK)
+            self.force = self.kind != "today"
             if self.after is None:
                 precompute.run(self.db_path, self.log.append, self.force)
             self.missing = missing_jumpers(self.db_path)
@@ -522,7 +521,6 @@ class UpdateJob:
             self.summary = f"Error: {error}"
             self.log.append(repr(error))
         finally:
-            precompute.mark(self.db_path, False)
             lock.release()
             self.process = None
             self.finished = datetime.now().replace(microsecond=0).isoformat()

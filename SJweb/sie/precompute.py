@@ -1,13 +1,13 @@
 """Everything the pages would compute while somebody waits, computed ahead and stored:
 
     py -m sie.precompute           # what is missing or outdated (the page starts it: at its start, after an update)
-    py -m sie.precompute --force   # also the rankings of the jumpers, whatever their state
+    py -m sie.precompute --force   # also SJP52 and the rankings of the jumpers, whatever their state
 
     tournament.precompute    the SJELO lists of every Monday and period (elo_list)
     jumper_info.precompute   the weekly lists, SJP52, field strengths (precomputed), Jumper › Overview (jumper_form)
     page_store.refresh       the jumper pages and the last SJELO lists (sie-pages.db)
 
-The nightly update runs it itself. One at a time per database (lock file precompute.lock).
+The nightly update (and Update week, Update season) runs it with force; Update today leaves SJP52 to the night. One at a time per database (lock file precompute.lock).
 """
 
 from __future__ import annotations
@@ -20,32 +20,17 @@ import time
 from pathlib import Path
 
 
-MARK_SECONDS = 1800   # an older mark was left by a process that was stopped
-
-
-def mark(db_path: Path, on: bool) -> None:
-    """The file «refreshing» next to the database: an update is at work in a process of its own (a timer), new results
-    are on their way. The pages show the lists of before meanwhile (golf.STALE_OK)."""
-    path = Path(db_path).with_name("refreshing")
-    try:
-        path.touch() if on else path.unlink(missing_ok=True)
-    except OSError:
-        pass
-
-
-def marked(db_path: Path) -> bool:
-    try:
-        return time.time() - Path(db_path).with_name("refreshing").stat().st_mtime < MARK_SECONDS
-    except OSError:
-        return False
-
-
 def run(db_path: Path, log=print, force: bool = False) -> None:
     from . import api, db, golf, jumper_info, page_store, tournament
     connection = db.connect(db_path)
     try:
-        if force or not golf.stored_fresh(connection):
-            for title, work in (("SJELO over time", tournament.precompute), ("Jumper form", jumper_info.precompute)):
+        # SJP52 (and the rankings of the jumpers) only in the night (force) or when nothing usable is stored;
+        # after an update during the day the SJELO lists alone
+        works = [("SJELO over time", tournament.precompute), ("Jumper form", jumper_info.precompute)]
+        if not force and golf.stored_usable(connection):
+            works = [] if golf.stored_fresh(connection) else works[:1]
+        if works:
+            for title, work in works:
                 log(f"── {title} ──")
                 try:
                     work(connection, log)

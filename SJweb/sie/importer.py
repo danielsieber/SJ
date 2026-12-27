@@ -23,6 +23,7 @@ from .import_ranglisten import import_ranglisten, import_rows
 from .pdf_links import import_pdf_links
 from .open_points import refresh as refresh_open_points
 from .programs import import_programs
+from .start_lists import import_start_lists
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -83,6 +84,7 @@ def main(argv: list[str] | None = None) -> int:
                           "(meter value, gate and wind factors)")
                     print(f"Equipment control: {import_reports(connection, archive)} reports read")
                     print(f"Event programs: {import_programs(connection, archive)} read")
+                    print(f"Start lists: {import_start_lists(connection, archive)} read")
                     print(f"Cup standings: {import_standings(connection, archive)} read")
                     points = refresh_open_points(connection)
                     print(f"Open points: {points['new']} new, {points['solved']} solved, {points['waiting']} to check by an admin")

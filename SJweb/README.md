@@ -345,9 +345,10 @@ Die Seite liest die DB nur (read-only).
   «Check»: DGW − Median × Wind, Steigung Head/Tail in m per m/s mit ±,
   «flat: fair» (grün) wenn innerhalb ±, sonst «not flat» (orange). Unten
   n und die Methode.
-- Overview, zuoberst «Short» (`renderShort`): Ort, Schanze, Cup; Field strength in SJP52-Punkten für den Sieg (Tooltip der Zeile: SJELO30 = mittleres SJELO der besten 30 Starter, Abstand zur Welt, Datum der Liste; `shortGolf`, nachgeladen über
-  `list=golf&part=events`: Punkte für den Sieg am Tag des Events, 100 = die besten 30 der Welt am Start; bei mehreren
-  Einzelwettkämpfen mit Wochentag «Sa 98.5 · So 100.0»; `elo_date` = Ende der WC-Periode davor); Springer / Sprünge (ohne DNS, NPS); Nationen (Tooltip: Springer pro Nation);
+- Overview, zuoberst «Short» (`renderShort`): Ort, Schanze, Cup; Field strength in SJP-Punkten für den Sieg (SJP: Punkte eines Wettkampfs; SJP52: ihre Summe über 52 Wochen, die Rangliste) (`shortGolf`, nachgeladen über
+  `list=golf&part=events&comp=`, `golf.field_strengths`, sofort gerechnet: provisorisch nach der Startliste des Trainings, definitiv nach der Startliste der
+  Quali, ohne Quali nach der des 1. Durchgangs; 100 = die besten 30 der Welt am Start; bei mehreren Einzelwettkämpfen mit Wochentag «Sa 98.5 · So 100.0»;
+  beim Darüberfahren, auf Handy und iPad beim Antippen, die Tabelle Rang → SJP-Punkte mit der Rechnung, `fieldTip`); Springer / Sprünge (ohne DNS, NPS); Nationen (Tooltip: Springer pro Nation);
   Coach Requests aus Quali und Wettkampf mit Distanz ab HS 95 % / alle (Tooltip: wer);
   Equipment control (Kontrollen / Sprünge, % wie Total im Aggregate); NPS / DSQ (Tooltip: wer); rechts Wind
   vom stärksten Rücken- bis zum stärksten Aufwind und tiefstes bis höchstes Gate, dazu comp/real für
@@ -773,7 +774,10 @@ Die Seite liest die DB nur (read-only).
   (Startliste, wie viele der Top 30 der Welt, SJELO-Liste, Mittel der besten 30 Starter und der Top 30, 10^(Abstand/600));
   dort keine roten Karten (`eventHead` mit `strength`, `strengthTip`; `golf._field`: `rated`, `top_in`).
   Die Feldstärke nimmt seit 2026-12-21 die SJELO-Liste vom Montag vor dem Wettkampf (alle Sprünge bis Sonntag;
-  vorher die Liste am Ende der WC-Periode davor). Zum Feld zählen weiter auch die in der Quali Ausgeschiedenen.
+  vorher die Liste am Ende der WC-Periode davor). Zum Feld zählt seit 2026-12-27 die ganze Startliste der Quali
+  (auch Ausgeschiedene, DNS und DSQ), ohne Quali die des 1. Wettkampfdurchgangs. Die Quali hat im Weltcup einen eigenen Codex: sie gehört zum
+  nächsten Einzelwettkampf des Anlasses, auch über einen Teamwettkampf hinweg (`golf._add_qualifications`; vor dem Wettkampf nach dem
+  FIS-Kalender und den Programmen, `start_lists.competitions`). `sie/start_lists.py` liest die Startlisten der laufenden Events (SLT, SLQ, SLR1) bei jedem Import in die Tabelle `start_list`, bevor gesprungen wird; danach gelten die Zeilen des Durchgangs in der DB.
   Die Cup-Leiste der Titelleiste (AC · FC · COC · WC · SF · WM, wie auf der Springerseite, `state.hiddenGroups`) steht
   auch in SJP52 und blendet die aufgeklappten Wettkampf-Spalten aus (`cupShown`); die Summen bleiben gleich.
 - SJP52-Ränge (2026-12-21) nach den Regeln der Rangliste (`api.codex_ranks`, gleiche Rechnung wie `rank_after_cut`, `_placings`):
@@ -810,7 +814,10 @@ Die Seite liest die DB nur (read-only).
   `py -m sie.precompute` rechnet nur Fehlendes und Veraltetes (`--force`: auch die Ranglisten der Springer). Es läuft
   im nächtlichen Update, nach jedem Update und Kartenimport der Seite (auch «Update today») und beim Start der Seite
   (Deploy, neue Version, Get server DB), dann im Hintergrund als eigener Prozess mit tiefer Priorität (`Refresher`).
-  Unterdessen zeigen SJELO/SJP52 über die Zeit den Stand davor (`golf.STALE_OK`).
+  SJP52 und die Ranking-Daten der Springer (2026-12-27) werden nur nachts neu gerechnet, dazu nach «Update week»/«Update season» von Hand und
+  wenn nichts Brauchbares gespeichert ist; nach «Update today», der stündlichen Prüfung, dem Kartenimport und einem Deploy zeigt die
+  Seite den Stand der letzten Nacht (`golf.STALE_OK`, `golf.stored_usable`, `_list_day`). SJELO wird weiter sofort neu gerechnet.
+  Ändert sich der Aufbau der gespeicherten Daten: `golf.FORMAT` erhöhen (dann rechnet der Start der Seite).
   - `sie-pages.db` neben der Datenbank: nur ein Zwischenspeicher, darf gelöscht werden, kommt nicht ins Backup.
     Springerseite pro Anlass und Springer (`page_jump`), Springerliste, SJELO-Listen der letzten 52 Montage und der besuchten.
   - Gültig pro Anlass: `comp_change.n` (Trigger in `db.EVENTS_OF`: Durchgänge, Sprünge, Schanze, Springerliste,

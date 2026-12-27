@@ -236,10 +236,9 @@ class UpdateTests(unittest.TestCase):
             pages.assert_not_called()
             new = job("  2026-12-19 M WC X HS100: 2027JP0001RL.pdf")
             self.assertEqual([s["state"] for s in new.steps], ["done", "done"])
-            self.assertTrue(pages.call_args.args[2])   # the stored pages again
+            self.assertFalse(pages.call_args.args[2])   # SJP52 in the night
             newer = job("  replaced older version: 2026-12-19 M WC X HS100: 2027JP0001RL.pdf (old one in _replaced)")
             self.assertEqual(newer.steps[1]["state"], "done")
-        self.assertFalse((self.path.parent / "refreshing").exists())
 
     def test_event_today(self):
         connection = db.connect(self.path)

@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-26 (Rankings, Vorrechnen, stündliche Prüfung)
+Zuletzt aktualisiert: 2026-12-27 (Feldstärke nach Startliste, SJP52 nur nachts, SJP)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -558,6 +558,17 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Cup-Wertungen ab 2025/26. Neue Fälle sehen nur Admins (auch ☰ «Offene Punkte zu prüfen: n»), freigegebene alle, mit ⚠ in den Cup-Listen,
   Resultaten und auf der Springerseite; von selbst gelöst, wenn die Wertung wieder stimmt. Punkte bleiben die der FIS.
 - Vinatzer ist lokal und auf dem Server freigegeben (die beiden DBs wissen nichts voneinander; Kommandozeile: README). Zu prüfen sind noch Cai (FC Kranj 20.09.2026), Droz Vincent (AC Chaux-Neuve 09.01.2026), Seto (WC Klingenthal 13.12.2025).
+
+## Feldstärke nach der Startliste, SJP, Ski length (2026-12-27, gepusht, Deploy folgt)
+
+- **Feldstärke** (`golf.field_strengths`, `sie/start_lists.py`, Tabelle `start_list`): definitiv nach der ganzen Startliste der Quali (auch Ausgeschiedene, DNS,
+  DSQ), ohne Quali nach der des 1. Durchgangs; provisorisch nach der des Trainings. Die Quali hat im Weltcup einen eigenen Codex und gehört zum
+  nächsten Einzelwettkampf des Anlasses, auch über einen Teamwettkampf hinweg. Prüfen: Zuordnung vor dem Wettkampf, erstmals Oberstdorf 28.12.2026.
+- **SJP52 wird nur nachts gerechnet** (auch Update week/season von Hand); Update today, stündliche Prüfung, Kartenimport und Deploy zeigen den Stand der
+  letzten Nacht. SJELO sofort. Ändert sich der Aufbau der gespeicherten Daten: `golf.FORMAT` erhöhen; ändert sich nur die Regel: `FIELD_RULE`.
+- Namen: **SJP** = Punkte eines Wettkampfs, **SJP52** = Summe über 52 Wochen. Overview › Short: Tabelle Rang → SJP beim Darüberfahren oder Antippen.
+- Jumper › Jumps: Klick auf einen Durchgang öffnet die Resultate des Events mit markiertem Springer. Ski length: Bindung, FIS-Links, Formel, Grafik, BMI.
+- Tests SJweb 223 OK.
 
 ## Stündliche Prüfung jeden Tag 16–21 Uhr (2026-12-26, deployt 6970537 14:22, Eintrag 97bcd1b im sieberlab-Repo, nicht gepusht)
 

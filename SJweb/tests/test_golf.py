@@ -74,7 +74,7 @@ class StandingTests(unittest.TestCase):
 class OlderListTests(unittest.TestCase):
     def test_later_competitions_of_the_period_are_shown_but_do_not_count(self):
         from unittest import mock
-        events = [{**event(day, range(30)), "codex": f"2027JP000{k}", "place": "Ruka", "category": "WC", "round_id": k}
+        events = [{**event(day, range(30)), "codex": f"2027JP000{k}", "source": "R1", "place": "Ruka", "category": "WC", "round_id": k}
                   for k, day in enumerate(("2026-11-28", "2026-12-05", "2026-12-12"))]
         period = {"label": "2026/27 III", "day": "2026-12-13", "begin": "2026-11-12", "complete": False}
         history_of = {**history(0), "dates": ["2026-03-29", "2026-11-11"]}

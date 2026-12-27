@@ -225,6 +225,18 @@ CREATE TABLE IF NOT EXISTS event_program_file (
     updated TEXT                            -- «Last update» of the program
 );
 
+-- Start lists of the running events, before the round is jumped (<codex>SLQ.pdf, SLR1.pdf, SLT.pdf, sie/start_lists.py).
+CREATE TABLE IF NOT EXISTS start_list (
+    codex      TEXT NOT NULL,
+    kind       TEXT NOT NULL,               -- Q = qualification, W = 1st competition round, T = training
+    size       INTEGER,                     -- file size: read again when it changes
+    day        TEXT,
+    individual INTEGER,                     -- 0: a team event
+    starters   INTEGER,                     -- names on the list
+    jumpers    TEXT NOT NULL,               -- JSON: the FIS codes found by the name
+    PRIMARY KEY (codex, kind)
+);
+
 -- Equipment Control Reports (<codex>EQCR.pdf of the archive, sie/equipment.py).
 CREATE TABLE IF NOT EXISTS equipment_control (
     codex       TEXT NOT NULL,              -- '2027JP0300' (round.codex)
