@@ -1641,11 +1641,14 @@ Least weight of a step = its BMI × body height in m squared, rounded to # kg¦M
 Weighed in the ski jumping underwear, without helmet, goggles, gloves, boots, wedges, suit and bib¦Gewogen in der Skisprung-Unterwäsche, ohne Helm, Brille, Handschuhe, Schuhe, Keile, Anzug und Startnummer¦Gwoge i de Skisprung-Underwösch, ohni Helm, Brülle, Händsche, Schue, Chiil, Aazug und Startnummere
 Youth competitions: # % of the body height, without the BMI¦Jugendwettkämpfe: # % der Körpergrösse, ohne BMI¦Jugendwettkämpf: # % vo de Körpergrössi, ohni BMI
 Youth competition¦Jugendwettkampf
+The table with these rounded weights counts; with the BMI not rounded, exactly the least weight sometimes gives # cm less¦Es gilt die Tabelle mit diesen gerundeten Gewichten; wer mit dem ungerundeten BMI rechnet, kommt beim genauen Mindestgewicht manchmal auf # cm weniger¦Es gilt d Tabälle mit dene grundete Gwicht; wer mit em ungrundete BMI rächnet, chunt bim gnaue Mindeschtgwicht mängisch uf # cm weniger
 Table: the longest ski in cm, small the least weight in kg for it; marked: the height and weight above; on a field: the binding position; a click on a field: its height and weight above¦Tabelle: längster Ski in cm, klein das nötige Mindestgewicht in kg; markiert: Grösse und Gewicht von oben; auf einem Feld: die Bindungsposition; Klick auf ein Feld: seine Grösse und sein Gewicht oben eintragen¦Tabälle: längschte Ski i cm, chlii s nötige Mindeschtgwicht i kg; markiert: Grössi und Gwicht vo obe; uf emene Feld: d Bindigsposition; Klick ufs Feld: sini Grössi und sis Gwicht obe iiträge
 Table¦Tabelle¦Tabälle
 Specifications for Competition Equipment: page # (PDF of the FIS)¦Specifications for Competition Equipment: Seite # (PDF der FIS)¦Specifications for Competition Equipment: Siite # (PDF vo de FIS)
 Around the values above: weight ± # kg, ski ± # cm, a line per body height ± # cm · click lines or names on the right to compare them (again: release)¦Rund um die Werte von oben: Gewicht ± # kg, Ski ± # cm, eine Linie pro Körpergrösse ± # cm · Klick auf Linien oder Namen rechts: vergleichen (nochmals: loslassen)¦Rund um d Wärt vo obe: Gwicht ± # kg, Ski ± # cm, e Linie pro Körpergrössi ± # cm · Klick uf Linie oder Näme rächts: vergliiche (namal: loslah)
-· longest ski¦· längster Ski¦· längschte Ski
+Weight in kg ÷ height in m squared¦Gewicht in kg ÷ Grösse in m im Quadrat¦Gwicht i kg ÷ Grössi i m im Quadrat
+Ski length # cm¦Skilänge # cm¦Skilängi # cm
+Least weight at body height¦Mindestgewicht bei Körpergrösse¦Mindeschtgwicht bi Körpergrössi
 Longest ski over the weight¦Längster Ski nach Gewicht¦Längschte Ski nach Gwicht
 Weight [kg]¦Gewicht [kg]¦Gwicht [kg]
 Ski length [cm]¦Skilänge [cm]¦Skilängi [cm]

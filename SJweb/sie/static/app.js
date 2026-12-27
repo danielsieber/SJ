@@ -104,6 +104,7 @@ const state = {
   user: null,                // logged in (may edit the lists)
   hiddenTypes: new Set(),    // round types (T, P, Q, W) hidden on the jumper page
   roundPick: new Set(),      // Field · All rounds: the rounds compared (fieldSelect)
+  resultMark: null,          // Results: the jumper whose row is marked {fis, scroll} (opened from a round on his page)
   teamHighlight: new Set(),  // competition page: jumpers of the favourite NSA picked with the quick buttons
   hiddenGroups: new Set(),   // competition levels (AC, FC, COC, WC, WM) and SF (ski flying, HS 185+) hidden on the jumper page
   formLast: 30,              // Form: the last 10 / 30 / 50 / 100 competitions
@@ -530,6 +531,7 @@ async function selectCompetition(id) {
   state.hiddenRounds.clear();
   state.teamHighlight.clear();
   state.roundPick.clear();
+  state.resultMark = null;
   $("#picker-label").textContent = state.comp.name;
   renderFavourites();
   // a new competition: what My charts says to open with (a link keeps its view)
@@ -543,6 +545,19 @@ async function selectCompetition(id) {
   saveSettings();
   renderTabs();
   renderWorkspace();
+}
+
+// A round on the jumper page: its results on the event page, the row of the jumper marked and in sight.
+async function openRoundResults(compId, roundId, fis) {
+  state.keepTab = true;   // not the view My charts says to open with
+  await selectCompetition(compId);
+  state.keepTab = false;
+  const round = state.comp && state.comp.comp_id === compId && state.comp.rounds.find((r) => r.round_id === roundId);
+  if (!round) return;   // not loaded: the message is shown, the jumper page stays
+  state.tab = `results.${round.tab}`;
+  state.lastView.results = state.tab;
+  state.resultMark = { fis, scroll: true };
+  await setPage("competition");
 }
 
 // ---------- pages: Competition / Jumper ----------
@@ -3335,6 +3350,7 @@ function tableCell(j, [, get, kind, options = {}], best, codex = null) {
   }
   if (v === null || v === undefined || v === "") return `<td class="${classes.join(" ")}${kind === "html" ? " dgw-parts" : ""}"></td>`;
   if (kind === "text") return `<td class="${classes.join(" ")}">${escapeHtml(v)}</td>`;
+  if (kind === "round") return `<td class="${classes.join(" ")}"><a href="#comp=${j.round.comp_id}&tab=results.${j.round.tab}" data-round="${j.round.round_id}">${escapeHtml(v)}</a></td>`;
   if (kind === "name") return `<td class="${classes.join(" ")}">${jumperLink(j.fis_code, escapeHtml(v))}${cardMark(j.fis_code, (j.round && j.round.date) || j.date || (state.comp && state.comp.date))}${pointMark(codex, j.fis_code)}</td>`;
   if (kind === "html") return `<td class="${classes.join(" ")} dgw-parts">${v}</td>`;   // built here, escaped
   if (kind === "pdf") {
@@ -3459,7 +3475,8 @@ function renderRoundTab(workspace, round) {
     `${options.title ? ` title="${escapeHtml(options.title)}"` : ""}>${options.label || name}` +
     `${options.of && count(get) ? `<small>/${count(get)}</small>` : ""}</th>`).join("");
   // sorted: only the jumpers of the round; then the earlier ones (grey), then DSQ, NPS (red), DNS (blue)
-  const rowClass = (j) => [isFavourite(j) ? "favourite" : "", j.prev ? "prev" : "",
+  const marked = (j) => Boolean(state.resultMark) && j.fis_code === state.resultMark.fis;
+  const rowClass = (j) => [isFavourite(j) ? "favourite" : "", marked(j) ? "marked" : "", j.prev ? "prev" : "",
     NOT_JUMPED.includes(j.status) ? `out ${j.status === "DNS" ? "dns" : "red"}` : ""].join(" ");
   const body = [...jumps, ...prevRows, ...outRows].map((j) => `<tr class="${rowClass(j)}">` +
     columns.map((column, i) => cell(j, column, i)).join("") + "</tr>").join("");
@@ -3475,6 +3492,12 @@ function renderRoundTab(workspace, round) {
     `<table class="ranking-table results-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
   workspace.append(section);
   freezeColumns(section.querySelector("table"), columns.findIndex(([name]) => name === "YoB") + 1);
+  const row = section.querySelector("tr.marked");
+  if (row && state.resultMark.scroll) {
+    row.scrollIntoView({ block: "center" });
+    workspace.scrollLeft = 0;
+  }
+  if (state.resultMark) state.resultMark.scroll = false;   // once: sorting and the other rounds stay where they are
   section.querySelectorAll("th").forEach((th) => th.addEventListener("click", () => {
     const column = Number(th.dataset.column);
     const current = state.tableSort || { column: 0, up: true };
@@ -3491,7 +3514,7 @@ const ofText = (rank, of) => (rank === null || rank === undefined ? null : of ? 
 const BEST_OF = { "Dist.": "distance", DGW: "dgw", Rpts: "rpts", Total: "total" };
 const JUMPER_COLUMNS = [
   ["PDF", (j) => (j.round.source_rl ? j.round.round_id : null), "pdf"],   // FIS result list
-  ["Round", (j) => `${j.round.tab} ${j.round.label}`, "text"],
+  ["Round", (j) => `${j.round.tab} ${j.round.label}`, "round"],   // a link to the results of the round
   // the rank of this round alone (07C: 45/96), not the total after it; the final rank: column Rank and the event bar
   ["Rk", (j) => (j.round_rank ?? j.rpts_rank ?? null) === null ? ofText(j.rank, j.round.rank_of)
     : ofText(j.round_rank ?? j.rpts_rank, j.rpts_rank_of ?? j.round.rank_of), "rank", { compBold: true, title: "Rank of the round (this round alone)" }],
@@ -3594,7 +3617,7 @@ function renderJumpsTable(workspace) {
   const events = state.jumper.events.filter(eventShown)
     .map((event) => ({ event, rounds: event.rounds.filter((r) => !state.hiddenTypes.has(r.round_type)) }))
     .filter((e) => e.rounds.length);
-  const jumps = events.flatMap((e) => e.rounds.map((r) => Object.assign(r.jump, { round: r })));
+  const jumps = events.flatMap((e) => e.rounds.map((r) => Object.assign(r.jump, { round: Object.assign(r, { comp_id: e.event.comp_id }) })));
   finalRanks(events);
   dgwCells(events);
   const columns = JUMPER_COLUMNS.filter(([name, value]) => name !== "Time" || jumps.some((j) => value(j)));
@@ -3621,6 +3644,11 @@ function renderJumpsTable(workspace) {
       .filter(Boolean).join(" · ")} · ranks: rank/of · bars: full = best of the round</span>${dgwToggles()}</div>` +
     `<table class="ranking-table jumper-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
   workspace.append(section);
+  section.querySelectorAll("a[data-round]").forEach((a) => a.addEventListener("click", (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;   // a new tab
+    event.preventDefault();
+    openRoundResults(Number(a.closest("tr").dataset.comp), Number(a.dataset.round), person.fis_code);
+  }));
   wireDgwToggles(section);
   // double-click on a DGW graphic: the DGW chart of its event in a big window
   section.querySelectorAll("tr[data-comp] td.dgw-parts").forEach((td) => {

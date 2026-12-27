@@ -482,7 +482,7 @@ Die Seite liest die DB nur (read-only).
   einmal pro Minute) vergisst die Seite diese Daten und lädt den offenen Wettkampf und Springer neu (`dataUpdated`).
   Springerseite: Klick wechselt zum Springer in der gleichen Ansicht. Wettkampfseite:
   Klick hebt ihn in den Grafiken hervor (andere blass, `teamStyle`), nochmals zurück.
-  Jumps: Rk ist der Rang des Durchgangs allein (07C 45/96, nicht der Gesamtrang danach); nach Total die Spalte «Rank» mit dem Schlussrang «11/30» in der Zeile des
+  Jumps: Klick auf den Durchgang (unterstrichen) öffnet Event › Results dieses Durchgangs, die Zeile des Springers markiert (`openRoundResults`, `state.resultMark`). Rk ist der Rang des Durchgangs allein (07C 45/96, nicht der Gesamtrang danach); nach Total die Spalte «Rank» mit dem Schlussrang «11/30» in der Zeile des
   Durchgangs, aus dem er stammt (`finalRanks`; /von = gewertete des 1. Wettkampf-DG).
   Ansichten `bereich.ansicht` (`J_RENDER`), alte Tab-Namen
   umgeleitet (`J_OLD`), pro Bereich die letzte Ansicht (`state.jumperLast`):

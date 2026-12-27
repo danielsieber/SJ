@@ -2375,6 +2375,7 @@ function skiWeightChart(element, unpin, calc) {
   const colors = ELO_COLORS.filter((c) => c !== "#00b894" && c !== "#008a17");   // green is the height of the calculator
   const colorOf = (x) => (x === calc.h ? "#1d7a3e" : colors[x % colors.length]);
   const near = { ski: 5, weight: 3, height: 2 };
+  const box = 270;   // width of the tooltip: fixed, as it is measured before the translation and would jump sideways
   const columns = [...Array(SKI.steps).keys()];
   const stepAt = (x, kg) => columns.find((c) => kg >= skiWeight(x, c));   // column of the table; undefined: below BMI 16
   const curve = (x) => {
@@ -2418,18 +2419,20 @@ function skiWeightChart(element, unpin, calc) {
     const option = {
       animation: false,
       grid: { left: 52, right: 62, top: 10, bottom: 62 },
-      tooltip: { trigger: "axis", formatter: (items) => {
-        const kg = Math.round(items[0].axisValue * 10) / 10;
-        const rows = [...lines].reverse().flatMap(({ x }) => {
-          const step = stepAt(x, kg);
-          return step === undefined ? [] : `<br><span style="display:inline-block;width:14px;border-top:2px solid ${colorOf(x)};margin:0 6px 3px 0"></span>` +
-            `<span${x === height ? ' style="font-weight:bold"' : ""}>${x} cm</span>: <b>${skiLength(x, step)} cm</b> <span style="color:#888">${skiPercent(step)} %</span>`;
+      // level: a ski length, and the least weight for it at each body height (–: longer than 145 % or below BMI 16)
+      tooltip: { trigger: "axis", axisPointer: { type: "line", axis: "y" }, transitionDuration: 0, extraCssText: `width:${box}px;box-sizing:border-box`, formatter: (items) => {
+        const length = Math.max(low, Math.min(high, Math.round(items[0].axisValue)));
+        const rows = [...lines].reverse().map(({ x }) => {
+          const step = [...columns].reverse().find((k) => skiLength(x, k) === length);   // the lowest weight for this length
+          return `<br><span style="display:inline-block;width:14px;border-top:2px solid ${colorOf(x)};margin:0 6px 3px 0"></span>` +
+            `<span${x === height ? ' style="font-weight:bold"' : ""}>${x} cm</span>: <b>${step === undefined ? "–" : `${skiWeight(x, step).toFixed(1)} kg`}</b>${step === undefined ? "" : ` (BMI ${(168 - step) / 8})`}`;
         });
-        return `<b>${kg.toFixed(1)} kg</b> · longest ski${rows.join("") || "<br>–"}`;
+        return `<b>Ski length ${length} cm</b><br>Least weight at body height${rows.join("")}`;
       } },
       xAxis: { type: "value", min: middle - near.weight, max: right, interval: 0.2, name: "Weight [kg]", nameLocation: "middle", nameGap: 42,
-               axisPointer: { snap: false }, axisLabel: { rotate: 90, fontSize: 11, formatter: (v) => v.toFixed(1) }, splitLine: { lineStyle: { color: "#eee" } } },
+               axisLabel: { rotate: 90, fontSize: 11, formatter: (v) => v.toFixed(1) }, splitLine: { lineStyle: { color: "#eee" } } },
       yAxis: { type: "value", min: low, max: high + 1, interval: 1, name: "Ski length [cm]", nameLocation: "middle", nameGap: 36,   // one more: room for the names
+               axisPointer: { snap: true },
                axisLabel: { formatter: (v) => (v > high ? "" : String(v)) }, splitLine: { lineStyle: { color: "#e6e6e6" } } },
       series: lines.flatMap(({ x, data, end, name }) => {
         const color = colorOf(x);
@@ -2444,6 +2447,11 @@ function skiWeightChart(element, unpin, calc) {
                  textBorderColor: "#fff", textBorderWidth: 3 } }),
     };
     tooltipInWindow(option, element);
+    // always at the bottom right of the chart, where there is never a line (higher when that is below the window)
+    option.tooltip.position = (point, params, dom, rect, size) => {
+      const area = element.getBoundingClientRect(), tall = size.contentSize[1];
+      return [area.width - 66 - box, Math.max(6 - area.top, Math.min(area.height - 68 - tall, window.innerHeight - area.top - tall - 6))];
+    };
     chart.setOption(option, true);
     paint();
   };
@@ -2490,7 +2498,7 @@ function renderSkiLength(workspace) {
   section.className = "ranking crl-page";
   section.innerHTML = `<div class="rk-head"><h3>Ski length</h3><span class="rk-note"><a href="${SKI_RULES}" target="_blank" rel="noopener">Specifications for Competition Equipment 2026/27</a></span></div>` +
     `<div class="ski-calc"><label>Body height <input type="number" data-ski="h" min="${SKI.from}" max="${SKI.to}" step="1" value="${calc.h}"> cm</label>` +
-    `<label>Weight <input type="number" data-ski="w" min="30" max="120" step="0.1" value="${calc.w}"> kg</label>` +
+    `<label>Weight <input type="number" data-ski="w" min="30" max="120" step="0.1" value="${calc.w}"> kg</label><span class="ski-bmi" title="Weight in kg ÷ height in m squared"></span>` +
     `<label><input type="checkbox" data-ski="youth"${calc.youth ? " checked" : ""}> Youth competition</label><div class="ski-result"></div></div>` +
     rankingInfo([
       "Longest ski: 145 % of the body height from a BMI of 21 (weight in kg ÷ height in m squared), women and men" + skiRule(10, "Art. C 1.2.1.1"),
@@ -2498,6 +2506,7 @@ function renderSkiLength(workspace) {
       "Maximum ski length = body height × (145 % − 0.5 % × steps), rounded to whole cm; steps = (21 − BMI) ÷ 0.125, rounded up (none from BMI 21, at most 40)",
       "Example with 178 cm and 60 kg: BMI 18.94, (21 − 18.94) ÷ 0.125 = 16.5, so 17 steps: 178 cm × 136.5 % = 242.97, so 243 cm",
       "Least weight of a step = its BMI × body height in m squared, rounded to 0.1 kg",
+      "The table with these rounded weights counts; with the BMI not rounded, exactly the least weight sometimes gives 1 cm less",
       "Youth competitions: 140 % of the body height, without the BMI" + skiRule(10, "Art. C 1.2.1.1"),
       "Binding: at most 57 % of the ski length from the ski tip to the shoe cap (leather part), rounded to whole cm; for a shorter ski 57 % of its own length" + skiRule(14, "Art. C 2.3.1.1") + " ·" + skiRule(47, "Table"),
       "Weighed in the ski jumping underwear, without helmet, goggles, gloves, boots, wedges, suit and bib" + skiRule(10, "Art. C 1.2.1.1.1"),
@@ -2516,7 +2525,10 @@ function renderSkiLength(workspace) {
     const out = section.querySelector(".ski-result");
     section.querySelectorAll(".ski-table .on").forEach((x) => x.classList.remove("on"));
     const { h, w, youth } = calc;
-    if (!(Number.isInteger(h) && h >= SKI.from && h <= SKI.to) || !(w > 0)) {
+    const bmi = (w / (h / 100) ** 2).toFixed(2);
+    const valid = Number.isInteger(h) && h >= SKI.from && h <= SKI.to && w > 0;
+    section.querySelector(".ski-bmi").textContent = valid ? `BMI ${bmi}` : "";
+    if (!valid) {
       out.innerHTML = `<span class="rk-note">Height in whole cm from ${SKI.from} to ${SKI.to}, and the weight.</span>`;
       return;
     }
@@ -2526,14 +2538,13 @@ function renderSkiLength(workspace) {
       return;
     }
     const k = columns.find((c) => w >= skiWeight(h, c));
-    const bmi = (w / (h / 100) ** 2).toFixed(2);
     if (k === undefined) {
       out.innerHTML = `<b>–</b><span>BMI ${bmi}: below the table, which ends at BMI 16 (${skiWeight(h, SKI.steps - 1).toFixed(1)} kg)</span>`;
       return;
     }
     // the next longer ski: some steps give the same length in whole cm
     const longer = k ? [...columns].reverse().find((c) => c < k && skiLength(h, c) > skiLength(h, k)) : undefined;
-    out.innerHTML = `<b>${skiLength(h, k)} cm</b><span>${skiPercent(k)} % · BMI ${bmi}</span><span>${skiFrontText(skiLength(h, k))}</span>` +
+    out.innerHTML = `<b>${skiLength(h, k)} cm</b><span>${skiPercent(k)} %</span><span>${skiFrontText(skiLength(h, k))}</span>` +
       (longer === undefined ? "" : `<span>${skiLength(h, longer)} cm from ${skiWeight(h, longer).toFixed(1)} kg (+${(skiWeight(h, longer) - w).toFixed(1)} kg)</span>`) +
       (k ? `<span>the full 145 % (${skiLength(h, 0)} cm) from ${skiWeight(h, 0).toFixed(1)} kg</span>` : "<span>the full length</span>");
     const row = section.querySelector(`.ski-table tr[data-h="${h}"]`);

@@ -374,6 +374,8 @@ svg.status-icon { display: inline-block; vertical-align: -2px; margin-right: 5px
 /* Results and lists: favourite NSA light blue, the row under the mouse light yellow
    (favourites too); the same on white and grey rows */
 .ranking-table.results-table tbody tr.favourite td { background-color: var(--fav-row); }
+/* opened from a round on the page of a jumper: his row, also as a favourite */
+.ranking-table.results-table tbody tr.marked td { background-color: #ffdf8a; font-weight: 700; border-top: 1px solid #d98a00; border-bottom: 1px solid #d98a00; }
 .ranking-table td.bold { font-weight: 700; }
 .ranking-table th.group, .ranking-table td.group { border-right: 1px solid #9a9aa6; }
 
@@ -1215,8 +1217,8 @@ i.card.name-card { margin-left: 1em; }   /* an em after the name */
 .ranking-table.dsq-seasons tbody td.rc { background-color: #fbdcdc; }
 
 /* The name of a jumper is a link everywhere: black as the text, underlined under the mouse */
-a[data-jumper], .info-col a[data-jumper] { color: inherit; text-decoration: none; }
-a[data-jumper]:hover, .info-col a[data-jumper]:hover { text-decoration: underline; }
+a[data-jumper], .info-col a[data-jumper], a[data-round] { color: inherit; text-decoration: none; }
+a[data-jumper]:hover, .info-col a[data-jumper]:hover, a[data-round]:hover { text-decoration: underline; }
 /* Golf: the best competition in columns (points, rank, cup, place, date) */
 /* SJP: the cup above the place; replaced by this season: grey */
 .crl-table th.event small.cup { font-weight: 700; }
