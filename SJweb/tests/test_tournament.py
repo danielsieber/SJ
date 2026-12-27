@@ -162,9 +162,10 @@ class TournamentTests(unittest.TestCase):
     def test_months_back(self):
         self.assertEqual(tournament._months_back("2026-03-31", 1), ["2026-02-01", "2026-03-01", "2026-03-31"])
         self.assertEqual(tournament._months_back("2027-01-01", 1), ["2026-12-01", "2027-01-01"])
-        # weeks: each Monday, and the last day
+        # weeks: each Sunday, and the last day
         self.assertEqual(tournament.history_dates("2026-11-25", "2026-12-12", "week"),
-                         ["2026-11-25", "2026-11-30", "2026-12-07", "2026-12-12"])
+                         ["2026-11-25", "2026-11-29", "2026-12-06", "2026-12-12"])
+        self.assertEqual(tournament.history_dates("2026-12-06", "2026-12-14", "week"), ["2026-12-06", "2026-12-13", "2026-12-14"])
         self.assertEqual(tournament.history_dates("2026-10-15", "2026-12-12"), ["2026-10-15", "2026-11-01", "2026-12-01", "2026-12-12"])
         self.assertEqual(tournament.history_dates("2026-12-12", "2026-12-12"), ["2026-12-12"])
 
@@ -202,7 +203,7 @@ class TournamentTests(unittest.TestCase):
 
     def test_week_history(self):
         h = tournament.elo_history(self.c, "M", "days", "2026-11-01", "2026-12-01", "week")
-        self.assertEqual(len(h["dates"]), 7)   # Sunday 1.11., the Mondays 2.11. … 30.11., 1.12.
+        self.assertEqual(len(h["dates"]), 6)   # the Sundays 1.11. … 29.11., 1.12.
 
 
 if __name__ == "__main__":

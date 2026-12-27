@@ -45,7 +45,7 @@ class AllRankingsTests(unittest.TestCase):
 
     def test_standings_up_to_the_day(self):
         data, rows, columns = self.on("2026-12-01")
-        self.assertEqual(data["until"], "2026-11-30")               # the Monday before
+        self.assertEqual(data["until"], "2026-11-30")               # the list before
         self.assertEqual(rows[1]["WC"], [80, 1])                    # equal points: equal rank, the later event not yet
         self.assertEqual(rows[2]["WC"], [80, 1])
         self.assertIsNone(rows[3]["WC"])

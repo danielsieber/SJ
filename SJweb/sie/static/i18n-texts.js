@@ -1454,8 +1454,8 @@ yellow window (# months)¦gelbes Fenster (# Monate)¦gäls Fänschter (# Mönet)
 red window after a red card (# months: a second red card means # competitions)¦rotes Fenster nach einer roten Karte (# Monate: eine zweite rote Karte bedeutet # Wettkämpfe)¦rots Fänschter nach ere rote Charte (# Mönet: e zweiti roti Charte heisst # Wettkämpf)
 // SJ Ranking
 List: the sum of all competitions of # weeks, all in full: every start can only add points¦Liste: Summe aller Wettkämpfe von # Wochen, alle voll: jeder Start kann nur Punkte bringen¦Lischte: Summe vo allne Wettkämpf vo # Wuche, alli voll: jede Start cha nume Pünkt bringe
-List: of a Monday or of the last night (‹ › or the keys ← →); ▲▼ against the list of {}¦Liste: von einem Montag oder von der letzten Nacht (‹ › oder die Tasten ← →); ▲▼ gegenüber der Liste vom {}¦Lischte: vomene Mäntig oder vo de letschte Nacht (‹ › oder d Taschte ← →); ▲▼ gägenüber de Lischte vom {}
-The list of this day: each Monday, and the last update¦Liste dieses Tages: jeden Montag und nach dem letzten Update¦Lischte vo dem Tag: jede Mäntig und nach em letschte Update
+List: of a Sunday or of the last night (‹ › or the keys ← →); ▲▼ against the list of {}¦Liste: von einem Sonntag oder von der letzten Nacht (‹ › oder die Tasten ← →); ▲▼ gegenüber der Liste vom {}¦Lischte: vomene Sunntig oder vo de letschte Nacht (‹ › oder d Taschte ← →); ▲▼ gägenüber de Lischte vom {}
+The list of this day: each Sunday, and the last update¦Liste dieses Tages: jeden Sonntag und nach dem letzten Update¦Lischte vo dem Tag: jede Sunntig und nach em letschte Update
 Against the list of {}¦Gegenüber der Liste vom {}¦Gägenüber de Lischte vom {}
 ▲▼ against the list of {}¦▲▼ gegenüber der Liste vom {}¦▲▼ gägenüber de Lischte vom {}
 since #¦seit #¦sit #
@@ -1525,8 +1525,8 @@ COC rank #¦COC Rang #
 AC rank #¦AC Rang #
 FC rank #¦FC Rang #
 The model can only compare the levels through jumpers in the same rounds (COC jumpers in the World Cup, World Cup jumpers in the COC, the summer Grand Prix)¦Das Modell kann die Stufen nur über Springer in den gleichen Durchgängen vergleichen (COC-Springer im Weltcup, Weltcup-Springer im COC, Sommer-Grand-Prix)¦S Modäll cha d Stufe nume über Springer i de gliiche Durchgäng vergliiche (COC-Springer im Wältcup, Wältcup-Springer im COC, Summer-Grand-Prix)
-The lists of each Monday since # · drag or widen the band below · the sum of the # weeks before each day · click lines or names on the right to compare them (again: release)¦Listen jedes Montags seit # · Band unten ziehen oder breiter machen · Summe der # Wochen vor jedem Tag · Klick auf Linien oder Namen rechts: vergleichen (nochmals: loslassen)¦Lischte vo jedem Mäntig sit # · Band une zieh oder breiter mache · Summe vo de # Wuche vor jedem Tag · Klick uf Linie oder Näme rächts: vergliiche (namal: loslah)
-The lists of each Monday since #¦Listen jedes Montags seit #¦Lischte vo jedem Mäntig sit #
+The lists of each Sunday since # · drag or widen the band below · the sum of the # weeks before each day · click lines or names on the right to compare them (again: release)¦Listen jedes Sonntags seit # · Band unten ziehen oder breiter machen · Summe der # Wochen vor jedem Tag · Klick auf Linien oder Namen rechts: vergleichen (nochmals: loslassen)¦Lischte vo jedem Sunntig sit # · Band une zieh oder breiter mache · Summe vo de # Wuche vor jedem Tag · Klick uf Linie oder Näme rächts: vergliiche (namal: loslah)
+The lists of each Sunday since #¦Listen jedes Sonntags seit #¦Lischte vo jedem Sunntig sit #
 drag or widen the band below¦Band unten ziehen oder breiter machen¦Band une zieh oder breiter mache
 click lines or names on the right to compare them (again: release)¦Klick auf Linien oder Namen rechts: vergleichen (nochmals: loslassen)¦Klick uf Linie oder Näme rächts: vergliiche (namal: loslah)
 All lines in full colour again¦Wieder alle Linien in voller Farbe¦Wider alli Linie i voller Farb
@@ -1544,7 +1544,7 @@ A competition replaces one of the same cup in the same week a year ago, whatever
 Columns: the World Cup periods up to the one of the list; grey, not in the sums: in the oldest the competitions already replaced, in the newest the ones after the day of the list¦Spalten: Weltcup-Perioden bis zu der der Liste; grau und nicht in den Summen: in der ältesten die schon ersetzten Wettkämpfe, in der neusten die nach dem Tag der Liste¦Spalte: Wältcup-Periode bis zu dere vo de Lischte; grau und nöd i de Summe: i de ältischte di scho ersetzte Wettkämpf, i de neuschte die nach em Tag vo de Lischte
 Like the golf world ranking (OWGR): points by the rank and the strength of the field; the sum over one year as in tennis (ATP), but of all competitions¦Wie die Golf-Weltrangliste (OWGR): Punkte nach Rang und Stärke des Feldes; Summe über ein Jahr wie im Tennis (ATP), aber von allen Wettkämpfen¦Wie d Golf-Wältranglischte (OWGR): Pünkt nach Rang und Stärchi vom Fäld; Summe über es Jahr wie im Tennis (ATP), aber vo allne Wettkämpf
 Points of a competition (SJP): factor × 100 × 0.92 ^ (rank − 1): 1st 100, 10th 47, 30th 9, 50th 2; qualification only: a competition with 0 points¦Punkte eines Wettkampfs (SJP): Faktor × 100 × 0.92 ^ (Rang − 1): 1. 100, 10. 47, 30. 9, 50. 2; nur Qualifikation: ein Wettkampf mit 0 Punkten¦Pünkt vomene Wettkampf (SJP): Faktor × 100 × 0.92 ^ (Rang − 1): 1. 100, 10. 47, 30. 9, 50. 2; nume Qualifikation: en Wettkampf mit 0 Pünkt
-Factor = 10 ^ ((field − world) / 600): field = mean SJELO of the best 30 on the start list of the qualification (without one: of the 1st round), world = mean SJELO of the best 30 jumpers of the same SJELO list (the Monday before the competition) who jumped in the last 10 weeks with jumping: 100 for the win when the best 30 of the world all start, {} to {} for most World Cups of the men; whole points per competition¦Faktor = 10 ^ ((Feld − Welt) / 600): Feld = mittleres SJELO der besten 30 der Startliste der Quali (ohne Quali: des 1. Durchgangs), Welt = mittleres SJELO der besten 30 Springer der gleichen SJELO-Liste (Montag vor dem Wettkampf), die in den letzten 10 Springwochen sprangen: 100 für den Sieg, wenn die besten 30 der Welt alle starten, {} bis {} bei den meisten Weltcups der Männer; ganze Punkte pro Wettkampf¦Faktor = 10 ^ ((Fäld − Wält) / 600): Fäld = mittlers SJELO vo de beschte 30 vo de Startlischte vo de Quali (ohni Quali: vom 1. Durchgang), Wält = mittlers SJELO vo de beschte 30 Springer vo de gliiche SJELO-Lischte (Mäntig vor em Wettkampf), wo i de letschte 10 Springwuche gsprunge sind: 100 für de Siig, wänn di beschte 30 vo de Wält alli started, {} bis {} bi de meischte Wältcups vo de Manne; ganzi Pünkt pro Wettkampf
+Factor = 10 ^ ((field − world) / 600): field = mean SJELO of the best 30 on the start list of the qualification (without one: of the 1st round), world = mean SJELO of the best 30 jumpers of the same SJELO list (the Sunday before the competition) who jumped in the last 10 weeks with jumping: 100 for the win when the best 30 of the world all start, {} to {} for most World Cups of the men; whole points per competition¦Faktor = 10 ^ ((Feld − Welt) / 600): Feld = mittleres SJELO der besten 30 der Startliste der Quali (ohne Quali: des 1. Durchgangs), Welt = mittleres SJELO der besten 30 Springer der gleichen SJELO-Liste (Sonntag vor dem Wettkampf), die in den letzten 10 Springwochen sprangen: 100 für den Sieg, wenn die besten 30 der Welt alle starten, {} bis {} bei den meisten Weltcups der Männer; ganze Punkte pro Wettkampf¦Faktor = 10 ^ ((Fäld − Wält) / 600): Fäld = mittlers SJELO vo de beschte 30 vo de Startlischte vo de Quali (ohni Quali: vom 1. Durchgang), Wält = mittlers SJELO vo de beschte 30 Springer vo de gliiche SJELO-Lischte (Sunntig vor em Wettkampf), wo i de letschte 10 Springwuche gsprunge sind: 100 für de Siig, wänn di beschte 30 vo de Wält alli started, {} bis {} bi de meischte Wältcups vo de Manne; ganzi Pünkt pro Wettkampf
 Backtest {} (the competitions of the next # weeks): # % of the pairs right for men (SJELO # %), # % for women (SJELO # %); rank changes per week in the top #: # (men) and # (women), SJELO # and #¦Rückblick-Test {} (Wettkämpfe der nächsten # Wochen): # % der Paare richtig bei den Männern (SJELO # %), # % bei den Frauen (SJELO # %); Rangwechsel pro Woche in den Top #: # (Männer) und # (Frauen), SJELO # und #¦Ruckblick-Tescht {} (Wettkämpf vo de nöchschte # Wuche): # % vo de Paar richtig bi de Manne (SJELO # %), # % bi de Fraue (SJELO # %); Rangwächsel pro Wuche i de Top #: # (Manne) und # (Fraue), SJELO # und #
 SJELO: how strong a jumper is now; SJP52: what he achieved in a year, easy to explain¦SJELO: wie stark ein Springer jetzt ist; SJP52: was er in einem Jahr erreicht hat, einfach zu erklären¦SJELO: wie starch en Springer jetzt isch; SJP52: was er imene Jahr erreicht hät, eifach z erchläre
 replaced by this season: does not count¦von dieser Saison ersetzt: zählt nicht¦vo dere Saison ersetzt: zellt nöd
@@ -1554,7 +1554,7 @@ Field strength # %¦Feldstärke # %¦Fäldstärchi # %
 Field strength = # %¦Feldstärke = # %¦Fäldstärchi = # %
 Points for rank # = # (win = #)¦Punkte für Rang # = # (Sieg = #)¦Pünkt für Rang # = # (Siig = #)
 SJP points: {}¦SJP-Punkte: {}¦SJP-Pünkt: {}
-SJELO list of # (the Monday before the competition)¦SJELO-Liste vom # (Montag vor dem Wettkampf)¦SJELO-Lischte vom # (Mäntig vor em Wettkampf)
+SJELO list of # (the Sunday before the competition)¦SJELO-Liste vom # (Sonntag vor dem Wettkampf)¦SJELO-Lischte vom # (Sunntig vor em Wettkampf)
 Mean SJELO of the best # starters¦Mittleres SJELO der besten # Starter¦Mittlers SJELO vo de beschte # Starter
 Mean SJELO of the world's top #¦Mittleres SJELO der Top # der Welt¦Mittlers SJELO vo de Top # vo de Wält
 # % = the world's best # all start; # SJELO less = # %¦# % = Die besten # der Welt starten alle; # SJELO weniger = # %¦# % = Di beschte # vo de Wält started alli; # SJELO weniger = # %
@@ -1578,7 +1578,7 @@ Size¦Grösse¦Grössi
 Size of the file¦Grösse der Datei¦Grössi vo de Datei
 # documents, # versions¦# Dokumente, # Fassungen¦# Dokumänt, # Fassige
 # versions¦# Fassungen¦# Fassige
-last check at the FIS {}¦letzte Prüfung bei der FIS {}¦letschti Prüefig bi de FIS {}
+last check {}¦letzte Prüfung {}¦letschti Prüefig {}
 Show all versions¦Alle Fassungen zeigen¦Alli Fassige zeige
 Hide older versions¦Ältere Fassungen ausblenden¦Älteri Fassige usblände
 Show the older versions¦Ältere Fassungen zeigen¦Älteri Fassige zeige
@@ -1789,7 +1789,7 @@ SJELO on the chess scale: # more = odds # : # per jump; median of the list #¦SJ
 ▲▼ and Δ SJELO: against the list of {}¦▲▼ und Δ SJELO: gegenüber der Liste vom {}¦▲▼ und Δ SJELO: gägenüber de Lischte vom {}
 pts: expected points per jump against the first (linear model points = jumper + round)¦pts: erwartete Punkte pro Sprung gegen den Ersten (lineares Modell Punkte = Springer + Durchgang)¦pts: erwarteti Pünkt pro Sprung gäge de Erscht (linears Modäll Pünkt = Springer + Durchgang)
 A, then B beside two jumpers: the head-to-head of both¦A, dann B neben zwei Springern: das Direktduell der beiden¦A, dänn B näbed zwei Springer: s Direktduell vo beidne
-The charts: the same list of each Monday, at the level of the list on the left (older lists chained: median change of the jumpers rated in both #)¦Die Grafiken: die gleiche Liste von jedem Montag, auf dem Niveau der Liste links (ältere Listen verkettet: mittlere Änderung der in beiden eingestuften Springer #)¦D Grafike: di gliich Lischte vo jedem Mäntig, uf em Niveau vo de Lischte links (älteri Lischte verchettet: mittleri Änderig vo de Springer, wo i beidne iigstuft sind, #)
+The charts: the same list of each Sunday, at the level of the list on the left (older lists chained: median change of the jumpers rated in both #)¦Die Grafiken: die gleiche Liste von jedem Sonntag, auf dem Niveau der Liste links (ältere Listen verkettet: mittlere Änderung der in beiden eingestuften Springer #)¦D Grafike: di gliich Lischte vo jedem Sunntig, uf em Niveau vo de Lischte links (älteri Lischte verchettet: mittleri Änderig vo de Springer, wo i beidne iigstuft sind, #)
 Default chosen by a backtest (the lists since July # against the competitions of the next # weeks, # million pairs)¦Standard aus einem Rückblick-Test (die Listen seit Juli # gegen die Wettkämpfe der nächsten # Wochen, # Millionen Paare)¦Standard us eme Ruckblick-Tescht (d Lischte sit Juli # gäge d Wettkämpf vo de nöchschte # Wuche, # Millione Paar)
 weeks with jumping, half-life #, better than # calendar days for men (# % of the pairs right), the same for women (# %), steadier (summer: a third of the rank changes)¦Springwochen, Halbwertszeit #, bei den Männern besser als # Kalendertage (# % der Paare richtig), bei den Frauen gleich gut (# %), ruhiger (Sommer: ein Drittel der Rangwechsel)¦Springwuche, Halbwärtsziit #, bi de Manne besser als # Kaländertäg (# % vo de Paar richtig), bi de Fraue gliich guet (# %), rüebiger (Summer: en Drittel vo de Rangwächsel)
 training and trial changed less than # %¦Training und Probe änderten weniger als # %¦Training und Prob händ weniger als # % gänderet
@@ -2078,9 +2078,70 @@ Continental Ranking List: Continental Cup of 7 periods, the running one up to th
 FIS Cup standings¦FIS-Cup-Stand¦FIS-Cup-Stand
 FESA Alpencup standings¦Stand im FESA Alpencup¦Stand im FESA Alpencup
 {}: rank by SJELO among the jumpers born in # or later¦{}: Rang nach SJELO unter den Springern mit Jahrgang # oder jünger¦{}: Rang nach SJELO under de Springer mit Jahrgang # oder jünger
-Points and rank (Rk) in every ranking as it stood on this day: each Monday or the last update (‹ › or the keys ← →)¦Punkte und Rang (Rk) in jeder Rangliste, wie sie an diesem Tag stand: jeder Montag oder das letzte Update (‹ › oder die Tasten ← →)¦Pünkt und Rang (Rk) i jedere Ranglischte, wie si a dem Tag gstande isch: jede Mäntig oder s letschte Update (‹ › oder d Taschte ← →)
+Points and rank (Rk) in every ranking as it stood on this day: each Sunday or the last update (‹ › or the keys ← →)¦Punkte und Rang (Rk) in jeder Rangliste, wie sie an diesem Tag stand: jeder Sonntag oder das letzte Update (‹ › oder die Tasten ← →)¦Pünkt und Rang (Rk) i jedere Ranglischte, wie si a dem Tag gstande isch: jede Sunntig oder s letschte Update (‹ › oder d Taschte ← →)
 Click a head: sort by this ranking¦Klick auf einen Kopf: nach dieser Rangliste sortieren¦Klick uf en Chopf: nach dere Ranglischte sortiere
 Cups: the season of the day with the competitions held up to then; before the first competition of a season the final standings of the season before (the season stands below the name)¦Cups: die Saison des Tages mit den Wettkämpfen bis dahin; vor dem ersten Wettkampf einer Saison der Schlussstand der Saison davor (die Saison steht unter dem Namen)¦Cups: d Saison vom Tag mit de Wettkämpf bis dänn; vor em erschte Wettkampf vonere Saison de Schlussstand vo de Saison devor (d Saison staat under em Name)
 U23 to U16: the rank by SJELO among the jumpers of this age; below the name: born in this year or later (as the FIS counts it)¦U23 bis U16: der Rang nach SJELO unter den Springern dieses Alters; unter dem Namen: ab diesem Jahrgang (wie die FIS zählt)¦U23 bis U16: de Rang nach SJELO under de Springer vo dem Alter; under em Name: ab dem Jahrgang (wie d FIS zellt)
 Name of the jumper¦Name des Springers¦Name vom Springer
+// SwissSki selection guidelines (swiss-ski.js)
+SwissSki selection guidelines squads¦SwissSki Selektionsrichtlinien Kader¦SwissSki Selektionsrichtlinie Kader
+SwissSki selection guidelines World Championships¦SwissSki Selektionsrichtlinien WM¦SwissSki Selektionsrichtlinie WM
+SwissSki selection guidelines JWSC¦SwissSki Selektionsrichtlinien JWM¦SwissSki Selektionsrichtlinie JWM
+squads 2027/28¦Kader 2027/28¦Kader 2027/28
+SwissSki squad status¦SwissSki Kaderstatus¦SwissSki Kaderstatus
+Swiss Olympic Card (ski jumping)¦Swiss Olympic Card (Skispringen)¦Swiss Olympic Card (Skispringe)
+SwissSki selection guidelines Ski Flying World Championships¦SwissSki Selektionsrichtlinien Skiflug-WM¦SwissSki Selektionsrichtlinie Skiflug-WM
+SwissSki selection guidelines Olympic Winter Games¦SwissSki Selektionsrichtlinien Olympische Winterspiele¦SwissSki Selektionsrichtlinie Olympischi Winterspiel
+SwissSki selection guidelines youth games (EYOF, YOG)¦SwissSki Selektionsrichtlinien Jugendspiele (EYOF, YOG)¦SwissSki Selektionsrichtlinie Jugendspiel (EYOF, YOG)
+results from {} to {}¦Resultate vom {} bis {}¦Resultat vom {} bis {}
+JWSC¦JWM¦JWM
+OWG / WSC¦OWS / WM¦OWS / WM
+overall¦Gesamtwertung¦Gsamtwertig
+team¦Team¦Team
+team / mixed¦Team / Mixed¦Team / Mixed
+mixed¦Mixed¦Mixed
+in winter¦im Winter¦im Winter
+met¦erfüllt¦erfüllt
+met as it stands now¦nach heutigem Stand erfüllt¦nach hütigem Stand erfüllt
+met in part¦teilweise erfüllt¦teilwiis erfüllt
+#/# met in part¦#/# teilweise erfüllt¦#/# teilwiis erfüllt
+met (#/#)¦erfüllt (#/#)¦erfüllt (#/#)
+met as it stands now (#/#)¦nach heutigem Stand erfüllt (#/#)¦nach hütigem Stand erfüllt (#/#)
+met in part (#/#)¦teilweise erfüllt (#/#)¦teilwiis erfüllt (#/#)
+Further results:¦Weitere Resultate:¦Wiiteri Resultat:
+At most one result of the summer counts¦Höchstens ein Resultat vom Sommer zählt¦Höchschtens eis Resultat vom Summer zellt
+National team¦Nationalmannschaft¦Nationalmannschaft
+A squad¦A-Kader¦A-Kader
+B squad¦B-Kader¦B-Kader
+C squad¦C-Kader¦C-Kader
+Squad 26/27¦Kader 26/27¦Kader 26/27
+Squad of the season 2026/27 (selection of 15.04.2026)¦Kader der Saison 2026/27 (Selektion vom 15.04.2026)¦Kader vo de Saison 2026/27 (Selektion vom 15.04.2026)
+Highest squad with a criterion met; ◔ as the overall standings stand now¦Höchstes Kader mit einem erfüllten Kriterium; ◔ nach heutigem Stand der Gesamtwertungen¦Höchschts Kader mit emene erfüllte Kriterium; ◔ nach hütigem Stand vo de Gsamtwertige
+as the overall standings stand now¦nach heutigem Stand der Gesamtwertungen¦nach hütigem Stand vo de Gsamtwertige
+✓ at least one criterion is met¦✓ mindestens ein Kriterium ist erfüllt¦✓ mindeschtens eis Kriterium isch erfüllt
+Criterion of the guidelines; one is enough¦Kriterium der Richtlinien; eines genügt¦Kriterium vo de Richtlinie; eis gnüegt
+No jumper meets a criterion yet.¦Noch erfüllt niemand ein Kriterium.¦No erfüllt niemer es Kriterium.
+One criterion of a squad is enough¦Ein Kriterium eines Kaders genügt¦Eis Kriterium vomene Kader gnüegt
+One criterion is enough¦Ein Kriterium genügt¦Eis Kriterium gnüegt
+Overall standings count at the end of the season; until then they are shown as they stand now¦Gesamtwertungen zählen am Ende der Saison; bis dahin gilt hier der heutige Stand¦Gsamtwertige zelled am Änd vo de Saison; bis dänn gilt da de hütig Stand
+National team: medal winners of the Olympics and World Championships stay for two years if they are in the top 30 of the World Cup overall¦Nationalmannschaft: Wer an Olympia oder WM eine Medaille gewinnt, bleibt zwei Jahre drin, sofern in den Top 30 des Gesamtweltcups¦Nationalmannschaft: Wer a Olympia oder WM e Medaille günnt, bliibt zwei Jahr dine, sofern i de Top 30 vom Gsamtwältcup
+Several results of the Continental Cup, FIS Cup or Alpencup in one criterion: at most one of them from the summer¦Mehrere Resultate im Continental Cup, FIS Cup oder Alpencup in einem Kriterium: höchstens eines davon vom Sommer¦Mehreri Resultat im Continental Cup, FIS Cup oder Alpencup i eim Kriterium: höchschtens eis devo vom Summer
+C squad: only for jumpers worth supporting; their development counts too¦C-Kader: nur für Förderungswürdige; die Leistungsentwicklung zählt mit¦C-Kader: nume für Förderigswürdigi; d Leischtigsentwicklig zellt mit
+At most # women and # men; at most # per event¦Höchstens # Frauen und # Männer; pro Wettkampf höchstens #¦Höchschtens # Fraue und # Manne; pro Wettkampf höchschtens #
+Results of January and February count more¦Resultate vom Januar und Februar zählen stärker¦Resultat vom Januar und Februar zelled stärcher
+Selection: men #, women #¦Selektion: Männer #, Frauen #¦Selektion: Manne #, Fraue #
+Selection: #¦Selektion: #¦Selektion: #
+The guidelines say «until the beginning of February»: here until #¦In den Richtlinien steht «bis Anfang Februar»: hier bis #¦I de Richtlinie staht «bis Aafang Februar»: da bis #
+Born # to #¦Jahrgänge # bis #¦Jahrgäng # bis #
+Teams¦Teams¦Teams
+Women team¦Team Frauen¦Team Fraue
+Men team¦Team Männer¦Team Manne
+# with a criterion met, at least # needed¦# mit erfülltem Kriterium, nötig sind mindestens #¦# mit erfülltem Kriterium, nötig sind mindeschtens #
+at least # of each needed¦nötig sind je mindestens #¦nötig sind je mindeschtens #
+best World Cup team result (Top 8 needed)¦bestes Teamresultat im Weltcup (nötig: Top 8)¦beschts Teamresultat im Wältcup (nötig: Top 8)
+Selection guidelines of Swiss-Ski (PDF)¦Selektionsrichtlinien von Swiss-Ski (PDF)¦Selektionsrichtlinie vo Swiss-Ski (PDF)
+Meeting a criterion is no selection: the selection committee decides¦Ein erfülltes Kriterium ist keine Selektion: Es entscheidet die Selektionskommission¦Es erfüllts Kriterium isch kei Selektion: Es entscheidet d Selektionskommission
+A better rank counts too: a 5th place also for «2× 9–15»¦Ein besserer Rang zählt auch: ein 5. Platz auch für «2× 9–15»¦En bessere Rang zellt au: en 5. Platz au für «2× 9–15»
+Summer: until the end of October; winter: from the end of October¦Sommer: bis Ende Oktober; Winter: ab Ende Oktober¦Summer: bis Ändi Oktober; Winter: ab Ändi Oktober
+Not in our data: Ski Flying World Championships and ski flying overall standings¦Nicht in unseren Daten: Skiflug-WM und Skiflug-Gesamtwertung¦Nöd i eusne Date: Skiflug-WM und Skiflug-Gsamtwertig
 `);

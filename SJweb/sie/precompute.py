@@ -3,7 +3,7 @@
     py -m sie.precompute           # what is missing or outdated (the page starts it: at its start, after an update)
     py -m sie.precompute --force   # also SJP52 and the rankings of the jumpers, whatever their state
 
-    tournament.precompute    the SJELO lists of every Monday and period (elo_list)
+    tournament.precompute    the SJELO lists of every Sunday and period (elo_list)
     jumper_info.precompute   the weekly lists, SJP52, field strengths (precomputed), Jumper › Overview (jumper_form)
     page_store.refresh       the jumper pages and the last SJELO lists (sie-pages.db)
 

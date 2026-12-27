@@ -1,10 +1,10 @@
 [Unit]
-Description=SIE - nightly update at a random time between 01:13 and 06:54
+Description=SIE - nightly update at a random time between 05:00 and 06:00
 
 [Timer]
-OnCalendar=*-*-* 01:13
-# 01:13 + up to 5 h 41 min = 06:54, a new random time every night
-RandomizedDelaySec=20460
+OnCalendar=*-*-* 05:00
+# 05:00 + up to 1 h, a new random time every night: after the competitions in America (Lake Placid ends by 02:00)
+RandomizedDelaySec=3600
 AccuracySec=1min
 # a missed night (server off) runs after the next start
 Persistent=true

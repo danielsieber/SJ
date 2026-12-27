@@ -513,11 +513,12 @@ _HISTORY: dict = {}
 
 def history_dates(start: str, end: str, step: str = "month") -> list[str]:
     """The evaluation dates from start to end: start itself, the 1st of each month (step month) or
-    each Monday (step week), and end itself (the last update or the date chosen)."""
+    each Sunday (step week: the week with all its jumps, computed on Monday morning; until 2026-12-27 each
+    Monday, with the jumps of that Monday), and end itself (the last update or the date chosen)."""
     first, last = date.fromisoformat(start), date.fromisoformat(end)
     out = []
     if step == "week":
-        day = first + timedelta(days=(7 - first.weekday()) % 7)
+        day = first + timedelta(days=6 - first.weekday())
         while day <= last:
             out.append(day.isoformat())
             day += timedelta(days=7)
@@ -587,7 +588,7 @@ def first_day(connection: sqlite3.Connection, gender: str) -> str:
 
 
 def list_days(connection: sqlite3.Connection, gender: str) -> list[str]:
-    """The days of the lists to choose, the oldest first: each Monday since the first round and the last day."""
+    """The days of the lists to choose, the oldest first: each Sunday since the first round and the last day."""
     return history_dates(first_day(connection, gender), _last_day(connection), "week")
 
 
@@ -735,7 +736,7 @@ def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str 
 
 def precompute(connection: sqlite3.Connection, log=print) -> None:
     """After an import (the nightly update): of both genders the lists at the end of each World Cup period and
-    of each Monday (the field strength of SJP52, the lines) since the first round, so a visit only computes the lists changed."""
+    of each Sunday (the field strength of SJP52, the lines) since the first round, so a visit only computes the lists changed."""
     end = _last_day(connection)
     for gender in ("M", "W"):
         began = time.perf_counter()

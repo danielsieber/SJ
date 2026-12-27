@@ -6,7 +6,7 @@ Per individual competition (codex; team events left out):
                   same codex), before they are there provisionally the one of the training (only Overview › Short,
                   field_strengths)
   field strength  gap = the mean Elo of its best 30 starters - the mean Elo of the best 30 jumpers of
-                  the same list (the SJELO list of the Monday before the competition, since 2026-12-21; before: the
+                  the same list (the SJELO list of the Sunday before the competition, since 2026-12-27; before: the Monday, the
                   list at the end of the World Cup period before): 0 when the
                   best 30 of the world all start. The best of the world: only who jumped a competition
                   or qualification in the 10 weeks with jumping before the list, or starts here (the
@@ -19,7 +19,7 @@ Per individual competition (codex; team events left out):
                   Whole points per competition, so that the cells of the table add up
 List (since 2026-12-19): the sum of the competitions of 52 weeks, all in full. A competition replaces one of
 the same cup in the same week (Monday to Sunday) a year ago, the first one first, whatever the place:
-Engelberg 2026 takes the place of Engelberg 2025. What is not replaced drops out when the week is over.
+Engelberg 2026 takes the place of Engelberg 2025. What is not replaced drops out when the week is over (the list of the Sunday).
 Shown by World Cup periods: the one of the list's day and the 7 before; grey: in the oldest the replaced ones,
 in the newest the ones after the day of an older list.
 Before: the average, weighted over 40 weeks with jumping (10 in full), which reached 15 to 21 months back;
@@ -45,7 +45,7 @@ WEEKS = 52           # calendar weeks in the window, all in full
 PERIODS = 8          # World Cup periods shown: the running one and 7 before
 FIELD = 30           # the best starters for the field strength
 FORMAT = 2           # of the stored results: another one cannot be shown until the night
-FIELD_RULE = "SLQ"   # who counts for the field (its change: computed again in the night)
+FIELD_RULE = "SLQ/Sunday"   # who counts for the field, the days of the lists (a change: computed again in the night)
 ACTIVE = 10          # weeks with jumping: who jumped in them counts for the best of the world
 _CACHE: dict = {}
 # the calls stored by the nightly update (precompute): the SJP52 list of the last day, all field strengths (Field)
@@ -383,7 +383,7 @@ def field_strengths(connection: sqlite3.Connection, comp_id: int, store=None) ->
         days = sorted(e["date"] for e in events)
         history = tournament.elo_history(connection, gender, tournament.DEFAULT_MODE,
                                          (date.fromisoformat(days[0]) - timedelta(days=21)).isoformat(),
-                                         _monday(days[-1]).isoformat(), "week", store, limit=5000)
+                                         (_monday(days[-1]) - timedelta(days=1)).isoformat(), "week", store, limit=5000)
         _field(events, history, _starts(connection, gender, tournament._time_units(connection, gender, "weeks")))
         for e in sorted(events, key=lambda e: (e["date"], e["codex"])):
             if e["field"] is None:
@@ -403,9 +403,12 @@ def _monday(day: str) -> date:
 
 def _inside(events: list[dict], end: str) -> list[dict]:
     """The competitions (by date) that count in the list of the day end: the 52 weeks before its week and
-    that week itself, in which each competition replaces one of the same cup of the same week a year ago."""
+    that week itself, in which each competition replaces one of the same cup of the same week a year ago. The list
+    of a Sunday: the week is over, what was not replaced drops out."""
     monday = _monday(end)
     old, after = (monday - timedelta(weeks=WEEKS)).isoformat(), (monday - timedelta(weeks=WEEKS - 1)).isoformat()
+    if date.fromisoformat(end).weekday() == 6:
+        return [e for e in events if after <= e["date"] <= end]
     fresh = defaultdict(int)
     for e in events:
         if monday.isoformat() <= e["date"] <= end:
@@ -448,7 +451,7 @@ _FORM_LOCK = threading.Lock()   # several visitors after an update: one computes
 
 def form(connection: sqlite3.Connection, gender: str = "M", until: str | None = None, store=None,
          start: str | None = None) -> dict:
-    """Jumper › Info › Form: the Elo rank and the Golf rank of every jumper each Monday from start
+    """Jumper › Info › Form: the Elo rank and the Golf rank of every jumper each Sunday from start
     (default a year back) to the last day; the World Cup period ends for the lines."""
     end = until or _list_day(connection, gender)
     start = start or (date.fromisoformat(end) - timedelta(days=364)).isoformat()

@@ -41,7 +41,7 @@ from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Re
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from . import all_rankings, api, auto_lists, documents, golf, jumper_info, lists, open_points, page_store, precompute, rankings, sanctions, season_calendar, server_db, tournament, update, users
+from . import all_rankings, api, auto_lists, documents, golf, jumper_info, lists, open_points, page_store, precompute, rankings, sanctions, season_calendar, server_db, swiss_ski, tournament, update, users
 from .db import connect
 from .paths import find_db_path, pdf_archive_directory
 
@@ -227,6 +227,13 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             return FileResponse(folder / source[1], media_type="application/pdf")
         return JSONResponse({"error": f"{source[1]} not in the archive"}, status_code=404)
 
+    def swiss_selection(request):
+        """Lists > SwissSki selection guidelines: who meets the criteria (squads, wsc, jwsc)."""
+        part = request.query_params.get("part", "squads")
+        if part not in swiss_ski.LISTS:
+            return JSONResponse({"error": "Unknown list"}, status_code=404)
+        return JSONResponse(read(swiss_ski.selection, part))
+
     def document_list(request):
         """Lists > FIS links and Documents archive: the FIS documents with their archived versions."""
         return JSONResponse(documents.overview(documents.directory(archive)))
@@ -236,7 +243,8 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         path = documents.find(documents.directory(archive), request.path_params["number"])
         if path is None:
             return JSONResponse({"error": "Not in the documents archive"}, status_code=404)
-        return FileResponse(path, media_type="application/pdf", filename=path.name, content_disposition_type="inline")
+        kind = "text/html" if path.suffix == ".html" else "application/pdf"   # a page written by us: the Swiss Olympic Cards
+        return FileResponse(path, media_type=kind, filename=path.name, content_disposition_type="inline")
 
     def flag(request):
         svg = round_flag(request.path_params["nsa"], request.query_params.get("myteam") == "1")
@@ -492,6 +500,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         Route("/api/lists/{kind}/{key:path}", list_change, methods=["DELETE"]),
         Route("/pdf/{round_id:int}/{kind}", pdf),
         Route("/api/open-points", points, methods=["GET", "POST"]),
+        Route("/api/swiss-ski", swiss_selection),
         Route("/api/documents", document_list),
         Route("/document/{number}", document),
         Route("/flags/{nsa}.svg", flag),

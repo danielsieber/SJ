@@ -66,8 +66,9 @@ class StandingTests(unittest.TestCase):
         self.assertEqual(days("2026-12-18", old + new), wc)
         self.assertEqual(days("2026-12-19", old + new), wc[1:])   # one for one
         self.assertEqual(days("2026-12-20", old + new), wc[2:])
-        # cancelled: the old ones drop out when the week is over
-        self.assertEqual(days("2026-12-20", old), [("2025-12-19", "AC")] + wc)
+        # cancelled: the old ones drop out when the week is over, in the list of the Sunday
+        self.assertEqual(days("2026-12-19", old), [("2025-12-19", "AC")] + wc)
+        self.assertEqual(days("2026-12-20", old), wc[2:])
         self.assertEqual(days("2026-12-21", old), wc[2:])
 
 
@@ -94,7 +95,7 @@ class OlderListTests(unittest.TestCase):
         self.assertEqual(data["rows"][0]["total"], 200)   # two wins, the third is after the list
         self.assertEqual(len(data["rows"][0]["events"]), 3)
         self.assertEqual((data["compare_until"], data["rows"][0]["move"], data["rows"][0]["sum_change"]), ("2026-11-30", 0, 100))
-        self.assertEqual(data["dates"][-2:], ["2026-12-07", "2026-12-13"])
+        self.assertEqual(data["dates"][-2:], ["2026-12-06", "2026-12-13"])
 
 
 

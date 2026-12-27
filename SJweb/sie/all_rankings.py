@@ -1,4 +1,4 @@
-"""Lists › Rankings: every jumper with his points and rank in all rankings, as they stood on a day (each Monday
+"""Lists › Rankings: every jumper with his points and rank in all rankings, as they stood on a day (each Sunday
 or the last update).
 
     SJELO, SJP52          the weekly lists (golf.form)

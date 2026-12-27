@@ -6,7 +6,7 @@ backed up nor copied to a PC. Filled by sie.precompute (in the night, after an u
     page_comp, page_jump   the events of the jumper page (/api/jumper), one piece per event and jumper. A piece is
                            valid while comp_change.n of the event (triggers, sie.db) and the code are the same, so
                            after an update only the changed events are computed again
-    page                   whole answers: the list of jumpers, the SJELO lists of the last Mondays (and those visited)
+    page                   whole answers: the list of jumpers, the SJELO lists of the last Sundays (and those visited)
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from pathlib import Path
 
 from . import api, tournament
 
-WEEKS = 52   # SJELO lists computed ahead: the last Mondays
+WEEKS = 52   # SJELO lists computed ahead: the last Sundays
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS page_comp (comp_id INTEGER PRIMARY KEY, stamp TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS page_jump (fis_code INTEGER NOT NULL, comp_id INTEGER NOT NULL, payload BLOB NOT NULL,

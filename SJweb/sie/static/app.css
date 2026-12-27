@@ -1397,3 +1397,24 @@ a.point-mark, .ranking-table a.point-mark { margin-left: 3px; color: #b45f06; fo
 .point-dialog form { display: grid; gap: 10px; width: min(520px, 86vw); }
 .point-dialog label { display: grid; gap: 3px; }
 .point-dialog textarea, .point-dialog input { font: inherit; padding: 4px 6px; }
+
+/* Lists: SwissSki selection guidelines (swiss-ski.js) */
+.swiss-page .sw-title { margin: 14px 0 6px; font-size: 14px; }
+.sw-table td, .sw-table th { vertical-align: top; }
+.sw-table th.sw-crit { white-space: nowrap; }
+.sw-table td.sw-status { text-align: center; white-space: nowrap; }
+.sw-table .sw-item { white-space: nowrap; line-height: 1.5; }
+.sw-squads .sw-item { white-space: normal; display: flex; gap: 4px; max-width: 192px; }
+.sw-squads .sw-sign { flex: none; width: 20px; }
+.sw-res { white-space: nowrap; }
+.sw-sign { display: inline-block; min-width: 18px; }
+a.sw-res { color: inherit; text-decoration: none; }
+a.sw-res:hover { text-decoration: underline; }
+.sw-table .sw-res { color: #555; margin-left: 3px; }
+.crl-page .ranking-table.sw-table tbody td.sw-met, .sw-legend .sw-met { background-color: var(--qualified); }
+.crl-page .ranking-table.sw-table tbody td.sw-now, .sw-legend .sw-now { background-color: #e9f5ec; }
+.crl-page .ranking-table.sw-table tbody td.sw-part, .sw-legend .sw-part { background-color: #fdf3d3; }
+.sw-table td.sw-below { color: #9a9a9a; }
+.sw-legend { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; font-size: 12.5px; }
+.sw-legend span { padding: 2px 8px; border-radius: 3px; }
+.sw-teams { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.6; }

@@ -58,7 +58,7 @@ zusammenhängend, darum sind auch Paare bestimmt, die sich nie trafen.</li>
 </ul>
 <p><b>SJP52 = Summe mit einem Feldfaktor</b></p>
 <ul>
-<li><b>Feldfaktor</b> des Wettkampfs e, gegen die SJELO-Liste L vom Montag vor dem Wettkampf (alle Sprünge bis zum Sonntag):
+<li><b>Feldfaktor</b> des Wettkampfs e, gegen die SJELO-Liste L vom Sonntag vor dem Wettkampf (alle Sprünge bis und mit diesem Tag):
 Abstand<sub>e</sub> = mittleres SJELO (Top 30 Starter) − mittleres SJELO (Top 30 Aktive von L), f<sub>e</sub> = 10<sup>Abstand<sub>e</sub> / 600</sup> ≤ 1.
 Die gleiche Liste ist wichtig: Das ganze SJELO-Niveau sinkt über den Sommer; mit dem absoluten SJELO gab das gleiche Feld im
 November weniger Punkte als im März.</li>
@@ -151,7 +151,7 @@ zäme, drum sind au Paar bestimmt, wo sich nie troffe händ.</li>
 </ul>
 <p><b>SJP52 = Summe mit eme Fäldfaktor</b></p>
 <ul>
-<li><b>Fäldfaktor</b> vom Wettkampf e, gäge d SJELO-Lischte L vom Mäntig vor em Wettkampf (alli Sprüng bis am Sunntig):
+<li><b>Fäldfaktor</b> vom Wettkampf e, gäge d SJELO-Lischte L vom Sunntig vor em Wettkampf (alli Sprüng bis und mit dem Tag):
 Abstand<sub>e</sub> = mittlers SJELO (Top 30 Starter) − mittlers SJELO (Top 30 Aktivi vo L), f<sub>e</sub> = 10<sup>Abstand<sub>e</sub> / 600</sup> ≤ 1.
 Di gliich Lischte isch wichtig: S ganze SJELO-Niveau sinkt über de Summer; mit em absolute SJELO hät s gliiche Fäld im
 Novämber weniger Pünkt ggä als im März.</li>

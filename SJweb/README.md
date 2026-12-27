@@ -551,6 +551,10 @@ Die Seite liest die DB nur (read-only).
   HEAD, ob sich der ETag geändert hat, und legt neue Fassungen ab; neue Fassungen und nicht lesbare Adressen stehen als Hinweis
   in der Update history. Ältere Ausgaben: `py -m sie.documents --wayback` (web.archive.org, langsam, wiederholbar). Neue
   Dokumente oder Adressen von Hand in `LINKS` eintragen: die Übersichtsseite der FIS lehnt Programme ab (403).
+  Gruppe «SwissSki» (`sie/swiss_documents.py`, gleicher Update-Schritt): Kaderstatus (Selektionen) und Selektionsrichtlinien von der
+  Download-Seite von Swiss-Ski, Datum aus dem PDF; frühere Saisons ab 2017/18 einmal pro Rechner mit `py -m sie.documents --swiss-past`
+  (Liste `PAST`, zum Teil von web.archive.org, wiederholbar; nicht mehr zu finden: Kaderstatus 2018/19 und 2019/20 und mehrere Richtlinien). Swiss Olympic Card: aus der
+  Suche von swissolympic.ch nur die Springer mit Kartenstufe und Gültigkeit, als eigene kleine Seite; Abfrage nur im Juni und Juli.
   Open points (`open-points.js`, `sie/open_points.py`, `/api/open-points`, Tabelle `open_point`): Fälle, in denen sich die Quellen
   widersprechen. Nach jedem Einlesen der Cup-Wertungen rechnet `refresh` die Schlussränge (`api._placings`) in Punkte um und vergleicht sie
   mit der Cup-Wertung (Einzelwettkämpfe ab 2025/26; Zuordnung über Tag ±2 und gemeinsame Springer). Ein Fall pro Codex: Ursache
@@ -558,6 +562,12 @@ Die Seite liest die DB nur (read-only).
   in Cup-Listen, Resultaten, Springerseite) → solved (von selbst, wenn alles stimmt, oder von Hand) · dismissed (kommt wieder, wenn sich
   die Differenz ändert). Admins und die lokale Seite eines PCs können freigeben, Notiz und nächste Prüfung setzen, Fälle von Hand erfassen.
   Von der Kommandozeile: `py -m sie.open_points [--publish CODEX --check DATUM]`.
+  SwissSki Selektionsrichtlinien Kader · WM · JWM (`swiss-ski.js`, `sie/swiss_ski.py`, `/api/swiss-ski?part=squads|wsc|jwsc`): Schweizer
+  Springer, die ein Kriterium ganz (✓), nach heutigem Stand der Gesamtwertung (◔) oder teilweise (2/3) erfüllen, mit den Resultaten, die
+  zählen. Die Kriterien sind von Hand aus den PDFs von https://www.swiss-ski.ch/skispringen/downloads/ übertragen (Oktober 2026):
+  **jede Saison neu lesen** und `LISTS`, `SQUADS_NOW` und die Texte in `SWISS_LISTS` anpassen. Schlussränge wie überall (`api.codex_ranks`),
+  Teamränge aus den Punkten der Springer. Unsere Auslegung: ein besserer Rang zählt auch; Sommer = Perioden I und II; «Anfang Februar» =
+  07.02.2027; WC/SOGP-Team ohne Mixed. Fehlt in der DB: Skiflug-WM und Skiflug-Gesamtwertung.
   Calendar (`season-calendar.js`, `list=calendar`, `sie/season_calendar.py`): die Saison als Zeitleiste, ein Eintrag ohne
   Geschlecht (im Alphabet unter den Frauen), Männer oben, Frauen unten. Zeilen: Perioden WC · GP/WC/WM/OWG · Linie · Perioden COC/FC · COC/JWSC · FC/EYOF · Linie · AC (mit Kinder/Junioren).
   Balken = Anlass (`eventid`) in der Cup-Farbe, Tage nur mit Training oder Quali blass; Klick heftet den Tooltip mit Links an.
@@ -571,7 +581,7 @@ Die Seite liest die DB nur (read-only).
   Ski length (`renderSkiLength`): Rechner und Tabelle nach den Specifications 2026/27 C 1.2.1.1 (BMI 21 = 145 %, je 0.125 BMI
   0.5 % weniger bis BMI 16; Jugend 140 %), mit allen 2501 Feldern des PDFs verglichen; Bindung C 2.3.1.1: höchstens 57 % der Skilänge ab Spitze (`skiFront`); Links auf die Seiten des PDFs (`skiRule`); rechts neben der Tabelle Grafik Skilänge nach Gewicht (`skiWeightChart`, Ausschnitt um die Eingabe: ± 3 kg, Ski ± 5 cm, Grösse ± 2 cm; Auswahl per Klick wie SJELO); bei neuer Ausgabe prüfen.
   Rankings (`renderAllRankings`, `sie/all_rankings.py`, `list=rankings&until=…`): M und W, eine Zeile pro Springer mit Punkten und Rang in
-  SJELO, SJP52, WC, WRL, GP, COC, COC Winter, CRL (Frauen ICRL), FC, AC am gewählten Tag (jeder Montag oder letztes Update, gleicher Tag wie SJ Ranking);
+  SJELO, SJP52, WC, WRL, GP, COC, COC Winter, CRL (Frauen ICRL), FC, AC am gewählten Tag (jeder Sonntag oder letztes Update, gleicher Tag wie SJ Ranking);
   Klick auf einen Kopf sortiert. Cups: Saison des Tages mit den Wettkämpfen bis dahin, vor dem ersten Wettkampf der Schlussstand der
   Saison davor (Saison unter dem Kopf). WRL und CRL: 7 Perioden, die laufende bis zum Tag. U23, U20, U18, U17, U16: Rang nach SJELO
   unter den Springern ab Jahrgang Endjahr der Saison − Alter.
@@ -705,7 +715,7 @@ Die Seite liest die DB nur (read-only).
     gesprungen ist (`_linked`, z. B. 74 Springer des Alpen Cups im Dezember 2025): ihr Niveau wäre willkürlich.
     Unterleiste SJELO · SJP52 · Field · Levels · H2H · Matrix · Calculation (`SJ_VIEWS`, `view` in `sie.tournament`; intern elo,
     golf, field, levels, h2h, matrix, info; Calculation: `ELO_INFO`, nur Text). Ein Datum für SJELO, SJP52, Levels, H2H und
-    Matrix (`dayHead`, `wireDay`, `state.sjDay`, nicht gespeichert): jeder Montag oder der letzte Stand (`list_days`; ‹ ›, Tasten
+    Matrix (`dayHead`, `wireDay`, `state.sjDay`, nicht gespeichert): jeder Sonntag (alle Sprünge der Woche, gerechnet am Montagmorgen; bis 27.12.2026 jeder Montag mit den Sprüngen dieses Tages) oder der letzte Stand (`list_days`; ‹ ›, Tasten
     ← →). Daneben nur «▲▼ against» (SJELO und SJP52) und «Best» (Matrix), beide gespeichert. Ansichten ohne SJELO-Liste laden
     nur `list=elo_days`.
     Golf (`sie/golf.py`, `list=golf&from=&until=`): Liste wie die Golf-Weltrangliste (OWGR). Pro Einzelwettkampf (Codex,
@@ -750,7 +760,7 @@ Die Seite liest die DB nur (read-only).
     Matrix (Best 10–40): P(Zeile vor Spalte) = (beobachtet + 10 × Modell) / (Vergleiche + 10) (das Modell als 10 Pseudo-Duelle);
     Tooltip: «A beats B in one jump», direkte Duelle und Durchgänge; Klick: H2H; rechts «Voting rules»: Condorcet, Zyklen, Copeland.
     Over time (`renderLines`, `linesChart`; `list=lines&what=elo|golf&day=&nsa=&fis=`, `golf.lines`): rechts der Listen
-    SJELO und SJP52 gleich: die Listen jedes Montags seit der ersten Rangliste (Männer 04.07.2015),
+    SJELO und SJP52 gleich: die Listen jedes Sonntags seit der ersten Rangliste (Männer 04.07.2015),
     zwei Grafiken Punkte und Rang (log), darunter die gemeinsame Zeitleiste wie Jumper › Overview (`jovZoomBand`, Linien und
     Namen der WC-Perioden `periodMarks`, nach VII stärker, ab 17 Perioden nur noch VII). Anfangs die 52 Wochen
     der Liste. Linien: die 10 Besten der Favoriten-NSA (sonst die 10 Besten) der gewählten Liste und/oder «My choice» bis
@@ -773,7 +783,7 @@ Die Seite liest die DB nur (read-only).
 - SJP52-Tabelle (2026-12-21): in den Wettkampf-Köpfen unter dem Datum die Feldstärke (z. B. 94.62), Tooltip mit der Rechnung
   (Startliste, wie viele der Top 30 der Welt, SJELO-Liste, Mittel der besten 30 Starter und der Top 30, 10^(Abstand/600));
   dort keine roten Karten (`eventHead` mit `strength`, `strengthTip`; `golf._field`: `rated`, `top_in`).
-  Die Feldstärke nimmt seit 2026-12-21 die SJELO-Liste vom Montag vor dem Wettkampf (alle Sprünge bis Sonntag;
+  Die Feldstärke nimmt seit 2026-12-27 die SJELO-Liste vom Sonntag vor dem Wettkampf (alle Sprünge bis und mit diesem Tag; davor die vom Montag;
   vorher die Liste am Ende der WC-Periode davor). Zum Feld zählt seit 2026-12-27 die ganze Startliste der Quali
   (auch Ausgeschiedene, DNS und DSQ), ohne Quali die des 1. Wettkampfdurchgangs. Die Quali hat im Weltcup einen eigenen Codex: sie gehört zum
   nächsten Einzelwettkampf des Anlasses, auch über einen Teamwettkampf hinweg (`golf._add_qualifications`; vor dem Wettkampf nach dem
@@ -819,7 +829,7 @@ Die Seite liest die DB nur (read-only).
   Seite den Stand der letzten Nacht (`golf.STALE_OK`, `golf.stored_usable`, `_list_day`). SJELO wird weiter sofort neu gerechnet.
   Ändert sich der Aufbau der gespeicherten Daten: `golf.FORMAT` erhöhen (dann rechnet der Start der Seite).
   - `sie-pages.db` neben der Datenbank: nur ein Zwischenspeicher, darf gelöscht werden, kommt nicht ins Backup.
-    Springerseite pro Anlass und Springer (`page_jump`), Springerliste, SJELO-Listen der letzten 52 Montage und der besuchten.
+    Springerseite pro Anlass und Springer (`page_jump`), Springerliste, SJELO-Listen der letzten 52 Sonntage und der besuchten.
   - Gültig pro Anlass: `comp_change.n` (Trigger in `db.EVENTS_OF`: Durchgänge, Sprünge, Schanze, Springerliste,
     FIS-Links) und die Prüfsumme des Codes (`EVENT_CODE`, `LIST_CODE`). Nach einem Update werden nur die geänderten Anlässe neu gerechnet.
     `precomputed` ist gültig für `api.data_stamp` (Resultate und Karten) statt nur für den letzten Tag.
@@ -933,7 +943,7 @@ die Units des laufenden Stands neu.
   Laden der PDFs, holt das nächtliche Update den Rest nach. Während ein Timer arbeitet, liegt die Datei `refreshing` neben der DB:
   Die Seite zeigt so lange die Listen von vorher, statt sie selbst zu rechnen.
 - Nächtliches Update: `sie-update.timer` startet `py -m sie.update --nightly`
-  jede Nacht zu einer zufälligen Zeit zwischen 01:13 und 06:54: «Update
+  jede Nacht zu einer zufälligen Zeit zwischen 05:00 und 06:00 (nach den Wettkämpfen in Amerika): «Update
   short», freitags «Update season». «Update week»: die Events von heute
   −3 bis +3 Tage (fehlte eine Nacht: ab dem Tag des letzten Updates), auch die
   Mappen nur dieser Event-Ordner (`archive_xlsx.py --start/--end`), nicht

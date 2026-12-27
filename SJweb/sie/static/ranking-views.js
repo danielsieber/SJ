@@ -46,6 +46,9 @@ const RANKING_LISTS = [
 // without M / W: shown with both filters, after the lists of the women, in alphabetical order
 const GENERAL_LISTS = [["calendar", "Calendar", "season events program schedule timeline M W"], ["documents", "Documents archive", "FIS rules quota calendar PDF"], ["fislinks", "FIS links", "documents rules"],
   ["openpoints", "Open points", "differences errors FIS standings DSQ"], ["calculation", "SJELO + SJP52 Calculation", "SJ Ranking"], ["skilength", "Ski length", "BMI"],
+  ["swisssquads", "SwissSki selection guidelines squads", "Swiss-Ski Kader Selektion SUI"],
+  ["swisswsc", "SwissSki selection guidelines World Championships", "Swiss-Ski WM WSC Selektion SUI Falun"],
+  ["swissjwsc", "SwissSki selection guidelines JWSC", "Swiss-Ski JWM WJC Selektion SUI Otepää Junioren"],
   ["judging", "Judges deductions", "style points marks flight landing telemark outrun fall Haltungsnoten Punktrichter Sprungrichter"]]
   .sort((a, b) => I18N.tr(a[1]).localeCompare(I18N.tr(b[1])));
 // the key used by the women's list, where it has one of its own
@@ -137,7 +140,8 @@ async function renderRankingsPage(workspace) {
   const key = state.rankingList;
   if (key !== "calendar" && GENERAL_LISTS.some(([k]) => k === key)) {
     workspace.replaceChildren();
-    ({ fislinks: renderFisLinks, documents: renderDocuments, skilength: renderSkiLength, judging: renderJudging, openpoints: renderOpenPoints, calculation: renderCalculation })[key](workspace);
+    ({ fislinks: renderFisLinks, documents: renderDocuments, skilength: renderSkiLength, judging: renderJudging, openpoints: renderOpenPoints, calculation: renderCalculation,
+      swisssquads: renderSwissSki, swisswsc: renderSwissSki, swissjwsc: renderSwissSki })[key](workspace);
     return;
   }
   const query = `gender=${gender}&${rankingQuery(key, gender)}`;
@@ -241,7 +245,7 @@ function strengthTip(e) {
   const n = e.rated;
   return `Field strength ${e.strength.toFixed(2)} %\n` +
     `Start list: ${e.starters} jumpers, ${e.top_in} of them in the world's top ${n}\n` +
-    `SJELO list of ${longDate(e.elo_date)} (the Monday before the competition)\n` +
+    `SJELO list of ${longDate(e.elo_date)} (the Sunday before the competition)\n` +
     `Mean SJELO of the best ${n} starters: ${e.field}\n` +
     `Mean SJELO of the world's top ${n}: ${e.world}\n` +
     `Gap: ${e.field} − ${e.world} = ${signed(Math.round(e.gap)) || 0}\n` +
@@ -1089,14 +1093,14 @@ function moveCell(r) {
 }
 const signed = (x, digits = 0) => (x === null || x === undefined ? "" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(digits)}`);
 
-// The head of a list: the title, ‹ the day › (each Monday and the last update; the same for SJELO, SJP52, Levels, H2H
+// The head of a list: the title, ‹ the day › (each Sunday and the last update; the same for SJELO, SJP52, Levels, H2H
 // and Matrix, state.sjDay, «» = the latest; not kept), the controls and a note.
 function dayHead(title, dates, until, controls = "", note = "") {
   const days = [...dates].reverse();   // the newest first: ‹ = older (next option), as in the other lists
   const at = Math.max(0, days.findIndex((d) => d <= until));
   return `<div class="rk-head"><h3>${title}</h3><div class="rk-period">` +
     `<button class="rk-step" data-step="1" title="One week older (←)"${at >= days.length - 1 ? " disabled" : ""}>‹</button>` +
-    `<select class="sj-day" title="The list of this day: each Monday, and the last update">${days.map((d, i) =>
+    `<select class="sj-day" title="The list of this day: each Sunday, and the last update">${days.map((d, i) =>
       `<option value="${i ? d : ""}"${i === at ? " selected" : ""}>${longDate(d)}${i ? "" : " (latest)"}</option>`).join("")}</select>` +
     `<button class="rk-step" data-step="-1" title="One week newer (→)"${at <= 0 ? " disabled" : ""}>›</button></div>` +
     `${controls ? `<div class="tm-ctls">${controls}</div>` : ""}<span class="rk-note">${note}</span></div>`;
@@ -1187,7 +1191,7 @@ function renderTournament(workspace, data) {
     "pts: expected points per jump against the first (linear model points = jumper + round)",
     "Not in the list: fewer than 25 weighted comparisons, or a group that has met nobody else yet (the Alpen Cup at the start of a season)",
     "A, then B beside two jumpers: the head-to-head of both",
-    "The charts: the same list of each Monday, at the level of the list on the left (older lists chained: median change of the jumpers rated in both 0)",
+    "The charts: the same list of each Sunday, at the level of the list on the left (older lists chained: median change of the jumpers rated in both 0)",
     "Default chosen by a backtest (the lists since July 2023 against the competitions of the next 8 weeks, 1.3 million pairs): " +
       "weeks with jumping, half-life 4, better than 30 calendar days for men (77.3 % of the pairs right), the same for women (80 %), " +
       "steadier (summer: a third of the rank changes); training and trial changed less than 0.1 %",
@@ -1596,7 +1600,7 @@ const dropCharts = (box) => {
   old.forEach((c) => c.dispose());
 };
 
-// The SJP52 list of a day (each Monday or the last update), beside it the points and ranks over time.
+// The SJP52 list of a day (each Sunday or the last update), beside it the points and ranks over time.
 async function renderGolf(box, gender) {
   const token = (state.golfToken = (state.golfToken || 0) + 1);   // only the last request draws
   let data;
@@ -1614,14 +1618,14 @@ async function renderGolf(box, gender) {
     `competitions from ${longDate(data.window_start)} · ${data.rows.length} jumpers`);
   const info = rankingInfo([
     `Points of a competition (SJP): factor × 100 × ${r.decay} ^ (rank − 1): 1st 100, 10th 47, 30th 8.9, 50th 1.7; qualification only: a competition with 0 points`,
-    `Factor = 10 ^ ((field − world) / ${r.scale}): field = mean SJELO of the best ${r.field} on the start list of the qualification (without one: of the 1st round), world = mean SJELO of the best ${r.field} jumpers of the same SJELO list (the Monday before the competition) who jumped in the last ${r.active} weeks with jumping: 100 for the win when the best ${r.field} of the world all start, 80 to 99 for most World Cups of the men; whole points per competition`,
+    `Factor = 10 ^ ((field − world) / ${r.scale}): field = mean SJELO of the best ${r.field} on the start list of the qualification (without one: of the 1st round), world = mean SJELO of the best ${r.field} jumpers of the same SJELO list (the Sunday before the competition) who jumped in the last ${r.active} weeks with jumping: 100 for the win when the best ${r.field} of the world all start, 80 to 99 for most World Cups of the men; whole points per competition`,
     `List: the sum of all competitions of ${r.weeks} weeks, all in full: every start can only add points`,
     "A competition replaces one of the same cup in the same week a year ago, whatever the place (Engelberg 2026 the one of Engelberg 2025); what is not replaced drops out when the week is over",
   ], [
     "Like the golf world ranking (OWGR): points by the rank and the strength of the field; the sum over one year as in tennis (ATP), but of all competitions",
     "Backtest 2023-07 … 2026-12 (the competitions of the next 8 weeks): 74 % of the pairs right for men (SJELO 77 %), 75 % for women (SJELO 80 %); rank changes per week in the top 50: 0.7 (men) and 0.5 (women), SJELO 1.5 and 0.8",
     "SJELO: how strong a jumper is now; SJP52: what he achieved in a year, easy to explain",
-    "List: of a Monday or of the last night (‹ › or the keys ← →)" + (data.compare ? `; ▲▼ against the list of ${longDate(data.compare_until)}` : ""),
+    "List: of a Sunday or of the last night (‹ › or the keys ← →)" + (data.compare ? `; ▲▼ against the list of ${longDate(data.compare_until)}` : ""),
     "Columns: the World Cup periods up to the one of the list; grey, not in the sums: in the oldest the competitions already replaced, in the newest the ones after the day of the list",
     "Click a period: sort by it; <b>+ / −</b> before a period: its competitions (point at a cell: the rank); point at the sum: the number of competitions",
   ]);
@@ -1888,7 +1892,7 @@ async function renderLines(box, gender, what, window = {}) {
   const ends = data.period_ends;
   const span = { first: jovMs(data.dates[0]), start: Math.max(jovMs(window.from || last), jovMs(data.dates[0])), to: jovMs(window.day || last),
     end: jovMs(last), last, periods: ends };
-  note.innerHTML = `The lists of each Monday since ${longDate(data.dates[0])} · drag or widen the band below · ` +
+  note.innerHTML = `The lists of each Sunday since ${longDate(data.dates[0])} · drag or widen the band below · ` +
     (golf ? "the sum of the 52 weeks before each day" : "dashed: not in the list (too few jumps)");
   if (data.jumpers.length > 1) note.innerHTML += " · click lines or names on the right to compare them (again: release)";
   // the lines in full colour, the same in both charts: the ones clicked (kept for this gender, SJELO and SJP52)
@@ -2148,7 +2152,7 @@ connected, so pairs that never met are defined too.</li>
 </ul>
 <p><b>SJP52 = sum with a field factor</b></p>
 <ul>
-<li><b>Field factor</b> of competition e, against the SJELO list L of the Monday before the competition (all jumps up to the Sunday):
+<li><b>Field factor</b> of competition e, against the SJELO list L of the Sunday before the competition (all jumps up to this day):
 gap<sub>e</sub> = mean SJELO (top 30 starters) − mean SJELO (top 30 active of L), f<sub>e</sub> = 10<sup>gap<sub>e</sub> / 600</sup> ≤ 1.
 The same list matters: the whole SJELO level sinks over the summer; with the absolute SJELO the same field gave fewer
 points in November than in March.</li>
@@ -2211,7 +2215,7 @@ function renderFisLinks(workspace) {
   documentsPage(workspace, "FIS links", (section, data) => {
     section.querySelector(".rk-note").innerHTML = "Documents of the FIS for ski jumping, on fis-ski.com (as listed there on 22.12.2026) · " +
       "older editions: list «Documents archive»";
-    section.insertAdjacentHTML("beforeend", '<div class="fis-links">' + data.groups.map((g) =>
+    section.insertAdjacentHTML("beforeend", '<div class="fis-links">' + data.groups.filter((g) => g.links.some((l) => l.url)).map((g) =>
       `<div><h4>${escapeHtml(g.title)}</h4><ul>${g.links.filter((l) => l.url).map((l) =>
         `<li><a href="${escapeHtml(l.url)}" target="_blank" rel="noopener">${escapeHtml(l.title)}</a></li>`).join("")}</ul></div>`).join("") + "</div>");
   });
@@ -2235,7 +2239,7 @@ function renderDocuments(workspace) {
     const versions = all.flatMap((g) => g.links.flatMap((l) => l.versions));
     section.querySelector(".rk-note").textContent = versions.length
       ? `${all.reduce((n, g) => n + g.links.length, 0)} documents, ${versions.length} versions` +
-        (data.checked ? ` · last check at the FIS ${documentDate(data.checked)} ${data.checked.slice(11, 16)}` : "")
+        (data.checked ? ` · last check ${documentDate(data.checked)} ${data.checked.slice(11, 16)}` : "")
       : "No documents yet: they come with the next update.";
     if (!versions.length) return;
     section.insertAdjacentHTML("beforeend", '<div class="doc-tools"><input type="search" placeholder="Search (title, season, period …)">' +
@@ -2342,7 +2346,7 @@ function renderAllRankings(workspace, data) {
     }).join("") + "</tr>").join("");
   section.innerHTML = dayHead(`Rankings · ${data.gender === "W" ? "Women" : "Men"}`, data.dates, data.until, "", `${data.rows.length} jumpers`) +
     rankingInfo([], [
-      "Points and rank (Rk) in every ranking as it stood on this day: each Monday or the last update (‹ › or the keys ← →)",
+      "Points and rank (Rk) in every ranking as it stood on this day: each Sunday or the last update (‹ › or the keys ← →)",
       "Click a head: sort by this ranking",
       "Cups: the season of the day with the competitions held up to then; before the first competition of a season the final standings of the season before (the season stands below the name)",
       "U23 to U16: the rank by SJELO among the jumpers of this age; below the name: born in this year or later (as the FIS counts it)",

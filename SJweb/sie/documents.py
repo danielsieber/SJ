@@ -3,6 +3,7 @@ The FIS replaces the file behind the same address, the edition before is then go
 
     py -m sie.documents              # fetch what changed at the FIS (step «FIS documents» of the update)
     py -m sie.documents --wayback    # once: older editions from web.archive.org
+    py -m sie.documents --swiss-past # once: Swiss-Ski, the seasons before (group «SwissSki»: sie.swiss_documents)
 
 Folder: «fis-documents» beside the PDF archive (or SIE_DOCUMENTS): <group>/<title>/<date> <name at the FIS>.pdf and
 index.json (per document its versions, the newest first). Not in the database: «Get server DB» does not touch it.
@@ -19,6 +20,7 @@ import io
 import json
 import os
 import re
+import ssl
 import time
 import urllib.error
 import urllib.request
@@ -26,7 +28,7 @@ from datetime import date, datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
-from . import paths
+from . import paths, swiss_documents
 
 ENV_VARIABLE = "SIE_DOCUMENTS"
 HEADERS = {"User-Agent": "Mozilla/5.0 (SIE ski jumping statistics)"}
@@ -129,9 +131,10 @@ def describe(data: bytes) -> str:
     return " · ".join(lines)[:180]
 
 
-def add(folder: Path, index: dict, document: dict, data: bytes, day: str, source: str, etag: str | None = None) -> bool:
-    """Archives a version; False: this very file is there already."""
-    if not data.startswith(b"%PDF"):
+def add(folder: Path, index: dict, document: dict, data: bytes, day: str, source: str, etag: str | None = None,
+        about: str | None = None, name: str | None = None) -> bool:
+    """Archives a version; False: this very file is there already. about, name: of a page written by us (no PDF)."""
+    if name is None and not data.startswith(b"%PDF"):
         raise ValueError("not a PDF")
     entry = index["documents"].setdefault(document["key"], {"versions": []})
     entry.update(group=document["group"], title=document["title"], url=document["url"])
@@ -144,12 +147,12 @@ def add(folder: Path, index: dict, document: dict, data: bytes, day: str, source
             entry["versions"].sort(key=lambda v: v["date"], reverse=True)
         return False
     place = Path(safe(document["group"])) / safe(document["title"])
-    name = safe(f"{day} {document['url'].rsplit('/', 1)[-1]}")
+    name = safe(f"{day} {name or document['url'].rsplit('/', 1)[-1]}")
     if (folder / place / name).exists():
-        name = f"{name[:-4]} {digest[:8]}.pdf"
+        name = f"{Path(name).stem} {digest[:8]}{Path(name).suffix}"
     (folder / place).mkdir(parents=True, exist_ok=True)
     (folder / place / name).write_bytes(data)
-    version = {"file": (place / name).as_posix(), "date": day, "sha256": digest, "size": len(data), "about": describe(data),
+    version = {"file": (place / name).as_posix(), "date": day, "sha256": digest, "size": len(data), "about": describe(data) if about is None else about,
                "source": source, "saved": date.today().isoformat()}
     if etag:
         version["etag"] = etag
@@ -159,7 +162,11 @@ def add(folder: Path, index: dict, document: dict, data: bytes, day: str, source
 
 def request(url: str, method: str = "GET") -> tuple[bytes, dict]:
     """The content and the headers (names in lower case)."""
-    with urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS, method=method), timeout=60) as response:
+    context = ssl.create_default_context()
+    if url.startswith("https://web.archive.org/"):
+        # Python 3.13 also refuses old root certificates for their form (that of web.archive.org); issuer and host name stay checked
+        context.verify_flags &= ~ssl.VERIFY_X509_STRICT
+    with urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS, method=method), timeout=60, context=context) as response:
         data = response.read(LARGEST + 1)
         if len(data) > LARGEST:
             raise ValueError("larger than 60 MB")
@@ -195,6 +202,8 @@ def update(folder: Path, log=print, get=request, pause: float = PAUSE) -> dict:
             log(f"FIS documents: not read: {document['title']} ({error})")
         finally:
             time.sleep(pause)
+    swiss = swiss_documents.update(folder, index, log, get, pause) if get is request else {"new": [], "failed": []}
+    new, failed = new + swiss["new"], failed + swiss["failed"]
     index["checked"] = datetime.now().replace(microsecond=0).isoformat()
     store(folder, index)
     log(f"FIS documents: {len(documents())} checked, {len(new)} new versions, {len(failed)} not read")
@@ -258,6 +267,9 @@ def overview(folder: Path) -> dict:
             links.append(link)
         link["versions"] = [{"id": v["sha256"][:16], **{k: v.get(k) for k in ("date", "about", "size", "source")}}
                             for v in entry["versions"]]
+    if swiss_documents.GROUP in groups:
+        order = swiss_documents.TITLES
+        groups[swiss_documents.GROUP].sort(key=lambda x: order.index(x["title"]) if x["title"] in order else len(order))
     return {"checked": index.get("checked"), "groups": [{"title": g, "links": links} for g, links in groups.items()]}
 
 
@@ -275,10 +287,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--folder", type=Path, default=None)
     parser.add_argument("--wayback", action="store_true", help="older editions from web.archive.org")
+    parser.add_argument("--swiss-past", action="store_true", help="Swiss-Ski: the documents of the seasons before")
     args = parser.parse_args(argv)
     folder = args.folder or directory()
     if args.wayback:
         wayback(folder)
+    elif args.swiss_past:
+        swiss_documents.past(folder)
     else:
         update(folder)
     return 0   # a document not read does not stop the update (a warning of the run)
