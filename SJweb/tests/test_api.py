@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from sie import api, db
 
@@ -80,6 +81,25 @@ class ApiTests(unittest.TestCase):
         api.drop_unmeasured_speed(jumps)
         self.assertEqual([(j["speed"], j["speed_rank"]) for j in jumps], [(None, None), (88.4, 1), (None, None)])
 
+    def test_speed_off_the_gate_trend_not_measured(self):
+        """More than 6 km/h off the trend: Belshaw 109.8 km/h. From a low gate (Courchevel Q 14.08.2024): real."""
+        def round_(speeds):
+            return {"jumps": [{"speed": v, "gate": gate, "status": None, "speed_rank": n, "tas": v}
+                              for n, (gate, v) in enumerate(speeds, 1)]}
+        first = round_([(20, 109.8)] + [(20, round(93.0 + n / 10, 1)) for n in range(8)]
+                       + [(10, 87.6), (10, 87.7), (10, 87.8), (10, 87.9), (10, 80.0), (0, 93.1)])   # gate 0: not in the list
+        few = round_([(20, 93.0), (20, 93.2), (20, 60.0)])   # too few to tell
+        no_gate = round_([(None, 97.8)] + [(None, 89.0)] * 5)
+        slope = api.add_speed_deviation([first, few, no_gate])
+        jumps = first["jumps"]
+        self.assertEqual([j["speed"] for j in jumps if j["speed"] is None or j["gate"] == 10], [None, 87.6, 87.7, 87.8, 87.9, None])
+        self.assertEqual((jumps[0]["tas"], jumps[0]["speed_dev"], jumps[0]["speed_rank"]), (None, None, None))
+        self.assertEqual((jumps[8]["speed_rank"], jumps[8]["speed_rank_of"]), (1, 13))
+        self.assertEqual((jumps[-1]["speed"], jumps[-1]["speed_dev"]), (93.1, None))
+        self.assertAlmostEqual(slope, 0.56, places=2)
+        self.assertEqual([j["speed"] for j in few["jumps"]], [93.0, 93.2, 60.0])
+        self.assertEqual([j["speed"] for j in no_gate["jumps"]], [None] + [89.0] * 5)
+
     def test_judges_under_18_not_judged(self):
         jumps = [{"jpts": 0.0, "j_a": 0.0, "j_b": 0.0, "j_c": 0.0, "j_d": 0.0, "j_e": 0.0},
                  {"jpts": 21.0, "j_a": 7.0, "j_b": 7.0, "j_c": 7.0, "j_d": 7.0, "j_e": 7.0}]
@@ -138,10 +158,10 @@ class ApiTests(unittest.TestCase):
         old = [{**r, "date": "2025-01-25"} for r in rounds]
         self.assertEqual([api.rank_after_cut(connection, old, 91, fis) for fis in (1, 2, 3, 4, 5)], [None, 2, 3, 4, None])
         self.assertEqual(api.codex_ranks(connection, old), {1: 1, 2: 2, 3: 3, 4: 4})
-        # an exception of the list (Seto, Klingenthal 13.12.2025): the rank of the list
-        api.LIST_RANKS[(2, "C1")] = 30
-        self.assertEqual(api.rank_after_cut(connection, rounds, 91, 2), 30)
-        del api.LIST_RANKS[(2, "C1")]
+        # who kept round 1 all the same (Seto, Klingenthal 13.12.2025): ranked with it, the others after her
+        with mock.patch.object(api, "DSQ_KEEPS", {(2, "C1")}):
+            self.assertEqual([api.rank_after_cut(connection, rounds, 91, fis) for fis in (2, 3)], [2, 3])
+            self.assertEqual(api.codex_ranks(connection, rounds), {1: 1, 2: 2, 3: 3, 4: 4})
         # DNS in the final round (any season): ranked with round 1 (Wolny, Oberhof 15.02.2026: 29th, DNS, 30th)
         connection.execute("UPDATE jump SET status = 'DNS' WHERE round_id = 92 AND fis_code = 2")
         self.assertEqual([api.rank_after_cut(connection, rounds, 91, fis) for fis in (2, 3)], [2, 3])

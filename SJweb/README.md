@@ -205,7 +205,7 @@ Die Seite liest die DB nur (read-only).
     (gewichteter Median der Steigungen zwischen den Gate-Medianen eines
     Durchgangs), das Niveau je Durchgang als Median; nur ein Gate im ganzen
     Wettkampf: Median des Durchgangs (`add_speed_deviation` in `sie/api.py`).
-    Speed unter 50 km/h (in manchen Listen 0.0) gilt überall als nicht
+    Speed unter 50 km/h (in manchen Listen 0.0) oder mehr als 6 km/h neben dem Gate-Trend (`SPEED_OFF` in `add_speed_deviation`, ab 5 gemessenen Sprüngen im Durchgang, ohne Gates neben dem Median; Belshaw 109.8, Sapporo Q 18.01.2026; danach Trend und Speed-Ränge neu) gilt überall als nicht
     gemessen: kein Wert, kein Rang, nicht im Trend (`drop_unmeasured_speed`).
     Ebenso Jurypunkte unter 18 (Mittel unter 6): keine Jpts, keine Noten
     A–E, kein Rang; die Roundpoints bleiben (`drop_unmeasured_judges`).
@@ -388,7 +388,7 @@ Die Seite liest die DB nur (read-only).
   Zeilen. Der Schlussrang auf der Springerseite ebenso
   (`api.rank_after_cut`, Lahti: 29.); DSQ im Finaldurchgang: ab 2025/26 (1. Mai 2025, so die Cup-Stände) kein Rang, vorher Rang mit den
   Punkten der früheren Durchgänge unter den Finalisten wie in der Rangliste (`DSQ_LOSES_ALL`, Kraft
-  Oberstdorf 25.01.2025: 29.; geprüft gegen die Cup-Stände); DNS im Finaldurchgang immer mit den Punkten der früheren Durchgänge (Wolny, Oberhof 15.02.2026: 30.). Ausnahmen, in denen die Rangliste gilt (`api.LIST_RANKS`): Seto, WC Klingenthal 13.12.2025, DSQ (late start) und trotzdem 30. mit 1 Punkt (wohl Fehler der FIS). Sortieren wirkt nur auf die Springer des Durchgangs:
+  Oberstdorf 25.01.2025: 29.; geprüft gegen die Cup-Stände); DNS im Finaldurchgang immer mit den Punkten der früheren Durchgänge (Wolny, Oberhof 15.02.2026: 30.). Ausnahme `api.DSQ_KEEPS`: Seto, WC Klingenthal 13.12.2025, DSQ wegen zu spätem Start (ICR 441.6.5), behielt den 1. Durchgang (30., 1 Punkt; richtig, Daniel 27.12.2026). Alle übrigen DSQ im Finaldurchgang 2025/26 betrafen das Material und verloren laut Cup-Ständen auch den 1. Durchgang. Sortieren wirkt nur auf die Springer des Durchgangs:
   Rk, Bib, St. (Startreihenfolge), Name, NSA, YoB │ Speed, ±Trend, Rk │
   Dist., ±Med, Dpts, Rk │ Wind, Wpts, Rk │ Gate, Gpts │ A–E, Jpts, Rk │ Rpts, Rd Rk │ Total │ DGW, DGW Rk │ Time (hh:mm,
   falls vorhanden), Status. ±Trend: Abweichung zum Gate-Trend des Wettkampfs
@@ -495,7 +495,8 @@ Die Seite liest die DB nur (read-only).
   | `results.gain` | Rang nach dem 1. DG minus Schlussrang je Wettkampf mit 2 DG (Wettkampf = W-Durchgänge bis zur Runde des Schlussrangs) |
   | `results.h2h` | Head-to-head: Punktedifferenz ÷ Meter Value je gemeinsamem Durchgang, Bilanz Durchgänge und Schlussränge |
   | `form` | wie bisher (4 Grafiken, Last 10/30/50/100) |
-  | `speed.all` / `.top1` / `.top10` / `.top30` | ±Trend bzw. gegenüber der schnellsten, 10., 30. Speed |
+  | `speed.all` / `.top1` / `.top10` / `.top30` | ±Trend bzw. gegenüber der schnellsten, 10., 30. Speed; `.top1` unten auf −3 begrenzt, `.top10`/`.top30` feste Skala ±3 (`SPEED_SCALE`, `clampLow`): Werte darüber hinaus als rotes ▼/▲ am Rand, Tooltip mit dem echten Wert, in der Linie als ±3 gezählt (Messfehler bis 6 km/h; grössere lässt der Server weg) |
+  | `speed.weekends` | Speed pro Wochenende (`renderSpeedWeekends`): eine Zeile pro Event, das neuste zuoberst; links Ort, Cup, Tage, Mittel, rechts eine Säule pro Durchgang (Speed ± Gate-Trend, `speed_dev`) in den Farben T/P/Q/C; gleicher Massstab in allen Zeilen (97 % der Werte, mindestens ±0.5; grössere abgeschnitten mit ▲▼), gestrichelte Linie = anderer Tag, dicke Linie = neue Saison |
   | `wind.luck` | Wind-Glück [m] = (Wind − Median) × m pro m/s des Durchgangs + (Wpts − Median) ÷ Meter Value; + = Wind half mehr als die Kompensation nahm |
   | `wind.start` | Startposition (0–100 %) × Wind gegenüber dem Median, Mittel je 10 % |
   | `distance.all` / `.top1` / `.top10` / `.top30` | Distanz − K bzw. gegenüber dem 1., 10., 30. |
@@ -793,7 +794,7 @@ Die Seite liest die DB nur (read-only).
 - SJP52-Ränge (2026-12-21) nach den Regeln der Rangliste (`api.codex_ranks`, gleiche Rechnung wie `rank_after_cut`, `_placings`):
   DSQ im Finaldurchgang ab 2025/26 ohne Rang und ohne Punkte (Schneider, FC Einsiedeln 12.09.2026: 6. im 1. Durchgang, DSQ,
   war 28. mit 1 Punkt), vorher und DNS mit den früheren Punkten unter den Finalisten, die übrigen nach Punkten dahinter
-  (gleiche Punkte gleicher Rang), Ausnahmen `LIST_RANKS`. Vorher reihte SJP52 jeden ohne Finalrang nach dem Rang im
+  (gleiche Punkte gleicher Rang), Ausnahme `DSQ_KEEPS`. Vorher reihte SJP52 jeden ohne Finalrang nach dem Rang im
   1. Durchgang hinter die Finalisten. Ein Durchgang mit Rängen ohne Punkte in der DB (Wisla COC 11.08.2019): nach dem Rang.
   Versionen `golf.store_version` und `jumper_info.form_version` 2: gespeicherte Listen werden neu gerechnet.
 - Jumper › Overview (2026-12-21): Linien zwischen den Gruppen schwarz, innerhalb grau (waagrecht ab Spalte 2, senkrecht);

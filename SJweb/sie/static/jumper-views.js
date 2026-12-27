@@ -14,11 +14,11 @@ const J_GROUPS = [["overview", "jumps", "results"], ["mycharts", "form", "speed"
 const J_VIEW_NAMES = {
   all: "All", top1: "vs 1st", top10: "vs 10th", top30: "vs 30th", event: "Event", ranks: "Ranks", cup: "Cup points",
   gain: "Round gain", h2h: "Head-to-head", training: "Training → comp.", consistency: "Consistency",
-  seasons: "Seasons", style: "Style bonus", luck: "Wind luck", start: "Start position", comps: "Competitions",
+  seasons: "Seasons", style: "Style bonus", luck: "Wind luck", start: "Start position", comps: "Competitions", weekends: "Per weekend",
 };
 const J_SECTION_VIEWS = {
   results: ["ranks", "cup", "gain", "h2h"],
-  speed: ["all", "top1", "top10", "top30"],
+  speed: ["weekends", "all", "top1", "top10", "top30"],
   wind: ["luck", "start"],
   distance: ["all", "top1", "top10", "top30"],
   dgw: ["event", "top1", "top10", "top30", "training", "consistency", "seasons"],
@@ -47,6 +47,7 @@ const J_RENDER = {
   "results.gain": (w) => renderRoundGain(w),
   "results.h2h": (w) => renderHeadToHead(w),
   "speed.all": (w) => renderJumperChart(w, "Speed", "all"),   // the legend: renderJumperChart
+  "speed.weekends": (w) => renderSpeedWeekends(w),
   "wind.luck": (w) => renderWindLuck(w),
   "wind.start": (w) => renderStartPosition(w),
   "distance.all": (w) => renderDistance(w, null),
@@ -282,6 +283,104 @@ function jChart(w, title, info, height) {
   return element;
 }
 
+// ---------- Speed per weekend ----------
+// One row per weekend (event), the newest first: a column per round, his speed less the gate trend (speed_dev), in the
+// colours of Speed · All. The same scale in every row; the few columns beyond it are cut (▲▼), their value is written.
+const SW = { step: 40, bar: 28, left: 34, half: 44, label: 13, foot: 15 };   // px
+function speedWeekendSvg(items, limit) {
+  const zero = SW.label + SW.half;
+  const height = zero + SW.half + SW.label + SW.foot;
+  const width = SW.left + items.length * SW.step + 6;
+  const y = (v) => zero - v / limit * SW.half;
+  const line = (v) => `<line x1="${SW.left}" x2="${width}" y1="${y(v)}" y2="${y(v)}" class="${v ? "" : "zero"}"/>` +
+    `<text x="${SW.left - 5}" y="${y(v) + 3}" class="scale">${v ? signedText(v, limit % 1 ? 2 : 1) : "0"}</text>`;
+  let out = line(limit) + line(0) + line(-limit);
+  items.forEach((x, i) => {
+    const left = SW.left + i * SW.step;
+    const middle = left + SW.step / 2;
+    if (i && x.date !== items[i - 1].date) out += `<line x1="${left}" x2="${left}" y1="4" y2="${height}" class="day"/>`;   // another day
+    const v = x.jump.speed_dev ?? null;
+    if (v === null) {
+      out += `<text x="${middle}" y="${zero - 4}" class="none">–</text>`;
+    } else {
+      const top = y(Math.min(limit, Math.max(v, 0)));
+      const bottom = y(Math.max(-limit, Math.min(v, 0)));
+      const cut = Math.abs(v) > limit ? (v > 0 ? "▲" : "▼") : "";
+      out += `<rect x="${middle - SW.bar / 2}" width="${SW.bar}" y="${top}" height="${Math.max(1, bottom - top)}" fill="${TYPE_COLORS[x.round.round_type]}"/>` +
+        `<text x="${middle}" y="${v < 0 ? bottom + 11 : top - 3}" class="value">${signedText(v, 2)}${cut}</text>`;
+    }
+    out += `<text x="${middle}" y="${height - 3}" class="round">${escapeHtml(x.round.tab)}</text>` +
+      `<rect x="${left}" width="${SW.step}" y="0" height="${height}" class="hit" data-jump="${x.index}"/>`;
+  });
+  return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${out}</svg>`;
+}
+
+// 11.–13.12.2026, 30.12.2026–01.01.2027
+function daysText(from, to) {
+  const [a, b] = [from, to].map((d) => d.split("-").reverse());
+  if (from === to) return a.join(".");
+  if (a[2] !== b[2]) return `${a.join(".")}–${b.join(".")}`;
+  return `${a[0]}.${a[1] === b[1] ? "" : `${a[1]}.`}–${b.join(".")}`;
+}
+
+function renderSpeedWeekends(w) {
+  const items = jumperJumps();
+  items.forEach((x, i) => { x.index = i; });
+  const weekends = [];
+  for (const event of new Set(items.map((x) => x.event))) {
+    const jumps = items.filter((x) => x.event === event);
+    const values = jumps.map((x) => x.jump.speed_dev).filter((v) => v !== null && v !== undefined);
+    if (!values.length) continue;
+    const days = jumps.map((x) => x.date).sort();
+    weekends.push({ event, jumps, mean: jMean(values), from: days[0], to: days[days.length - 1] });
+  }
+  if (!weekends.length) { jPlaceholder(w, "No jumps with a measured speed."); return; }
+  weekends.sort((a, b) => b.to.localeCompare(a.to));
+  const sizes = weekends.flatMap((x) => x.jumps.map((j) => j.jump.speed_dev)).filter((v) => v !== null && v !== undefined)
+    .map(Math.abs).sort((a, b) => a - b);
+  const limit = Math.max(0.5, Math.ceil(sizes[Math.floor((sizes.length - 1) * 0.97)] * 4) / 4);
+  const legend = document.createElement("div");
+  legend.className = "legend";
+  legend.innerHTML = ["T", "P", "Q", "W"].map((t) => `<span><i class="band" style="background:${TYPE_COLORS[t]}"></i>${TYPE_NAMES[t]}</span>`).join("");
+  const section = document.createElement("section");
+  section.className = "ranking";
+  section.innerHTML = `<div class="round-title">Speed per weekend · ${escapeHtml(jumperName())}` +
+    "<span>speed ± gate trend of the competition [km/h] per round · the same scale in every row (▲▼: beyond it) · dashed line: another day</span></div>" +
+    '<table class="ranking-table speed-weekends"><thead><tr><th>Weekend</th><th>Speed ± gate trend per round</th></tr></thead><tbody>' +
+    weekends.map((x, i) => `<tr class="${weekends[i + 1] && jSeason(weekends[i + 1].to) !== jSeason(x.to) ? "season-end" : ""}">` +
+      `<td><b>${escapeHtml(placeOf(x.event))}</b><div><i class="cup-dot" style="background:${cupColor(x.event.category)}"></i>${escapeHtml(x.event.category)} · ` +
+      `${daysText(x.from, x.to)}</div><div class="mean">Mean <b>${signedText(x.mean, 2)}</b> km/h</div></td>` +
+      `<td><div class="sw-chart">${speedWeekendSvg(x.jumps, limit)}</div></td></tr>`).join("") + "</tbody></table>";
+  w.append(legend, section);
+  // the tooltip of the jump, as in the charts; by touch: a tap
+  const table = section.querySelector("table");
+  const tip = document.createElement("div");
+  tip.className = "jump-tip";
+  tip.hidden = true;
+  section.append(tip);
+  const show = (event) => {
+    const hit = event.target.closest("[data-jump]");
+    tip.hidden = !hit;
+    if (!hit) return;
+    const x = items[Number(hit.dataset.jump)];
+    const v = x.jump.speed_dev ?? null;
+    tip.innerHTML = jumpTip(x, ["Speed ±Trend", v === null ? "–" : `${signedText(v, 2)} km/h`]);
+    const place = () => {
+      const box = hit.getBoundingClientRect();
+      const { width, height } = tip.getBoundingClientRect();
+      const page = document.documentElement;
+      tip.style.left = `${Math.max(6, Math.min(box.left + box.width / 2 - width / 2, page.clientWidth - width - 6))}px`;
+      tip.style.top = `${box.bottom + height + 10 <= page.clientHeight ? box.bottom + 4 : Math.max(6, box.top - height - 4)}px`;
+    };
+    place();
+    requestAnimationFrame(place);   // translated by now (i18n.js)
+  };
+  table.addEventListener("mouseover", show);
+  table.addEventListener("click", show);
+  table.addEventListener("mouseleave", () => { tip.hidden = true; });
+  w.addEventListener("scroll", () => { tip.hidden = true; }, { passive: true });
+}
+
 // ---------- Distance ----------
 // All: distance less the K point (comparable over the hills); vs 1st / 10th / 30th of the round.
 function renderDistance(w, ref) {
@@ -324,12 +423,17 @@ function styleBonus(x) {
 // A fall is far below the others: the scale ends at −4, lower values as a
 // triangle at the bottom (the tooltip keeps the real value).
 const STYLE_MIN = -4;
-function clampLow(option, min) {
+// Speed vs 1st / 10th / 30th: a wrong measurement of the fastest puts all others far behind (more than 6 km/h off the
+// gate trend: left out by the server, api.add_speed_deviation)
+const SPEED_SCALE = 3;
+function clampLow(option, min, max = Infinity) {
   for (const series of option.series) {
     if (series.type === "scatter") {
       series.data.forEach((d) => {
         if (d.value && d.value[1] < min) Object.assign(d, { value: [d.value[0], min], symbol: "triangle", symbolRotate: 180,
                                                                      itemStyle: { color: "#c62828", borderColor: "#7a1414" } });
+        else if (d.value && d.value[1] > max) Object.assign(d, { value: [d.value[0], max], symbol: "triangle",
+                                                                 itemStyle: { color: "#c62828", borderColor: "#7a1414" } });
       });
     } else if (series.type === "line") {
       series.data = series.data.map((d) => (Array.isArray(d) && d[1] < min ? [d[0], min] : d));

@@ -373,6 +373,8 @@ def cached_round(connection: sqlite3.Connection, round_: dict, hill: dict | None
 
 
 MIN_SPEED = 50.0   # km/h: below it the speed was not measured (0.0 in some lists)
+SPEED_OFF = 6.0    # km/h off the gate trend: measured wrong
+SPEED_OFF_JUMPS = 5   # with fewer measured jumps in the round the trend does not tell which one is wrong
 MIN_JPTS = 18.0    # judges points: below it (a mean mark under 6) not judged (0 in some lists)
 JUDGE_COLUMNS = ("j_a", "j_b", "j_c", "j_d", "j_e")
 
@@ -418,7 +420,7 @@ def add_single_round_total(connection: sqlite3.Connection, round_id: int, jumps:
 
 def drop_unmeasured_speed(jumps: list[dict]) -> None:
     """A speed under 50 km/h counts as not measured: no speed, no speed rank
-    (the DB keeps the value; the gate trend, TAS and ranks go without it)."""
+    (the DB keeps the value; the gate trend, TAS and ranks go without it). Far off the trend: add_speed_deviation."""
     for jump in jumps:
         if jump["speed"] is not None and jump["speed"] < MIN_SPEED:
             jump["speed"] = None
@@ -761,10 +763,10 @@ def jumper_cups(connection: sqlite3.Connection, fis_code: int) -> list[dict]:
 # From the season 2025/26 a DSQ in the final round takes the points of the earlier rounds
 # too (no rank); before, he kept them and the result list ranked him by them.
 DSQ_LOSES_ALL = "2025-05-01"
-# Exceptions: the rank of the result list and the cup standings although the rule says otherwise
-# (FIS error?), (fis_code, codex) -> rank. Seto, WC W Klingenthal 13.12.2025: DSQ in round 2
-# (late start, ICR 441.6.5), still 30th with 1 point in the list and the final standings.
-LIST_RANKS = {(6388, "2026JP3226"): 30}
+# Those who kept them all the same, (fis_code, codex): Seto, WC W Klingenthal 13.12.2025, DSQ in round 2 for a late start
+# (ICR 441.6.5), 30th with 1 point in the list and the standings (right, Daniel 27.12.2026). The only one of 2025/26 not for
+# her equipment: all others lost round 1 too (compared with the standings: about 35 competitions).
+DSQ_KEEPS = {(6388, "2026JP3226")}
 
 
 def rank_after_cut(connection: sqlite3.Connection, rounds: list[dict], round_id: int,
@@ -785,8 +787,6 @@ def rank_after_cut(connection: sqlite3.Connection, rounds: list[dict], round_id:
     final, ranks = _placings(connection, codex_rounds)
     if not final:
         return None
-    if (fis_code, round_["codex"]) in LIST_RANKS:
-        return LIST_RANKS[(fis_code, round_["codex"])]
     if fis_code in final:
         if final[fis_code]["status"] not in ("DSQ", "DNS"):
             return None
@@ -797,12 +797,9 @@ def rank_after_cut(connection: sqlite3.Connection, rounds: list[dict], round_id:
 def codex_ranks(connection: sqlite3.Connection, codex_rounds: list[dict]) -> dict[int, int]:
     """{fis_code: final rank} of one competition (its W rounds in order) as in the result list, by the rules of
     rank_after_cut: the ranks of the final round, DNS there (before 2025/26 also DSQ) with the points of the
-    earlier rounds among the finalists, the others after them by their points, the exceptions of LIST_RANKS.
+    earlier rounds among the finalists (as DSQ_KEEPS), the others after them by their points.
     Without a rank (DSQ in the final round from 2025/26, DSQ/DNS/NPS earlier): not in it. SJP52 (golf)."""
-    final, ranks = _placings(connection, codex_rounds)
-    codex = codex_rounds[-1]["codex"] if codex_rounds else None
-    ranks.update({fis: rank for (fis, c), rank in LIST_RANKS.items() if c == codex and (fis in final or fis in ranks)})
-    return ranks
+    return _placings(connection, codex_rounds)[1]
 
 
 def _placings(connection: sqlite3.Connection, codex_rounds: list[dict]) -> tuple[dict, dict]:
@@ -830,7 +827,7 @@ def _placings(connection: sqlite3.Connection, codex_rounds: list[dict]) -> tuple
     finalists = {fis: row["points"] for fis, row in final.items()
                  if row["rank"] is not None and row["status"] not in NOT_JUMPED and row["points"] is not None}
     finalists.update({fis: earlier[fis]["points"] for fis, row in final.items()
-                      if row["status"] in keeps and kept(fis)})
+                      if (row["status"] in keeps or (fis, codex_rounds[-1].get("codex")) in DSQ_KEEPS) and kept(fis)})
     ranks = {fis: row["rank"] for fis, row in final.items() if row["rank"] is not None and row["status"] not in ("DSQ", "DNS")}
     ranks.update({fis: 1 + sum(points > finalists[fis] for points in finalists.values())
                   for fis, row in final.items() if row["status"] in ("DSQ", "DNS") and fis in finalists})
@@ -1013,6 +1010,31 @@ def weighted_median(values: list[tuple[float, float]]) -> float | None:
 
 
 def add_speed_deviation(rounds: list[dict]) -> float | None:
+    """'speed_dev' (_speed_trend). A speed more than 6 km/h off the gate trend was measured wrong (Belshaw 109.8 km/h,
+    Sapporo Q 18.01.2026; Trunz 99.9, Predazzo trial 05.02.2022): no speed, no TAS, the speeds of the round ranked
+    again, the trend computed again without it (the DB keeps the value). In a round without any gate: off its median."""
+    while True:
+        slope = _speed_trend(rounds)
+        found = False
+        for round_ in rounds:
+            jumps = [j for j in round_["jumps"] if j["speed"] is not None and j["status"] not in NOT_JUMPED]
+            if len(jumps) < SPEED_OFF_JUMPS:
+                continue
+            middle = statistics.median(j["speed"] for j in jumps) if all(j["gate"] is None for j in jumps) else None
+            wrong = [j for j in jumps if (dev := j["speed_dev"] if middle is None else round(j["speed"] - middle, 2)) is not None
+                     and abs(dev) > SPEED_OFF]
+            if wrong:
+                found = True
+                for jump in wrong:
+                    jump["speed"] = jump["speed_dev"] = jump["tas"] = None
+                for jump in round_["jumps"]:
+                    jump["speed_rank"] = None
+                rank_measured(round_["jumps"], "speed")
+        if not found:
+            return slope
+
+
+def _speed_trend(rounds: list[dict]) -> float | None:
     """'speed_dev': the speed less the gate trend of the competition. The
     slope (km/h per gate) from all rounds together (it depends on the hill,
     not on the round): per round the median speed of each gate, between two
@@ -1022,6 +1044,9 @@ def add_speed_deviation(rounds: list[dict]) -> float | None:
     (slope unknown): the median of the round, as before. Returns the slope."""
     usable = {id(r): [j for j in r["jumps"] if j["speed"] is not None and j["gate"] is not None
                       and j["status"] not in NOT_JUMPED] for r in rounds}
+    for key, jumps in usable.items():   # gate 0 among gates 18: no gate in the list (Niederberger, Iron Mountain 03.03.2023);
+        if jumps and statistics.median(j["gate"] for j in jumps) > 5:   # in Innsbruck 2019 (gates 0 to 3) a real one
+            usable[key] = [j for j in jumps if j["gate"]]
     pairs: list[tuple[float, float]] = []
     for jumps in usable.values():
         by_gate: dict = defaultdict(list)
@@ -1058,22 +1083,27 @@ def rank(jumps: list[dict], key: str, target: str, lowest_first: bool = False) -
         jump[f"{target}_of"] = len(values) if ranked else None
 
 
+def rank_measured(jumps: list[dict], key: str) -> None:
+    """The ranks of 'speed' or 'distance' (add_ranks)."""
+    if all(j[f"{key}_rank"] is None for j in jumps):
+        rank(jumps, key, f"{key}_rank")
+    # Among the jumpers of the same (jumped) gate: '7' of '20'.
+    by_gate: dict = defaultdict(list)
+    for jump in jumps:
+        by_gate[jump["gate"]].append(jump)
+    for gate, group in by_gate.items():
+        rank(group, key, f"{key}_gate_rank")
+        if gate is None:
+            for jump in group:
+                jump[f"{key}_gate_rank"] = jump[f"{key}_gate_rank_of"] = None
+
+
 def add_ranks(jumps: list[dict]) -> None:
     """Ranks in the round ('_of': of how many); speed and distance from the
     list, where it prints none (competition, qualification) computed, and
     among the jumpers of the same gate."""
     for key in ("speed", "distance"):
-        if all(j[f"{key}_rank"] is None for j in jumps):
-            rank(jumps, key, f"{key}_rank")
-        # Among the jumpers of the same (jumped) gate: '7' of '20'.
-        by_gate: dict = defaultdict(list)
-        for jump in jumps:
-            by_gate[jump["gate"]].append(jump)
-        for gate, group in by_gate.items():
-            rank(group, key, f"{key}_gate_rank")
-            if gate is None:
-                for jump in group:
-                    jump[f"{key}_gate_rank"] = jump[f"{key}_gate_rank_of"] = None
+        rank_measured(jumps, key)
     rank(jumps, "rpts", "rpts_rank")
     rank(jumps, "wpts", "wind_rank")
     rank(jumps, "jpts", "jury_rank")

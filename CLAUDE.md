@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-27 (SwissSki: Selektionsrichtlinien und Dokumente; Wochenlisten vom Sonntag, Update 05–06 Uhr)
+Zuletzt aktualisiert: 2026-12-27 (Speed pro Wochenende, Speed-Messfehler ±6 km/h zum Gate-Trend, Seto)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -89,8 +89,8 @@ Durchgangs-Titel in Timeline-Farben (`roundTitleColor`); Grafiken 16:10,
 2 (ab 1800 px 3) + ein Drittel sichtbar (`chartSize(perRow)`); Aggregat gleich
 gross; Flaggen an NSA-Achsen (`fitAxisName` misst auch Bilder).
 Dann: Leisten 34 px ohne Farben, Auswahl weiss/fett/grüner Strich;
-«‹ Back to My charts» nach «open» (`state.myBack`); Speed < 50 km/h gilt als
-nicht gemessen (`api.drop_unmeasured_speed`, DB unverändert).
+«‹ Back to My charts» nach «open» (`state.myBack`); Speed < 50 km/h oder (2026-12-27) mehr als
+6 km/h neben dem Gate-Trend gilt als nicht gemessen (`api.drop_unmeasured_speed`, `add_speed_deviation`, DB unverändert).
 Field «Gap to the one ahead»: Legende unter dem Titel (☆ in der Werkzeugleiste).
 Danach (gepusht): Jpts < 18 nicht gemessen; Leiste in Gruppen
 Overview·Results ┃ My charts·Speed…Points ┃ Field (DGW nach Distance); Tab Fair
@@ -234,8 +234,8 @@ Schlussrang (keine Teamwettkämpfe), Rang fett/klein, WC · GP · COC · FC · A
 zwischen den Saisons, Balken in Cup-Farbe (100 = voll), Wettkämpfe nur in den Standings grau. Rangregeln in
 `api.rank_after_cut`: DSQ im Finaldurchgang ab 2025/26 (`DSQ_LOSES_ALL` 2025-05-01) kein Rang, vorher mit den
 früheren Punkten eingereiht (Kraft Oberstdorf 25.01.2025: 29.); DNS im Finaldurchgang immer eingereiht (Wolny
-Oberhof 15.02.2026: 30.); Ausnahmen mit dem Listenrang `api.LIST_RANKS` (Seto Klingenthal 13.12.2025: 30.,
-wohl FIS-Fehler). Vinatzer FC Notodden 11.12.2026: DSQ, FIS-Standings geben trotzdem 45 (wohl Fehler, keine
+Oberhof 15.02.2026: 30.); Ausnahme `api.DSQ_KEEPS` (Seto Klingenthal 13.12.2025: 30.,
+zu spät gestartet; richtig, Daniel 2026-12-27). Vinatzer FC Notodden 11.12.2026: DSQ, FIS-Standings geben trotzdem 45 (wohl Fehler, keine
 Ausnahme). Gegen die Standings geprüft (Skript im Scratchpad `check_ranks.py`): 2025/26–2026/27 nur diese Fälle.
 Grosse DGW-Grafik: dicke Linie zwischen Wettkämpfen, Tooltip «Gate 16». Standings-Import: neueste lesbare
 Liste, neues FIS-Layout, AC/OPA-Listen, `PARSER_VERSION` 5 (nächster Import liest alles neu, ca. 10 Min.;
@@ -557,7 +557,16 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Lists › Open points (`sie/open_points.py`, `open-points.js`, Tabelle `open_point`; README): jeder Import vergleicht die Schlussränge mit den
   Cup-Wertungen ab 2025/26. Neue Fälle sehen nur Admins (auch ☰ «Offene Punkte zu prüfen: n»), freigegebene alle, mit ⚠ in den Cup-Listen,
   Resultaten und auf der Springerseite; von selbst gelöst, wenn die Wertung wieder stimmt. Punkte bleiben die der FIS.
-- Vinatzer ist lokal und auf dem Server freigegeben (die beiden DBs wissen nichts voneinander; Kommandozeile: README). Zu prüfen sind noch Cai (FC Kranj 20.09.2026), Droz Vincent (AC Chaux-Neuve 09.01.2026), Seto (WC Klingenthal 13.12.2025).
+- Vinatzer ist lokal und auf dem Server freigegeben (die beiden DBs wissen nichts voneinander; Kommandozeile: README). Zu prüfen sind noch Cai (FC Kranj 20.09.2026), Droz Vincent (AC Chaux-Neuve 09.01.2026).
+- Seto (WC Klingenthal 13.12.2025, DSQ zu spät gestartet) ist richtig (Daniel, 2026-12-27): `api.DSQ_KEEPS`, vorher `LIST_RANKS`; der Fall löst sich beim nächsten Import. Alle
+  anderen DSQ im Final 2025/26 (Material) verloren laut Cup-Ständen auch den 1. Durchgang, das Datum `DSQ_LOSES_ALL` (2025-05-01) bleibt.
+
+## Speed pro Wochenende, Messfehler, Seto (2026-12-27, gepusht, Deploy läuft)
+
+- Springer › Speed › «Pro Wochenende» (zuvorderst, `speed.weekends`, `renderSpeedWeekends`): eine Zeile pro Event, eine Säule pro Durchgang (Speed ± Gate-Trend).
+- Speed mehr als 6 km/h neben dem Gate-Trend gilt überall als nicht gemessen (`SPEED_OFF`, `api.add_speed_deviation`; 52 Werte, Belshaw 109.8 Sapporo Q
+  18.01.2026, Trunz 99.9 Predazzo); Trend und Speed-Ränge danach neu, DB unverändert. Gate 0 zwischen hohen Gates: Speed bleibt, kein Wert zum Trend.
+- Speed zum 1.: unten auf −3 begrenzt; zum 10./30.: feste Skala ±3 (`SPEED_SCALE`), darüber hinaus rotes ▲▼ am Rand. Seto: siehe «Offene Punkte».
 
 ## SwissSki, Wochenlisten vom Sonntag, Nacht-Update 05–06 Uhr (2026-12-27, deployt 19a4825 20:12, Eintrag c533f1c im sieberlab-Repo, nicht gepusht)
 
@@ -569,7 +578,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   ohne Kartennummern). Frühere Saisons einmal pro Rechner: `py -m sie.documents --swiss-past` (ca. 8 Min.; **auf dem zweiten PC noch zu machen**).
   Kaderstatus 2018/19 und 2019/20 nirgends gefunden. Tests SJweb 237 OK.
 - Zu prüfen: Oberstdorf, ob die Quali 0328 (28.12.) vor dem Wettkampf 0022 (29.12.) die Feldstärke gibt (Startliste eingelesen, Zuordnung stimmt).
-- Noch nicht deployt: Startlisten nehmen den Wettkampftag statt des Druckdatums im PDF (`start_lists.head`; für die Quali ohne Wirkung).
+- Danach (mit dem nächsten Abschnitt deployt): Startlisten nehmen den Wettkampftag statt des Druckdatums im PDF (`start_lists.head`; für die Quali ohne Wirkung).
 
 ## Feldstärke nach der Startliste, SJP, Ski length (2026-12-27, deployt 5722d65 17:35, Eintrag 660f6d2 im sieberlab-Repo, nicht gepusht)
 

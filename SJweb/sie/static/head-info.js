@@ -102,6 +102,8 @@ const HEAD_INFO = [
   [".cup-table", "Points", "Cup points of the jumper", "standings"],
   [".cup-table", "Leader", "Cup points of the leader", "standings"],
   [".cup-table", "Events with points", "Competitions in which he scored cup points", "standings"],
+  [".speed-weekends", "Weekend", "Place, cup, days and the mean of his rounds; the newest first", "sie"],
+  [".speed-weekends", /.*/, "His speed less the gate trend of the competition, one column per round; +: faster than the trend", "sie"],
   [".cup-comps", "Competition", "Individual competitions (no team events), newest first", "rl"],
   [".cup-comps", "RL", "The FIS result list (opens the PDF)", "rl"],
   [".cup-comps", "Rank/of", "Final rank / ranked jumpers", "rank"],

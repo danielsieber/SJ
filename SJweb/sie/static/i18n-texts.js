@@ -653,7 +653,7 @@ Start number (bib)¦Startnummer (Bib)¦Startnummere (Bib)
 Start number¦Startnummer¦Startnummere
 Name as printed in the result list¦Name wie in der Resultatliste gedruckt¦Name wie i de Resultatlischte druckt
 Nation (national ski association)¦Nation (nationaler Skiverband)¦Nation (nationale Skiverband)
-Speed in km/h (under 50 km/h: not measured, left out)¦Speed in km/h (unter 50 km/h: nicht gemessen, weggelassen)¦Speed i km/h (under 50 km/h: nöd gmässe, wäggla)
+Speed in km/h (under 50 km/h or more than 6 km/h off the gate trend: not measured, left out)¦Speed in km/h (unter 50 km/h oder mehr als 6 km/h neben dem Gate-Trend: nicht gemessen, weggelassen)¦Speed i km/h (under 50 km/h oder meh als 6 km/h näbe em Gate-Trend: nöd gmässe, wäggla)
 Distance in m¦Weite in m¦Wiiti i m
 Distance [m]¦Weite [m]¦Wiiti [m]
 Distance points¦Weitenpunkte¦Wiitepünkt
@@ -1159,9 +1159,21 @@ Median {} summer #¦Median {} Sommer #¦Median {} Summer #
 Speed vs the fastest [km/h]¦Speed zum Schnellsten [km/h]¦Speed zum Schnällschte [km/h]
 Speed vs the #th fastest [km/h]¦Speed zum #.-Schnellsten [km/h]¦Speed zum #.-Schnällschte [km/h]
 speed ± gate trend of the competition [km/h]¦Speed ± Gate-Trend des Wettkampfs [km/h]¦Speed ± Gate-Trend vom Wettkampf [km/h]
+Per weekend¦Pro Wochenende¦Pro Wuchenänd
+Weekend¦Wochenende¦Wuchenänd
+Speed per weekend¦Speed pro Wochenende¦Speed pro Wuchenänd
+Speed ± gate trend per round¦Speed ± Gate-Trend pro Durchgang¦Speed ± Gate-Trend pro Durchgang
+speed ± gate trend of the competition [km/h] per round¦Speed ± Gate-Trend des Wettkampfs [km/h] pro Durchgang¦Speed ± Gate-Trend vom Wettkampf [km/h] pro Durchgang
+the same scale in every row (▲▼: beyond it)¦in jeder Zeile der gleiche Massstab (▲▼: darüber hinaus)¦i jedere Ziile dr gliich Massstab (▲▼: drüber use)
+dashed line: another day¦gestrichelte Linie: anderer Tag¦gstrichleti Linie: andere Tag
+No jumps with a measured speed.¦Keine Sprünge mit gemessener Speed.¦Kei Sprüng mit gmässener Speed.
+Place, cup, days and the mean of his rounds; the newest first¦Ort, Cup, Tage und das Mittel seiner Durchgänge; das neuste zuoberst¦Ort, Cup, Täg und s Mittel vo sine Durchgäng; s neuschte zoberscht
+His speed less the gate trend of the competition, one column per round; +: faster than the trend¦Seine Speed minus Gate-Trend des Wettkampfs, eine Säule pro Durchgang; +: schneller als der Trend¦Sini Speed minus Gate-Trend vom Wettkampf, e Süüle pro Durchgang; +: schnäller als dr Trend
 speed behind the fastest of the round¦Speed-Rückstand auf den Schnellsten des Durchgangs¦Speed-Ruckstand uf de Schnällscht vom Durchgang
 speed behind the #th fastest of the round¦Speed-Rückstand auf den #.-Schnellsten des Durchgangs¦Speed-Ruckstand uf de #.-Schnällscht vom Durchgang
 all corrected with the gate trend [km/h]¦alle mit dem Gate-Trend korrigiert [km/h]¦alli mit em Gate-Trend korrigiert [km/h]
+red ▲▼: beyond ±# (mostly a wrong measurement), at the edge, counts as ±# in the line¦rotes ▲▼: über ±# hinaus (meist ein Messfehler), am Rand, zählt in der Linie als ±#¦rots ▲▼: über ±# use (meischt en Mässfähler), am Rand, zellt i dr Linie als ±#
+red ▼: below −# (mostly a wrong measurement), at the bottom, counts as −# in the line¦rotes ▼: unter −# (meist ein Messfehler), am unteren Rand, zählt in der Linie als −#¦rots ▼: under −# (meischt en Mässfähler), am undere Rand, zellt i dr Linie als −#
 vertical lines: ski brand¦senkrechte Linien: Skimarke¦sänkrächti Linie: Skimarke
 Wind luck [m]¦Windglück [m]
 estimate [m]: (his wind − median wind of the round) × metres per m/s of the round (distance with the gate points as metres over the wind, least squares) + (his wind points − median) ÷ meter value · +: the wind helped more than the compensation took¦Schätzung [m]: (sein Wind − Medianwind des Durchgangs) × Meter pro m/s des Durchgangs (Weite mit den Gate-Punkten als Meter über dem Wind, kleinste Quadrate) + (seine Windpunkte − Median) ÷ Meterwert · +: Der Wind half mehr, als die Kompensation nahm¦Schätzig [m]: (sin Wind − Medianwind vom Durchgang) × Meter pro m/s vom Durchgang (Wiiti mit de Gate-Pünkt als Meter über em Wind, chliinschti Quadrat) + (sini Windpünkt − Median) ÷ Meterwärt · +: De Wind hät meh ghulfe, als d Kompensation gnoh hät

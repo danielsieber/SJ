@@ -3297,7 +3297,7 @@ const TABLE_COLUMNS = [
   ["NSA", (j) => nsaText(j), "text"], ["YoB", (j) => j.birth_year, "num", { group: true }],
   // a rank at the end of its section (the same as in the tooltip): speed of the
   // same gate «3/28», the others of all («Rk /57» in the head)
-  ["Speed", (j) => j.speed, "num1", { title: "Speed in km/h (under 50 km/h: not measured, left out)" }],
+  ["Speed", (j) => j.speed, "num1", { title: "Speed in km/h (under 50 km/h or more than 6 km/h off the gate trend: not measured, left out)" }],
   ["±Trend", (j) => j.speed_dev, "dev", { title: "±Trend: the speed less the gate trend of the competition, in km/h.\n" +
     "The trend: how much faster per gate higher (from all rounds), the level of the round: its median.\n" +
     "+ green: faster than expected from his gate, − red: slower." }],
@@ -3758,7 +3758,8 @@ function eventBands(option, events) {
 // Balls per round type over the time and the mean (or median) per event as a line.
 const signedText = (v, digits = 1) => `${v > 0 ? "+" : ""}${fmt(v, digits)}`;
 
-function timeSeries(option, items, valueOf, useMedian = false, tipValue = null) {
+// low, high: values beyond count as these in the mean (a wrong measurement; the balls: clampLow).
+function timeSeries(option, items, valueOf, useMedian = false, tipValue = null, low = -Infinity, high = Infinity) {
   for (const type of ["T", "P", "Q", "W"]) {
     const data = items.filter((x) => x.round.round_type === type && valueOf(x) !== null)
       .map((x) => ({ value: [x.date, valueOf(x)], tip: jumpTip(x, tipValue && tipValue(valueOf(x))) }));
@@ -3772,7 +3773,7 @@ function timeSeries(option, items, valueOf, useMedian = false, tipValue = null) 
     const v = valueOf(x);
     if (v === null) continue;
     if (!byEvent.has(x.event)) byEvent.set(x.event, []);
-    byEvent.get(x.event).push(v);
+    byEvent.get(x.event).push(Math.min(high, Math.max(low, v)));
   }
   const means = [...byEvent].map(([event, values]) => [event.date, useMedian ? median(values)
     : values.reduce((a, b) => a + b, 0) / values.length])
@@ -3807,13 +3808,20 @@ function renderJumperChart(workspace, tab, ref = "") {
     const element = fullChart(workspace, `Speed · ${escapeHtml(name)}`,
       (ref === "all" ? "speed ± gate trend of the competition [km/h]"
         : `speed behind the ${ref === "" ? "fastest" : `${refName(ref)} fastest`} of the round, all corrected with the gate trend [km/h]`) +
-      " · line: mean per event · vertical lines: ski brand");
+      " · line: mean per event · vertical lines: ski brand" +
+      (ref === "all" ? "" : ref === "" ? " · red ▼: below −3 (mostly a wrong measurement), at the bottom, counts as −3 in the line"
+        : " · red ▲▼: beyond ±3 (mostly a wrong measurement), at the edge, counts as ±3 in the line"));
     const option = timeOption(ref === "all" ? "Speed ±Trend [km/h]"
       : `Speed vs the ${ref === "" ? "fastest" : `${refName(ref)} fastest`} [km/h]`);
     option.series = [];
     timeSeries(option, items, (x) => (ref === "all" ? x.jump.speed_dev ?? null : behindValue(x.round, "speed_dev", ref)), false,
                (v) => [ref === "all" ? "Speed ±Trend" : `Speed vs the ${ref === "" ? "fastest" : `${refName(ref)} fastest`}`,
-                       `${signedText(v, 2)} km/h`]);
+                       `${signedText(v, 2)} km/h`], ref === "all" ? -Infinity : -SPEED_SCALE, ref === "all" ? Infinity : SPEED_SCALE);
+    if (ref === "") clampLow(option, -SPEED_SCALE);
+    else if (ref !== "all") {
+      clampLow(option, -SPEED_SCALE, SPEED_SCALE);
+      Object.assign(option.yAxis, { min: -SPEED_SCALE, max: SPEED_SCALE });   // the same scale for everyone
+    }
     // A vertical line where the ski brand changes.
     const marks = [];
     let brand = null;
