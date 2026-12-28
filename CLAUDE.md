@@ -43,7 +43,7 @@ Zuletzt aktualisiert: 2026-12-28 (provisorische Punkte und rote Karten, SJP und 
   - «Art. …» in den Regeln der Listen führt auf die Seite im FIS-Reglement: Adressen und Seitenzahlen in `FIS_RULES` (gleiche Datei),
     jede Saison prüfen (`linkArticles`).
 
-## Letzte Arbeit (2026-12-10/11): Inputs 25–35 und Fairness (gepusht, noch nicht deployt)
+## Letzte Arbeit (2026-12-10/11): Inputs 25–35 und Fairness (deployt c7bc7ac 21:32, Eintrag 99d607d im sieberlab-Repo, nicht gepusht)
 
 Commit 4d931ce enthält die 24 Inputs davor (Marker, flache Flaggen, Trenner,
 Rounds-Menü, Hill-data-Quellen, Skimarken in SJpdf). Danach lokal umgesetzt,
@@ -68,7 +68,7 @@ P2 nur noch Roundpoints × Startorder); Ranglisten: Spalte St., Rang-Spalten je
 Section, gelber Zeilen-Hover; Equipment control ohne EQCR: DNS nicht mehr
 gelistet.
 
-## Neue Struktur und «My charts» (2026-12-11, gepusht, noch nicht deployt)
+## Neue Struktur und «My charts» (2026-12-11, deployt c7bc7ac 21:32, Eintrag 99d607d im sieberlab-Repo, nicht gepusht)
 
 Rückkehrpunkt: Commit fe32bf4 «Fairness: n on its own line» (gepusht).
 Umgesetzt (README Abschnitt Webseite):
@@ -561,7 +561,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Seto (WC Klingenthal 13.12.2025, DSQ zu spät gestartet) ist richtig (Daniel, 2026-12-27): `api.DSQ_KEEPS`, vorher `LIST_RANKS`; der Fall löst sich beim nächsten Import. Alle
   anderen DSQ im Final 2025/26 (Material) verloren laut Cup-Ständen auch den 1. Durchgang, das Datum `DSQ_LOSES_ALL` (2025-05-01) bleibt.
 
-## Provisorische Punkte und Karten, SJP bei den Sprüngen (2026-12-28, gepusht, noch nicht deployt)
+## Provisorische Punkte und Karten, SJP bei den Sprüngen (2026-12-28, deployt c7bc7ac 21:32, Eintrag 99d607d im sieberlab-Repo, nicht gepusht)
 
 - **Provisorische Punkte** in den Cup-Listen (`rankings._provisional`): aus den Schlussrängen, bis der Cup-Stand der FIS da ist; grau kursiv, «prov.».
   Quoten, CRL, WRL und Rankings bleiben offiziell. Gegenprobe: 229 von 231 Wettkämpfen gleich.
