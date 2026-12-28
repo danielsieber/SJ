@@ -229,7 +229,7 @@ def competition_cards(connection: sqlite3.Connection, comp_id: int) -> list[dict
         "SELECT DISTINCT j.fis_code FROM jump j JOIN round r ON r.round_id = j.round_id WHERE r.comp_id = ?", (comp_id,))}
     keys = ("fis_code", "card", "card_status", "valid_from", "valid_until", "superseded_by", "race_date", "category",
             "place", "violation", "remark", "red_number", "codex")
-    return [{k: c[k] for k in keys} for c in cards_module.all_cards(connection) if c["fis_code"] in codes]
+    return [{**{k: c[k] for k in keys}, "provisional": c.get("provisional", False)} for c in cards_module.all_cards(connection) if c["fis_code"] in codes]
 
 
 def cards(connection: sqlite3.Connection, gender: str = "M", season: int | None = None) -> dict:

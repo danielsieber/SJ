@@ -113,7 +113,7 @@ class CrlTests(unittest.TestCase):
         whole = rankings.cup_season(connection, "COC", "M", "all", today="2026-12-20")
         self.assertEqual((whole["season"], [c["label"] for c in whole["columns"]]), (2026, ["I", "II", "III", "IV", "V", "VI", "VII"]))
         self.assertEqual([(r["name"], r["total"]) for r in whole["rows"]], [("X One", 100), ("Y Two", 60)])
-        self.assertEqual(whole["progress"], {"done": 2, "of": 3})
+        self.assertEqual(whole["progress"], {"done": 2, "of": 3, "provisional": 0})
         winter = rankings.cup_season(connection, "COC", "M", "win", today="2026-12-20")
         self.assertEqual([(r["name"], r["total"], r["rank"]) for r in winter["rows"]], [("Y Two", 60, 1), ("X One", 20, 2)])
         summer = rankings.cup_season(connection, "COC", "M", "sum", today="2026-12-20")
@@ -130,6 +130,54 @@ class CrlTests(unittest.TestCase):
         # the result list of a competition held
         rankings.add_pdfs(connection, "M", summer)
         self.assertEqual(summer["columns"][1]["list"][0].get("round_id"), 5)
+        connection.close()
+
+    def test_provisional_points(self):
+        """The result list is there, the cup standing of the FIS not yet: the points of the ranks, marked."""
+        connection = db.connect(":memory:")
+        for number, day in ((1, "2026-12-27"), (2, "2026-12-28"), (3, "2026-11-20")):
+            connection.execute("INSERT INTO cup_standing_event(cup, gender, season, event_no, place, date) "
+                               "VALUES ('COC', 'M', '2026/2027', ?, 'Engelberg, SUI (HS140)', ?)", (number, day))
+        connection.executemany("INSERT INTO cup_standing(cup, gender, season, name, nsa, fis_code, points) VALUES ('COC','M','2026/2027',?,?,?,?)",
+                               [("One Xaver", "AUT", 1, json.dumps({"1": 100})), ("Two Yves", "SUI", None, json.dumps({"1": 80}))])
+        connection.execute("INSERT INTO competition(comp_id, name, gender, category, place) VALUES (1, '2026-12-28 M COC Engelberg HS140', 'M', 'COC', 'Engelberg')")
+        connection.executemany("INSERT INTO round(round_id, comp_id, jump_id, round_no, round_type, date, codex, source_rl) VALUES (?,1,?,?,'W',?,?,?)",
+                               [(1, "a", 1, "2026-12-28", "2027JP0364", "2027JP0364RL1"),
+                                (3, "c", 3, "2026-11-20", "2027JP0300", "2027JP0300RL")])
+        jumps = [(1, "ONE Xaver", "AUT", 3, None, 100), (2, "TWO Yves", "SUI", 1, None, 120), (3, "NEW Zeno", "GER", 2, None, 110),
+                 (4, "OUT Max", "AUT", None, "DSQ", None)]
+        put = lambda round_id: connection.executemany(
+            "INSERT INTO jump(round_id, fis_code, name_pdf, nsa, rank, status, total) VALUES (?,?,?,?,?,?,?)", [(round_id, *j) for j in jumps])
+        put(1)
+        put(3)
+        connection.row_factory = lambda cursor, row: {d[0]: v for d, v in zip(cursor.description, row)}
+        lists = lambda: rankings.cup_season(connection, "COC", "M", "win", today="2026-12-28")
+        totals = lambda data: {r["name"]: r["total"] for r in data["rows"]}
+        data = lists()   # only RL1: the second round may follow; an old event without points stays empty
+        self.assertEqual((totals(data), data["progress"]["provisional"]), ({"One Xaver": 100, "Two Yves": 80}, 0))
+        connection.execute("INSERT INTO round(round_id, comp_id, jump_id, round_no, round_type, date, codex, source_rl) "
+                           "VALUES (2, 1, 'b', 2, 'W', '2026-12-28', '2027JP0364', '2027JP0364RL')")
+        put(2)
+        data = lists()
+        self.assertEqual(totals(data), {"Two Yves": 180, "One Xaver": 160, "NEW Zeno": 80})   # Yves: no code in the standing
+        self.assertEqual(data["progress"], {"done": 2, "of": 3, "provisional": 1})
+        self.assertEqual((data["running"]["done"], data["running"]["of"]), (1, 2))   # beside the quotas: the official ones
+        self.assertEqual([e["key"] for c in data["columns"] for e in c["list"] if e.get("provisional")], ["COC|2026/2027|2"])
+        # the standing of the FIS arrives: it counts
+        connection.execute("UPDATE cup_standing SET points = ? WHERE fis_code = 1", (json.dumps({"1": 100, "2": 45}),))
+        data = lists()
+        self.assertEqual((totals(data), data["progress"]["provisional"]), ({"One Xaver": 145, "Two Yves": 80}, 0))
+        # the season standings (FC, AC) alike
+        for table in ("cup_standing", "cup_standing_event"):
+            connection.execute(f"UPDATE {table} SET cup = 'FC'")
+        connection.execute("UPDATE competition SET category = 'FC'")
+        connection.execute("UPDATE cup_standing SET points = ? WHERE fis_code = 1", (json.dumps({"1": 100}),))
+        data = rankings.season_list(connection, "FC", "M", today="2026-12-28")
+        self.assertEqual(totals(data), {"Two Yves": 180, "One Xaver": 160, "NEW Zeno": 80})
+        self.assertEqual([e["key"] for e in data["events"] if e.get("provisional")], ["2"])
+        # a team event (shared ranks) gives none
+        connection.execute("UPDATE jump SET rank = 1 WHERE rank IS NOT NULL")
+        self.assertEqual(rankings.season_list(connection, "FC", "M", today="2026-12-28")["progress"]["provisional"], 0)
         connection.close()
 
     def test_best_per_nation(self):

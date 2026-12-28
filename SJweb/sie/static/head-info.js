@@ -64,6 +64,7 @@ const HEAD_INFO = [
   [RESULTS, "Total", null, "rl"],
   [RESULTS, "Rank", "Final rank of the competition (rank / ranked jumpers), in the row of the jump it comes from", "rank"],
   [RESULTS, /^(Cup|WC|GP|COC|ICOC|FC|AC)$/, "Cup points of the final rank (after Total in the last competition round)", "cupPoints"],
+  [".jumper-table", "SJP", null, "sjp"],
   [RESULTS, "Time", null, "time"],
   [RESULTS, "Status", null, "rl"],
   [RESULTS, "DGW", null, "sie"],

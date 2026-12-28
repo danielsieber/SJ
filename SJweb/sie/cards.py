@@ -10,7 +10,9 @@ From 2026/27 the FIS list counts. A card it does not have (the list not fetched,
 comes from the Equipment Control Report («Yellow Card …», «Red Card …») or else from the DSQ reason of
 the result list («YC …», «RC …»); a DSQ without a card mark is no card (not every DSQ is one from
 2026/27). Such a card is valid 12 months (to the day before a year later); a red card ends the open
-yellow card and is the second red card while a red window runs; no suspension, no quota cut.
+yellow card and is the second red card while a red window runs; no suspension, no quota cut. A yellow card while
+another one is open makes a red card (the result list only says «YC»). Every red card that is not in the FIS list
+is provisional (pink on the pages) until the list has it.
 """
 
 from __future__ import annotations
@@ -149,7 +151,10 @@ def _fallback(connection: sqlite3.Connection, listed: list[dict]) -> list[dict]:
                     category="QUA" if x["round_type"] == "Q" else x["category"], race=x["comp"], card=x["card"],
                     valid_from=x["date"], valid_until=until, card_status="Active" if until >= today else "Expired")
         earlier = [c for c in by_jumper.get(x["fis_code"], []) if c["race_date"] < x["date"] <= (c["valid_until"] or "")]
+        if any(c["card"] == "Yellow" and not c["superseded_by"] for c in earlier):
+            card["card"] = "Red"
         if card["card"] == "Red":
+            card["provisional"] = True
             card["red_number"] = 2 if any(c["card"] == "Red" for c in earlier) else 1
             for c in earlier:
                 if c["card"] == "Yellow" and not c["superseded_by"]:

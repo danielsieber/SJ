@@ -144,6 +144,7 @@ class LocalPageTests(unittest.TestCase):
         self.assertEqual(page("list=elo_days")["kind"], "tournament")
         self.assertEqual(page("list=golf&part=list&compare=7")["compare"], 7)
         self.assertIn("events", page("list=golf&part=events&from=2015-01-01"))
+        self.assertIn("strengths", page("list=golf&part=strengths"))
         self.assertEqual(len(page("list=lines&what=elo&nsa=SUI")["jumpers"]), 10)
 
     def test_local_only_from_this_computer(self):

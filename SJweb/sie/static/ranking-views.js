@@ -196,7 +196,12 @@ const nsaCell = (r) => `<td class="nsa-cell">${rankingFlag(r.nsa)}${escapeHtml(r
   `${r.nsa_rank ? `<span class="nsa-rank" title="Rank within the nation">${r.nsa_rank}</span>` : ""}</td>`;
 const nameCell = (r, extra = "") => `<td class="name${extra}">${r.fis_code
   ? `<a href="#jumper=${r.fis_code}" data-jumper="${r.fis_code}">${escapeHtml(r.name)}</a>` : escapeHtml(r.name)}</td>`;
-const progressText = (p) => (p && p.of && p.done < p.of ? `after ${p.done} of ${p.of} competitions` : "");
+const progressText = (p) => [p && p.of && p.done < p.of ? `after ${p.done} of ${p.of} competitions` : "",
+  p && p.provisional ? `${p.provisional} provisional` : ""].filter(Boolean).join(" · ");
+// a competition whose cup standing the FIS has not published yet: the points from the ranks of the result list
+const PROVISIONAL_TIP = "Provisional: from the ranks of the result list, until the cup standing of the FIS is there";
+const provisionalSum = (r, events) => events.reduce((sum, e) => sum + (e.provisional ? r.events[e.key] || 0 : 0), 0);
+const provisionalSumTip = (n) => (n ? ` title="of these ${n} provisional"` : "");
 // The state of a period above its table: running brown and bold, complete black; no competitions: a note.
 const stateLine = (label, p) => (!p || !p.of ? "" : p.done < p.of
   ? `<p class="rk-state running">period ${label}: after ${p.done} of ${p.of} competitions</p>`
@@ -232,6 +237,7 @@ function eventHead(e, sortBy, options = {}) {
     `${e.replaced ? " · replaced by this season: does not count" : e.later ? " · after the day of this list: does not count" : ""} · click: sort${cardLines.length ? `\n${escapeHtml(cardLines.join("\n"))}` : ""}">` +
     (e.cup_label ? `<small class="cup" style="color:${golfColor(e.cup_label)}">${e.cup_label}</small>` : "") +
     `${escapeHtml(headPlace(e.place))}<small>${shortDate(e.date)}</small>` +
+    (e.provisional ? `<small class="rk-prov" title="${PROVISIONAL_TIP}">prov.</small>` : "") +
     (options.strength ? `<small class="rk-strength" title="${escapeHtml(strengthTip(e))}">${e.field == null ? "–" : e.strength.toFixed(2)}</small>` : "") +
     (e.pdf || e.round_id ? `<a class="rk-pdf" href="${escapeHtml(e.pdf || `/pdf/${e.round_id}/rl`)}" target="_blank" rel="noopener" ` +
       `title="FIS result list ${escapeHtml(shortPlace(e.place))} ${shortDate(e.date)}">PDF</a>` : "") +
@@ -272,15 +278,17 @@ function rankingHead(title, available, current, label, dates, progress, note = "
 // The block «Rules» (what the FIS rules say) and «Info» (how to read the list).
 // A competition cell of a list: the cup points; the card given there instead (DSQ: no points), a thin band
 // at the bottom while a card is valid (as the timeline of YC), hatched where the jumper was suspended.
+const CARD_WAITING = "provisional: red card after the second yellow one, confirmation by the FIS sanctions list outstanding";
 const CARD_BAND_TITLE = { yellow: "yellow window", red: "red window", "yellow-red": "yellow card in a red window",
-  dark: "red card in a red window" };
+  dark: "red card in a red window", prov: CARD_WAITING };
 function eventCell(r, e, sortBy, data) {
   const state = e.cards && e.cards[String(r.fis_code)];
   const suspended = (e.suspended || []).some((c) => String(c.fis_code) === String(r.fis_code));
   const cls = ["pts", "event", sortBy === `e:${e.key}` ? "sorted" : "", state && state.band ? `cb-${state.band}` : "",
-    suspended ? "cb-suspended" : "", e.replaced || e.later ? "replaced" : ""].filter(Boolean).join(" ");
+    suspended ? "cb-suspended" : "", e.replaced || e.later ? "replaced" : "",
+    e.provisional ? "provisional" : ""].filter(Boolean).join(" ");
   const card = state && state.card ? (state.card === "Yellow" ? '<i class="card yellow-card"></i>'
-    : state.card === "Red2" ? '<i class="card red-card"></i><i class="card red-card"></i>' : '<i class="card red-card"></i>') : "";
+    : state.card === "Prov" ? '<i class="card red-card prov-card"></i>' : state.card === "Red2" ? '<i class="card red-card"></i><i class="card red-card"></i>' : '<i class="card red-card"></i>') : "";
   const title = [card ? `${state.card === "Yellow" ? "Yellow" : state.card === "Red2" ? "Second red" : "Red"} card here` : "",
     state && state.band ? CARD_BAND_TITLE[state.band] : "", suspended ? "suspended" : ""].filter(Boolean).join(" · ");
   const list = (data && data.card_list && data.card_list[String(r.fis_code)]) || [];
@@ -294,7 +302,7 @@ function eventCell(r, e, sortBy, data) {
   const perRank = rank ? golfPoints(rank, data.rules.decay) : 0;
   const sum = rank ? [`Points for rank ${rank} = ${perRank.toFixed(2)} (win = 100)`, `Field strength = ${e.strength.toFixed(2)} %`,
     `SJP points: ${e.strength.toFixed(2)} % × ${perRank.toFixed(2)} = ${(e.strength * perRank / 100).toFixed(2)} → ${r.events[e.key]}`] : [];
-  const tip = [result, ...sum, title, ...lines].filter(Boolean).join("\n");
+  const tip = [result, ...sum, e.provisional && r.events[e.key] ? PROVISIONAL_TIP : "", title, ...lines].filter(Boolean).join("\n");
   // an open point (result list and standings differ): the points of the standings also beside a card, with ⚠
   const mark = started || !data ? "" : pointMarkEvent(e.key.includes("|") ? e.key : `${data.cup}|${data.season}|${e.key}`, data.gender, r.fis_code);
   if (mark) return `<td class="${cls}"${tip ? ` title="${escapeHtml(tip)}"` : ""}>${card}${r.events[e.key] || 0}${mark}</td>`;
@@ -540,8 +548,8 @@ function renderWindowList(workspace, data, key) {
       : `<td class="num">${r.rank}.</td>`;
     return `<tr class="${cls}">${first}${nameCell(r)}${nsaCell(r)}` +
       data.columns.map((c, i) => (isOpen(c) ? c.list.map((e) => eventCell(r, e, sortBy, data)).join("") : "") +
-        `<td class="pts${sortBy === i ? " sorted" : ""}${isOpen(c) ? " opened" : ""}${blockEnd(i)}">${r.points[i] || ""}</td>`).join("") +
-      `<td class="num total${byTotal ? " sorted" : ""}">${r.total}</td></tr>`;
+        `<td class="pts${sortBy === i ? " sorted" : ""}${isOpen(c) ? " opened" : ""}${blockEnd(i)}"${provisionalSumTip(provisionalSum(r, c.list))}>${r.points[i] || ""}</td>`).join("") +
+      `<td class="num total${byTotal ? " sorted" : ""}"${provisionalSumTip(provisionalSum(r, data.columns.flatMap((c) => c.list)))}>${r.total}</td></tr>`;
   }).join("");
   const names = { wrl: "World Ranking List", wc45: "World Cup Quota · allocation list top 45", wc35: "World Cup Quota · allocation list top 35",
     coc: "Continental Ranking List", icoc: "Inter-Continental Ranking List" };
@@ -695,7 +703,7 @@ function renderSeasonList(workspace, data) {
     `<th class="num sortable${sortBy === "total" ? " down" : ""}" data-sort="total" title="Sum of the season · click: sort">Sum</th>`;
   const body = rows.map((r) => `<tr class="${favClass(r)}"><td class="num">${r.rank}.</td>${nameCell(r)}${nsaCell(r)}` +
     data.events.map((e) => eventCell(r, e, sortBy, data)).join("") +
-    `<td class="num total${sortBy === "total" ? " sorted" : ""}">${r.total}</td></tr>`).join("");
+    `<td class="num total${sortBy === "total" ? " sorted" : ""}"${provisionalSumTip(provisionalSum(r, data.events))}>${r.total}</td></tr>`).join("");
   const section = document.createElement("section");
   section.className = "ranking crl-page";
   section.innerHTML = rankingHead(`${data.cup === "FC" ? "FIS Cup" : "Alpen Cup"} · ${data.gender === "W" ? "Women" : "Men"}`,
@@ -742,6 +750,7 @@ const cardDayShort = (iso) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` :
 const CARD_TIMELINE_LEGEND = '<div class="ct-legend"><span><i class="ct-key yellow"></i>yellow window (12 months)</span>' +
   '<span><i class="ct-key red"></i>red window after a red card (12 months: a second red card means 4 competitions)</span>' +
   '<span><i class="ct-key yellow-red"></i>yellow card in a red window</span><span><i class="ct-key dark"></i>red card in a red window</span>' +
+  `<span title="${CARD_WAITING}"><i class="ct-key prov"></i>provisional red card</span>` +
   '<span><i class="ct-key suspended"></i>suspended</span><span><i class="card yellow-card"></i><i class="card red-card"></i>the card</span>' +
   '<span><i class="ct-key today"></i>today</span></div>';
 
@@ -763,7 +772,7 @@ function cardTimelineBar(list, x, today) {
     const window = reds.filter((r) => r.race_date <= a && a < r.valid_until);
     const second = window.some((r) => (r.red_number || 1) >= 2);
     const yellow = list.some((c) => yellowActive(c, a));
-    const kind = second ? "dark" : yellow && window.length ? "yellow-red" : yellow ? "yellow" : window.length ? "red" : "";
+    const kind = window.some((r) => r.provisional) ? "prov" : second ? "dark" : yellow && window.length ? "yellow-red" : yellow ? "yellow" : window.length ? "red" : "";
     const lastSeg = segments[segments.length - 1];
     if (lastSeg && lastSeg.kind === kind && lastSeg.b === a) lastSeg.b = b;   // one piece: no hairline between equal parts
     else if (kind) segments.push({ kind, a, b });
@@ -771,7 +780,7 @@ function cardTimelineBar(list, x, today) {
   const suspended = reds.filter((r) => r.start_from).map((r) =>
     `<span class="ct-suspended" style="left:${x(r.race_date)}%;width:${Math.max(x(r.start_from) - x(r.race_date), 0.4)}%"></span>`);
   const marks = list.map((c) => `<span class="ct-mark" style="left:${x(c.race_date)}%">${c.card === "Red"
-    ? ((c.red_number || 1) >= 2 ? '<i class="card red-card"></i><i class="card red-card"></i>' : '<i class="card red-card"></i>')
+    ? `<i class="card ${cardClass(c)}"></i>`.repeat((c.red_number || 1) >= 2 ? 2 : 1)
     : '<i class="card yellow-card"></i>'}</span>`);
   return segments.map((g) => `<span class="ct-seg ${g.kind}" style="left:${x(g.a)}%;width:${x(g.b) - x(g.a)}%"></span>`).join("") +
     suspended.join("") + `<span class="ct-today" style="left:${x(today)}%"></span>` + marks.join("");
@@ -782,6 +791,7 @@ const supersededDay = (c) => {
   return found ? `${found[3]}-${found[2]}-${found[1]}` : null;
 };
 function cardStatus(c, today) {
+  if (c.provisional) return "provisional";
   if (c.card === "Red") return c.start_from && c.start_from > today ? "suspended" : "served";
   if (supersededDay(c)) return "→ red";
   return c.valid_until >= today ? "open" : "expired";
@@ -791,7 +801,7 @@ function cardStatus(c, today) {
 // suspension of the card hovered (newest first) and its rule.
 // one line per card of a jumper, oldest first (YC timeline and the list cells)
 const cardChainLines = (cards) => cards.map((c, i) => `${i + 1}. ${c.card === "Red" ? "RC" : "YC"} ${cardDayLong(c.race_date)} ${c.category} ${c.place} – ` +
-  `${c.violation || ""}${c.remark ? ` (${c.remark})` : ""}${c.card === "Red" ? ` – Red window ends ${cardDayLong(c.valid_until)}`
+  `${c.violation || ""}${c.remark ? ` (${c.remark})` : ""}${c.card === "Red" ? ` – Red window ends ${cardDayLong(c.valid_until)}${c.provisional ? ` – ${CARD_WAITING}` : ""}`
     : supersededDay(c) ? ` – became the red card of ${cardDayLong(supersededDay(c))}` : ` – Yellow window ends ${cardDayLong(c.valid_until)}`}`);
 // The windows of a jumper's cards, oldest first: «Red window from 06.12.2026 to 05.12.2027», «Yellow window from …»;
 // both when a yellow card follows a red one. A yellow card that became a red card has no window of its own; ended: «(ended)»
@@ -844,7 +854,7 @@ function renderCards(workspace, data) {
     if (!byJumper.has(c.fis_code)) byJumper.set(c.fis_code, []);
     byJumper.get(c.fis_code).push(c);
   }
-  const icon = (c) => `<i class="card ${c.card === "Red" ? "red-card" : "yellow-card"}"></i>`;
+  const icon = (c) => `<i class="card ${cardClass(c)}"></i>`;
   const red = all.filter((c) => c.card === "Red").length;
   const section = document.createElement("section");
   section.className = "ranking crl-page cards-page";
@@ -862,7 +872,7 @@ function renderCards(workspace, data) {
   const uniq = (get) => [...new Set(all.map(get).filter(Boolean))].sort();
   const filters = `<div class="cards-filters">${options("card", ["Yellow", "Red"], "Card")}${options("what", uniq((c) => c.sanction), "What")}` +
     `${options("cup", uniq((c) => c.category), "Cup")}${options("nsa", uniq((c) => c.nsa), "NSA")}` +
-    `${options("status", ["open", "suspended", "served", "→ red", "expired"], "State")}` +
+    `${options("status", ["open", "suspended", "provisional", "served", "→ red", "expired"], "State")}` +
     `<label>Search <input type="search" data-filter="q" value="${escapeHtml(ui.filter.q)}" placeholder="name, place, reason"></label></div>`;
   const matches = (c) => {
     const f = ui.filter;
@@ -887,6 +897,7 @@ function renderCards(workspace, data) {
       ["card", "Card", (c) => `${c.card}${c.red_number || ""}`], ["what", "What", (c) => c.sanction], ["cup", "Cup", (c) => c.category],
       ["place", "Place", (c) => c.place], ["reason", "Reason", (c) => c.violation], ["state", "State", (c) => `${c.status} ${c.start_from || c.valid_until}`]];
     const stateText = (c) => {
+      if (c.provisional) return `<span title="${CARD_WAITING}">provisional</span> · red window until ${cardDayShort(c.valid_until)}${c.valid_until.slice(2, 4)}`;
       if (c.card === "Red") return `${c.suspension_count || ""} comp.${c.suspension_level ? ` ${c.suspension_level}` : ""} · start from ${cardDayShort(c.start_from)}` +
         `${c.status === "suspended" ? " · <b>suspended</b>" : " · served"}${c.quota_cut ? ` · ${c.nsa} −${c.quota_cut} quota` : ""}` +
         ` · red window until ${cardDayShort(c.valid_until)}${c.valid_until.slice(2, 4)}`;

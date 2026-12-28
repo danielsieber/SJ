@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-27 (Speed pro Wochenende, Speed-Messfehler ±6 km/h zum Gate-Trend, Seto)
+Zuletzt aktualisiert: 2026-12-28 (provisorische Punkte und rote Karten, SJP und Feldstärke auf der Springerseite)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -560,6 +560,16 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Vinatzer ist lokal und auf dem Server freigegeben (die beiden DBs wissen nichts voneinander; Kommandozeile: README). Zu prüfen sind noch Cai (FC Kranj 20.09.2026), Droz Vincent (AC Chaux-Neuve 09.01.2026).
 - Seto (WC Klingenthal 13.12.2025, DSQ zu spät gestartet) ist richtig (Daniel, 2026-12-27): `api.DSQ_KEEPS`, vorher `LIST_RANKS`; der Fall löst sich beim nächsten Import. Alle
   anderen DSQ im Final 2025/26 (Material) verloren laut Cup-Ständen auch den 1. Durchgang, das Datum `DSQ_LOSES_ALL` (2025-05-01) bleibt.
+
+## Provisorische Punkte und Karten, SJP bei den Sprüngen (2026-12-28, gepusht, noch nicht deployt)
+
+- **Provisorische Punkte** in den Cup-Listen (`rankings._provisional`): aus den Schlussrängen, bis der Cup-Stand der FIS da ist; grau kursiv, «prov.».
+  Quoten, CRL, WRL und Rankings bleiben offiziell. Gegenprobe: 229 von 231 Wettkämpfen gleich.
+- **Provisorische rote Karte** (rosa, `cards._fallback`, `provisional`): zweites «YC» der Rangliste bei offener gelber Karte, bis die Sanktionsliste
+  der FIS die Karte hat; ohne Sperre und Quote.
+- Springer › Sprünge: Spalte SJP, Feldstärke in der Kopfzeile des Events (Tooltip mit Rechnung), «Weite −20.6m» mit Tooltip (Rückstand auf den Besten
+  aus den Rpts; der Name bleibt, Daniel), Wochentag bei der Zeit, mehr senkrechte Linien. Übersicht: Zeitgrafiken starten mit 6 Monaten (`JOV_MONTHS`).
+- «Server-DB holen» behält die lokale Kartenliste, wenn sie neuer ist (`server_db.keep_newer_cards`). Tests SJweb 241 OK.
 
 ## Speed pro Wochenende, Messfehler, Seto (2026-12-27, deployt 0c13922 22:19, Eintrag 8d500a6 im sieberlab-Repo, nicht gepusht)
 

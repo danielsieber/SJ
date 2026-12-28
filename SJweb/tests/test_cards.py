@@ -31,6 +31,30 @@ class DerivedTests(unittest.TestCase):
         made = cards.derived(self.connection)
         self.assertEqual([(c["category"], c["card"]) for c in made], [("FC", "Yellow")])
 
+    def test_second_yellow_of_the_result_list_is_a_provisional_red(self):
+        for comp_id, day, codex in ((1, "2026-11-29", "2027JP0083"), (2, "2026-12-28", "2027JP0328")):
+            self.dsq(comp_id, "WC", day, codex)
+        self.connection.execute("UPDATE jump SET dsq_reason = 'YC SCE C 4.4.6'")
+        found = lambda: [(c["card"], bool(c.get("provisional")), c["superseded_by"]) for c in cards.all_cards(self.connection)]
+        self.assertEqual(found(), [("Yellow", False, "Red card of 28.12.2026"), ("Red", True, None)])
+        # the FIS list has it: its card counts
+        self.connection.execute("INSERT INTO fis_sanction(season, fis_code, name, race_date, codex, card, valid_until) "
+                                "VALUES (2027, 5435, 'X', '2026-12-28', '2027JP0328', 'Red', '2027-12-27')")
+        self.assertEqual([x[:2] for x in found()], [("Yellow", False), ("Red", False)])
+
+    def test_newer_cards_list_kept(self):
+        from sie import sanctions, server_db
+        path = Path(self.directory.name)
+        other = db.connect(path / "copy.db")
+        for connection, stamp, card in ((self.connection, "2026-12-28 20:21:26", "Red"), (other, "2026-12-28 19:00:29", "Yellow")):
+            connection.execute("INSERT INTO fis_sanction(season, fis_code, name, race_date, codex, card) VALUES (2027, 1, 'X', 'd', 'c', ?)", (card,))
+            db.set_meta(connection, sanctions.STAMP_KEY, stamp)
+            connection.commit()
+        self.assertTrue(server_db.keep_newer_cards(path / "sie.db", path / "copy.db"))
+        self.assertEqual(tuple(other.execute("SELECT card FROM fis_sanction").fetchall()[0])[0], "Red")
+        self.assertFalse(server_db.keep_newer_cards(path / "copy.db", path / "sie.db"))
+        other.close()
+
 
 if __name__ == "__main__":
     unittest.main()

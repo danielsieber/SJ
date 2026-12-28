@@ -268,7 +268,7 @@ def add_cards(connection: sqlite3.Connection, gender: str, data: dict) -> dict:
                         cuts = event.setdefault("quota_cuts", {})
                         cuts[card["nsa"]] = cuts.get(card["nsa"], 0) + card["quota_cut"]
     # the cards of the jumpers with a band, for the tooltip (state['active']: their indices)
-    data["card_list"] = {f: [{k: c[k] for k in ("card", "race_date", "category", "place", "sanction", "violation", "remark", "valid_until",
+    data["card_list"] = {f: [{k: c.get(k) for k in ("provisional", "card", "race_date", "category", "place", "sanction", "violation", "remark", "valid_until",
                                                  "superseded_by", "red_number", "suspension_level", "suspension_count",
                                                  "suspension_until")} for c in by_jumper[f]] for f in shown}
     return data
@@ -285,7 +285,8 @@ def _superseded_day(text: str | None) -> str | None:
 def card_state(cards: list, day: str, place: str | None = None, codex: str | None = None) -> dict | None:
     """The cards of one jumper at a competition on day (as the timeline of Lists › YC):
     band yellow (yellow window), red (red window), yellow-red (a yellow card in a red window),
-    dark (a red card in a red window); card: the card given at this competition (Yellow, Red, Red2).
+    dark (a red card in a red window), prov (a red card not yet in the FIS list); card: the card given at this
+    competition (Yellow, Red, Red2, Prov).
     A red card ends the yellow window of the yellow card before (both make the red card).
     codex (four digits): two competitions of the cup on this day; a card belongs to one of them and counts from there."""
     def order(c):   # -1, 0, 1: the card given before, at or after this competition of the day (0 also if unknown)
@@ -298,14 +299,14 @@ def card_state(cards: list, day: str, place: str | None = None, codex: str | Non
     yellows = [c for c in cards if c not in later and c["card"] == "Yellow" and c["race_date"] <= day <= (c["valid_until"] or "")
                and not ((s := _superseded_day(c["superseded_by"])) and s <= day)]
     yellow = bool(yellows)
-    band = ("dark" if any((c["red_number"] or 1) >= 2 for c in reds) else "yellow-red" if yellow and reds
+    band = ("prov" if any(c.get("provisional") for c in reds) else "dark" if any((c["red_number"] or 1) >= 2 for c in reds) else "yellow-red" if yellow and reds
             else "yellow" if yellow else "red" if reds else "")
     given = None
     for c in cards:
         # the card of this competition (a qualification the day before at the same place too)
         late = c["category"] == "QUA" and c["race_date"] < day and (date.fromisoformat(day) - date.fromisoformat(c["race_date"])).days <= 1
         if (c["race_date"] == day or late) and order(c) == 0 and _same_place(c["place"], place):
-            given = "Yellow" if c["card"] == "Yellow" else "Red2" if (c["red_number"] or 1) >= 2 else "Red"
+            given = "Yellow" if c["card"] == "Yellow" else "Prov" if c.get("provisional") else "Red2" if (c["red_number"] or 1) >= 2 else "Red"
     active = [i for i, c in enumerate(cards) if any(c is x for x in reds + yellows)]
     return {"band": band, "active": active, **({"card": given} if given else {})} if band or given else None
 
@@ -429,6 +430,64 @@ def _choose(events: dict, scored: set, season, period, today: str, dates=period_
     if season is None or period is None or (season, period) not in available:
         return available, begun[-1]
     return available, (season, period)
+
+
+# The points of a competition the FIS has not yet put into its cup standing (the STC / WC list comes up to some
+# hours after the result list): from the final ranks of the result list, only in the season standings.
+PROVISIONAL_DAYS = 14   # older events without points are gaps of the standings, not late ones
+
+
+def _provisional(connection: sqlite3.Connection, cup: str, gender: str, events: dict, scored: set, today: str) -> dict:
+    """{key of the event: [(fis_code, name, nsa, points)]} for the events of the cup held in the last days without
+    points: the individual competition of its day and place with its final result list (…RL, not RL1)."""
+    from . import api, open_points   # they need the tables of the import
+
+    since = (date.fromisoformat(today) - timedelta(days=PROVISIONAL_DAYS)).isoformat()
+    recent = [e for e in events.values() if since <= e["date"] <= today]
+    if all(e["key"] in scored for e in recent):
+        return {}
+    categories = PDF_CATEGORIES.get(cup, (cup,))
+    rounds: dict = {}
+    for row in connection.execute(
+            "SELECT r.round_id, r.date, r.codex, r.source_rl, c.place FROM round r JOIN competition c ON c.comp_id = r.comp_id "
+            f"WHERE r.round_type = 'W' AND r.codex IS NOT NULL AND c.gender = ? AND c.category IN ({','.join('?' * len(categories))}) "
+            "AND r.date BETWEEN ? AND ? ORDER BY r.date, r.round_no", (gender, *categories, since, today)):
+        rounds.setdefault(row["codex"], []).append(dict(row))
+    held: dict = {}   # (day, place) -> the individual competitions, by codex
+    for codex, mine in sorted(rounds.items()):
+        final = connection.execute("SELECT rank FROM jump WHERE round_id = ? AND rank IS NOT NULL", (mine[-1]["round_id"],)).fetchall()
+        if final and len({j["rank"] for j in final}) >= 0.7 * len(final):   # a team event: shared ranks
+            held.setdefault((mine[-1]["date"], _first_word(mine[-1]["place"])), []).append(mine)
+    groups: dict = {}
+    for event in sorted(recent, key=lambda e: e["no"]):
+        groups.setdefault((event["date"], _first_word(event["place"])), []).append(event)
+    found = {}
+    for where, group in groups.items():
+        there = held.get(where, [])
+        if not there:   # the place written otherwise (Val di Fiemme, Predazzo): the only one of the day
+            there = [mine for (day, _), all_there in held.items() if day == where[0] for mine in all_there]
+            if len(there) != 1:
+                continue
+        # several on one day: the order of the list is that of the codices, only if all of them are there
+        if len(there) != len(group):
+            continue
+        for event, mine in zip(group, there):
+            if event["key"] in scored or not (mine[-1]["source_rl"] or "").endswith("RL"):
+                continue
+            ranks = {f: rank for f, rank in api.codex_ranks(connection, mine).items() if f and 1 <= rank <= len(open_points.POINTS)}
+            marks = ",".join("?" * len(mine))
+            names = {j["fis_code"]: j for j in connection.execute(
+                f"SELECT fis_code, name_pdf, nsa FROM jump WHERE round_id IN ({marks})", [m["round_id"] for m in mine])}
+            if ranks:
+                found[event["key"]] = [(f, names[f]["name_pdf"], names[f]["nsa"], open_points.POINTS[rank - 1])
+                                       for f, rank in ranks.items()]
+    return found
+
+
+def _mark_provisional(listed: list[dict], provisional: dict) -> None:
+    for event in listed:
+        if event["key"] in provisional:
+            event["provisional"] = True
 
 
 def _labels(available: list[tuple]) -> list[dict]:
@@ -720,18 +779,31 @@ def season_list(connection: sqlite3.Connection, cup: str = "FC", gender: str = "
         points = {k: v for k, v in json.loads(row["points"] or "{}").items() if v}
         rows.append({"fis_code": row["fis_code"], "name": row["name"], "nsa": row["nsa"],
                      "total": row["total"] if row["total"] is not None else sum(points.values()), "events": points})
+    provisional = _provisional(connection, cup, gender, events, {k for r in rows for k in r["events"]}, today)
+    by_code = {r["fis_code"]: r for r in rows if r["fis_code"]}
+    by_name = {(r["name"].casefold(), r["nsa"]): r for r in rows if not r["fis_code"]}
+    for key, results in provisional.items():
+        for fis, name, nsa, points in results:
+            row = by_code.get(fis) or by_name.get(((name or "").casefold(), nsa))
+            if row is None:
+                row = by_code[fis] = {"fis_code": fis, "name": name, "nsa": nsa, "total": 0, "events": {}}
+                rows.append(row)
+            row["events"][key] = points
+            row["total"] += points
     rows = [r for r in rows if r["total"]]
     rows.sort(key=lambda r: (-r["total"], r["name"]))
     _rank_rows(rows)
     scored = {k for r in rows for k in r["events"]}
+    listed = _event_list(events, list(events), today)
+    _mark_provisional(listed, provisional)
     quotas = None
     if cup == "FC":   # the +1 for the COC quota per period of the season
         periods = sorted({period_of(e["date"]) for e in events.values()})
         quotas = season_quotas(connection, "FC", gender, periods, today)
     return {"kind": "season", "gender": gender, "cup": cup, "season": season, "quotas": quotas,
             "available": [{"season": s, "label": s} for s in reversed(seasons)], "rows": rows,
-            "events": _event_list(events, list(events), today),
-            "progress": {"done": sum(1 for k in events if k in scored), "of": len(events)}}
+            "events": listed,
+            "progress": {"done": sum(1 for k in events if k in scored), "of": len(events), "provisional": len(provisional)}}
 
 
 # Season standings by periods (page Lists: WC, GP, COC all / win / sum):
@@ -774,6 +846,16 @@ def cup_season(connection: sqlite3.Connection, cup: str = "WC", gender: str = "M
         season = begun[-1] if begun else seasons[0]
     window = [(season, p) for p in periods]
     in_season = {k for k, e in events.items() if e["period"] in window}
+    official = _scored(events, jumpers)
+    provisional = _provisional(connection, cups[0] if len(cups) == 1 else cup, gender,
+                               {k: events[k] for k in in_season}, official, today)
+    by_name = {(j["name"].casefold(), j["nsa"]): k for k, j in jumpers.items() if not j["fis_code"]}   # standings without the code
+    for key, results in provisional.items():
+        for fis, name, nsa, points in results:
+            jumper = jumpers.get(str(fis)) or jumpers.get(by_name.get(((name or "").casefold(), nsa)))
+            if jumper is None:
+                jumper = jumpers[str(fis)] = {"fis_code": fis, "name": name, "nsa": nsa, "events": {}}
+            jumper["events"][key] = points
     rows = []
     born_from = season + 1 - under if under else None
     births = ({r["fis_code"]: r["birth_year"] for r in connection.execute("SELECT fis_code, birth_year FROM jumper")}
@@ -793,12 +875,13 @@ def cup_season(connection: sqlite3.Connection, cup: str = "WC", gender: str = "M
         keys = [k for k, e in events.items() if e["period"] == (s, p)]
         columns.append({"season": s, "period": p, "label": ROMAN[p - 1], "from": dates(s, p)[0], "to": dates(s, p)[1],
                         "list": _event_list(events, keys, today), "events": len(keys)})
+        _mark_provisional(columns[-1]["list"], provisional)
     scored = _scored(events, jumpers) & in_season
     # the period running today, if it belongs to this list: its state above the table
     current = next(((s, p) for s, p in window if dates(s, p)[0] <= today <= dates(s, p)[1]), None)
     running = None
     if current:
-        running = {"season": current[0], "label": ROMAN[current[1] - 1], **_progress(events, scored, current)}
+        running = {"season": current[0], "label": ROMAN[current[1] - 1], **_progress(events, official, current)}   # beside the quotas: without the provisional ones
     quotas = season_quotas(connection, "WC" if cup in ("WC", "GP") else "COC", gender, window, today, dates)
     return {"kind": "cupseason", "quotas": quotas, "gender": gender, "cup": cups[0], "part": part, "season": season,
             "under": under, "born_from": born_from,
@@ -806,7 +889,7 @@ def cup_season(connection: sqlite3.Connection, cup: str = "WC", gender: str = "M
             "available": [{"season": s, "label": str(s) if part == "sum" else f"{s}/{str(s + 1)[2:]}"}
                           for s in reversed(seasons)],
             "from": columns[0]["from"], "to": columns[-1]["to"], "columns": columns, "rows": rows,
-            "progress": {"done": len(scored), "of": len(in_season)}, "running": running}
+            "progress": {"done": len(scored), "of": len(in_season), "provisional": len(provisional)}, "running": running}
 
 
 def quota_cuts_for(connection: sqlite3.Connection, gender: str, cuts: list[dict], data: dict) -> list[dict]:

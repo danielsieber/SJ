@@ -75,11 +75,14 @@ function jumpCard(jump, round) {
   const code = (c) => String(c || "").slice(-4);
   const card = state.comp.cards.find((c) => c.fis_code === jump.fis_code && c.race_date === round.date
     && (!c.codex || !round.codex || code(c.codex) === code(round.codex)));
-  return card ? card.card : null;
+  return card ? (card.provisional ? "Provisional" : card.card) : null;
 }
 // a card as a chart symbol (upright rectangle) and as an icon in lists
-const CARD_FILL = { Yellow: "#f2c200", Red: "#d01818" };
-const cardIconHtml = (card, title = "") => `<i class="card ${card === "Red" ? "red-card" : "yellow-card"}"` +
+const CARD_FILL = { Yellow: "#f2c200", Red: "#d01818", Provisional: "#f49ab5" };
+// a red card the FIS list does not have yet (sie.cards): pink; also «red-card», so that it counts as one
+const CARD_PROVISIONAL = CARD_WAITING;   // ranking-views.js
+const cardClass = (c) => (c.card === "Red" ? `red-card${c.provisional ? " prov-card" : ""}` : "yellow-card");
+const cardIconHtml = (card, title = "") => `<i class="card ${card === "Provisional" ? "red-card prov-card" : card === "Red" ? "red-card" : "yellow-card"}"` +
   `${title ? ` title="${escapeHtml(title)}"` : ""}></i>`;
 const SETTINGS_KEY = "sie.settings";
 
@@ -488,6 +491,7 @@ async function reloadCompetitions() {
 async function dataUpdated() {
   JUMPER_CACHE.clear();
   GOLF_EVENTS.clear();
+  SJP_STRENGTHS.clear();
   state.rankingData = null;
   state.h2hData = null;
   await loadOpenPoints();
@@ -3349,8 +3353,18 @@ function tableCell(j, [, get, kind, options = {}], best, codex = null) {
     classes.push("num", j.coach_success ? "green" : j.coach_success === false ? "red" : "");
     return `<td class="${classes.join(" ")}" title="Coach request, jury gate ${j.gate_jury ?? "–"}">${j.gate ?? ""} (${j.gate_jury ?? "–"})</td>`;
   }
+  if (kind === "sjp") {   // data-sjp: filled in when the field strengths are here (loadSjp)
+    const tip = v && [`Points for rank ${v.rank} = ${v.perRank.toFixed(2)} (win = 100)`, `Field strength = ${v.strength.toFixed(2)} %`,
+      `SJP points: ${v.strength.toFixed(2)} % × ${v.perRank.toFixed(2)} = ${(v.strength * v.perRank / 100).toFixed(2)} → ${v.points}`].join("\n");
+    return `<td class="${classes.join(" ")} num sjp"${j.final_rank ? ` data-sjp="${j.round.round_id}"` : ""}` +
+      `${v ? ` title="${escapeHtml(tip)}">${v.points}` : ">"}</td>`;
+  }
   if (v === null || v === undefined || v === "") return `<td class="${classes.join(" ")}${kind === "html" ? " dgw-parts" : ""}"></td>`;
   if (kind === "text") return `<td class="${classes.join(" ")}">${escapeHtml(v)}</td>`;
+  if (kind === "daytime") {   // «Mo 13:51»
+    const day = j.round && j.round.date;
+    return `<td class="${classes.join(" ")} num">${day ? `<span class="wd">${weekdayDate(day).split(" ")[0]}</span> ` : ""}${escapeHtml(v)}</td>`;
+  }
   if (kind === "round") return `<td class="${classes.join(" ")}"><a href="#comp=${j.round.comp_id}&tab=results.${j.round.tab}" data-round="${j.round.round_id}">${escapeHtml(v)}</a></td>`;
   if (kind === "name") return `<td class="${classes.join(" ")}">${jumperLink(j.fis_code, escapeHtml(v))}${cardMark(j.fis_code, (j.round && j.round.date) || j.date || (state.comp && state.comp.date))}${pointMark(codex, j.fis_code)}</td>`;
   if (kind === "html") return `<td class="${classes.join(" ")} dgw-parts">${v}</td>`;   // built here, escaped
@@ -3513,6 +3527,65 @@ function renderRoundTab(workspace, round) {
 // a grey bar (newest first), below it his rounds in ascending order.
 const ofText = (rank, of) => (rank === null || rank === undefined ? null : of ? `${rank}/${of}` : String(rank));
 const BEST_OF = { "Dist.": "distance", DGW: "dgw", Rpts: "rpts", Total: "total" };
+// SJP of a competition (as in the SJP52 list): field strength × points of the final rank, whole points. The strengths of
+// all competitions come with the first table (golf.strengths, of the last night), newer ones per event (GOLF_EVENTS).
+const SJP_TITLE = "SJP (Ski Jump Points) of the competition: points of the final rank × field strength";
+const SJP_STRENGTHS = new Map();   // gender -> the request
+let sjpData = null;                // {gender, decay, last, strengths: {codex: %}}
+function sjpOf(j) {
+  const rank = parseInt(j.final_rank, 10);   // «29/61»; DSQ, DNQ: none
+  const strength = sjpData && sjpData.strengths[j.round.codex];
+  if (!rank || strength === undefined || strength === null) return null;
+  const perRank = golfPoints(rank, sjpData.decay);
+  return { rank, strength, perRank, points: Math.round(strength * perRank / 100) };
+}
+
+// The field strength in the bar of an event: «28.0 / 27.3 %», one per individual competition.
+function eventField(compId) {
+  const held = ((sjpData && sjpData.events[compId]) || []).filter((e) => sjpData.strengths[e.codex] != null);
+  if (!held.length) return "";
+  const tip = held.map((e) => {
+    const strength = sjpData.strengths[e.codex], part = sjpData.parts[e.codex];
+    if (!part) return `${weekdayDate(e.date)}: ${strength.toFixed(2)} %`;
+    const values = Object.fromEntries(sjpData.part_names.map((name, i) => [name, part[i]]));
+    return `${weekdayDate(e.date)}\n${strengthTip({ ...values, strength, gap: 600 * Math.log10(strength / 100) })}`;
+  }).join("\n\n");
+  return ` · <i title="${escapeHtml(tip)}"><i>Field strength</i> <i>${held.map((e) => sjpData.strengths[e.codex].toFixed(1)).join(" / ")} %</i></i>`;
+}
+
+async function loadSjp(gender, events, section) {
+  if (!SJP_STRENGTHS.has(gender)) SJP_STRENGTHS.set(gender, getJson(`/api/ranking?gender=${gender}&list=golf&part=strengths`));
+  let data;
+  try { data = await SJP_STRENGTHS.get(gender); } catch { SJP_STRENGTHS.delete(gender); return; }
+  const fill = () => {
+    if (!section.isConnected) return;
+    sjpData = data;
+    const column = JUMPER_COLUMNS.find(([name]) => name === "SJP");
+    const jumps = new Map(events.flatMap(({ rounds }) => rounds.map((r) => [String(r.round_id), r.jump])));
+    section.querySelectorAll("td[data-sjp]").forEach((td) => { td.outerHTML = tableCell(jumps.get(td.dataset.sjp), column, null); });
+    section.querySelectorAll("[data-field]").forEach((span) => { span.innerHTML = eventField(span.dataset.field); });
+  };
+  if (sjpData !== data) fill();
+  // results since the last night: the field strength of the event itself
+  const since = new Date(new Date(data.last) - 14 * 864e5).toISOString().slice(0, 10);
+  const missing = events.filter(({ event, rounds }) => event.date >= since && (!data.events[event.comp_id]
+    || rounds.some((r) => parseInt(r.jump.final_rank, 10) && !(r.codex in data.strengths)))).map(({ event }) => event.comp_id);
+  if (!missing.length) return;
+  await Promise.all(missing.map(async (id) => {
+    if (!GOLF_EVENTS.has(id)) GOLF_EVENTS.set(id, getJson(`/api/ranking?gender=${gender}&list=golf&part=events&comp=${id}`));
+    try {
+      const fresh = (await GOLF_EVENTS.get(id)).events.filter((e) => !e.provisional);
+      fresh.forEach((e) => {
+        if (e.codex in data.strengths) return;
+        data.strengths[e.codex] = e.strength;
+        data.parts[e.codex] = data.part_names.map((name) => e[name]);
+      });
+      data.events[id] = fresh.map(({ codex, date }) => ({ codex, date }));
+    } catch { GOLF_EVENTS.delete(id); }
+  }));
+  fill();
+}
+
 const JUMPER_COLUMNS = [
   ["PDF", (j) => (j.round.source_rl ? j.round.round_id : null), "pdf"],   // FIS result list
   ["Round", (j) => `${j.round.tab} ${j.round.label}`, "round"],   // a link to the results of the round
@@ -3525,14 +3598,17 @@ const JUMPER_COLUMNS = [
     const columns = TABLE_COLUMNS.filter(([name]) => !["Rk", "Bib", "Start", "Name", "NSA", "YoB", "SpRk", "DRk", "WRk", "JRk"].includes(name)).map((column) => {
       if (column[0] === "Rd Rk") return ["Rd Rk", (j) => ofText(j.round_rank ?? j.rpts_rank, j.rpts_rank_of), "rank", { group: true }];
       if (column[0] === "DGW Rk") return ["DGW Rk", (j) => ofText(j.dgw_rank, j.dgw_rank_of), "rank", { group: true }];
+      // the rank columns with the line are left out here: the line after the last value of the section
+      if (["±Trend", "Dpts", "Wpts", "Jpts"].includes(column[0])) return [column[0], column[1], column[2], { ...column[3], group: true }];
       return column;
     });
     // after Total: the final rank of the competition, in the row of the jump it comes from
     const total = columns.findIndex(([name]) => name === "Total");
     columns.splice(total + 1, 0, ["Rank", (j) => j.final_rank ?? null, "rank",
-      { compBold: true, title: "Final rank of the competition (rank / ranked jumpers)" }]);
+      { compBold: true, group: true, title: "Final rank of the competition (rank / ranked jumpers)" }],
+      ["SJP", (j) => sjpOf(j), "sjp", { group: true, title: SJP_TITLE }]);
     const late = columns.filter(([name]) => ["Time", "Status"].includes(name))
-      .map((c) => (c[0] === "Status" ? [c[0], c[1], c[2], { group: true }] : c));
+      .map((c) => (c[0] === "Status" ? [c[0], c[1], c[2], { group: true }] : [c[0], c[1], "daytime", { ...c[3], group: true }]));
     const rest = columns.filter(([name]) => !["Time", "Status"].includes(name));
     const at = rest.findIndex(([name]) => name === "DGW");
     return [...rest.slice(0, at), ...late, ...rest.slice(at)];
@@ -3553,8 +3629,17 @@ function eventSummary(event) {
   const sign = (v) => (v > 0 ? "+" : "");
   return [speed !== null ? `Speed ${sign(speed)}${fmt(speed, 1)}` : null,
           judges !== null ? `Jpts ${fmt(judges / 3, 1)}` : null,
-          behind !== null ? `Dist ${sign(behind)}${fmt(behind, 1)}m` : null]
+          behind !== null ? `<i title="${escapeHtml(behindTip(event))}">Dist ${sign(behind)}${fmt(behind, 1)}m</i>` : null]
     .filter(Boolean).map((text) => ` · ${text}`).join("");
+}
+
+// How «Dist −20.6m» comes about: one line per round of the event.
+function behindTip(event) {
+  const meter = event.hill.pts_per_m;
+  const lines = event.rounds.filter((r) => behindBest(event, r) !== null).map((r) =>
+    `${r.tab}: (${fmt(r.jump.points, 1)} − ${fmt(r.best.points, 1)}) ÷ ${meter} = ${fmt(behindBest(event, r), 1)} m`);
+  return ["Mean distance to the best of the round, from the points of the round (Rpts) ÷ meter value",
+    "Wind and gate are in it, in the competition also the judges points; all rounds of the event", ...lines].join("\n");
 }
 
 // The final rank of each competition on the jump it comes from: «11/30»
@@ -3620,6 +3705,8 @@ function renderJumpsTable(workspace) {
     .filter((e) => e.rounds.length);
   const jumps = events.flatMap((e) => e.rounds.map((r) => Object.assign(r.jump, { round: Object.assign(r, { comp_id: e.event.comp_id }) })));
   finalRanks(events);
+  const gender = events.length && ["M", "W"].includes(events[0].event.gender) ? events[0].event.gender : null;
+  if (sjpData && sjpData.gender !== gender) sjpData = null;
   dgwCells(events);
   const columns = JUMPER_COLUMNS.filter(([name, value]) => name !== "Time" || jumps.some((j) => value(j)));
   const head = columns.map(([name, , , options = {}]) => `<th class="${options.group ? "group" : ""}"` +
@@ -3628,7 +3715,8 @@ function renderJumpsTable(workspace) {
   const gap = `<tr class="gap"><td colspan="${columns.length}"></td></tr>`;
   const body = events.map(({ event, rounds }, index) => {
     // HS is in the name already; at the right the final ranks (two competitions: 12./7.).
-    const hill = (event.hill && event.hill.k ? ` · K${fmt(event.hill.k, 0)}` : "") + eventSummary(event);
+    const hill = (event.hill && event.hill.k ? ` · K${fmt(event.hill.k, 0)}` : "") +
+      `<span data-field="${event.comp_id}">${eventField(event.comp_id)}</span>` + eventSummary(event);
     const results = (event.results || []).map((r) => (typeof r === "number" ? `${r}.` : r)).join("/");
     const bar = `<tr class="event g-${groupOf(event)}"><td colspan="${columns.length}">${escapeHtml(event.name)}<span>${hill}</span>` +
       (results ? `<b class="result" title="Final rank per competition (DNQ: not qualified)">${results}</b>` : "") + "</td></tr>";
@@ -3650,6 +3738,7 @@ function renderJumpsTable(workspace) {
     event.preventDefault();
     openRoundResults(Number(a.closest("tr").dataset.comp), Number(a.dataset.round), person.fis_code);
   }));
+  if (gender) loadSjp(gender, events, section);
   wireDgwToggles(section);
   // double-click on a DGW graphic: the DGW chart of its event in a big window
   section.querySelectorAll("tr[data-comp] td.dgw-parts").forEach((td) => {
@@ -4181,7 +4270,7 @@ function renderHillsTable(workspace, name, items, ref = state.hillsRef) {
         const cells = eventList.map((x) => stackOf([x]));
         eventList.forEach((x, i) => {
           body += row(3, `${eventKey}|${x.round.round_id}`, `${x.round.tab} ${x.round.label} · ${x.date}`, [x],
-                      `Rk ${ofText(x.jump.rank ?? x.jump.round_rank, x.round.rank_of) ?? "–"}`,
+                      `Rk ${rankHtml(ofText(x.jump.rank ?? x.jump.round_rank, x.round.rank_of) ?? "–")}`,
                       { own: cells[i], before: cells[i] && cells[i - 1] ? cells[i - 1].stack : null,
                         after: cells[i] && cells[i + 1] ? cells[i + 1].stack : null }, "", hillPdf(x.round));
         });
@@ -5787,7 +5876,7 @@ function cardMark(fisCode, day) {
   const before = state.comp.cards.filter((c) => c.fis_code === fisCode && c.race_date < day);
   const lines = typeof cardChainLines === "function" ? cardChainLines(before)
     : [`${card.card} card ${card.race_date} ${card.category} ${card.place}: ${card.violation || ""}`];
-  return `<i class="card name-card ${red ? "red-card" : "yellow-card"}" title="${escapeHtml([status, ...lines].join("\n"))}"></i>`;
+  return `<i class="card name-card ${cardClass(card)}" title="${escapeHtml([status, ...lines].join("\n"))}"></i>`;
 }
 
 function cardOf(card) {
@@ -5883,7 +5972,7 @@ function statusList() {
   rows.sort((a, b) => a.ri - b.ri || bib(a.j) - bib(b.j));
   return '<table class="info-table sanctions"><tbody>' + rows.map(({ r, j }) =>
     `<tr class="sanction"><td><b>${r.tab}</b> ${escapeHtml(r.label)}</td>` +
-    `<td>${(() => { const card = jumpCard(j, r); return card ? cardIconHtml(card, `${card} card`) : statusIcon(j.status); })()}` +
+    `<td>${(() => { const card = jumpCard(j, r); return card ? cardIconHtml(card, card === "Provisional" ? CARD_PROVISIONAL : `${card} card`) : statusIcon(j.status); })()}` +
     `${escapeHtml(j.status)}</td>` +
     `<td class="num">${escapeHtml(j.bib ?? "")}</td><td><b>${jumperLink(j.fis_code, escapeHtml(j.name_pdf || ""))}</b></td>` +
     `<td>${flagIcon(j.country)}${escapeHtml(j.country || j.nsa || "")}</td><td class="num">${j.fis_code}</td>` +

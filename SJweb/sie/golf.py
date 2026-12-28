@@ -330,7 +330,7 @@ def _field_entry(e: dict, factor: float) -> dict:
     """source: the start list, Q (qualification), R1 (1st round) or T (training: provisional)."""
     points = [round(factor * _points(k)) for k in range(1, 101)]
     return {**{k: e[k] for k in ("codex", "date", "field", "world", "elo_date", "rated", "top_in", "starters", "source")},
-            "winner": round(factor * 100, 1), "provisional": e["source"] == "T", "points": [p for p in points if p]}
+            "winner": round(factor * 100, 1), "strength": round(factor * 100, 4), "provisional": e["source"] == "T", "points": [p for p in points if p]}
 
 
 def field_strengths(connection: sqlite3.Connection, comp_id: int, store=None) -> dict:
@@ -394,6 +394,26 @@ def field_strengths(connection: sqlite3.Connection, comp_id: int, store=None) ->
         while len(_CACHE) > 8:
             _CACHE.pop(next(iter(_CACHE)))
     return result
+
+
+CALCULATION = ("field", "world", "elo_date", "rated", "top_in", "starters")   # of a field strength
+
+
+def strengths(connection: sqlite3.Connection, gender: str = "M", store=None) -> dict:
+    """Jumper › Jumps, column SJP: {codex: field strength in %} of all competitions since 2015, of the last night
+    (newer ones: field_strengths of their event); events, for the bar of the event: {comp_id: [codex and date of its competitions]}."""
+    begin, compare = STORED_CALLS[1]
+    data = golf(connection, gender, None, begin, store, compare)
+    values = {e["codex"]: e.get("strength", e["winner"]) for e in data["events"]}
+    parts = {e["codex"]: [e.get(k) for k in CALCULATION] for e in data["events"] if "rated" in e}   # for the tooltip
+    events: dict = defaultdict(list)
+    for r in connection.execute("SELECT r.comp_id, r.codex, MAX(r.date) AS date FROM round r JOIN competition c ON c.comp_id = r.comp_id "
+                                "WHERE c.gender = ? AND r.round_type = 'W' GROUP BY r.comp_id, r.codex ORDER BY date, r.codex", (gender,)):
+        r = dict(r)
+        if r["codex"] in values:
+            events[r["comp_id"]].append({"codex": r["codex"], "date": r["date"]})
+    return {"kind": "strengths", "gender": gender, "last": data["last"], "decay": DECAY, "strengths": values, "events": events,
+            "parts": parts, "part_names": CALCULATION}
 
 
 def _monday(day: str) -> date:

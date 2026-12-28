@@ -381,6 +381,9 @@ svg.status-icon { display: inline-block; vertical-align: -2px; margin-right: 5px
 
 /* ---- jumper page: one table, a grey bar per event ---- */
 .jumper-table th { cursor: default; }
+.jumper-table tr.event i { font-style: normal; }
+.jumper-table td.sjp { min-width: 24px; }
+.jumper-table td .wd { color: #8a8a92; font-size: 11px; }
 /* each event a block (card) on the workspace grey: no frame around the table,
    white rows framed left and right, a gap with the shadow of the block above */
 .ranking-table.jumper-table { border: 0; background: transparent; }
@@ -604,6 +607,7 @@ i.card, .info-table i.card { display: inline-block; width: 9px; height: 12px; ma
   border-radius: 1px; background: #bbb; }
 i.card.yellow-card, .info-table i.card.yellow-card { background: #f2c200; }
 i.card.red-card, .info-table i.card.red-card { background: #d22; }
+i.card.prov-card, .info-table i.card.prov-card { background: #f49ab5; }   /* red, not yet in the FIS list */
 .equipment-details .dialog-note { max-width: 900px; margin: 4px 0; }
 .info-block > .equipment-details { margin-left: 0; }   /* no EQCR: the list of the result lists */
 /* the remarks of a sanction: below it, indented and smaller */
@@ -865,6 +869,9 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .crl-table th.event, .crl-table td.event { background-color: #f7f9fc; font-size: 12px; }
 .crl-table th.event { font-weight: 600; }
 .crl-table th.event.future { color: #aaa; }
+/* points from the result list, until the FIS has the cup standing */
+.crl-table td.event.provisional { color: #8a8a92; font-style: italic; }
+.crl-table th.event .rk-prov { color: #9a6a1c; font-style: italic; }
 .crl-toggle { margin-right: 3px; padding: 0 4px; font-size: 11px; line-height: 14px; border: 1px solid #bbb;
   border-radius: 3px; background: #fff; cursor: pointer; vertical-align: 1px; }
 .crl-table th.event { vertical-align: top; }
@@ -1154,6 +1161,7 @@ td.name i.card { margin: 0 0 0 5px; }
 .ct-key { display: inline-block; width: 22px; height: 11px; }
 .ct-key.yellow { background: #f2c200; }
 .ct-key.red { background: #d22; }
+.ct-key.prov, .ct-seg.prov { background: #f49ab5; }
 .ct-key.yellow-red { background: linear-gradient(to bottom, #f2c200 50%, #d22 50%); }
 .ct-key.dark { background: #7a0000; }
 .ct-key.suspended { background: repeating-linear-gradient(135deg, rgba(0,0,0,.45) 0 2px, #eee 2px 5px); }
@@ -1187,6 +1195,7 @@ td.name i.card { margin: 0 0 0 5px; }
 .crl-table td.cb-yellow::after { background: rgba(242, 194, 0, .45); }
 .crl-table td.cb-red::after { background: rgba(221, 34, 34, .45); }
 .crl-table td.cb-yellow-red::after { background: linear-gradient(to bottom, rgba(242, 194, 0, .5) 50%, rgba(221, 34, 34, .5) 50%); }
+.crl-table td.cb-prov::after { background: rgba(244, 154, 181, .75); }
 .crl-table td.cb-dark::after { background: rgba(122, 0, 0, .55); }
 .crl-table td.cb-suspended { background-image: repeating-linear-gradient(135deg, rgba(0, 0, 0, .28) 0 3px, rgba(242, 194, 0, .45) 3px 7px); }
 .crl-table td.event i.card { position: relative; z-index: 1; height: 13px; vertical-align: middle; margin: 0 1px 4px;

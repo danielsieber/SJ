@@ -176,6 +176,8 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             store = lambda g, v, lists: write(tournament.store_lists, g, v, lists)
             if query.get("part") == "events" and number("comp"):   # Overview › Short
                 return JSONResponse(read(golf.field_strengths, number("comp"), store))
+            if query.get("part") == "strengths":   # Jumper › Jumps, column SJP
+                return JSONResponse(read(golf.strengths, gender, store))
             data = read(golf.golf, gender, until, begin, store, min(number("compare") or 0, 90))
             if query.get("part") == "list":     # SJP52: the list without the fields of the competitions
                 data = {k: v for k, v in data.items() if k != "events"}

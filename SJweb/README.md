@@ -69,7 +69,7 @@ py -m sie.importer
 | `competition` | Wettkampfkopie, z. B. `2026-09-13 M FC Einsiedeln HS117` |
 | `round` | Runde (JumpID), Typ T/P/Q/W, Codex, Quell-PDFs |
 | `jump` | eine Zeile der Ranglisten; Schlüssel (Runde, FIS-Code) |
-| `fis_sanction` | Gelbe und rote Karten der Saison aus der Kartenliste der FIS (`sie/sanctions.py`, https://www.fis-ski.com/DB/v2/download/sanctions/jp, xlsx), jedes Update holt sie neu (Schritt «FIS cards»); die FIS hat die Karten auf 2026/27 gelöscht, seither 12 Monate gültig. Ab 2026/27 ersetzen Karten aus dem EQCR («Yellow/Red Card») oder dem DSQ-Grund der Rangliste («YC/RC») fehlende Karten der FIS-Liste (12 Monate gültig, rote beendet die offene gelbe, ohne Sperre/Quote; DSQ ohne Kartenvermerk keine Karte; `cards._fallback`). Saison 2025/26 (vor der Liste) abgeleitet in `sie/cards.py` (`derived`, `all_cards`; nicht gespeichert): jede DSQ/NPS der Ranglisten (Quali, Probe, Wettkampf; nicht Training) = gelbe Karte, die nächste bei offener gelber = rote Karte (beendet die gelbe; bei laufendem Red window 2. rote), alle Windows bis zum Ende von WC-Periode VII 2025/26, ohne Sperre und Quotenkürzung; gleich dargestellt wie FIS-Karten (Lists › YC mit Saisonwahl, Listen-Bänder, Results, Springer) |
+| `fis_sanction` | Gelbe und rote Karten der Saison aus der Kartenliste der FIS (`sie/sanctions.py`, https://www.fis-ski.com/DB/v2/download/sanctions/jp, xlsx), jedes Update holt sie neu (Schritt «FIS cards»); die FIS hat die Karten auf 2026/27 gelöscht, seither 12 Monate gültig. Ab 2026/27 ersetzen Karten aus dem EQCR («Yellow/Red Card») oder dem DSQ-Grund der Rangliste («YC/RC») fehlende Karten der FIS-Liste (12 Monate gültig, rote beendet die offene gelbe, ohne Sperre/Quote; DSQ ohne Kartenvermerk keine Karte; eine gelbe bei offener gelber = rote; jede rote, die die FIS-Liste noch nicht hat, ist provisorisch und überall rosa, `provisional`; `cards._fallback`). Saison 2025/26 (vor der Liste) abgeleitet in `sie/cards.py` (`derived`, `all_cards`; nicht gespeichert): jede DSQ/NPS der Ranglisten (Quali, Probe, Wettkampf; nicht Training) = gelbe Karte, die nächste bei offener gelber = rote Karte (beendet die gelbe; bei laufendem Red window 2. rote), alle Windows bis zum Ende von WC-Periode VII 2025/26, ohne Sperre und Quotenkürzung; gleich dargestellt wie FIS-Karten (Lists › YC mit Saisonwahl, Listen-Bänder, Results, Springer) |
 | `cup_standing`, `cup_standing_event`, `cup_standing_file` | Cup-Wertungen aus den Standings-PDFs des Archivs (`sie/standings.py`): die neueste lesbare Liste (bis 5 Versuche, übersprungene im Log), Layouts FIS alt, FIS ab Dez. 2026 («CUP STANDING», «Athlete»), AC/OPA (Rang ohne Punkt, Männer und Frauen in einer Datei); `PARSER_VERSION` 5 |
 
 ## Webseite
@@ -458,14 +458,14 @@ Die Seite liest die DB nur (read-only).
   My charts «info» führen dorthin): Personal (zwei Zeilen) · Ranking · Disqualifications. Vom Block «Ranking» des
   alten Info-Tabs bleibt die Stand-Zeile über den Grafiken (`formStateHtml`); die Grafiken seit 2015 entfallen.
   Unter den drei Zeitgrafiken ein gemeinsames Zoom-Band (`jovZoomBand`): ziehen oder breiter machen, alle drei zeigen die
-  gleiche Zeit (Start: letzte 7 Perioden, ganz: seit dem ersten Sprung); jede Grafik zeichnet nur ihr Fenster
+  gleiche Zeit (Start: letzte 6 Monate, `JOV_MONTHS`, ganz: seit dem ersten Sprung); jede Grafik zeichnet nur ihr Fenster
   (`jovClip`, y-Achse passend), bei mehr als 9 Perioden nur die Saisonenden VII mit etwa 5 Saisonnamen.
   Karten: Alpen Cup (AC) ist kein FIS-Wettbewerb, eine DSQ dort ist keine gelbe/rote Karte (`cards.NO_CARDS`). Block «Ranking» mit vier Grafiken (Last 10 mit
   senkrechter Ort/Datum-Beschriftung):
   «Last 10 results» (die letzten 10 Schlussränge, Einzelwettkämpfe aller Cups, ohne Quali und Team; Punkte in
   Cup-Farben, feine Linien nur zwischen Resultaten des gleichen Cups, gestrichelt über andere Cups hinweg; x-Achse
   Ort und Datum wie die Wettkampf-Köpfe der Lists, `drawLastResults`), SJELO- und SJP52-Rang wöchentlich über die
-  letzten 7 WC-Perioden und jetzt (wie Info › Ranking, Linien an den Periodenenden, am Linienende der aktuelle Rang;
+  letzten 6 Monate (wie Info › Ranking, Linien an den Periodenenden, am Linienende der aktuelle Rang;
   `jovTimeChart`, `periodSpan`), WRL, CRL und Cup-Stände über die gleiche Zeit (Spalte vor SJELO/SJP52-Rang) und die Punkte wöchentlich (links
   SJELO, rechts SJP52; `drawPeriodLists`; Daten `list=form` mit `elo_points`/`golf_points`, `golf._standing`). Der
   Wert am Ende jeder Periode ist ein grösserer gefüllter Punkt mit weissem Rand (`periodValue`: Wochenlisten die
@@ -484,7 +484,9 @@ Die Seite liest die DB nur (read-only).
   Springerseite: Klick wechselt zum Springer in der gleichen Ansicht. Wettkampfseite:
   Klick hebt ihn in den Grafiken hervor (andere blass, `teamStyle`), nochmals zurück.
   Jumps: Klick auf den Durchgang (unterstrichen) öffnet Event › Results dieses Durchgangs, die Zeile des Springers markiert (`openRoundResults`, `state.resultMark`). Rk ist der Rang des Durchgangs allein (07C 45/96, nicht der Gesamtrang danach); nach Total die Spalte «Rank» mit dem Schlussrang «11/30» in der Zeile des
-  Durchgangs, aus dem er stammt (`finalRanks`; /von = gewertete des 1. Wettkampf-DG).
+  Durchgangs, aus dem er stammt (`finalRanks`; /von = gewertete des 1. Wettkampf-DG), daneben die SJP des Wettkampfs (Punkte des Schlussrangs × Feldstärke;
+  `golf.strengths`, `part=strengths`, Stand der letzten Nacht; neuere Wettkämpfe über die Feldstärke ihres Events, `loadSjp`). Zeit mit Wochentag, rechtsbündig.
+  In der Kopfzeile des Events nach dem K-Punkt die Feldstärke jedes Einzelwettkampfs («28.0 / 27.3 %», `eventField`; Tooltip mit der Rechnung wie in SJP52, `strengthTip`); «Dist» mit der Rechnung pro Durchgang (`behindTip`).
   Ansichten `bereich.ansicht` (`J_RENDER`), alte Tab-Namen
   umgeleitet (`J_OLD`), pro Bereich die letzte Ansicht (`state.jumperLast`):
   | Ansicht | Inhalt |
@@ -692,6 +694,12 @@ Die Seite liest die DB nur (read-only).
     ab 0, mit den Perioden wie in der CRL (+ blendet die Wettkämpfe ein). WC = Perioden
     III–VII (WC-Perioden der FIS-Listen), GP = I–II, COC all = alle 7, win = III–VII,
     sum = I–II (nur Sommer: Saison als Jahr, «2026»). ‹ Saison ›.
+  - **Provisorische Punkte** (`rankings._provisional`, WC, GP, COC/ICOC, U23, FC, AC): Die Punkte kommen aus dem Cup-Stand der
+    FIS (…STC, …WC), der oft erst Stunden nach der Rangliste erscheint. Bis dahin rechnen wir sie aus den Schlussrängen
+    (`api.codex_ranks`, 100 … 1): nur bei der definitiven Rangliste (…RL, nicht RL1), nur Einzel, höchstens 14 Tage zurück.
+    Grau und kursiv, «prov.» im Kopf, in der Summe enthalten (Tooltip: wie viel davon). Quoten, CRL, WRL und Rankings bleiben
+    bei den offiziellen Punkten. Gegenprobe 2025/26 und 2026/27: 229 von 231 Wettkämpfen gleich wie der Cup-Stand, die zwei
+    anderen sind «Offene Punkte» (0308, 0396).
   - FC, AC: Wertung einer Saison (FIS-Liste) mit allen Wettkämpfen.
   - Namen seit 2026-12-17: Tab «SJ Ranking» (vorher Elo), die Wertung SJELO (Ski Jump Elo, vorher Elo), der Unter-Tab
     SJP52 (Ski Jump Points über 52 Wochen; vorher Golf, SJWP, bis 19.12.2026 SJP), Info heisst Calculation (drei Stufen und ein Vergleich mit Schach-Elo und

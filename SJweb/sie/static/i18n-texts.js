@@ -952,6 +952,10 @@ Red window from {} to {}¦Rotes Fenster vom {} bis {}¦Rots Fänschter vom {} bi
 Yellow window to {}¦Gelbes Fenster bis {}¦Gäls Fänschter bis {}
 Red window to {}¦Rotes Fenster bis {}¦Rots Fänschter bis {}
 red window until {}¦rotes Fenster bis {}¦rots Fänschter bis {}
+provisional: red card after the second yellow one, confirmation by the FIS sanctions list outstanding¦provisorisch: rote Karte nach der zweiten gelben, Bestätigung durch die Sanktionsliste der FIS ausstehend¦provisorisch: roti Charte nach de zweite gäle, Bestätigung dur d Sanktionslischte vo de FIS isch no uusstehend
+provisional red card¦provisorische rote Karte¦provisorischi roti Charte
+Mean distance to the best of the round, from the points of the round (Rpts) ÷ meter value¦Durchschnittlicher Rückstand auf den Besten des Durchgangs, aus den Punkten des Durchgangs (Rpts) ÷ Meterwert¦Durchschnittliche Rückstand uf de Bescht vom Durchgang, us de Pünkt vom Durchgang (Rpts) ÷ Meterwärt
+Wind and gate are in it, in the competition also the judges points; all rounds of the event¦Wind und Gate sind eingerechnet, im Wettkampf auch die Sprungrichterpunkte; alle Durchgänge des Events¦Wind und Gate sind iigrächnet, im Wettkampf au d Sprungrichterpünkt; ali Durchgäng vom Event
 became the red card of {}¦wurde zur roten Karte vom {}¦isch zur rote Charte vom {} worde
 no open card¦keine offene Karte¦kei offeni Charte
 the next yellow card is a red card¦die nächste gelbe Karte ist eine rote¦di nöchscht gäli Charte isch e roti
@@ -1288,6 +1292,10 @@ Periods¦Perioden¦Periode
 Periods {}¦Perioden {}¦Periode {}
 after {}¦nach {}
 after # of # competitions¦nach # von # Wettkämpfen¦nach # vo # Wettkämpf
+# provisional¦davon # provisorisch¦devo # provisorisch
+of these # provisional¦davon # provisorisch¦devo # provisorisch
+prov.¦prov.¦prov.
+Provisional: from the ranks of the result list, until the cup standing of the FIS is there¦Provisorisch: aus den Rängen der Rangliste, bis der Cup-Stand der FIS da ist¦Provisorisch: us de Räng vo de Ranglischte, bis de Cup-Stand vo de FIS da isch
 complete¦vollständig¦komplett
 Calendar¦Kalender¦Kaländer
 Today¦Heute¦Hüt
@@ -1562,6 +1570,7 @@ SJELO: how strong a jumper is now; SJP52: what he achieved in a year, easy to ex
 replaced by this season: does not count¦von dieser Saison ersetzt: zählt nicht¦vo dere Saison ersetzt: zellt nöd
 replaced, does not count¦ersetzt, zählt nicht¦ersetzt, zellt nöd
 replaced¦ersetzt
+SJP (Ski Jump Points) of the competition: points of the final rank × field strength¦SJP (Ski Jump Points) des Wettkampfs: Punkte des Schlussrangs × Feldstärke¦SJP (Ski Jump Points) vom Wettkampf: Pünkt vom Schlussrang × Fäldstärchi
 Field strength # %¦Feldstärke # %¦Fäldstärchi # %
 Field strength = # %¦Feldstärke = # %¦Fäldstärchi = # %
 Points for rank # = # (win = #)¦Punkte für Rang # = # (Sieg = #)¦Pünkt für Rang # = # (Siig = #)

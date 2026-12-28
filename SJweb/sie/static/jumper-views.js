@@ -657,6 +657,7 @@ function renderCupPoints(w) {
   element.style.height = `${Math.max(380, w.clientHeight - TITLE_HEIGHT - 150)}px`;
   const option = timeOption("Cup points");
   option.grid.top = 40;
+  option.grid.right = 68;   // the rank behind the last point («100./103»)
   option.legend = { top: 4, left: "center", data: [...new Set(list.map((c) => CUP_NAMES[c.cup]))] };
   option.series = list.map((c) => {
     let sum = 0;
@@ -667,8 +668,9 @@ function renderCupPoints(w) {
                     `<div>${escapeHtml(e.place)} · ${e.date}</div><div>Points <b>${e.points}</b> · sum <b>${sum}</b></div>` };
     });
     const last = data[data.length - 1];
-    if (last) last.label = { show: true, position: "right", fontSize: 10, color: CUP_COLORS[c.cup],
-                             formatter: `${c.rank}.${c.ranked ? `/${c.ranked}` : ""}` };
+    if (last) last.label = { show: true, position: "right", fontSize: 12, color: CUP_COLORS[c.cup],
+                             formatter: `${c.rank}.${c.ranked ? `{of|/${c.ranked}}` : ""}`,
+                             rich: { of: { fontSize: 9, color: "#888" } } };
     return { name: CUP_NAMES[c.cup], type: "line", step: "end", data, symbol: "circle",
              lineStyle: { color: CUP_COLORS[c.cup], width: 2 }, itemStyle: { color: CUP_COLORS[c.cup] } };
   });
@@ -681,7 +683,7 @@ function renderCupPoints(w) {
     "<th class=\"num\">Leader</th><th class=\"num\">Events with points</th></tr></thead><tbody>" +
     [...cups].sort((a, b) => b.season.localeCompare(a.season) || a.cup.localeCompare(b.cup)).map((c) =>
       `<tr><td>${cupSeasonName(c.season)}</td><td><i class="cup-dot" style="background:${CUP_COLORS[c.cup]}"></i>${escapeHtml(CUP_NAMES[c.cup])}</td>` +
-      `<td class="num">${c.rank}.${c.ranked ? ` / ${c.ranked}` : ""}</td><td class="num">${c.total}</td><td class="num">${c.leader ?? ""}</td>` +
+      `<td class="num">${rankHtml(`${c.rank}.${c.ranked ? `/${c.ranked}` : ""}`)}</td><td class="num">${c.total}</td><td class="num">${c.leader ?? ""}</td>` +
       `<td class="num">${c.events.filter((e) => e.points).length} / ${c.events.length}</td></tr>`).join("") + "</tbody>";
   w.append(table);
 }
@@ -1004,13 +1006,15 @@ function renderJumperInfo(w) {
     : r.eqcr && r.eqcr.card ? cardOf(r.eqcr.card).colour : r.listCard);
   const cell = (r) => {
     const colour = cardColour(r);
-    return colour ? `<i class="card ${colour}" title="${colour === "red-card" ? "Red" : "Yellow"} card"></i>` : "";
+    const open = r.card && r.card.provisional;
+    return colour ? `<i class="card ${colour}${open ? " prov-card" : ""}" title="${open ? CARD_PROVISIONAL : `${colour === "red-card" ? "Red" : "Yellow"} card`}"></i>` : "";
   };
   const cardLines = (r) => {
     const c = r.card;
     if (!c) return r.eqcr && r.eqcr.card ? [cardOf(r.eqcr.card).text] : [];
     const parts = [`${c.card}${c.red_number ? ` (${c.red_number}.)` : ""} · valid ${cardDay(c.valid_from)}–${cardDay(c.valid_until)}`];
     const superseded = /of (\d{2})\.(\d{2})\.(\d{4})/.exec(c.superseded_by || "");
+    if (c.provisional) parts.push(CARD_PROVISIONAL);
     if (superseded) parts.push(`→ red card ${superseded[1]}.${superseded[2]}.`);
     if (c.card === "Red" && c.suspension_count)
       parts.push(`suspended ${c.suspension_count} comp.${c.suspension_level ? ` (${c.suspension_level})` : ""}, start from ${cardDay(c.start_from)}` +
@@ -1213,7 +1217,7 @@ function openWindowsText(cards) {
   const yellows = cards.filter((c) => c.card === "Yellow" && c.valid_until >= today && !(supersededDay(c) && supersededDay(c) <= today));
   const parts = [];
   for (const c of yellows) parts.push(`<i class="card yellow-card"></i>Yellow window to ${longDate(c.valid_until)} (${longDate(c.race_date)} ${escapeHtml(c.place || "")})`);
-  for (const c of reds) parts.push(`<i class="card red-card"></i>Red window to ${longDate(c.valid_until)} (${longDate(c.race_date)} ${escapeHtml(c.place || "")})`);
+  for (const c of reds) parts.push(`<i class="card ${cardClass(c)}"></i>Red window to ${longDate(c.valid_until)} (${longDate(c.race_date)} ${escapeHtml(c.place || "")})${c.provisional ? ` · ${CARD_PROVISIONAL}` : ""}`);
   if (yellows.length) parts.push("<b>the next yellow card is a red card</b>");
   if (reds.length && !yellows.length) parts.push("a red card now: the second one (4 competitions)");
   return parts.length ? parts.join(" · ") : "no open card";
@@ -1275,7 +1279,7 @@ function dsqSummary(rows, jumps, cardColour, casesTip) {
     (reasonText ? `<div><b>Reasons</b> ${reasonText}</div>` : "") + `</div>${dsqSeasonTable(dsqSeasons(rows, jumps, cardColour), casesTip)}`;
 }
 
-// ---------- Overview › Ranking: the last 10 results, SJELO/SJP52 and the ranking lists of the last 7 periods ----------
+// ---------- Overview › Ranking: the last 10 results, SJELO/SJP52 and the ranking lists of the last 6 months ----------
 const JOV_HEIGHT = 330;   // room for the vertical place names below
 const cupColor = (cup) => CUP_COLORS[cup] || CUP_COLORS[{ OWG: "WC", WSC: "WC", SFWC: "WC", WJC: "FC", ICOC: "ICOC" }[cup]] || "#999";
 // «Lahti HS100» -> «Lahti» (the place as in the heads of Lists)
@@ -1331,7 +1335,7 @@ function drawLastResults(box) {
   });
 }
 
-// Weekly over the last 7 World Cup periods and now (as Info › Ranking): the SJELO and SJP52 ranks, WRL/CRL/cup
+// Weekly over the last 6 months at first (periodSpan; as Info › Ranking): the SJELO and SJP52 ranks, WRL/CRL/cup
 // standings, the SJELO and SJP52 points. The value at the end of each period is a bigger filled point.
 async function drawPeriodLists(rankBox, listBox, pointBox, zoomBox) {
   rankBox.innerHTML = '<p class="placeholder">Loading SJELO and SJP52 …</p>';
@@ -1378,13 +1382,16 @@ async function drawPeriodLists(rankBox, listBox, pointBox, zoomBox) {
 
 const jovMs = (iso) => Date.parse(`${iso}T00:00:00Z`);
 const jovIso = (ms) => new Date(ms).toISOString().slice(0, 10);
-// The whole history (first … end, for the band) and the window shown at first: the last 7 World Cup periods and now,
-// from the end of the period before them to the newest list
+// The whole history (first … end, for the band) and the window shown at first: the last 6 months up to the
+// newest list
+const JOV_MONTHS = 6;
 function periodSpan(data) {
   const ends = data.period_ends || [];
   const last = data.dates[data.dates.length - 1];
-  const start = ends.length > 7 ? ends[ends.length - 8][0] : data.dates[0];
-  return { first: jovMs(data.dates[0]), start: jovMs(start), end: jovMs(last), last, periods: ends };
+  const back = new Date(jovMs(last));
+  back.setUTCMonth(back.getUTCMonth() - JOV_MONTHS);
+  const first = jovMs(data.dates[0]);
+  return { first, start: Math.max(first, back.getTime()), end: jovMs(last), last, periods: ends };
 }
 
 // The value of a line at the end of a period: weekly lists the first week from the end on (as Lists), a standing

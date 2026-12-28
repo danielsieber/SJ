@@ -80,9 +80,37 @@ def fetch(local: Path) -> Path | None:
             copy_db(local, backup)
             from . import page_store
             page_store.clear(local)   # the stored pages of the old database
+            if keep_newer_cards(local, download):
+                print("The FIS cards list of this PC is newer than the one of the copy: kept")
         local.parent.mkdir(parents=True, exist_ok=True)
         copy_db(download, local)
     return backup
+
+
+def keep_newer_cards(local: Path, copy: Path) -> bool:
+    """The FIS cards list goes to the PC first, to the server a moment later (sie.cards_watch): a copy taken in between
+    has the older one. The newer list of ``local`` (by its export time) into ``copy``."""
+    from .sanctions import STAMP_KEY
+    ours, theirs = sqlite3.connect(local), sqlite3.connect(copy)
+    try:
+        stamp = lambda c: (c.execute("SELECT value FROM meta WHERE key = ?", (STAMP_KEY,)).fetchone() or ("",))[0]
+        newer = stamp(ours)
+        if not newer or newer <= stamp(theirs):
+            return False
+        cursor = ours.execute("SELECT * FROM fis_sanction WHERE season = (SELECT MAX(season) FROM fis_sanction)")
+        names, rows = [d[0] for d in cursor.description], cursor.fetchall()
+        if not rows:
+            return False
+        with theirs:
+            theirs.execute("DELETE FROM fis_sanction WHERE season = ?", (rows[0][names.index("season")],))
+            theirs.executemany(f"INSERT INTO fis_sanction ({', '.join(names)}) VALUES ({', '.join('?' * len(names))})", rows)
+            theirs.execute("INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)", (STAMP_KEY, newer))
+        return True
+    except sqlite3.Error:   # an older database without the table
+        return False
+    finally:
+        ours.close()
+        theirs.close()
 
 
 def copy_db(source: Path, target: Path) -> None:
