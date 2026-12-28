@@ -43,7 +43,7 @@ Zuletzt aktualisiert: 2026-12-28 (provisorische Punkte und rote Karten, SJP und 
   - «Art. …» in den Regeln der Listen führt auf die Seite im FIS-Reglement: Adressen und Seitenzahlen in `FIS_RULES` (gleiche Datei),
     jede Saison prüfen (`linkArticles`).
 
-## Letzte Arbeit (2026-12-10/11): Inputs 25–35 und Fairness (deployt c7bc7ac 21:32, Eintrag 99d607d im sieberlab-Repo, nicht gepusht)
+## Letzte Arbeit (2026-12-10/11): Inputs 25–35 und Fairness (gepusht, noch nicht deployt)
 
 Commit 4d931ce enthält die 24 Inputs davor (Marker, flache Flaggen, Trenner,
 Rounds-Menü, Hill-data-Quellen, Skimarken in SJpdf). Danach lokal umgesetzt,
@@ -68,7 +68,7 @@ P2 nur noch Roundpoints × Startorder); Ranglisten: Spalte St., Rang-Spalten je
 Section, gelber Zeilen-Hover; Equipment control ohne EQCR: DNS nicht mehr
 gelistet.
 
-## Neue Struktur und «My charts» (2026-12-11, deployt c7bc7ac 21:32, Eintrag 99d607d im sieberlab-Repo, nicht gepusht)
+## Neue Struktur und «My charts» (2026-12-11, gepusht, noch nicht deployt)
 
 Rückkehrpunkt: Commit fe32bf4 «Fairness: n on its own line» (gepusht).
 Umgesetzt (README Abschnitt Webseite):
