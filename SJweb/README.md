@@ -486,7 +486,7 @@ Die Seite liest die DB nur (read-only).
   Jumps: Klick auf den Durchgang (unterstrichen) öffnet Event › Results dieses Durchgangs, die Zeile des Springers markiert (`openRoundResults`, `state.resultMark`). Rk ist der Rang des Durchgangs allein (07C 45/96, nicht der Gesamtrang danach); nach Total die Spalte «Rank» mit dem Schlussrang «11/30» in der Zeile des
   Durchgangs, aus dem er stammt (`finalRanks`; /von = gewertete des 1. Wettkampf-DG), daneben die SJP des Wettkampfs (Punkte des Schlussrangs × Feldstärke;
   `golf.strengths`, `part=strengths`, Stand der letzten Nacht; neuere Wettkämpfe über die Feldstärke ihres Events, `loadSjp`). Zeit mit Wochentag, rechtsbündig.
-  Zeit und Status stehen ganz rechts nach der DGW-Grafik; Spalten bis Bib fixiert (am Handy nur der Durchgang), der Text der Event-Zeile bleibt beim Seitwärtsscrollen sichtbar.
+  Die Zeit steht vor dem Durchgang, Status ganz rechts nach der DGW-Grafik; fixiert ist nur «01T» (der Name des Durchgangs in eigener Spalte scrollt mit), der Text der Event-Zeile bleibt beim Seitwärtsscrollen sichtbar.
   In der Kopfzeile des Events nach dem K-Punkt die Feldstärke jedes Einzelwettkampfs («28.0 / 27.3 %», `eventField`; Tooltip mit der Rechnung wie in SJP52, `strengthTip`); «Dist» mit der Rechnung pro Durchgang (`behindTip`).
   Ansichten `bereich.ansicht` (`J_RENDER`), alte Tab-Namen
   umgeleitet (`J_OLD`), pro Bereich die letzte Ansicht (`state.jumperLast`):

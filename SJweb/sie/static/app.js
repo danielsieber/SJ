@@ -3437,11 +3437,13 @@ const cupColumn = (cup) => ["Cup", (j) => (Number.isInteger(j.rank) && j.rank <=
   title: `${cup} points of the final rank: 100, 80, 60, 50, 45, 40, 36, 32, 29, 26 … 1 for the ranks 1–30` }];
 
 // The first n columns stay when the table is scrolled sideways (freeze panes):
-// sticky, each at the width of the columns before it. A phone: only the column phoneHead (Name).
+// sticky, each at the width of the columns before it. A phone: only the column Name.
+// only: the index of the one column that stays, on every screen (Jumps: «01T»).
 // Rows with cells over several columns (bars, gaps) stay as they are.
-function freezeColumns(table, n, phoneHead = "Name") {
+function freezeColumns(table, n, only = null) {
   if (!table || n <= 0) return;
-  const name = phone() ? [...table.tHead.rows[0].cells].slice(0, n).findIndex((cell) => cell.textContent.trim().startsWith(phoneHead)) : -1;
+  const name = only ?? (phone()
+    ? [...table.tHead.rows[0].cells].slice(0, n).findIndex((cell) => cell.textContent.trim().startsWith("Name")) : -1);
   I18N.now(table);
   const widths = [...table.tHead.rows[0].cells].slice(0, n).map((cell) => cell.getBoundingClientRect().width);
   // the scroll area has a padding on the left: stick at its very edge, nothing shows through left of it
@@ -3587,14 +3589,16 @@ async function loadSjp(gender, events, section) {
   fill();
 }
 
+const JUMPER_TIME = TABLE_COLUMNS.filter(([name]) => name === "Time").map((c) => [c[0], c[1], "daytime", { ...c[3], group: true }]);
 const JUMPER_COLUMNS = [
   ["PDF", (j) => (j.round.source_rl ? j.round.round_id : null), "pdf"],   // FIS result list
+  ...JUMPER_TIME,
   ["Round", (j) => `${j.round.tab} ${j.round.label}`, "round"],   // a link to the results of the round
   // the rank of this round alone (07C: 45/96), not the total after it; the final rank: column Rank and the event bar
   ["Rk", (j) => (j.round_rank ?? j.rpts_rank ?? null) === null ? ofText(j.rank, j.round.rank_of)
     : ofText(j.round_rank ?? j.rpts_rank, j.rpts_rank_of ?? j.round.rank_of), "rank", { compBold: true, title: "Rank of the round (this round alone)" }],
   ["Bib", (j) => j.bib, "num", { group: true }],
-  // after the DGW its parts (bars), then Time and Status at the end
+  // after the DGW its parts (bars), then Status at the end; Time stands before the round (JUMPER_TIME)
   ...(() => {
     const columns = TABLE_COLUMNS.filter(([name]) => !["Rk", "Bib", "Start", "Name", "NSA", "YoB", "SpRk", "DRk", "WRk", "JRk"].includes(name)).map((column) => {
       if (column[0] === "Rd Rk") return ["Rd Rk", (j) => ofText(j.round_rank ?? j.rpts_rank, j.rpts_rank_of), "rank", { group: true }];
@@ -3608,8 +3612,7 @@ const JUMPER_COLUMNS = [
     columns.splice(total + 1, 0, ["Rank", (j) => j.final_rank ?? null, "rank",
       { compBold: true, group: true, title: "Final rank of the competition (rank / ranked jumpers)" }],
       ["SJP", (j) => sjpOf(j), "sjp", { group: true, title: SJP_TITLE }]);
-    const late = columns.filter(([name]) => ["Time", "Status"].includes(name))
-      .map((c) => (c[0] === "Status" ? [c[0], c[1], c[2], { group: true }] : [c[0], c[1], "daytime", { ...c[3], group: true }]));
+    const late = columns.filter(([name]) => name === "Status").map((c) => [c[0], c[1], c[2], { group: true }]);
     const rest = columns.filter(([name]) => !["Time", "Status"].includes(name));
     return [...rest, ["DGW graphic", (j) => j.dgw_svg || null, "html", { parts: true, group: true }], ...late];
   })(),
@@ -3707,7 +3710,10 @@ function renderJumpsTable(workspace) {
   const gender = events.length && ["M", "W"].includes(events[0].event.gender) ? events[0].event.gender : null;
   if (sjpData && sjpData.gender !== gender) sjpData = null;
   dgwCells(events);
-  const columns = JUMPER_COLUMNS.filter(([name, value]) => name !== "Time" || jumps.some((j) => value(j)));
+  // the round in two columns: «01T» stays when scrolled sideways, «Training 1» scrolls away
+  const columns = JUMPER_COLUMNS.filter(([name, value]) => name !== "Time" || jumps.some((j) => value(j)))
+    .flatMap((column) => (column[0] === "Round"
+      ? [["", (j) => j.round.tab, "round"], ["Round", (j) => j.round.label, "round"]] : [column]));
   const head = columns.map(([name, , , options = {}]) => `<th class="${options.group ? "group" : ""}"` +
     `${options.title ? ` title="${escapeHtml(options.title)}"` : ""}>${name}</th>`).join("");
   const upToDgw = columns.findIndex(([name]) => name === "DGW graphic") + 1;
@@ -3740,8 +3746,9 @@ function renderJumpsTable(workspace) {
     openRoundResults(Number(a.closest("tr").dataset.comp), Number(a.dataset.round), person.fis_code);
   }));
   const table = section.querySelector("table");
-  freezeColumns(table, columns.findIndex(([name]) => name === "Bib") + 1, "Round");
-  // the toggles above the DGW graphic, not above Time and Status
+  const tab = columns.findIndex(([name]) => name === "");
+  freezeColumns(table, tab + 1, tab);
+  // the toggles above the DGW graphic, not above Status
   const late = [...table.tHead.rows[0].cells].slice(upToDgw).reduce((sum, cell) => sum + cell.getBoundingClientRect().width, 0);
   section.querySelector(".dgw-toggles").style.marginRight = `${late}px`;
   if (gender) loadSjp(gender, events, section);
