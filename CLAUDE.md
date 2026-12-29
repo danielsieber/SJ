@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-28 (provisorische Punkte und rote Karten, SJP und Feldstärke auf der Springerseite)
+Zuletzt aktualisiert: 2026-12-29 (Sprünge: Zeit und Status am Ende, Spalten bis Bib fixiert; Cup-Ränge nur bis Saisonende)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -560,6 +560,13 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Vinatzer ist lokal und auf dem Server freigegeben (die beiden DBs wissen nichts voneinander; Kommandozeile: README). Zu prüfen sind noch Cai (FC Kranj 20.09.2026), Droz Vincent (AC Chaux-Neuve 09.01.2026).
 - Seto (WC Klingenthal 13.12.2025, DSQ zu spät gestartet) ist richtig (Daniel, 2026-12-27): `api.DSQ_KEEPS`, vorher `LIST_RANKS`; der Fall löst sich beim nächsten Import. Alle
   anderen DSQ im Final 2025/26 (Material) verloren laut Cup-Ständen auch den 1. Durchgang, das Datum `DSQ_LOSES_ALL` (2025-05-01) bleibt.
+
+## Sprünge-Tabelle, Cup-Ränge bis Saisonende (2026-12-29, deployt 5fbb477 09:39, Eintrag 05245cc im sieberlab-Repo, nicht gepusht)
+
+- Springer › Sprünge: Zeit und Status ganz rechts nach der DGW-Grafik; Spalten bis Bib fixiert (`freezeColumns` mit `phoneHead`: am Handy nur der
+  Durchgang), Text der Event-Zeile bleibt beim Seitwärtsscrollen stehen.
+- Übersicht, Grafik «WRL, CRL und Cup-Wertungen»: ein Cup-Rang gilt nur bis zum Ende seiner Saison (`standingEnd`: Sommer 31.10., sonst 30.04.), Cups ohne
+  Rang im Zeitraum fehlen in der Legende. Vorher wanderten alte Ränge (OPA 2022/23) bis «jetzt» mit. Tests SJweb 241 OK.
 
 ## Provisorische Punkte und Karten, SJP bei den Sprüngen (2026-12-28, deployt c7bc7ac 21:32, Eintrag 99d607d im sieberlab-Repo, nicht gepusht)
 
