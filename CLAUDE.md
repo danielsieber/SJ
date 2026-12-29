@@ -561,7 +561,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Seto (WC Klingenthal 13.12.2025, DSQ zu spät gestartet) ist richtig (Daniel, 2026-12-27): `api.DSQ_KEEPS`, vorher `LIST_RANKS`; der Fall löst sich beim nächsten Import. Alle
   anderen DSQ im Final 2025/26 (Material) verloren laut Cup-Ständen auch den 1. Durchgang, das Datum `DSQ_LOSES_ALL` (2025-05-01) bleibt.
 
-## Event › Team: Trainerseite (2026-12-29, gepusht, Deploy folgt)
+## Event › Team: Trainerseite (2026-12-29, deployt 4cbcf09 19:17, Eintrag 9689529 im sieberlab-Repo, nicht gepusht)
 
 - Neuer Tab «Team» nach Results (`team-view.js`, `sie/team.py`, `/api/competition/<id>/team` und `/team/more`): Springer der Favoriten-NSA und von myTeam.
   Auffälliges, Tabelle (Rang, DGW, Speed), Wo liegen die Meter, Windglück, DGW über die Durchgänge, Nationen, Startplätze und Risiko, Form, Schanze.
