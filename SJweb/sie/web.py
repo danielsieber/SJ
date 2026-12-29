@@ -41,7 +41,7 @@ from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Re
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from . import all_rankings, api, auto_lists, documents, golf, jumper_info, lists, open_points, page_store, precompute, rankings, sanctions, season_calendar, server_db, swiss_ski, tournament, update, users
+from . import all_rankings, api, auto_lists, documents, golf, jumper_info, lists, open_points, page_store, precompute, rankings, sanctions, season_calendar, server_db, swiss_ski, team, tournament, update, users
 from .db import connect
 from .paths import find_db_path, pdf_archive_directory
 
@@ -131,6 +131,21 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         if comp is None:
             return JSONResponse({"error": "Event not found"}, status_code=404)
         return JSONResponse(comp)
+
+    def event_team(request):
+        """Event › Team: final ranks and the SJELO before the event."""
+        store = lambda g, v, lists: write(tournament.store_lists, g, v, lists)
+        data = read(team.team, request.path_params["comp_id"], store)
+        return JSONResponse(data) if data else JSONResponse({"error": "Event not found"}, status_code=404)
+
+    def event_team_more(request):
+        """Event › Team, further down: form, hill, starting places, cards and selection of the jumpers fis=1,2,3 (nations nsa=SUI,…)."""
+        query = request.query_params
+        fis = [int(x) for x in query.get("fis", "").split(",") if x.isdigit()][:150]
+        nsas = [x for x in query.get("nsa", "").upper().split(",") if re.fullmatch(r"[A-Z]{3}", x)][:12]
+        store = lambda g, v, lists: write(tournament.store_lists, g, v, lists)
+        data = read(team.more, request.path_params["comp_id"], fis, nsas, store)
+        return JSONResponse(data) if data else JSONResponse({"error": "Event not found"}, status_code=404)
 
     def jumpers(request):
         return Response(read(page_store.jumpers, db_path), media_type="application/json")
@@ -480,6 +495,8 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         Route("/login", login_page),
         Route("/api/competitions", competitions),
         Route("/api/competition/{comp_id:int}", competition),
+        Route("/api/competition/{comp_id:int}/team", event_team),
+        Route("/api/competition/{comp_id:int}/team/more", event_team_more),
         Route("/api/jumpers", jumpers),
         Route("/api/ranking", ranking),
         Route("/api/jumper/{fis_code:int}", jumper),

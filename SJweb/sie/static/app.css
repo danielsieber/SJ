@@ -1448,3 +1448,91 @@ a.sw-res:hover { text-decoration: underline; }
 .jump-tip { position: fixed; z-index: 1100; left: 0; top: 0; pointer-events: none; max-width: calc(100vw - 12px); box-sizing: border-box; padding: 6px 10px;
   background: #fff; color: #333; font-size: 13px; line-height: 1.45; border: 1px solid #999; border-radius: 4px; box-shadow: 0 2px 10px rgba(0, 0, 0, .25); }
 .jump-tip[hidden] { display: none; }
+
+/* ---- Event > Team (team-view.js) ---- */
+.team-page { padding-top: 10px; }
+.team-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 10px; }
+.team-head h2 { margin: 0; font-size: 18px; }
+.team-head label { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; font-size: 13px; color: var(--muted); }
+.team-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.team-block { min-width: 0; padding: 8px 12px 10px; background: #fff; border: 1px solid #dcdce0; border-radius: 4px; }
+.team-block.wide { grid-column: 1 / -1; }
+.team-col { display: grid; gap: 12px; min-width: 0; align-content: start; }
+.team-block h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 8px; font-size: 15px; min-height: 26px; }
+.team-block h3 > span { font-size: 13px; font-weight: 400; color: var(--muted); }
+.team-page [data-fis] { transition: opacity .1s; }
+.team-page [data-fis].pale { opacity: .3; }
+.team-page a[data-jumper] { color: inherit; text-decoration: none; }
+.team-page a[data-jumper]:hover { text-decoration: underline; }
+.team-notes { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.45; }
+.team-notes > li { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; padding: 4px 0; border-top: 1px solid #eeeef2; }
+.team-notes > li:first-child { border-top: 0; }
+.team-notes > li > a { font-weight: 600; }
+.team-notes ul { margin: 0; padding: 0; list-style: none; }
+.team-scroll { overflow-x: auto; }
+.team-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.team-table th { padding: 3px 4px; font-size: 12px; font-weight: 600; color: var(--muted); border-bottom: 1px solid #c8c8d0; white-space: nowrap; }
+.team-table td { padding: 4px; min-width: 30px; text-align: center; white-space: nowrap; border-bottom: 1px solid #eeeef2; }
+.team-table .name { position: sticky; left: 0; z-index: 1; text-align: left; background: #fff; }
+.team-table .line, .team-table td[data-c="line"] { border-left: 1px solid #b8b8c0; }
+.team-table tbody tr:hover td { box-shadow: inset 0 1px 0 rgba(220, 160, 0, .6), inset 0 -1px 0 rgba(220, 160, 0, .6); }
+.team-table td.off { font-size: 11px; color: var(--muted); }
+.team-table td.exp { color: var(--muted); }
+.team-table td.final { font-weight: 700; }
+.team-table td.final small { margin-left: 3px; font-size: 10px; font-weight: 400; }
+.team-table small.up { color: #138a36; }
+.team-table small.down { color: #c62828; }
+.team-legend { display: flex; gap: 14px; margin-bottom: 4px; font-size: 12px; color: var(--muted); }
+.team-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; }
+.team-bar { display: flex; align-items: center; gap: 8px; height: 24px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.team-bar .name { flex: 0 0 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-bar .name small { color: var(--muted); }
+.team-bar .track { position: relative; flex: 1; align-self: stretch; }
+.team-bar .track b { position: absolute; top: 4px; bottom: 4px; box-sizing: border-box; border-right: 1px solid #fff; border-left: 1px solid #fff; border-radius: 2px; }
+.team-bar .tick { position: absolute; top: 0; bottom: 0; width: 1px; background: #e6e6ea; }
+.team-bar .tick.zero { background: #777; }
+.team-bar .sum { flex: 0 0 44px; text-align: right; }
+.team-bar.axis { height: 18px; font-size: 11px; color: var(--muted); }
+.team-bar.axis em { position: absolute; transform: translateX(-50%); font-style: normal; }
+.team-foot { margin: 6px 0 0; font-size: 12px; }
+.team-nations { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px 28px; }
+.team-nation h4 { margin: 0 0 4px; font-size: 13px; color: var(--muted); }
+.team-bar.nation { height: 22px; }
+.team-bar.nation .rank { flex: 0 0 20px; text-align: right; color: var(--muted); }
+.team-bar.nation .nsa { flex: 0 0 56px; white-space: nowrap; }
+.team-bar.nation .track b { top: 6px; bottom: 6px; border: 0; background: #b4b4bc; }
+.team-bar.nation.own { font-weight: 700; }
+.team-bar.nation.own .track b { background: #257de0; }
+.team-block h4 { margin: 12px 0 4px; font-size: 13px; color: var(--muted); }
+.team-table tr.mean td { font-weight: 600; border-top: 1px solid #b8b8c0; }
+.team-table .left { text-align: left; }
+.team-table td.up { color: #138a36; }
+.team-table td.down, .team-foot b.down { color: #c62828; }
+.team-more a { color: inherit; text-decoration: none; }
+.team-more a:hover { text-decoration: underline; }
+.team-more small { margin-left: 3px; font-size: 11px; font-weight: 400; color: var(--muted); }
+.team-more td.left { white-space: normal; }
+.team-result { display: inline-block; min-width: 54px; margin-right: 6px; white-space: nowrap; }
+.team-result .off { font-size: 11px; color: var(--muted); }
+.team-table td.curve { padding: 1px 4px; }
+.team-table td.curve svg { display: block; margin: 0 auto; }
+.team-table td.curve polyline { fill: none; stroke: #257de0; stroke-width: 1.5; stroke-linejoin: round; }
+.team-table td.curve circle { fill: #257de0; }
+.team-bar.luck b { border: 0; }
+.team-bar.luck b.good { background: #257de0; }
+.team-bar.luck b.bad { background: #d9822b; }
+.team-page .team-chart { width: 100%; border: 0; }
+@media (max-width: 1100px) { .team-grid { grid-template-columns: minmax(0, 1fr); } .team-col { display: contents; } .team-block { order: var(--order); } }
+@media (max-width: 760px) {
+  .team-head label { margin-left: 0; }
+  .team-block { padding: 8px; }
+  .team-notes > li { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .team-bar .name { flex-basis: 108px; font-size: 12px; }
+  .team-table { font-size: 12px; }
+  .team-result { min-width: 46px; margin-right: 4px; }
+  .team-table td.curve { display: none; }
+  .team-table th.curve { display: none; }
+  .team-more th { white-space: normal; vertical-align: bottom; }
+  .team-table th, .team-table td { min-width: 22px; padding: 4px 2px; }
+  .team-table td.final small { margin-left: 1px; font-size: 9px; }
+}

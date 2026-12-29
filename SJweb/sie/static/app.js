@@ -9,10 +9,10 @@ const MEASURES = [["speed", "Speed"], ["gate", "Gate"], ["wind", "Wind"], ["dist
 const MEASURE_KEYS = new Set(MEASURES.map(([key]) => key));
 const VIEW_NAMES = [["round", "Per round"], ["compare", "Compare rounds"], ["jumpers", "Jumpers"],
                     ["ranking", "Ranking"], ["groups", "Groups"]];
-const SECTIONS = [["info", "Overview"], ["results", "Results"], ["mycharts", "\u2605 My charts"],
+const SECTIONS = [["info", "Overview"], ["results", "Results"], ["team", "Team"], ["mycharts", "\u2605 My charts"],
                   ...MEASURES, ["field", "Field"]];
 // The groups of the bar, with a gap between them: the competition, the charts, the field.
-const SECTION_GROUPS = [["info", "results"], ["mycharts", ...MEASURES.map(([key]) => key)], ["field"]];
+const SECTION_GROUPS = [["info", "results", "team"], ["mycharts", ...MEASURES.map(([key]) => key)], ["field"]];
 const FIELD_VIEWS = [["field.all", "All rounds"], ["field.round", "Per round"]];
 // Old tab names (saved settings, links) and the view they are now.
 const OLD_TABS = { Info: "info", F1: "field.all", F2: "field.round", Gate: "gate.round", Speed: "speed.round",
@@ -491,6 +491,8 @@ async function reloadCompetitions() {
 async function dataUpdated() {
   JUMPER_CACHE.clear();
   GOLF_EVENTS.clear();
+  TEAM_DATA.clear();
+  TEAM_MORE.clear();
   SJP_STRENGTHS.clear();
   state.rankingData = null;
   state.h2hData = null;
@@ -993,6 +995,7 @@ const VIEWS = {
   "field.all": (w) => renderField1(w),
   "field.round": (w) => renderField2(w),
   info: (w) => renderInfoTab(w),
+  team: (w) => renderTeam(w),
   mycharts: (w) => renderMyCharts(w),
 };
 // Views with charts per round (a star in each chart) and whole views (a star in the bar).

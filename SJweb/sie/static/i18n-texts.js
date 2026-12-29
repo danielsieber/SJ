@@ -2165,4 +2165,97 @@ Meeting a criterion is no selection: the selection committee decides¦Ein erfül
 A better rank counts too: a 5th place also for «2× 9–15»¦Ein besserer Rang zählt auch: ein 5. Platz auch für «2× 9–15»¦En bessere Rang zellt au: en 5. Platz au für «2× 9–15»
 Summer: until the end of October; winter: from the end of October¦Sommer: bis Ende Oktober; Winter: ab Ende Oktober¦Summer: bis Ändi Oktober; Winter: ab Ändi Oktober
 Not in our data: Ski Flying World Championships and ski flying overall standings¦Nicht in unseren Daten: Skiflug-WM und Skiflug-Gesamtwertung¦Nöd i eusne Date: Skiflug-WM und Skiflug-Gsamtwertig
+// ---------- event: team
+Team¦Team
+Compared with¦Verglichen mit¦Vergliche mit
+30th¦Rang 30¦Rang 30
+mean of the best 10 of the round¦Mittel der besten 10 des Durchgangs¦Mittel vo de beschte 10 vom Durchgang
+mean of the places 28 to 32 of the round¦Mittel der Plätze 28 bis 32 des Durchgangs¦Mittel vo de Plätz 28 bis 32 vom Durchgang
+What stands out¦Auffälliges¦Was uffallt
+Nothing special.¦Nichts Besonderes.¦Nüt Bsunders.
+Where are the metres?¦Wo liegen die Meter?¦Wo sind d Meter?
+DGW over the rounds¦DGW über die Durchgänge¦DGW über d Durchgäng
+DGW of the best four, behind the best nation in m¦DGW der besten vier, Rückstand auf die beste Nation in m¦DGW vo de beschte vier, Rückstand uf di bescht Nation in m
+dashed grey: {}¦grau gestrichelt: {}¦grau gstrichlet: {}
+click lines, balls or names to compare them (again: release)¦Linien, Kugeln oder Namen anklicken zum Vergleichen (nochmals: loslassen)¦Linie, Chugele oder Näme aaklicke zum Vergliiche (nomal: loslaa)
+rank of the round¦Rang im Durchgang¦Rang im Durchgang
+speed ± gate trend in km/h¦Speed ± Gate-Trend in km/h¦Speed ± Gate-Trend in km/h
+Speed ± gate trend {} km/h¦Speed ± Gate-Trend {} km/h¦Speed ± Gate-Trend {} km/h
+Rank # / #¦Rang # / #¦Rang # / #
+Exp.¦Erw.¦Erw.
+Wind and gate are taken out¦Wind und Gate sind ausgeglichen¦Wind und Gate sind usgliche
+Jump: the rest, take-off, flight and equipment together¦Sprung: der Rest, Absprung, Flug und Material zusammen¦Sprung: de Rescht, Absprung, Flug und Material zäme
+1 km/h = # m: estimated from the gates of this event¦1 km/h = # m: geschätzt aus den Gates dieses Anlasses¦1 km/h = # m: gschätzt us de Gates vo dem Aalass
+1 km/h = # m: usual for this hill size, no usable value from the gates here¦1 km/h = # m: üblich für diese Schanzengrösse, die Gates geben hier keinen brauchbaren Wert¦1 km/h = # m: üeblich für die Schanzegrössi, d Gates gänd da kein bruuchbare Wärt
+Not enough jumpers or values for this comparison.¦Zu wenig Springer oder Werte für diesen Vergleich.¦Z wenig Springer oder Wärt für dä Vergliich.
+No DGW in the rounds shown.¦Kein DGW in den gezeigten Durchgängen.¦Kei DGW i de zeigte Durchgäng.
+Choose your team with the star ★ at the top right: a nation or myTeam.¦Team mit dem Stern ★ oben rechts wählen: eine Nation oder myTeam.¦Team mit em Stern ★ obe rächts wähle: e Nation oder myTeam.
+No jumper of your team in this event.¦Kein Springer deines Teams an diesem Anlass.¦Kei Springer vo dim Team a dem Aalass.
+Place expected: by SJELO before the event (list of {}) in the field of the first competition¦Erwarteter Platz: nach SJELO vor dem Anlass (Liste vom {}) im Feld des ersten Wettkampfs¦Erwartete Platz: nach SJELO vor em Aalass (Lischte vom {}) im Fäld vom erschte Wettkampf
+Place expected: by SJELO before the event in the field of the first competition¦Erwarteter Platz: nach SJELO vor dem Anlass im Feld des ersten Wettkampfs¦Erwartete Platz: nach SJELO vor em Aalass im Fäld vom erschte Wettkampf
+Final rank of the competition; ▲▼ places better or worse than expected (from 3 places on)¦Schlussrang des Wettkampfs; ▲▼ Plätze besser oder schlechter als erwartet (ab 3 Plätzen)¦Schlussrang vom Wettkampf; ▲▼ Plätz besser oder schlächter als erwartet (ab 3 Plätz)
+{}: missed the final round by # points¦{}: Finaldurchgang um # Punkte verpasst¦{}: Finaldurchgang um # Pünkt verpasst
+better than expected: {} instead of #.¦besser als erwartet: {} statt #.¦besser als erwartet: {} statt #.
+worse than expected: {} instead of #.¦schlechter als erwartet: {} statt #.¦schlächter als erwartet: {} statt #.
+{}: # m more from the jump than {}, at the same speed¦{}: # m mehr aus dem Sprung als {}, bei gleichem Speed¦{}: # m meh us em Sprung als {}, bi gliichem Speed
+{}: # m less from the jump than {}, at the same speed¦{}: # m weniger aus dem Sprung als {}, bei gleichem Speed¦{}: # m weniger us em Sprung als {}, bi gliichem Speed
+speed # km/h below the gate trend, costs about # m¦Speed # km/h unter dem Gate-Trend, kostet rund # m¦Speed # km/h under em Gate-Trend, choschtet rund # m
+speed # km/h above the gate trend, brings about # m¦Speed # km/h über dem Gate-Trend, bringt rund # m¦Speed # km/h über em Gate-Trend, bringt rund # m
+Mean of the team¦Mittel des Teams¦Mittel vom Team
+speed # km/h below the gate trend, # of # jumpers: rather skis or wax¦Speed # km/h unter dem Gate-Trend, # von # Springern: eher Ski oder Wachs¦Speed # km/h under em Gate-Trend, # vo # Springer: ehner Ski oder Wachs
+only {} is slow ({} km/h), the others are not: rather the inrun¦nur {} ist langsam ({} km/h), die anderen nicht: eher die Anfahrt¦nur {} isch langsam ({} km/h), die andere nöd: ehner d Aafahrt
+judges points # lower than usual at this distance¦Noten # Punkte tiefer als bei dieser Weite üblich¦Note # Pünkt tüüfer als bi dere Wiiti üeblich
+training clearly better than the competition: # m¦Training klar besser als Wettkampf: # m¦Training klar besser als Wettkampf: # m
+competition clearly better than the training: # m¦Wettkampf klar besser als Training: # m¦Wettkampf klar besser als Training: # m
+good wind luck: about {} m per jump¦gutes Windglück: rund {} m pro Sprung¦guets Windglück: rund {} m pro Sprung
+bad wind luck: about {} m per jump¦schlechtes Windglück: rund {} m pro Sprung¦schlächts Windglück: rund {} m pro Sprung
+mean per jump in m, all rounds of the competitions¦Mittel pro Sprung in m, alle Wettkampfdurchgänge¦Mittel pro Sprung in m, alli Wettkampfdurchgäng
+mean per jump in m, qualification¦Mittel pro Sprung in m, Qualifikation¦Mittel pro Sprung in m, Qualifikation
++: the wind helped more than the compensation took¦+: der Wind half mehr, als die Kompensation abzog¦+: de Wind hät meh ghulfe, als d Kompensation abzoge hät
+against the median of the round, an estimate¦gegenüber dem Median des Durchgangs, eine Schätzung¦gägenüber em Median vom Durchgang, e Schätzig
+Form¦Form¦Form
+before this event¦vor diesem Anlass¦vor dem Aalass
+Places and risk¦Startplätze und Risiko¦Startplätz und Risiko
+starting places, cards, selection¦Startplätze, Karten, Selektion¦Startplätz, Charte, Selektion
+SJELO of the last Sunday before the event¦SJELO vom letzten Sonntag vor dem Anlass¦SJELO vom letschte Sunntig vor em Aalass
+SJELO 12 weeks¦SJELO 12 Wochen¦SJELO 12 Wuche
+SJELO of the last 12 weeks; the same scale for all¦SJELO der letzten 12 Wochen; für alle die gleiche Skala¦SJELO vo de letschte 12 Wuche; für alli di gliich Skala
+± 4 weeks¦± 4 Wochen¦± 4 Wuche
+Change of the SJELO in the last 4 weeks¦Veränderung des SJELO in den letzten 4 Wochen¦Veränderig vom SJELO i de letschte 4 Wuche
+Last results¦Letzte Resultate¦Letschti Resultat
+Final ranks of the last individual competitions before the event, the newest first; NQ: not qualified¦Schlussränge der letzten Einzelwettkämpfe vor dem Anlass, der neueste zuerst; NQ: nicht qualifiziert¦Schlussräng vo de letschte Einzelwettkämpf vor em Aalass, de neuscht zerscht; NQ: nöd qualifiziert
+No earlier event on this hill in the database.¦Kein früherer Anlass auf dieser Schanze in der Datenbank.¦Kei früehnere Aalass uf dere Schanze i de Datebank.
+Longest¦Weitester¦Wiitischte
+Longest jump here before this event, all rounds¦Weitester Sprung hier vor diesem Anlass, alle Durchgänge¦Wiitischte Sprung da vor dem Aalass, alli Durchgäng
+Earlier results here¦Frühere Resultate hier¦Früehneri Resultat da
+Final ranks of the earlier individual competitions here, the newest first; NQ: not qualified¦Schlussränge der früheren Einzelwettkämpfe hier, der neueste zuerst; NQ: nicht qualifiziert¦Schlussräng vo de früehnere Einzelwettkämpf da, de neuscht zerscht; NQ: nöd qualifiziert
+First time here:¦Zum ersten Mal hier:¦Zum erschte Mal da:
+Gates and wind of the last events here¦Gates und Wind der letzten Anlässe hier¦Gates und Wind vo de letschte Aaläss da
+Last day of the event¦Letzter Tag des Anlasses¦Letschte Tag vom Aalass
+Category of the event¦Kategorie des Anlasses¦Kategorie vom Aalass
+Lowest and highest gate in the competition rounds¦Tiefstes und höchstes Gate in den Wettkampfdurchgängen¦Tüüfschts und höchschts Gate i de Wettkampfdurchgäng
+Lowest and highest wind in the competition rounds; −: tailwind¦Tiefster und höchster Wind in den Wettkampfdurchgängen; −: Rückenwind¦Tüüfschte und höchschte Wind i de Wettkampfdurchgäng; −: Ruggewind
+This period¦Diese Periode¦Die Periode
+Next period¦Nächste Periode¦Nächschti Periode
+World Cup or Continental Cup and nation¦Weltcup oder Continental Cup und Nation¦Weltcup oder Continental Cup und Nation
+Starting places valid in the period of the event¦Startplätze, gültig in der Periode des Anlasses¦Startplätz, gültig i de Periode vom Aalass
+Starting places of the next period, from the list as it stands at the end of this period or today¦Startplätze der nächsten Periode, nach der Liste am Ende dieser Periode oder von heute¦Startplätz vo de nächschte Periode, nach de Lischte am Änd vo dere Periode oder vo hüt
+Last in the list¦Letzter in der Liste¦Letschte i de Lischte
+The last jumper of the nation in the list and his points ahead of the first one outside¦Der letzte Springer der Nation in der Liste und sein Vorsprung in Punkten auf den ersten ausserhalb¦De letscht Springer vo de Nation i de Lischte und sin Vorsprung i Pünkt uf de erscht usserhalb
+Next one, points missing¦Nächster, fehlende Punkte¦Nächschte, fehlendi Pünkt
+The next jumper of the nation and the points he lacks for a place; –: the nation has its most places from the list, or nobody with points¦Der nächste Springer der Nation und die Punkte, die ihm für einen Platz fehlen; –: die Nation hat schon die meisten Plätze aus der Liste, oder niemand hat Punkte¦De nächscht Springer vo de Nation und d Pünkt, wo ihm für en Platz fehled; –: d Nation hät scho di meischte Plätz us de Lischte, oder niemert hät Pünkt
+quota cut from a red card¦Quotenkürzung wegen einer roten Karte¦Quotechürzig wäge ere rote Charte
+No open card.¦Keine offene Karte.¦Kei offeni Charte.
+yellow card, open until {}: the next one is red¦gelbe Karte, offen bis {}: die nächste ist rot¦gäli Charte, offe bis {}: di nächscht isch rot
+red card, valid until {}¦rote Karte, gültig bis {}¦roti Charte, gültig bis {}
+red card, not yet in the list of the FIS, valid until {}¦rote Karte, noch nicht in der Liste der FIS, gültig bis {}¦roti Charte, no nöd i de Lischte vo de FIS, gültig bis {}
+suspended, may start again from {}¦gesperrt, startberechtigt wieder ab {}¦gsperrt, startberächtigt wider ab {}
+Selection criteria of Swiss-Ski¦Selektionskriterien von Swiss-Ski¦Selektionskriterie vo Swiss-Ski
+Squad 27/28¦Kader 27/28¦Kader 27/28
+WSC Falun¦WM Falun¦WM Falun
+JWSC Otepää¦JWM Otepää¦JWM Otepää
+Highest squad with a criterion met, as of today¦Höchstes Kader mit erfülltem Kriterium, Stand heute¦Höchschts Kader mit erfülltem Kriterium, Stand hüt
+Criteria of Swiss-Ski for the World Championships in Falun, as of today¦Kriterien von Swiss-Ski für die WM in Falun, Stand heute¦Kriterie vo Swiss-Ski für d WM z Falun, Stand hüt
+Criteria of Swiss-Ski for the JWSC in Otepää, as of today; –: not born 2007 to 2011¦Kriterien von Swiss-Ski für die JWM in Otepää, Stand heute; –: nicht Jahrgang 2007 bis 2011¦Kriterie vo Swiss-Ski für d JWM z Otepää, Stand hüt; –: nöd Jahrgang 2007 bis 2011
+in part¦teilweise¦teilwiis
 `);

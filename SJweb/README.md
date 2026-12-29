@@ -99,7 +99,7 @@ Die Seite liest die DB nur (read-only).
   Aktualisierung (12', 3h, 4d), Listen Hills und Jumpers, Logout.
 - Unter der Kopfzeile zwei Leisten (seit 2026-12-11, «Was × Wie»):
   - Erste Leiste «Was» in drei Gruppen mit sichtbarer Lücke (dunkleres
-    Grau, Gruppen oben abgerundet): Overview · Results ┃ ★ My charts · Speed ·
+    Grau, Gruppen oben abgerundet): Overview · Results · Team ┃ ★ My charts · Speed ·
     Gate · Wind · Distance · DGW · Judges · Points ┃ Field. Beide Leisten
     gleich hoch, ohne Farben; der gewählte Tab weiss, fett, mit dickem grünem
     Strich unten, die anderen grau.
@@ -121,8 +121,36 @@ Die Seite liest die DB nur (read-only).
     | `dgw.round` / `.compare` / `.jumpers` / `.ranking` / `.groups` | DGW2 / DGW3 + DGW1 / Springer / Rangliste (früher unter DGW3) / DGW4 |
     | `field.all` / `field.round` | F1 / F2 |
     | `info`, `results.01T` | Info (auch der frühere Tab Fair), Durchgangs-Tab |
+    | `team` | neu 2026-12-29 |
 
   Trial und Qualification ohne Nummer (nur eine pro Codex).
+- Team (`sie/static/team-view.js`, `sie/team.py`, `/api/competition/<id>/team`): der Event für Trainer, mit den Springern der
+  Favoriten-NSA und von myTeam. Umschalter «Compared with» Top 10 / 30th (Mittel der besten 10 bzw. der Plätze 28 bis 32 des Durchgangs).
+  - What stands out (`teamNotes`): Sätze nach festen Regeln. DSQ/NPS mit Karte; Finaldurchgang um höchstens 3 Punkte verpasst; in jedem
+    Wettkampf mindestens 5 Plätze besser oder schlechter als erwartet (vor dem ersten Wettkampf: in der Quali); vom ersten zum letzten
+    Wettkampf mindestens 5 m mehr oder weniger aus dem Sprung bei gleichem Speed (unter 3 m); Speed in den Wettkampfdurchgängen im Mittel
+    mindestens 0.5 km/h unter oder 0.3 über dem Gate-Trend.
+  - Jumpers: Rang, DGW oder Speed ± Trend pro Durchgang; «Exp.» = Platz nach SJELO (Liste vom Sonntag vor dem Anlass) im Feld des ersten
+    Wettkampfs; Schlussränge (`api.codex_ranks`) mit ▲▼ ab 3 Plätzen.
+  - Where are the metres (`teamMetres`): Abstand zum Vergleich in m im 1. Durchgang jedes Einzelwettkampfs, Mittel (sonst Quali, sonst der letzte
+    Durchgang nach DGW): Total = Differenz der Rpts ÷ Meterwert; Judges = Differenz der Jpts ÷ Meterwert; Speed = Differenz der Speed ± Trend ×
+    m pro km/h; Jump = Rest (Absprung, Flug, Material). m pro km/h = m pro Gate ÷ km/h pro Gate des Anlasses (`metresPerKmh`), eine
+    Schätzung; wo der Anlass keinen brauchbaren Wert gibt (unter 3 oder über 15 m, Trend ausserhalb 0.2 bis 0.7 km/h pro Gate),
+    der Median nach Schanzengrösse (249 Anlässe seit Sommer 2024): unter HS 105 5.7 m, bis HS 124 6.4 m, bis HS 184 6.7 m, Skiflug 12.5 m.
+  - Nations: Mittel der besten vier DGW, nur Nationen mit vier Springern. DGW over the rounds: DGW-Werte (nicht Ränge: im Training
+    springen nicht alle), Hover und Klick wie in den anderen Grafiken (`favSelect`); Maus auf einem Springer irgendwo auf der Seite: die anderen blass.
+  - Speed im Team: Ansicht «Speed» mit Zeile «Mean of the team»; Satz unter What stands out (`teamSpeedNote`): im Mittel mindestens 0.3 km/h unter
+    dem Trend und drei Viertel langsam = eher Ski oder Wachs; nur einer (mindestens 0.5) = eher die Anfahrt. Weitere Sätze: Noten in jedem
+    Wettkampfdurchgang tiefer und im Mittel mindestens 1.5 unter dem Trend Jpts × Weite (`teamJudgesGap`, ohne Stürze); Training gegen Wettkampf ab 5 m
+    (`teamTrainingGap`, nur gegen die Springer beider Durchgänge); Windglück ab 3 m.
+  - Wind luck (`teamLuck`, `team.wind`): (Wind − Median) × m pro m/s + (Wpts − Median) ÷ Meterwert, Mittel der Wettkampfdurchgänge. m pro m/s: ein
+    Wert pro Anlass, jeder Springer mit sich selbst verglichen. Die Besseren starten später bei anderem Wind; ein Trend über alle Springer
+    verwechselt das (110 Anlässe: Unsicherheit 0.6 statt 1.4 m pro m/s). Die Springerseite (Wind › Wind luck) rechnet noch pro Durchgang ohne diesen Vergleich.
+  - Form, Hill, Places and risk (`team.more`, `/api/competition/<id>/team/more?fis=…&nsa=…`, nach der Seite geladen): vor dem ersten Wettkampf oben,
+    danach unten. Form: SJELO der 12 Wochen vor dem Anlass, letzte 5 Resultate (NQ, wenn in der Quali ausgeschieden). Hill: gleicher Ort, HS ±5 m;
+    Schlussränge, weitester Sprung, Gate- und Windbereich der letzten 5 Anlässe. Places: Quote WC und COC (Männer) dieser und der nächsten Periode,
+    letzter Springer in der Liste mit Vorsprung, nächster mit fehlenden Punkten; Quotenkürzungen; offene Karten und Sperren am letzten Tag des Anlasses; für SUI die
+    Kriterien von Swiss-Ski (Stand heute). Jede Saison: `TEAM_SELECTIONS` (Titel) mit `sie/swiss_ski.py` anpassen.
 - ★ My charts: die eigenen Lieblingsgrafiken als Bericht, für jeden Wettkampf.
   - Hinzufügen: ☆ in der Werkzeugleiste einer Grafik pro Durchgang (ID z. B.
     `wind.round.dg-wind`, `gate.round.speed`, `field.round.gap`), bei ganzen
@@ -482,7 +510,7 @@ Die Seite liest die DB nur (read-only).
   Nach einem Update (auch aus einem anderen Fenster oder nachts: Prüfung beim Zurückkehren auf die Seite, höchstens
   einmal pro Minute) vergisst die Seite diese Daten und lädt den offenen Wettkampf und Springer neu (`dataUpdated`).
   Springerseite: Klick wechselt zum Springer in der gleichen Ansicht. Wettkampfseite:
-  Klick hebt ihn in den Grafiken hervor (andere blass, `teamStyle`), nochmals zurück.
+  Klick hebt ihn in den Grafiken hervor (andere blass, `teamJudgesGap`), nochmals zurück.
   Jumps: Klick auf den Durchgang (unterstrichen) öffnet Event › Results dieses Durchgangs, die Zeile des Springers markiert (`openRoundResults`, `state.resultMark`). Rk ist der Rang des Durchgangs allein (07C 45/96, nicht der Gesamtrang danach); nach Total die Spalte «Rank» mit dem Schlussrang «11/30» in der Zeile des
   Durchgangs, aus dem er stammt (`finalRanks`; /von = gewertete des 1. Wettkampf-DG), daneben die SJP des Wettkampfs (Punkte des Schlussrangs × Feldstärke;
   `golf.strengths`, `part=strengths`, Stand der letzten Nacht; neuere Wettkämpfe über die Feldstärke ihres Events, `loadSjp`). Zeit mit Wochentag, rechtsbündig.

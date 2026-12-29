@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-29 (Sprünge: Zeit vor dem Durchgang, Status am Ende, nur «01T» fixiert; Cup-Ränge nur bis Saisonende)
+Zuletzt aktualisiert: 2026-12-29 (Event › Team: Trainerseite)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -560,6 +560,16 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Vinatzer ist lokal und auf dem Server freigegeben (die beiden DBs wissen nichts voneinander; Kommandozeile: README). Zu prüfen sind noch Cai (FC Kranj 20.09.2026), Droz Vincent (AC Chaux-Neuve 09.01.2026).
 - Seto (WC Klingenthal 13.12.2025, DSQ zu spät gestartet) ist richtig (Daniel, 2026-12-27): `api.DSQ_KEEPS`, vorher `LIST_RANKS`; der Fall löst sich beim nächsten Import. Alle
   anderen DSQ im Final 2025/26 (Material) verloren laut Cup-Ständen auch den 1. Durchgang, das Datum `DSQ_LOSES_ALL` (2025-05-01) bleibt.
+
+## Event › Team: Trainerseite (2026-12-29, gepusht, Deploy folgt)
+
+- Neuer Tab «Team» nach Results (`team-view.js`, `sie/team.py`, `/api/competition/<id>/team` und `/team/more`): Springer der Favoriten-NSA und von myTeam.
+  Auffälliges, Tabelle (Rang, DGW, Speed), Wo liegen die Meter, Windglück, DGW über die Durchgänge, Nationen, Startplätze und Risiko, Form, Schanze.
+  Vor dem ersten Wettkampf stehen Form, Schanze und Startplätze oben. Regeln und Grenzwerte: README, Abschnitt «Team».
+- m pro km/h: aus den Gates des Anlasses, sonst Median nach Schanzengrösse (`METRES_PER_KMH`). Windglück: jeder Springer mit sich selbst verglichen
+  (`team.wind`); die Springerseite (Wind › Windglück) rechnet noch pro Durchgang ohne diesen Vergleich und ist ungenauer.
+- Jede Saison: `TEAM_SELECTIONS` (Titel der Swiss-Ski-Kriterien) mit `sie/swiss_ski.py` anpassen.
+- Alle Skripte teilen die globalen Namen: vor einer neuen Funktion prüfen, ob es den Namen schon gibt (`teamStyle` in app.js überschrieb eine gleichnamige).
 
 ## Sprünge-Tabelle, Cup-Ränge bis Saisonende (2026-12-29, deployt 67edcdc 12:36, Eintrag c954061 im sieberlab-Repo, nicht gepusht; zuerst 5fbb477 09:39)
 

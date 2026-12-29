@@ -148,6 +148,11 @@ const HEAD_INFO = [
   [".crl-wc, .crl-quota, .crl-table", /.*/, null, "lists"],
   [".lists-table", /.*/, null, "hills"],
   [".ski-table", /.*/, null, "skis"],
+  [".team-table", "Name", "Jumper", "rl"],
+  [".team-table", "Exp.", null, "elo"],
+  [".team-table", /^(SJELO|± 4 weeks)/, null, "elo"],
+  [".team-table", /^(Quota|This period|Next period|Last in the list|Next one)/, null, "lists"],
+  [".team-table", /.*/, null, "sie"],
   [".point-table, .point-follow", /.*/, null, "points"],
   [".doc-table", /.*/, null, "documents"],
 ];
