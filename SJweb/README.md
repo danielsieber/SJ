@@ -469,7 +469,7 @@ Die Seite liest die DB nur (read-only).
   `jovTimeChart`, `periodSpan`), WRL, CRL und Cup-Stände über die gleiche Zeit (Spalte vor SJELO/SJP52-Rang) und die Punkte wöchentlich (links
   SJELO, rechts SJP52; `drawPeriodLists`; Daten `list=form` mit `elo_points`/`golf_points`, `golf._standing`). Der
   Wert am Ende jeder Periode ist ein grösserer gefüllter Punkt mit weissem Rand (`periodValue`: Wochenlisten die
-  erste Woche ab dem Periodenende, Stände der letzte Wert bis dahin, keiner zwischen zwei Saisons eines Cups).
+  erste Woche ab dem Periodenende, Stände der letzte Wert bis dahin; ein Cup-Stand gilt bis zum Ende seiner Saison, Cups ohne Stand im Ausschnitt fehlen auch in der Legende).
   Rang-Achse bis 60 linear, darüber logarithmisch. Doppelklick: Grafik gross (Escape: zurück). Rechts in der Leiste «Wie», vor «☆ My charts», die Quick-Buttons
   (`teamButtons`): die Springer der Favoriten-NSA im gewählten Wettkampf (auch nur
   Training), nach NSA, die Ältesten zuerst (Jahrgang, bei gleichem Jahrgang das Geburtsdatum `dob`); Kreis in der Farbe ihrer Linie (DGW,
@@ -486,6 +486,7 @@ Die Seite liest die DB nur (read-only).
   Jumps: Klick auf den Durchgang (unterstrichen) öffnet Event › Results dieses Durchgangs, die Zeile des Springers markiert (`openRoundResults`, `state.resultMark`). Rk ist der Rang des Durchgangs allein (07C 45/96, nicht der Gesamtrang danach); nach Total die Spalte «Rank» mit dem Schlussrang «11/30» in der Zeile des
   Durchgangs, aus dem er stammt (`finalRanks`; /von = gewertete des 1. Wettkampf-DG), daneben die SJP des Wettkampfs (Punkte des Schlussrangs × Feldstärke;
   `golf.strengths`, `part=strengths`, Stand der letzten Nacht; neuere Wettkämpfe über die Feldstärke ihres Events, `loadSjp`). Zeit mit Wochentag, rechtsbündig.
+  Zeit und Status stehen ganz rechts nach der DGW-Grafik; Spalten bis Bib fixiert (am Handy nur der Durchgang), der Text der Event-Zeile bleibt beim Seitwärtsscrollen sichtbar.
   In der Kopfzeile des Events nach dem K-Punkt die Feldstärke jedes Einzelwettkampfs («28.0 / 27.3 %», `eventField`; Tooltip mit der Rechnung wie in SJP52, `strengthTip`); «Dist» mit der Rechnung pro Durchgang (`behindTip`).
   Ansichten `bereich.ansicht` (`J_RENDER`), alte Tab-Namen
   umgeleitet (`J_OLD`), pro Bereich die letzte Ansicht (`state.jumperLast`):

@@ -1363,8 +1363,13 @@ async function drawPeriodLists(rankBox, listBox, pointBox, zoomBox) {
   const listed = (name, pairs, color, extra = {}) => ({ name, type: "line", color, symbolSize: 3, step: "end",
     lineStyle: { width: 1.5, ...(extra.lineStyle || {}) }, endLabel: endLabel(color), labelLayout: { moveOverlap: "shiftY" },
     data: pairs });
-  const seasonGaps = (list) => list.flatMap((x, i) => (i && list[i - 1][2] !== x[2]
-    ? [[jovMs(list[i - 1][0]) + 86400000, null], [jovMs(x[0]), x[1]]] : [[jovMs(x[0]), x[1]]]));
+  // a standing counts to the end of its season (or the start of the next one), then no value
+  const seasonGaps = (list) => list.flatMap((x, i) => {
+    const point = [jovMs(x[0]), x[1]], next = list[i + 1];
+    if (next && next[2] === x[2]) return [point];
+    const end = Math.min(standingEnd(x[2]), next ? jovMs(next[0]) - 1 : Infinity);
+    return [point, [Math.max(end, point[0] + 1), null]];
+  });
   charts.push(jovTimeChart(listBox, "WRL, CRL and cup standings", span, [
     listed("WRL", (data.wrl || []).map(([d, r]) => [jovMs(d), r]), "#222"),
     listed("CRL", (data.crl || []).map(([d, r]) => [jovMs(d), r]), "#8b5a2b", { lineStyle: { type: "dashed" } }),
@@ -1382,6 +1387,9 @@ async function drawPeriodLists(rankBox, listBox, pointBox, zoomBox) {
 
 const jovMs = (iso) => Date.parse(`${iso}T00:00:00Z`);
 const jovIso = (ms) => new Date(ms).toISOString().slice(0, 10);
+// The day after the season of a cup standing: summer «2026» 1 November, winter or whole year «2026/2027» 1 May
+// (as _season_key in sie/standings.py)
+const standingEnd = (season) => (season.length > 4 ? jovMs(`${season.slice(5, 9)}-05-01`) : jovMs(`${season}-11-01`));
 // The whole history (first … end, for the band) and the window shown at first: the last 6 months up to the
 // newest list
 const JOV_MONTHS = 6;
@@ -1398,7 +1406,7 @@ function periodSpan(data) {
 // (step line) the last value up to the end
 function periodValue(line, end) {
   if (line.weekly) return line.data.find(([t, v]) => v != null && t >= end && t <= end + 10 * 86400000) || null;
-  // a cup standing between two seasons (the gap) has no value
+  // a cup standing after its season (seasonGaps) has no value
   const before = line.data.filter(([t]) => t <= end);
   const value = before.length ? before[before.length - 1][1] : null;
   return value == null ? null : [end, value];
@@ -1454,7 +1462,10 @@ function jovTimeChart(box, title, span, lines, options = {}) {
   chart.on("legendselectchanged", (e) => { selected = e.selected; });
   const draw = (from, to) => {
     const { inside, crowded, markLine } = periodMarks(span, from, to, options.yAxis ? "start" : "end");
-    const clipped = lines.map((x) => ({ ...x, data: jovClip(x, from, to) }));
+    // lines without a value in the window (a cup of earlier seasons) are left out, also of the legend
+    const all = lines.map((x) => ({ ...x, data: jovClip(x, from, to) }));
+    const filled = all.filter((x) => x.data.some(([, v]) => v != null));
+    const clipped = filled.length ? filled : all.slice(0, 1);
     const series = clipped.map((x, k) => ({ ...x, weekly: undefined, ...(k ? {} : { markLine }) }));
     const ends = inside.map(([d]) => jovMs(d));
     for (const x of lines) {
@@ -1469,7 +1480,7 @@ function jovTimeChart(box, title, span, lines, options = {}) {
       name: "Rank", nameLocation: "middle", nameGap: 36, splitLine: { lineStyle: { color: "#eee" } } };
     chart.setOption({
       animation: false, title: jovTitle(title),
-      legend: { top: 20, left: 0, type: "scroll", data: lines.map((x) => x.name), selected },
+      legend: { top: 20, left: 0, type: "scroll", data: clipped.map((x) => x.name), selected },
       grid: { left: 52, right: options.points ? 82 : 40, top: options.points ? 72 : 50, bottom: 92 },
       tooltip: { trigger: "axis", formatter: (items) => {
         const seen = new Set();

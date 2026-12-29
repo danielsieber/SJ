@@ -3437,9 +3437,11 @@ const cupColumn = (cup) => ["Cup", (j) => (Number.isInteger(j.rank) && j.rank <=
   title: `${cup} points of the final rank: 100, 80, 60, 50, 45, 40, 36, 32, 29, 26 … 1 for the ranks 1–30` }];
 
 // The first n columns stay when the table is scrolled sideways (freeze panes):
-// sticky, each at the width of the columns before it.
-function freezeColumns(table, n) {
+// sticky, each at the width of the columns before it. A phone: only the column phoneHead (Name).
+// Rows with cells over several columns (bars, gaps) stay as they are.
+function freezeColumns(table, n, phoneHead = "Name") {
   if (!table || n <= 0) return;
+  const name = phone() ? [...table.tHead.rows[0].cells].slice(0, n).findIndex((cell) => cell.textContent.trim().startsWith(phoneHead)) : -1;
   I18N.now(table);
   const widths = [...table.tHead.rows[0].cells].slice(0, n).map((cell) => cell.getBoundingClientRect().width);
   // the scroll area has a padding on the left: stick at its very edge, nothing shows through left of it
@@ -3448,10 +3450,9 @@ function freezeColumns(table, n) {
   const area = own && getComputedStyle(own).overflowX !== "visible" ? own : $("#workspace");
   const pad = area === own ? 1 : parseFloat(getComputedStyle(area).paddingLeft) || 0;   // 1: the border of the table
   const lefts = widths.map((_, i) => widths.slice(0, i).reduce((sum, w) => sum + w, 0) - pad);
-  // a phone: only the name stays
-  const name = phone() ? [...table.tHead.rows[0].cells].slice(0, n).findIndex((cell) => cell.textContent.trim().startsWith("Name")) : -1;
   if (name >= 0) { lefts[name] = -pad; n = name + 1; }
   for (const row of table.rows) {
+    if (row.cells[0] && row.cells[0].colSpan > 1) continue;
     [...row.cells].slice(0, n).forEach((cell, i) => {
       if (name >= 0 && i !== name) return;
       cell.classList.add("frozen");
@@ -3593,7 +3594,7 @@ const JUMPER_COLUMNS = [
   ["Rk", (j) => (j.round_rank ?? j.rpts_rank ?? null) === null ? ofText(j.rank, j.round.rank_of)
     : ofText(j.round_rank ?? j.rpts_rank, j.rpts_rank_of ?? j.round.rank_of), "rank", { compBold: true, title: "Rank of the round (this round alone)" }],
   ["Bib", (j) => j.bib, "num", { group: true }],
-  // Time and Status before the DGW; at the end the parts of the DGW (bars)
+  // after the DGW its parts (bars), then Time and Status at the end
   ...(() => {
     const columns = TABLE_COLUMNS.filter(([name]) => !["Rk", "Bib", "Start", "Name", "NSA", "YoB", "SpRk", "DRk", "WRk", "JRk"].includes(name)).map((column) => {
       if (column[0] === "Rd Rk") return ["Rd Rk", (j) => ofText(j.round_rank ?? j.rpts_rank, j.rpts_rank_of), "rank", { group: true }];
@@ -3610,10 +3611,8 @@ const JUMPER_COLUMNS = [
     const late = columns.filter(([name]) => ["Time", "Status"].includes(name))
       .map((c) => (c[0] === "Status" ? [c[0], c[1], c[2], { group: true }] : [c[0], c[1], "daytime", { ...c[3], group: true }]));
     const rest = columns.filter(([name]) => !["Time", "Status"].includes(name));
-    const at = rest.findIndex(([name]) => name === "DGW");
-    return [...rest.slice(0, at), ...late, ...rest.slice(at)];
+    return [...rest, ["DGW graphic", (j) => j.dgw_svg || null, "html", { parts: true, group: true }], ...late];
   })(),
-  ["DGW graphic", (j) => j.dgw_svg || null, "html", { parts: true }],
 ];
 
 // Averages of the event in the bar: Speed = mean of ±Trend, Jpts = mean of the
@@ -3711,6 +3710,7 @@ function renderJumpsTable(workspace) {
   const columns = JUMPER_COLUMNS.filter(([name, value]) => name !== "Time" || jumps.some((j) => value(j)));
   const head = columns.map(([name, , , options = {}]) => `<th class="${options.group ? "group" : ""}"` +
     `${options.title ? ` title="${escapeHtml(options.title)}"` : ""}>${name}</th>`).join("");
+  const upToDgw = columns.findIndex(([name]) => name === "DGW graphic") + 1;
   // Between the events a gap: the block above casts a soft shadow into it.
   const gap = `<tr class="gap"><td colspan="${columns.length}"></td></tr>`;
   const body = events.map(({ event, rounds }, index) => {
@@ -3718,8 +3718,9 @@ function renderJumpsTable(workspace) {
     const hill = (event.hill && event.hill.k ? ` · K${fmt(event.hill.k, 0)}` : "") +
       `<span data-field="${event.comp_id}">${eventField(event.comp_id)}</span>` + eventSummary(event);
     const results = (event.results || []).map((r) => (typeof r === "number" ? `${r}.` : r)).join("/");
-    const bar = `<tr class="event g-${groupOf(event)}"><td colspan="${columns.length}">${escapeHtml(event.name)}<span>${hill}</span>` +
-      (results ? `<b class="result" title="Final rank per competition (DNQ: not qualified)">${results}</b>` : "") + "</td></tr>";
+    // the bar up to the DGW graphic (the ranks at its right end), its text stays in view when scrolled sideways
+    const bar = `<tr class="event g-${groupOf(event)}"><td colspan="${upToDgw}"><div class="event-text">${escapeHtml(event.name)}<span>${hill}</span></div>` +
+      (results ? `<b class="result" title="Final rank per competition (DNQ: not qualified)">${results}</b>` : "") + `</td><td colspan="${columns.length - upToDgw}"></td></tr>`;
     // a black line under the last jump of a day (not under the last of the event)
     const dayEnd = (r, i) => (i + 1 < rounds.length && (rounds[i + 1].date || event.date) !== (r.date || event.date) ? "day-end" : "");
     return (index ? gap : "") + bar + rounds.map((r, i) => `<tr class="${r.round_type === "W" ? "comp" : i % 2 ? "zebra" : ""} ${NOT_JUMPED.includes(r.jump.status) ? "out" : ""} ${dayEnd(r, i)}" data-comp="${event.comp_id}">` +
@@ -3738,6 +3739,11 @@ function renderJumpsTable(workspace) {
     event.preventDefault();
     openRoundResults(Number(a.closest("tr").dataset.comp), Number(a.dataset.round), person.fis_code);
   }));
+  const table = section.querySelector("table");
+  freezeColumns(table, columns.findIndex(([name]) => name === "Bib") + 1, "Round");
+  // the toggles above the DGW graphic, not above Time and Status
+  const late = [...table.tHead.rows[0].cells].slice(upToDgw).reduce((sum, cell) => sum + cell.getBoundingClientRect().width, 0);
+  section.querySelector(".dgw-toggles").style.marginRight = `${late}px`;
   if (gender) loadSjp(gender, events, section);
   wireDgwToggles(section);
   // double-click on a DGW graphic: the DGW chart of its event in a big window
