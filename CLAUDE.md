@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-29 (Event › Team: Trainerseite)
+Zuletzt aktualisiert: 2026-12-30 (Event › SJELO, Team pro Springer)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -561,6 +561,16 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Seto (WC Klingenthal 13.12.2025, DSQ zu spät gestartet) ist richtig (Daniel, 2026-12-27): `api.DSQ_KEEPS`, vorher `LIST_RANKS`; der Fall löst sich beim nächsten Import. Alle
   anderen DSQ im Final 2025/26 (Material) verloren laut Cup-Ständen auch den 1. Durchgang, das Datum `DSQ_LOSES_ALL` (2025-05-01) bleibt.
 
+## Event › SJELO, Team pro Springer (2026-12-30, gepusht, noch nicht deployt)
+
+- Event › SJELO (neu, nach Punkte; `sjelo-view.js`): Resultat gegenüber dem SJELO, ein Balken pro Springer vom eigenen SJELO bis zu dem, das zu seinem Rang
+  im Feld gehört; Wettkämpfe untereinander, Namen einmal. Team › Springer hat dafür den Knopf «SJELO» (`teamSjelo`). README, Abschnitt «SJELO».
+- Event › Team: «Springer für Springer» mit sechs Grafiken pro Zeile (Speed, Windglück, DGW, Noten, letzte 10, SJELO); Box «Feldstärke, Startplätze und Karten»;
+  Windglück-Tabelle, Form und Selektionskriterien von Swiss-Ski entfernt (Kriterien weiter in Lists › SwissSki). Karte beim DSQ.
+- Cups ohne Wettkampf seit 45 Tagen und ohne weiteren in der Saison fehlen im Titel (`team.cup_over`).
+- Farben überall: SJELO rot, SJP und SJP52 schwarz (`SJELO_COLOR`, `SJP_COLOR`). Die Seite heisst «Schiispringe» (ohne .ch).
+- HS 95 % (HS × 0.95 auf 0.5 m abgerundet) gegen alle PDFs geprüft: 4875 von 4889 gleich; Almaty 2016, Hinzenbach 2018 und Oberwiesenthal 2024 stehen dort auf ganze Meter.
+
 ## Event › Team: Trainerseite (2026-12-29, deployt 4cbcf09 19:17, Eintrag 9689529 im sieberlab-Repo, nicht gepusht)
 
 - Neuer Tab «Team» nach Results (`team-view.js`, `sie/team.py`, `/api/competition/<id>/team` und `/team/more`): Springer der Favoriten-NSA und von myTeam.
@@ -568,7 +578,6 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Vor dem ersten Wettkampf stehen Form, Schanze und Startplätze oben. Regeln und Grenzwerte: README, Abschnitt «Team».
 - m pro km/h: aus den Gates des Anlasses, sonst Median nach Schanzengrösse (`METRES_PER_KMH`). Windglück: jeder Springer mit sich selbst verglichen
   (`team.wind`); die Springerseite (Wind › Windglück) rechnet noch pro Durchgang ohne diesen Vergleich und ist ungenauer.
-- Jede Saison: `TEAM_SELECTIONS` (Titel der Swiss-Ski-Kriterien) mit `sie/swiss_ski.py` anpassen.
 - Alle Skripte teilen die globalen Namen: vor einer neuen Funktion prüfen, ob es den Namen schon gibt (`teamStyle` in app.js überschrieb eine gleichnamige).
 
 ## Sprünge-Tabelle, Cup-Ränge bis Saisonende (2026-12-29, deployt 67edcdc 12:36, Eintrag c954061 im sieberlab-Repo, nicht gepusht; zuerst 5fbb477 09:39)
@@ -647,9 +656,9 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - iPad-App: iOS legt einen Weichzeichner über den oberen Rand (WebKit-Fehler 301994); dagegen ein Streifen von 20 px (`--strip`, `.ios-app` in
   `touch.css`). Auf dem echten iPad noch zu bestätigen; reicht es nicht, `--strip` vergrössern.
 
-## Neuer Name Schiispringe.ch (2026-12-23, deployt 28db11e 14:29, Eintrag 02d442e im sieberlab-Repo, nicht gepusht)
+## Neuer Name Schiispringe.ch (seit 2026-12-30 «Schiispringe») (2026-12-23, deployt 28db11e 14:29, Eintrag 02d442e im sieberlab-Repo, nicht gepusht)
 
-- Die Seite heisst Schiispringe.ch (Kopfzeile, Browser-Tab, Login). Adresse weiter skijumping.sie.beer (Domain schiispringe.ch nicht
+- Die Seite heisst Schiispringe (bis 2026-12-30 Schiispringe.ch; Kopfzeile, Browser-Tab, Login). Adresse weiter skijumping.sie.beer (Domain schiispringe.ch nicht
   eingerichtet); Code, Dienste und Ordner heissen weiter `sie`.
 
 ## Drei Sprachen (2026-12-23, deployt a1d546c 10:41, Eintrag 464bbc1 im sieberlab-Repo, nicht gepusht)

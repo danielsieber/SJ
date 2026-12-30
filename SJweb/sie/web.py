@@ -139,7 +139,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         return JSONResponse(data) if data else JSONResponse({"error": "Event not found"}, status_code=404)
 
     def event_team_more(request):
-        """Event › Team, further down: form, hill, starting places, cards and selection of the jumpers fis=1,2,3 (nations nsa=SUI,…)."""
+        """Event › Team, further down: form, cup standings, starting places, cards and selection of the jumpers fis=1,2,3 (nations nsa=SUI,…)."""
         query = request.query_params
         fis = [int(x) for x in query.get("fis", "").split(",") if x.isdigit()][:150]
         nsas = [x for x in query.get("nsa", "").upper().split(",") if re.fullmatch(r"[A-Z]{3}", x)][:12]

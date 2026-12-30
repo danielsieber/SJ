@@ -60,16 +60,33 @@ class TeamTests(unittest.TestCase):
         self.assertEqual((places["places"], places["last"]["gap"], places["next"]["gap"]), (1, 25, 20))
         self.assertIsNone(team._places(listed, "SUI", "WC", 1)["next"])   # the nation has its most places
 
-    def test_results_newest_first_without_team_and_with_the_status(self):
+    def test_wind_needs_60_jumps(self):
+        jumps = [{"status": None, "wind": f / 10, "distance": 100 + f, "gate_pts": 0, "fis_code": f + 1} for f in range(20)]
+        self.assertIsNone(team.api.wind_slope([{"jumps": jumps}, {"jumps": jumps}], {"pts_per_m": 1.8}))
+        self.assertIsNone(team.api.wind_slope([{"jumps": jumps}], None))
+
+    def test_form_up_to_the_last_day_of_the_event(self):
+        history = {"dates": ["2026-12-27", "2026-12-28"], "jumpers": [{"fis_code": 1, "elo": [1500, 1510], "rank": [3, 2]}, {"fis_code": 2, "elo": [1, 2], "rank": [9, 9]}]}
+        weekly = {"dates": ["2026-12-28"], "golf": [{1: 8}], "golf_points": [{1: 1331}]}
+        with mock.patch.object(team.tournament, "elo_history", return_value=history) as call, mock.patch.object(team.golf, "form", return_value=weekly):
+            data = team.form(self.connection, "M", "2026-12-28", [1])
+        start, end = call.call_args.args[3:5]
+        self.assertEqual((team.date.fromisoformat(start).isoweekday(), end), (7, "2026-12-28"))
+        self.assertEqual((data["elo"], data["rank"], data["sjp"]), ({1: [1500, 1510]}, {1: 2}, {1: [8, 1331]}))
+
+    def test_cups_on_the_day_of_the_event(self):
         writer = db.connect(Path(self.directory.name) / "sie.db")
-        writer.execute("INSERT INTO round(round_id, comp_id, jump_id, round_no, round_type, codex, date) VALUES (13, 1, 'd', 4, 'Q', 'C', '2026-12-28')")
-        writer.execute("INSERT INTO jump(round_id, fis_code, status) VALUES (13, 1, 'Not Qualified')")
+        writer.executemany("INSERT INTO cup_standing_event(cup, gender, season, event_no, place, date) VALUES ('COC', 'M', ?, ?, 'X', ?)",
+                           [("2026", 1, "2026-08-01"), ("2026/2027", 1, "2026-12-12"), ("2026/2027", 2, "2027-01-09")])
+        writer.executemany("INSERT INTO cup_standing(cup, gender, season, name, nsa, fis_code, points) VALUES ('COC', 'M', ?, ?, 'SUI', ?, ?)",
+                           [("2026", "A", 1, '{"1": 30}'), ("2026/2027", "A", 1, '{"1": 10, "2": 100}'), ("2026/2027", "B", 2, '{"1": 50}')])
         writer.commit()
         writer.close()
-        found = team.results(self.connection, [1, 2], "2026-12-29", 5)
-        self.assertEqual([(r["rank"], r["status"]) for r in found[1]], [(None, "NQ"), (1, None)])
-        self.assertEqual([r["rank"] for r in found[2]], [2])
-        self.assertEqual(team.results(self.connection, [1], "2026-12-27", 5), {1: []})
+        found = team.cups(self.connection, "M", "2026-12-20", [1])
+        # the points of January do not count yet; the summer is over: no competition for 45 days and none to come
+        self.assertEqual([(c["label"], c["jumpers"]) for c in found], [("COC Winter", {1: [2, 10]})])
+        found = team.cups(self.connection, "M", "2026-09-01", [1])
+        self.assertEqual([(c["label"], c["jumpers"]) for c in found], [("COC Summer", {1: [1, 30]})])
 
     def test_cards_in_force_on_the_day(self):
         card = lambda fis, kind, **more: {"fis_code": fis, "card": kind, "race_date": "2026-12-01", "valid_until": "2027-11-30", "superseded_by": None, **more}

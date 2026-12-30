@@ -1760,7 +1760,7 @@ function drawGolfPoints(element, decay) {
     xAxis: { type: "value", min: 1, max: 50, interval: 1, name: "Rank", nameLocation: "middle", nameGap: 22, splitLine: { show: false },
              axisTick: { show: false }, axisLabel: { formatter: (v) => (v === 1 || v % 5 === 0 ? v : "") } },
     yAxis: { type: "value", min: 0, max: 100, splitLine: { lineStyle: { color: "#e6e6e6" } } },
-    series: [line("SJP", "#257de0", "solid", (k) => golfPoints(k, decay)),
+    series: [line("SJP", SJP_COLOR, "solid", (k) => golfPoints(k, decay)),
              line("World Cup", golfColor("WC"), "dashed", (k) => CUP_POINTS[k - 1] || 0)],
   };
   tooltipInWindow(option, element);

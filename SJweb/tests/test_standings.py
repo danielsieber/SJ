@@ -137,14 +137,12 @@ class ReadNewLayoutTests(unittest.TestCase):
 
 
 class RoundStatsTests(unittest.TestCase):
-    def test_medians_and_wind_slope(self):
+    def test_medians(self):
         jumps = [{"status": None, "wind": w / 10, "wpts": -w, "jpts": 50.0, "gate_pts": 0.0, "distance": 100 + w / 2}
                  for w in range(-10, 11, 2)]
         jumps.append({"status": "DSQ", "wind": 5.0, "wpts": None, "jpts": None, "gate_pts": None, "distance": None})
         medians = api.round_medians(jumps)
         self.assertEqual((medians["wind"], medians["jpts"], medians["count"]), (0.0, 50.0, 11))
-        self.assertEqual(api.wind_slope(jumps, {"pts_per_m": 2.0}), 5.0)   # 0.5 m per 0.1 m/s
-        self.assertIsNone(api.wind_slope(jumps[:5], {"pts_per_m": 2.0}))
 
     def test_jpts_trend(self):
         jumps = [{"status": None, "distance": 100.0 + i, "jpts": 45.0 + i / 2} for i in range(12)]

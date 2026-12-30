@@ -100,7 +100,7 @@ Die Seite liest die DB nur (read-only).
 - Unter der Kopfzeile zwei Leisten (seit 2026-12-11, «Was × Wie»):
   - Erste Leiste «Was» in drei Gruppen mit sichtbarer Lücke (dunkleres
     Grau, Gruppen oben abgerundet): Overview · Results · Team ┃ ★ My charts · Speed ·
-    Gate · Wind · Distance · DGW · Judges · Points ┃ Field. Beide Leisten
+    Gate · Wind · Distance · DGW · Judges · Points · SJELO ┃ Field. Beide Leisten
     gleich hoch, ohne Farben; der gewählte Tab weiss, fett, mit dickem grünem
     Strich unten, die anderen grau.
   - Zweite Leiste «Wie», je nach «Was»: Per round · Compare rounds · Jumpers ·
@@ -122,8 +122,15 @@ Die Seite liest die DB nur (read-only).
     | `field.all` / `field.round` | F1 / F2 |
     | `info`, `results.01T` | Info (auch der frühere Tab Fair), Durchgangs-Tab |
     | `team` | neu 2026-12-29 |
+    | `sjelo` | neu 2026-12-30 |
 
   Trial und Qualification ohne Nummer (nur eine pro Codex).
+- SJELO (`sie/static/sjelo-view.js`, Daten von `/api/competition/<id>/team`): Resultat gegenüber dem SJELO, eine Grafik, die Einzelwettkämpfe untereinander. x: Springer
+  nach SJELO vor dem Anlass (Liste vom Sonntag davor, für alle Wettkämpfe gleich), links der schwächste; y: SJELO-Skala. Säule vom eigenen SJELO bis zu dem, das zu
+  seinem Rang im Feld gehört (Rang 5 = das fünftbeste SJELO, `sjeloField`), grün besser, rot schlechter; Zahl = Differenz in SJELO. Namen einmal zuunterst:
+  «SIEBER M. 19./15. (25.)» = Ränge der Wettkämpfe (– ohne Rang, dort leer), in Klammern der Rang nach SJELO im letzten Wettkampf mit Rang; Favoriten rot. Feld: wer einen
+  Schlussrang (`api.codex_ranks`) und ein SJELO hat (gerechnet mit dem Rang unter diesen); ohne SJELO weggelassen (Name oben), DSQ und in der Quali Ausgeschiedene nicht dabei.
+  Ein Tooltip für alle Wettkämpfe, Klick auf einen Springer hebt ihn hervor (`rowSelect`).
 - Team (`sie/static/team-view.js`, `sie/team.py`, `/api/competition/<id>/team`): der Event für Trainer, mit den Springern der
   Favoriten-NSA und von myTeam. Umschalter «Compared with» Top 10 / 30th (Mittel der besten 10 bzw. der Plätze 28 bis 32 des Durchgangs).
   - What stands out (`teamNotes`): Sätze nach festen Regeln. DSQ/NPS mit Karte; Finaldurchgang um höchstens 3 Punkte verpasst; in jedem
@@ -131,7 +138,8 @@ Die Seite liest die DB nur (read-only).
     Wettkampf mindestens 5 m mehr oder weniger aus dem Sprung bei gleichem Speed (unter 3 m); Speed in den Wettkampfdurchgängen im Mittel
     mindestens 0.5 km/h unter oder 0.3 über dem Gate-Trend.
   - Jumpers: Rang, DGW oder Speed ± Trend pro Durchgang; «Exp.» = Platz nach SJELO (Liste vom Sonntag vor dem Anlass) im Feld des ersten
-    Wettkampfs; Schlussränge (`api.codex_ranks`) mit ▲▼ ab 3 Plätzen.
+    Wettkampfs; Schlussränge (`api.codex_ranks`) mit ▲▼ ab 3 Plätzen. Neben DSQ und NPS das Symbol der Karte, die es dafür gab (`teamDsqCard`). «SJELO» statt der
+    Durchgänge: liegende Balken wie in Event › SJELO, eine Spalte pro Einzelwettkampf, gleiche Skala (`teamSjelo`).
   - Where are the metres (`teamMetres`): Abstand zum Vergleich in m im 1. Durchgang jedes Einzelwettkampfs, Mittel (sonst Quali, sonst der letzte
     Durchgang nach DGW): Total = Differenz der Rpts ÷ Meterwert; Judges = Differenz der Jpts ÷ Meterwert; Speed = Differenz der Speed ± Trend ×
     m pro km/h; Jump = Rest (Absprung, Flug, Material). m pro km/h = m pro Gate ÷ km/h pro Gate des Anlasses (`metresPerKmh`), eine
@@ -145,12 +153,17 @@ Die Seite liest die DB nur (read-only).
     (`teamTrainingGap`, nur gegen die Springer beider Durchgänge); Windglück ab 3 m.
   - Wind luck (`teamLuck`, `team.wind`): (Wind − Median) × m pro m/s + (Wpts − Median) ÷ Meterwert, Mittel der Wettkampfdurchgänge. m pro m/s: ein
     Wert pro Anlass, jeder Springer mit sich selbst verglichen. Die Besseren starten später bei anderem Wind; ein Trend über alle Springer
-    verwechselt das (110 Anlässe: Unsicherheit 0.6 statt 1.4 m pro m/s). Die Springerseite (Wind › Wind luck) rechnet noch pro Durchgang ohne diesen Vergleich.
-  - Form, Hill, Places and risk (`team.more`, `/api/competition/<id>/team/more?fis=…&nsa=…`, nach der Seite geladen): vor dem ersten Wettkampf oben,
-    danach unten. Form: SJELO der 12 Wochen vor dem Anlass, letzte 5 Resultate (NQ, wenn in der Quali ausgeschieden). Hill: gleicher Ort, HS ±5 m;
-    Schlussränge, weitester Sprung, Gate- und Windbereich der letzten 5 Anlässe. Places: Quote WC und COC (Männer) dieser und der nächsten Periode,
-    letzter Springer in der Liste mit Vorsprung, nächster mit fehlenden Punkten; Quotenkürzungen; offene Karten und Sperren am letzten Tag des Anlasses; für SUI die
-    Kriterien von Swiss-Ski (Stand heute). Jede Saison: `TEAM_SELECTIONS` (Titel) mit `sie/swiss_ski.py` anpassen.
+    verwechselt das (110 Anlässe: Unsicherheit 0.6 statt 1.4 m pro m/s). Gerechnet in `api.wind_slope`; die Springerseite (Wind › Wind luck) nimmt denselben Wert (unter 60 vergleichbaren Sprüngen: kein Windglück). Gezeigt unten pro Springer.
+  - Farben der Tabelle Jumpers (`teamRankColor`): Rang 1–3 gelb, 4–10 grün, 11–30 blau, 31–50 orange, ab 51 rot, je besser desto kräftiger (ab 80
+    gleich); Ansicht DGW nach dem DGW-Rang; Ansicht Speed: Balken ab der Mitte, + grün, − rot, ganze Hälfte = 1 km/h.
+  - Field strength, places and cards (vor dem ersten Wettkampf oben, danach unten): Feldstärke mit Tooltip wie in Overview › Short (`shortGolf`); Quote WC und COC (Männer)
+    dieser und der nächsten Periode, letzter Springer in der Liste mit Vorsprung, nächster mit fehlenden Punkten; Quotenkürzungen; offene Karten und
+    Sperren am letzten Tag des Anlasses (`team.more`, `/api/competition/<id>/team/more?fis=…&nsa=…`, nach der Seite geladen).
+  - Jumper by jumper (`teamPeople`, zuunterst; gezeichnet beim Hinscrollen, Daten der Springerseite): eine dünne Zeile pro Springer, nur dieser Anlass.
+    Eine Zeile pro Durchgang, auf gleicher Höhe (`teamBarRows`, + grün nach rechts, − rot nach links, ohne Wert keine Mittellinie): Speed ± Trend (±1 km/h), Windglück (`teamLuckRounds`, ±2 m, auch Training und Probe; das Mittel hier über alle Durchgänge), DGW (`dgwCells`), Jpts ± Trend der Jpts über die Weite im Durchgang (`teamJudgesGap`, ±2 Punkte, die Jpts
+    rechts; Stürze ohne Balken), letzte 10 Resultate (`drawLastResults`) und SJELO der letzten 90 Tage, beides bis und mit diesem Anlass.
+    Titel, alles am letzten Tag des Anlasses (`team.more`): Rang und Punkte in SJELO (± 4 Wochen), SJP52 (`team.sjp52`) und den Cups (`team.cups`, provisorische grau kursiv; ein Cup
+    ohne Wettkampf in den letzten 45 Tagen und ohne weiteren in seiner Saison fehlt, `cup_over`). Der erwartete Rang (Exp.) kommt aus der Liste vor dem Anlass. Erklärungen der Überschriften: `TEAM_HEADS` (`title`).
 - ★ My charts: die eigenen Lieblingsgrafiken als Bericht, für jeden Wettkampf.
   - Hinzufügen: ☆ in der Werkzeugleiste einer Grafik pro Durchgang (ID z. B.
     `wind.round.dg-wind`, `gate.round.speed`, `field.round.gap`), bei ganzen
@@ -549,8 +562,8 @@ Die Seite liest die DB nur (read-only).
 - Ohne Daten (z. B. Server mit alter Version) zeigen Wind luck, Start
   position und Style bonus einen Hinweis statt einer leeren Grafik.
 - API Springer zusätzlich: je Durchgang `median` (wind, wpts, jpts, gate_pts,
-  distance, count), `jpts_trend` (a, b) und `wind_slope` (m pro m/s, kleinste Quadrate der Distanz
-  mit Gate-Punkten in m über den Wind, mind. 10 Sprünge, 0–15), `sanctions`
+  distance, count), `jpts_trend` (a, b) und `wind_slope` (m pro m/s, ein Wert pro Anlass, jeder Springer
+  mit sich selbst verglichen, mind. 60 Sprünge, 0–15), `sanctions`
   (EQCR mit seinem FIS-Code), `cups` (Cup-Wertungen).
 - Cup-Wertungen (`py -m sie.standings`, auch im Import): pro Cup (WC, GP,
   COC, ICOC, FC, OPA, AC), Geschlecht und Saison die neueste Standings-Datei

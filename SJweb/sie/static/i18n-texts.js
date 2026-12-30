@@ -1180,7 +1180,7 @@ red ▲▼: beyond ±# (mostly a wrong measurement), at the edge, counts as ±# 
 red ▼: below −# (mostly a wrong measurement), at the bottom, counts as −# in the line¦rotes ▼: unter −# (meist ein Messfehler), am unteren Rand, zählt in der Linie als −#¦rots ▼: under −# (meischt en Mässfähler), am undere Rand, zellt i dr Linie als −#
 vertical lines: ski brand¦senkrechte Linien: Skimarke¦sänkrächti Linie: Skimarke
 Wind luck [m]¦Windglück [m]
-estimate [m]: (his wind − median wind of the round) × metres per m/s of the round (distance with the gate points as metres over the wind, least squares) + (his wind points − median) ÷ meter value · +: the wind helped more than the compensation took¦Schätzung [m]: (sein Wind − Medianwind des Durchgangs) × Meter pro m/s des Durchgangs (Weite mit den Gate-Punkten als Meter über dem Wind, kleinste Quadrate) + (seine Windpunkte − Median) ÷ Meterwert · +: Der Wind half mehr, als die Kompensation nahm¦Schätzig [m]: (sin Wind − Medianwind vom Durchgang) × Meter pro m/s vom Durchgang (Wiiti mit de Gate-Pünkt als Meter über em Wind, chliinschti Quadrat) + (sini Windpünkt − Median) ÷ Meterwärt · +: De Wind hät meh ghulfe, als d Kompensation gnoh hät
+estimate [m]: (his wind − median wind of the round) × metres per m/s of the event (each jumper compared with himself over the rounds) + (his wind points − median) ÷ meter value · +: the wind helped more than the compensation took¦Schätzung [m]: (sein Wind − Medianwind des Durchgangs) × Meter pro m/s des Anlasses (jeder Springer über die Durchgänge mit sich selbst verglichen) + (seine Windpunkte − Median) ÷ Meterwert · +: Der Wind half mehr, als die Kompensation nahm¦Schätzig [m]: (sin Wind − Medianwind vom Durchgang) × Meter pro m/s vom Aalass (jede Springer über d Durchgäng mit sich sälber vergliche) + (sini Windpünkt − Median) ÷ Meterwärt · +: De Wind hät meh ghulfe, als d Kompensation gnoh hät
 x: his place in the start list of the round (0 % first, 100 % last) · y: his wind less the median wind of the round [m/s] (+: more headwind) · line: mean per 10 %¦x: sein Platz auf der Startliste des Durchgangs (0 % Erster, 100 % Letzter) · y: sein Wind minus Medianwind des Durchgangs [m/s] (+: mehr Aufwind) · Linie: Mittel pro 10 %¦x: sin Platz uf de Startlischte vom Durchgang (0 % Erschte, 100 % Letschte) · y: sin Wind minus Medianwind vom Durchgang [m/s] (+: meh Ufwind) · Linie: Mittel pro 10 %
 Start position [%]¦Startposition [%]
 Wind vs median [m/s]¦Wind zum Median [m/s]
@@ -1237,7 +1237,7 @@ Disqualifications of the season, all rounds¦Disqualifikationen der Saison, alle
 Not permitted to start: of the season, all rounds¦Nicht zum Start zugelassen: in der Saison, alle Durchgänge¦Nöd zum Start zueglaa: i de Saison, alli Durchgäng
 Yellow cards of the season (cards exist from #/#)¦Gelbe Karten der Saison (Karten gibt es ab #/#)¦Gäli Charte vo de Saison (Charte gits ab #/#)
 Red cards of the season (cards exist from #/#)¦Rote Karten der Saison (Karten gibt es ab #/#)¦Roti Charte vo de Saison (Charte gits ab #/#)
-No wind luck: no round with wind, wind points and at least # jumps¦Kein Windglück: kein Durchgang mit Wind, Windpunkten und mindestens # Sprüngen¦Kes Windglück: kein Durchgang mit Wind, Windpünkt und mindeschtens # Sprüng
+No wind luck: no event with wind, wind points and enough jumps¦Kein Windglück: kein Anlass mit Wind, Windpunkten und genug Sprüngen¦Kes Windglück: kein Aalass mit Wind, Windpünkt und gnueg Sprüng
 (or the server still runs the old version)¦(oder der Server läuft noch mit der alten Version)¦(oder de Server lauft na mit de alte Version)
 // ---------- lists
 {} · Men¦{} · Männer¦{} · Manne
@@ -2165,12 +2165,25 @@ Meeting a criterion is no selection: the selection committee decides¦Ein erfül
 A better rank counts too: a 5th place also for «2× 9–15»¦Ein besserer Rang zählt auch: ein 5. Platz auch für «2× 9–15»¦En bessere Rang zellt au: en 5. Platz au für «2× 9–15»
 Summer: until the end of October; winter: from the end of October¦Sommer: bis Ende Oktober; Winter: ab Ende Oktober¦Summer: bis Ändi Oktober; Winter: ab Ändi Oktober
 Not in our data: Ski Flying World Championships and ski flying overall standings¦Nicht in unseren Daten: Skiflug-WM und Skiflug-Gesamtwertung¦Nöd i eusne Date: Skiflug-WM und Skiflug-Gsamtwertig
+// ---------- event: SJELO
+Result against the SJELO¦Resultat gegenüber dem SJELO¦Resultat gägenüber em SJELO
+dot: SJELO before the event (list of {}) · column: to the SJELO that belongs to his place in this field (5th = the 5th best SJELO)¦Punkt: SJELO vor dem Anlass (Liste vom {}) · Säule: bis zum SJELO, das zu seinem Rang in diesem Feld gehört (5. = das fünftbeste SJELO)¦Punkt: SJELO vor em Aalass (Lischte vom {}) · Süüle: bis zum SJELO, wo zu sim Rang i dem Fäld ghört (5. = s füftbescht SJELO)
+better than expected¦besser als erwartet¦besser als erwartet
+worse¦schlechter¦schlächter
+click a jumper: pick him¦Springer anklicken: hervorheben¦Springer aaklicke: füreheebe
+name: rank (rank by SJELO)¦Name: Rang (Rang nach SJELO)¦Name: Rang (Rang nach SJELO)
+of those with SJELO¦von denen mit SJELO¦vo dene mit SJELO
+without SJELO, left out¦ohne SJELO, weggelassen¦ohni SJELO, wägglaa
+No individual competition with a result yet.¦Noch kein Einzelwettkampf mit Resultat.¦No kei Einzelwettkampf mit Resultat.
+dot: SJELO before the event · bar: to the SJELO that belongs to his place in this field¦Punkt: SJELO vor dem Anlass · Balken: bis zum SJELO, das zu seinem Rang in diesem Feld gehört¦Punkt: SJELO vor em Aalass · Balke: bis zum SJELO, wo zu sim Rang i dem Fäld ghört
+From his SJELO to the SJELO that belongs to his place in this field (5th = the 5th best SJELO); number: difference¦Von seinem SJELO bis zum SJELO, das zu seinem Rang in diesem Feld gehört (5. = das fünftbeste SJELO); Zahl: Differenz¦Vo sim SJELO bis zum SJELO, wo zu sim Rang i dem Fäld ghört (5. = s füftbescht SJELO); Zahl: Differänz
 // ---------- event: team
 Team¦Team
 Compared with¦Verglichen mit¦Vergliche mit
 30th¦Rang 30¦Rang 30
 mean of the best 10 of the round¦Mittel der besten 10 des Durchgangs¦Mittel vo de beschte 10 vom Durchgang
 mean of the places 28 to 32 of the round¦Mittel der Plätze 28 bis 32 des Durchgangs¦Mittel vo de Plätz 28 bis 32 vom Durchgang
+Field strength, places and cards¦Feldstärke, Startplätze und Karten¦Fäldstärchi, Startplätz und Charte
 What stands out¦Auffälliges¦Was uffallt
 Nothing special.¦Nichts Besonderes.¦Nüt Bsunders.
 Where are the metres?¦Wo liegen die Meter?¦Wo sind d Meter?
@@ -2209,32 +2222,10 @@ training clearly better than the competition: # m¦Training klar besser als Wett
 competition clearly better than the training: # m¦Wettkampf klar besser als Training: # m¦Wettkampf klar besser als Training: # m
 good wind luck: about {} m per jump¦gutes Windglück: rund {} m pro Sprung¦guets Windglück: rund {} m pro Sprung
 bad wind luck: about {} m per jump¦schlechtes Windglück: rund {} m pro Sprung¦schlächts Windglück: rund {} m pro Sprung
-mean per jump in m, all rounds of the competitions¦Mittel pro Sprung in m, alle Wettkampfdurchgänge¦Mittel pro Sprung in m, alli Wettkampfdurchgäng
-mean per jump in m, qualification¦Mittel pro Sprung in m, Qualifikation¦Mittel pro Sprung in m, Qualifikation
 +: the wind helped more than the compensation took¦+: der Wind half mehr, als die Kompensation abzog¦+: de Wind hät meh ghulfe, als d Kompensation abzoge hät
-against the median of the round, an estimate¦gegenüber dem Median des Durchgangs, eine Schätzung¦gägenüber em Median vom Durchgang, e Schätzig
 Form¦Form¦Form
-before this event¦vor diesem Anlass¦vor dem Aalass
-Places and risk¦Startplätze und Risiko¦Startplätz und Risiko
 starting places, cards, selection¦Startplätze, Karten, Selektion¦Startplätz, Charte, Selektion
-SJELO of the last Sunday before the event¦SJELO vom letzten Sonntag vor dem Anlass¦SJELO vom letschte Sunntig vor em Aalass
-SJELO 12 weeks¦SJELO 12 Wochen¦SJELO 12 Wuche
-SJELO of the last 12 weeks; the same scale for all¦SJELO der letzten 12 Wochen; für alle die gleiche Skala¦SJELO vo de letschte 12 Wuche; für alli di gliich Skala
 ± 4 weeks¦± 4 Wochen¦± 4 Wuche
-Change of the SJELO in the last 4 weeks¦Veränderung des SJELO in den letzten 4 Wochen¦Veränderig vom SJELO i de letschte 4 Wuche
-Last results¦Letzte Resultate¦Letschti Resultat
-Final ranks of the last individual competitions before the event, the newest first; NQ: not qualified¦Schlussränge der letzten Einzelwettkämpfe vor dem Anlass, der neueste zuerst; NQ: nicht qualifiziert¦Schlussräng vo de letschte Einzelwettkämpf vor em Aalass, de neuscht zerscht; NQ: nöd qualifiziert
-No earlier event on this hill in the database.¦Kein früherer Anlass auf dieser Schanze in der Datenbank.¦Kei früehnere Aalass uf dere Schanze i de Datebank.
-Longest¦Weitester¦Wiitischte
-Longest jump here before this event, all rounds¦Weitester Sprung hier vor diesem Anlass, alle Durchgänge¦Wiitischte Sprung da vor dem Aalass, alli Durchgäng
-Earlier results here¦Frühere Resultate hier¦Früehneri Resultat da
-Final ranks of the earlier individual competitions here, the newest first; NQ: not qualified¦Schlussränge der früheren Einzelwettkämpfe hier, der neueste zuerst; NQ: nicht qualifiziert¦Schlussräng vo de früehnere Einzelwettkämpf da, de neuscht zerscht; NQ: nöd qualifiziert
-First time here:¦Zum ersten Mal hier:¦Zum erschte Mal da:
-Gates and wind of the last events here¦Gates und Wind der letzten Anlässe hier¦Gates und Wind vo de letschte Aaläss da
-Last day of the event¦Letzter Tag des Anlasses¦Letschte Tag vom Aalass
-Category of the event¦Kategorie des Anlasses¦Kategorie vom Aalass
-Lowest and highest gate in the competition rounds¦Tiefstes und höchstes Gate in den Wettkampfdurchgängen¦Tüüfschts und höchschts Gate i de Wettkampfdurchgäng
-Lowest and highest wind in the competition rounds; −: tailwind¦Tiefster und höchster Wind in den Wettkampfdurchgängen; −: Rückenwind¦Tüüfschte und höchschte Wind i de Wettkampfdurchgäng; −: Ruggewind
 This period¦Diese Periode¦Die Periode
 Next period¦Nächste Periode¦Nächschti Periode
 World Cup or Continental Cup and nation¦Weltcup oder Continental Cup und Nation¦Weltcup oder Continental Cup und Nation
@@ -2250,12 +2241,22 @@ yellow card, open until {}: the next one is red¦gelbe Karte, offen bis {}: die 
 red card, valid until {}¦rote Karte, gültig bis {}¦roti Charte, gültig bis {}
 red card, not yet in the list of the FIS, valid until {}¦rote Karte, noch nicht in der Liste der FIS, gültig bis {}¦roti Charte, no nöd i de Lischte vo de FIS, gültig bis {}
 suspended, may start again from {}¦gesperrt, startberechtigt wieder ab {}¦gsperrt, startberächtigt wider ab {}
-Selection criteria of Swiss-Ski¦Selektionskriterien von Swiss-Ski¦Selektionskriterie vo Swiss-Ski
-Squad 27/28¦Kader 27/28¦Kader 27/28
-WSC Falun¦WM Falun¦WM Falun
-JWSC Otepää¦JWM Otepää¦JWM Otepää
-Highest squad with a criterion met, as of today¦Höchstes Kader mit erfülltem Kriterium, Stand heute¦Höchschts Kader mit erfülltem Kriterium, Stand hüt
-Criteria of Swiss-Ski for the World Championships in Falun, as of today¦Kriterien von Swiss-Ski für die WM in Falun, Stand heute¦Kriterie vo Swiss-Ski für d WM z Falun, Stand hüt
-Criteria of Swiss-Ski for the JWSC in Otepää, as of today; –: not born 2007 to 2011¦Kriterien von Swiss-Ski für die JWM in Otepää, Stand heute; –: nicht Jahrgang 2007 bis 2011¦Kriterie vo Swiss-Ski für d JWM z Otepää, Stand hüt; –: nöd Jahrgang 2007 bis 2011
 in part¦teilweise¦teilwiis
+SJELO on the last day of the event¦SJELO am letzten Tag des Anlasses¦SJELO am letschte Tag vom Aalass
+Jumper by jumper¦Springer für Springer¦Springer für Springer
+in 4 weeks¦in 4 Wochen¦i 4 Wuche
+Speed of the inrun compared with the usual one from the same gate. Trend: the level of the round (median) and km/h per gate from all rounds of the event. + green: faster. Mean: over his rounds.¦Geschwindigkeit in der Anlaufspur, verglichen mit dem Üblichen vom gleichen Gate. Trend: Niveau des Durchgangs (Median) und km/h pro Gate aus allen Durchgängen des Anlasses. + grün: schneller. Mittel: über seine Durchgänge.¦Gschwindigkeit i de Aalaufspur, vergliche mit em Üebliche vom gliiche Gate. Trend: Niveau vom Durchgang (Median) und km/h pro Gate us allne Durchgäng vom Aalass. + grüen: schnäller. Mittel: über sini Durchgäng.
+How many metres the wind gave (+) or cost (−) him after the compensation, against the median of the round. (his wind − median) × metres per m/s of this event + (his wind points − median) ÷ meter value. An estimate.¦Wie viele Meter ihm der Wind nach der Kompensation gebracht (+) oder gekostet (−) hat, gegenüber dem Median des Durchgangs. (sein Wind − Median) × Meter pro m/s dieses Anlasses + (seine Windpunkte − Median) ÷ Meterwert. Eine Schätzung.¦Wie vill Meter dass ihm de Wind nach de Kompensation bracht (+) oder kostet (−) hät, gägenüber em Median vom Durchgang. (sin Wind − Median) × Meter pro m/s vo dem Aalass + (sini Windpünkt − Median) ÷ Meterwärt. E Schätzig.
+Distance corrected for gate and wind: distance + (gate points + wind points) ÷ meter value. So jumps with another gate and wind can be compared. Red line: the DGW; pink: judges points in metres.¦Weite, korrigiert um Gate und Wind: Weite + (Gate-Punkte + Windpunkte) ÷ Meterwert. So sind Sprünge mit anderem Gate und Wind vergleichbar. Rote Linie: die DGW; rosa: Haltungspunkte in Metern.¦Wiiti, korrigiert um Gate und Wind: Wiiti + (Gate-Pünkt + Windpünkt) ÷ Meterwärt. So sind Sprüng mit anderem Gate und Wind vergliichbar. Roti Linie: d DGW; rosa: Haltigspünkt i Meter.
+His judges points minus the usual ones at this distance. Trend: line through the judges points of all jumpers over the distance, per round. + green: better marks than usual. Bold: his judges points.¦Seine Haltungspunkte minus das Übliche bei dieser Weite. Trend: Linie durch die Haltungspunkte aller Springer über der Weite, pro Durchgang. + grün: bessere Noten als üblich. Fett: seine Haltungspunkte.¦Sini Haltigspünkt minus s Üebliche bi dere Wiiti. Trend: Linie dur d Haltigspünkt vo allne Springer über de Wiiti, pro Durchgang. + grüen: besseri Note als üeblich. Fett: sini Haltigspünkt.
+Ski Jump Elo: the strength now, from comparing all jumpers in pairs in every round of qualification and competition. 100 more: about 64 % chance to be ahead. Rounds 4 weeks of jumping ago count half. A list every Sunday and on the last day of the event.¦Ski Jump Elo: die aktuelle Stärke, aus dem Vergleich aller Springer paarweise in jedem Durchgang von Quali und Wettkampf. 100 mehr: etwa 64 % Chance, vorne zu sein. Durchgänge vor 4 Springwochen zählen halb. Eine Liste jeden Sonntag und am letzten Tag des Anlasses.¦Ski Jump Elo: di aktuell Stärchi, us em Vergliich vo allne Springer paarwiis i jedem Durchgang vo Quali und Wettkampf. 100 meh: öppe 64 % Chance, vorne z sii. Durchgäng vor 4 Springwuche zelled halb. E Lischte jede Sunntig und am letschte Tag vom Aalass.
+Ski Jump Points: the sum of his points of the competitions of the last 52 weeks. Points of a competition: by rank (win = 100) × field strength.¦Ski Jump Points: die Summe seiner Punkte aus den Wettkämpfen der letzten 52 Wochen. Punkte eines Wettkampfs: nach Rang (Sieg = 100) × Feldstärke.¦Ski Jump Points: d Summe vo sine Pünkt us de Wettkämpf vo de letschte 52 Wuche. Pünkt vomene Wettkampf: nach Rang (Siig = 100) × Fäldstärchi.
+last 90 days¦letzte 90 Tage¦letschti 90 Täg
+Not rated in these weeks.¦In diesen Wochen nicht eingestuft.¦I dene Wuche nöd iigstuft.
+No jumps.¦Keine Sprünge.¦Kei Sprüng.
+judges: the points and ± the usual at this distance in the round¦Noten: die Punkte und ± das Übliche bei dieser Weite im Durchgang¦Note: d Pünkt und ± s Üebliche bi dere Wiiti im Durchgang
+Speed ± trend [km/h]¦Speed ± Trend [km/h]¦Speed ± Trend [km/h]
+Judges points ± trend¦Noten ± Trend¦Note ± Trend
+Judges ± trend¦Noten ± Trend¦Note ± Trend
+Mean #¦Mittel #¦Mittel #
 `);

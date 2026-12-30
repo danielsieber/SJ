@@ -151,7 +151,7 @@ const HEAD_INFO = [
   [".team-table", "Name", "Jumper", "rl"],
   [".team-table", "Exp.", null, "elo"],
   [".team-table", /^(SJELO|± 4 weeks)/, null, "elo"],
-  [".team-table", /^(Quota|This period|Next period|Last in the list|Next one)/, null, "lists"],
+  [".team-table", /^(WC|GP|I?COC|FC|AC|Quota|This period|Next period|Last in the list|Next one)/, null, "lists"],
   [".team-table", /.*/, null, "sie"],
   [".point-table, .point-follow", /.*/, null, "points"],
   [".doc-table", /.*/, null, "documents"],

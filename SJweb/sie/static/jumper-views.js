@@ -323,6 +323,35 @@ function daysText(from, to) {
   return `${a[0]}.${a[1] === b[1] ? "" : `${a[1]}.`}–${b.join(".")}`;
 }
 
+// The tooltip of the columns (data-jump: the place in items) in table
+function speedTips(section, table, items, valueOf = null) {
+  // the tooltip of the jump, as in the charts; by touch: a tap
+  const tip = document.createElement("div");
+  tip.className = "jump-tip";
+  tip.hidden = true;
+  section.append(tip);
+  const show = (event) => {
+    const hit = event.target.closest("[data-jump]");
+    tip.hidden = !hit;
+    if (!hit) return;
+    const x = items[Number(hit.dataset.jump)];
+    const v = x.jump.speed_dev ?? null;
+    tip.innerHTML = jumpTip(x, valueOf ? valueOf(x) : ["Speed ±Trend", v === null ? "–" : `${signedText(v, 2)} km/h`]);
+    const place = () => {
+      const box = hit.getBoundingClientRect();
+      const { width, height } = tip.getBoundingClientRect();
+      const page = document.documentElement;
+      tip.style.left = `${Math.max(6, Math.min(box.left + box.width / 2 - width / 2, page.clientWidth - width - 6))}px`;
+      tip.style.top = `${box.bottom + height + 10 <= page.clientHeight ? box.bottom + 4 : Math.max(6, box.top - height - 4)}px`;
+    };
+    place();
+    requestAnimationFrame(place);   // translated by now (i18n.js)
+  };
+  table.addEventListener("mouseover", show);
+  table.addEventListener("click", show);
+  table.addEventListener("mouseleave", () => { tip.hidden = true; });
+}
+
 function renderSpeedWeekends(w) {
   const items = jumperJumps();
   items.forEach((x, i) => { x.index = i; });
@@ -352,33 +381,8 @@ function renderSpeedWeekends(w) {
       `${daysText(x.from, x.to)}</div><div class="mean">Mean <b>${signedText(x.mean, 2)}</b> km/h</div></td>` +
       `<td><div class="sw-chart">${speedWeekendSvg(x.jumps, limit)}</div></td></tr>`).join("") + "</tbody></table>";
   w.append(legend, section);
-  // the tooltip of the jump, as in the charts; by touch: a tap
-  const table = section.querySelector("table");
-  const tip = document.createElement("div");
-  tip.className = "jump-tip";
-  tip.hidden = true;
-  section.append(tip);
-  const show = (event) => {
-    const hit = event.target.closest("[data-jump]");
-    tip.hidden = !hit;
-    if (!hit) return;
-    const x = items[Number(hit.dataset.jump)];
-    const v = x.jump.speed_dev ?? null;
-    tip.innerHTML = jumpTip(x, ["Speed ±Trend", v === null ? "–" : `${signedText(v, 2)} km/h`]);
-    const place = () => {
-      const box = hit.getBoundingClientRect();
-      const { width, height } = tip.getBoundingClientRect();
-      const page = document.documentElement;
-      tip.style.left = `${Math.max(6, Math.min(box.left + box.width / 2 - width / 2, page.clientWidth - width - 6))}px`;
-      tip.style.top = `${box.bottom + height + 10 <= page.clientHeight ? box.bottom + 4 : Math.max(6, box.top - height - 4)}px`;
-    };
-    place();
-    requestAnimationFrame(place);   // translated by now (i18n.js)
-  };
-  table.addEventListener("mouseover", show);
-  table.addEventListener("click", show);
-  table.addEventListener("mouseleave", () => { tip.hidden = true; });
-  w.addEventListener("scroll", () => { tip.hidden = true; }, { passive: true });
+  speedTips(section, section.querySelector("table"), items);
+  w.addEventListener("scroll", () => { section.querySelector(".jump-tip").hidden = true; }, { passive: true });
 }
 
 // ---------- Distance ----------
@@ -461,9 +465,9 @@ function renderStyleBonus(w) {
 }
 
 // ---------- Wind: luck and start position ----------
-// Luck [m] = what the wind gave (his wind less the median of the round × the
-// metres per m/s of the round) + what the compensation gave (his wind points
-// less the median ÷ meter value). Exact compensation: 0; +: lucky.
+// Luck [m] = what the wind gave (his wind less the median of the round × the metres per m/s of the event, api.wind_slope: each
+// jumper compared with himself) + what the compensation gave (his wind points less the median ÷ meter value). Exact
+// compensation: 0; +: lucky. The same values as Event › Team (teamLuck).
 function windLuck(x) {
   const m = x.round.median;
   const meter = x.event.hill && x.event.hill.pts_per_m;
@@ -476,14 +480,14 @@ function renderWindLuck(w) {
   const items = jumperJumps();
   const values = items.map(windLuck).filter((v) => v !== null);
   if (!values.length) {
-    jPlaceholder(w, "No wind luck: no round with wind, wind points and at least 10 jumps " +
+    jPlaceholder(w, "No wind luck: no event with wind, wind points and enough jumps " +
       "(or the server still runs the old version).");
     return;
   }
   jumperLegend(w, true, "Mean per event");
   const mean = jMean(values);
-  const element = jChart(w, "Wind luck", "estimate [m]: (his wind − median wind of the round) × metres per m/s of the round " +
-    "(distance with the gate points as metres over the wind, least squares) + (his wind points − median) ÷ meter value · " +
+  const element = jChart(w, "Wind luck", "estimate [m]: (his wind − median wind of the round) × metres per m/s of the event " +
+    "(each jumper compared with himself over the rounds) + (his wind points − median) ÷ meter value · " +
     `+: the wind helped more than the compensation took · ${values.length} jumps, mean ${mean === null ? "–" : `${signedText(mean)} m`}`);
   const option = timeOption("Wind luck [m]");
   option.series = [];
@@ -628,6 +632,7 @@ function renderSeasonBoxes(w) {
 }
 
 // ---------- Results: cup points, round gain, head-to-head ----------
+const SJELO_COLOR = "#d93025", SJP_COLOR = "#222";   // SJELO red, SJP and SJP52 black in every chart
 const CUP_COLORS = { WC: "#d93025", GP: "#f06b5b", COC: "#8b5a2b", ICOC: "#b98a5a", FC: "#f08c00", OPA: "#6aa31a", AC: "#3f7d0e" };
 const CUP_NAMES = { WC: "World Cup", GP: "Grand Prix", COC: "Continental Cup", ICOC: "Inter-Continental Cup",
                     FC: "FIS Cup", OPA: "OPA Cup", AC: "Alpen Cup" };
@@ -1124,9 +1129,9 @@ function personalBlocks(periods) {
 // ---------- Info: his results, records, the state, the form charts ----------
 
 // his individual final results (no team events): {day, cup, final, of, event, hs, codex}
-function jumperFinals() {
+function jumperFinals(person = state.jumper) {
   const out = [];
-  for (const event of state.jumper.events) {
+  for (const event of person.events) {
     (event.result_rounds || []).forEach((roundId, i) => {
       const final = (event.results || [])[i];
       const round = event.rounds.find((r) => r.round_id === roundId);
@@ -1285,7 +1290,7 @@ const cupColor = (cup) => CUP_COLORS[cup] || CUP_COLORS[{ OWG: "WC", WSC: "WC", 
 // «Lahti HS100» -> «Lahti» (the place as in the heads of Lists)
 const resultPlace = (event) => eventPlace(event).replace(/\s+(HS\s?\d+|[NLF]H|K\d+)$/i, "");
 const jovChart = (box) => {   // double-click: big (Escape or double-click again: back)
-  box.style.height = `${JOV_HEIGHT}px`;
+  if (!box.style.height) box.style.height = `${JOV_HEIGHT}px`;
   const chart = echarts.init(box);
   new ResizeObserver(() => chart.resize()).observe(box);
   box.addEventListener("dblclick", () => toggleMaximized(box));
@@ -1294,8 +1299,8 @@ const jovChart = (box) => {   // double-click: big (Escape or double-click again
 const jovTitle = (text) => ({ text, left: 0, top: 0, textStyle: { fontSize: 13, fontWeight: 600 } });
 
 // The last 10 final results (individual competitions, all cups): rank over the competitions, the points in cup colours
-function drawLastResults(box) {
-  const finals = jumperFinals().slice(-10);
+// thin: a low chart (Event › Team): only the places, upright, no name at the axis
+function drawLastResults(box, finals = jumperFinals().slice(-10), thin = false) {
   if (!finals.length) { box.innerHTML = '<p class="placeholder">No results.</p>'; return; }
   const chart = jovChart(box);
   const worst = Math.max(...finals.map((r) => r.final));
@@ -1303,19 +1308,19 @@ function drawLastResults(box) {
   chart.setOption({
     animation: false,
     title: jovTitle("Last 10 results"),
-    grid: { left: 50, right: 12, top: 50, bottom: 92 },
-    legend: { top: 20, left: 0, itemWidth: 10, itemHeight: 10, data: cups.map((c) => ({ name: c, icon: "circle", itemStyle: { color: cupColor(c) } })),
+    grid: thin ? { left: 24, right: 8, top: 34, bottom: 44 } : { left: 50, right: 12, top: 50, bottom: 92 },
+    legend: { ...(thin ? { top: 0, right: touchUi() ? 34 : 0 } : { top: 20, left: 0 }), itemWidth: 10, itemHeight: 10, data: cups.map((c) => ({ name: c, icon: "circle", itemStyle: { color: cupColor(c) } })),
       selectedMode: false },
     tooltip: { trigger: "item", formatter: (p) => {
       if (p.seriesType !== "scatter") return "";
       const r = finals[p.dataIndex];
       return `${longDate(r.day)} ${r.cup} ${escapeHtml(eventPlace(r.event))}<br>Rank <b>${r.final}</b>${r.final <= 30 && ["WC", "GP", "COC", "FC", "AC"].includes(r.cup) ? ` (${CUP_POINTS[r.final - 1]} cup points)` : ""}`;
     } },
-    xAxis: { type: "category", data: finals.map((r) => `{p|${headPlace(resultPlace(r.event))}} {d|${shortDate(r.day)}}`),
-      axisTick: { alignWithLabel: true }, axisLabel: { interval: 0, rotate: 90, rich: { p: { fontSize: 11, fontWeight: 600 },
-        d: { fontSize: 10, color: "#777" } } } },
+    xAxis: { type: "category", data: finals.map((r) => `{p|${headPlace(resultPlace(r.event))}}${thin ? "" : ` {d|${shortDate(r.day)}}`}`),
+      axisTick: { alignWithLabel: true }, axisLabel: { interval: 0, rotate: 90, rich: { p: { fontSize: thin ? 9 : 11, fontWeight: 600 },
+        d: { fontSize: thin ? 9 : 10, color: "#777" } } } },
     yAxis: { type: "value", inverse: true, min: 1, max: worst <= 10 ? 10 : worst <= 30 ? 30 : Math.ceil(worst / 10) * 10,
-      name: "Rank", nameLocation: "middle", nameGap: 34, splitLine: { lineStyle: { color: "#eee" } } },
+      name: thin ? "" : "Rank", nameLocation: "middle", nameGap: 34, splitNumber: thin ? 2 : 5, axisLabel: { fontSize: thin ? 10 : 12 }, splitLine: { lineStyle: { color: "#eee" } } },
     series: [
       // a fine line in the cup colour only between results of the same cup: solid from one to the next,
       // dashed over results of other cups in between (COC – WC – COC)
@@ -1333,6 +1338,7 @@ function drawLastResults(box) {
         symbolSize: 9, label: { show: true, position: "top", distance: 4, fontSize: 10, color: "#333",
           textBorderColor: "#fff", textBorderWidth: 3 }, labelLayout: { moveOverlap: "shiftY" } }],
   });
+  return chart;
 }
 
 // Weekly over the last 6 months at first (periodSpan; as Info › Ranking): the SJELO and SJP52 ranks, WRL/CRL/cup
@@ -1350,7 +1356,7 @@ async function drawPeriodLists(rankBox, listBox, pointBox, zoomBox) {
     return;
   }
   const span = periodSpan(data);
-  const ELO = "#2f6fb5", WP = "#2e8b57";
+  const ELO = SJELO_COLOR, WP = SJP_COLOR;
   const endLabel = (color) => ({ show: true, fontSize: 12, fontWeight: 600, color,
     formatter: (p) => (p.value[1] == null ? "" : `${p.value[1]}`) });
   const weekly = (name, values, color, extra = {}) => ({ name, type: "line", color, symbolSize: 2, connectNulls: false,

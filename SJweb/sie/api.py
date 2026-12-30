@@ -561,6 +561,10 @@ def competition_entries(connection: sqlite3.Connection, comp_id: int, only: int 
         "SELECT round_id, jump_id, round_no, round_type, date, codex, source_rl FROM round "
         "WHERE comp_id = ? ORDER BY round_no", (comp_id,)).fetchall()
     round_labels(rounds)
+    every = [dict(r) for r in rounds]   # the wind: one value from all rounds of the event
+    for round_ in every:
+        cached_round(connection, round_, hill)
+    slope = wind_slope(every, hill)
     jumped: dict = defaultdict(set)
     for r in connection.execute("SELECT j.round_id, j.fis_code FROM round r JOIN jump j ON j.round_id = r.round_id "
                                 "WHERE r.comp_id = ?" + ("" if only is None else " AND j.fis_code = ?"),
@@ -576,7 +580,7 @@ def competition_entries(connection: sqlite3.Connection, comp_id: int, only: int 
         for round_ in loaded:
             cached_round(connection, round_, hill)
         add_speed_deviation(loaded)   # the gate trend over the rounds of the event he jumped
-        fields = [_round_field(round_, hill) for round_ in loaded]
+        fields = [_round_field(round_, slope) for round_ in loaded]
         add_pdf_urls(connection, comp["name"], loaded)
         for fis_code in jumpers_:
             his = [{**round_, "jump": field[fis_code]} for round_, field in zip(loaded, fields)]
@@ -589,7 +593,7 @@ def competition_entries(connection: sqlite3.Connection, comp_id: int, only: int 
     return out
 
 
-def _round_field(round_: dict, hill: dict | None) -> dict[int, dict]:
+def _round_field(round_: dict, slope: float | None) -> dict[int, dict]:
     """The values of the field into the round (its jumps taken out); returns {fis_code: jump}."""
     jumps = round_.pop("jumps")
     round_.pop("gate_points")
@@ -610,7 +614,7 @@ def _round_field(round_: dict, hill: dict | None) -> dict[int, dict]:
         round_["best"][f"{key}_10"] = ranked[9] if len(ranked) >= 10 else None
         round_["best"][f"{key}_30"] = ranked[29] if len(ranked) >= 30 else None
     round_["median"] = round_medians(jumps)
-    round_["wind_slope"] = wind_slope(jumps, hill)
+    round_["wind_slope"] = slope if round_["median"]["count"] >= 10 else None   # metres per m/s, of the event
     round_["jpts_trend"] = jpts_trend(jumps)
     return {j["fis_code"]: j for j in jumps}
 
@@ -626,23 +630,37 @@ def round_medians(jumps: list[dict]) -> dict:
     return out
 
 
-def wind_slope(jumps: list[dict], hill: dict | None) -> float | None:
-    """Metres per m/s of wind in the round: least squares of the distance
-    (with the gate points as metres added) on the wind; None with fewer than
-    10 jumps or no spread of the wind. Kept between 0 and 15 m per m/s."""
-    meter = hill and hill.get("pts_per_m")
-    points = [(j["wind"], j["distance"] + (j["gate_pts"] or 0) / meter if meter else j["distance"])
-              for j in jumps if j["status"] not in NOT_JUMPED and j.get("wind") is not None
-              and j.get("distance") is not None]
-    if len(points) < 10:
+def wind_slope(rounds: list[dict], hill: dict | None) -> float | None:
+    """Metres per m/s of wind: one value for the event (rounds: all of them, with their jumps). Each jumper is compared with
+    himself (his jumps less his own mean), then with the round: the better ones jump later, in another wind, and a plain trend
+    over the wind takes their strength for the wind (110 events checked 2026-12-29: 0.6 instead of 1.4 m per m/s uncertain).
+    None: fewer than 60 jumps or almost the same wind for all. Kept between 0 and 15 m per m/s."""
+    meter = (hill or {}).get("pts_per_m")
+    if not meter:
         return None
-    mx = sum(x for x, _ in points) / len(points)
-    my = sum(y for _, y in points) / len(points)
-    sxx = sum((x - mx) ** 2 for x, _ in points)
-    if sxx / len(points) < 0.01:   # (almost) the same wind for all (σ under 0.1 m/s)
+    jumps, own = [], defaultdict(list)
+    for number, r in enumerate(rounds):
+        for j in r["jumps"]:
+            if j["status"] not in NOT_JUMPED and j.get("wind") is not None and j.get("distance") and j["fis_code"]:
+                point = (j["wind"], j["distance"] + (j["gate_pts"] or 0) / meter)
+                jumps.append((number, j["fis_code"], point))
+                own[j["fis_code"]].append(point)
+    mean = lambda points: tuple(sum(p[k] for p in points) / len(points) for k in (0, 1))
+    usual = {fis: mean(points) for fis, points in own.items() if len(points) > 1}
+    by_round = defaultdict(list)
+    for number, fis, (x, y) in jumps:
+        if fis in usual:
+            by_round[number].append((x - usual[fis][0], y - usual[fis][1]))
+    sxx, sxy, n = 0.0, 0.0, 0
+    for points in by_round.values():
+        if len(points) >= 10:
+            mx, my = mean(points)
+            sxx += sum((x - mx) ** 2 for x, _ in points)
+            sxy += sum((x - mx) * (y - my) for x, y in points)
+            n += len(points)
+    if n < 60 or sxx / n < 0.01:   # σ under 0.1 m/s
         return None
-    slope = sum((x - mx) * (y - my) for x, y in points) / sxx
-    return round(min(15.0, max(0.0, slope)), 2)
+    return round(min(15.0, max(0.0, sxy / sxx)), 2)
 
 
 def jpts_trend(jumps: list[dict]) -> dict | None:

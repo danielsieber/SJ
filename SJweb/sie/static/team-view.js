@@ -1,17 +1,23 @@
 "use strict";
 // Event › Team: the event for a coach. The own jumpers (favourite NSA and myTeam) at a glance: what stands out, rank, DGW or
 // speed in every round against the place expected, where the metres are lost, the wind luck, the nations, the DGW over the
-// rounds; below (before the first competition: on top) form, hill, starting places, cards and selection of these jumpers.
+// rounds; below (before the first competition: on top) form, starting places, cards and selection; at the bottom the charts of each jumper.
 // Computed here from the jumps of the event; the final ranks, the SJELO and what lies beyond the event come from sie/team.py.
 
 const TEAM_DATA = new Map();   // comp_id -> the request (emptied by dataUpdated)
 const TEAM_MORE = new Map();   // event and jumpers -> the request of what lies beyond the event (emptied by dataUpdated)
 const teamChoice = { cells: "rank", ref: "top" };   // shown in the table; the metres against
 const TEAM_REFS = [["top", "Top 10", "mean of the best 10 of the round"], ["cut", "30th", "mean of the places 28 to 32 of the round"]];
-const TEAM_CELLS = [["rank", "Rank"], ["dgw", "DGW"], ["speed", "Speed"]];
+const TEAM_CELLS = [["rank", "Rank"], ["dgw", "DGW"], ["speed", "Speed"], ["sjelo", "SJELO"]];
 // metres per km/h by hill size [HS below, m], only where the gates of the event give no usable value: the medians of the
 // 249 events from summer 2024 to December 2026 (HS 145 to 184: only 5 events, with the large hills)
 const METRES_PER_KMH = [[105, 5.7], [125, 6.4], [185, 6.7], [Infinity, 12.5]];
+// The colours of the ranks [to, strongest, lightest]: within each step the best rank the strongest; after 80 the same
+const TEAM_RANKS = [[3, [245, 196, 0], [252, 232, 140]], [10, [76, 175, 80], [200, 232, 201]], [30, [84, 146, 230], [212, 227, 250]],
+  [50, [241, 146, 50], [252, 222, 190]], [80, [229, 92, 92], [249, 212, 212]]];
+const TEAM_THIN = 142;   // px: last results and SJELO in the row of a jumper
+const TEAM_LUCK = 2;   // m: scale of the wind luck (95 % of the jumps of 2026 within)
+const TEAM_JUDGES = 2;   // points: scale of the judges points ± trend (85 % of the jumps of winter 2026/27 within, beyond: ▲▼)
 const TEAM_PARTS = [["speed", "Speed", "var(--c-speed)"], ["jump", "Jump", "var(--c-distance)"], ["judges", "Judges", "var(--c-judges)"]];
 
 // Metres of 1 km/h: what a gate brings in metres ÷ what it brings in speed (gate trend of the event)
@@ -78,9 +84,9 @@ function teamRows(comp, data, main) {
     row.results = codexes.map((codex) => {
       const rank = data.ranks[codex][row.fis];
       if (rank) return { rank };
-      const own = comp.rounds.filter((r) => r.codex === codex && row.jumps.has(r)).map((r) => row.jumps.get(r));
-      const last = own.length ? own[own.length - 1].status : null;
-      if (NOT_JUMPED.includes(last)) return { status: last };
+      const own = comp.rounds.filter((r) => r.codex === codex && row.jumps.has(r));
+      const last = own[own.length - 1];
+      if (last && NOT_JUMPED.includes(row.jumps.get(last).status)) return { status: row.jumps.get(last).status, date: last.date };
       return { status: [...row.jumps.values()].some((j) => j.status === "Not Qualified") ? "NQ" : "–" };
     });
     // before the first competition: the place in the qualification
@@ -207,23 +213,56 @@ function teamSpeedNote(rows) {
 // Wind luck of a jump in m: what the wind gave against the median of the round + what the wind points gave; the metres per m/s:
 // one value for the event, each jumper compared with himself (team.wind)
 function teamLuck(comp, data, row) {
-  const meter = comp.hill && comp.hill.pts_per_m;
-  if (!meter || !data.wind) return null;
-  const all = [...row.jumps].filter(([r, j]) => data.wind[r.round_id] && isNumber(j.wind) && isNumber(j.wpts) && !NOT_JUMPED.includes(j.status));
-  const wanted = all.some(([r]) => r.round_type === "W") ? ["W"] : ["Q"];
-  const rounds = all.filter(([r]) => wanted.includes(r.round_type)).map(([round, jump]) => {
-    const m = data.wind[round.round_id];
-    return { round, jump, median: m.wind, value: (jump.wind - m.wind) * m.slope + (jump.wpts - m.wpts) / meter };
-  });
+  const all = teamLuckRounds(comp, data, row);
+  const wanted = all.some((x) => x.round.round_type === "W") ? "W" : "Q";
+  const rounds = all.filter((x) => x.round.round_type === wanted);
   return rounds.length ? { rounds, mean: teamMean(rounds.map((r) => r.value)) } : null;
 }
 
+// every round of his with wind and wind points, training and trial round too
+function teamLuckRounds(comp, data, row) {
+  const meter = comp.hill && comp.hill.pts_per_m;
+  if (!meter || !data.wind) return [];
+  return [...row.jumps].filter(([r, j]) => data.wind[r.round_id] && isNumber(j.wind) && isNumber(j.wpts) && !NOT_JUMPED.includes(j.status)).map(([round, jump]) => {
+    const m = data.wind[round.round_id];
+    return { round, jump, median: m.wind, value: (jump.wind - m.wind) * m.slope + (jump.wpts - m.wpts) / meter };
+  });
+}
+
 // ---------- the parts of the page ----------
+function teamRankColor(rank) {
+  if (!isNumber(rank)) return "";
+  let from = 1;
+  for (const [to, strong, light] of TEAM_RANKS) {
+    if (rank <= to || to === 80) {
+      const t = Math.min(1, (rank - from) / (to - from));
+      return `rgb(${strong.map((v, i) => Math.round(v + t * (light[i] - v))).join(",")})`;
+    }
+    from = to + 1;
+  }
+  return "";
+}
+
+// Speed ± gate trend as a bar from the middle of the cell: + to the right green, − to the left red; the whole half: 1 km/h
+function teamSpeedBar(v) {
+  const width = 50 * Math.min(1, Math.abs(v));
+  const [a, b] = v < 0 ? [50 - width, 50] : [50, 50 + width];
+  const color = v < 0 ? "rgba(229,72,72,.6)" : "rgba(56,168,82,.6)";
+  return ` style="background:linear-gradient(90deg,transparent ${a}%,${color} ${a}% ${b}%,transparent ${b}%) center/100% 66% no-repeat,` +
+    `linear-gradient(#888,#888) top/1px 4px no-repeat,linear-gradient(#888,#888) bottom/1px 4px no-repeat"`;   // the middle: not through the number
+}
+
 const teamName = (row) => jumperLink(row.fis, escapeHtml(row.name));
 
-function teamCell(round, jump) {
+// the card for this DSQ or NPS: its symbol beside the status, the tooltip as in the lists
+function teamDsqCard(comp, fis, status, day) {
+  const card = ["DSQ", "NPS"].includes(status) && (comp.cards || []).find((c) => c.fis_code === fis && c.race_date === day);
+  return card ? `<i class="card name-card ${cardClass(card)}" title="${escapeHtml(cardChainLines([card]).join("\n"))}"></i>` : "";
+}
+
+function teamCell(comp, round, jump) {
   if (!jump) return "<td></td>";
-  if (NOT_JUMPED.includes(jump.status)) return `<td class="off">${jump.status}</td>`;
+  if (NOT_JUMPED.includes(jump.status)) return `<td class="off">${jump.status}${teamDsqCard(comp, jump.fis_code, jump.status, round.date)}</td>`;
   const rank = jump.round_rank ?? jump.rpts_rank ?? jump.dgw_rank;
   const of = jumpedOf(round).length;
   const title = escapeHtml([`${round.tab} ${round.label}`, isNumber(rank) ? `Rank ${rank} / ${of}` : "", isNumber(jump.distance) ? `${fmt(jump.distance)} m` : "",
@@ -231,37 +270,68 @@ function teamCell(round, jump) {
   const kind = teamChoice.cells;
   const value = kind === "rank" ? rank : kind === "dgw" ? jump.dgw : jump.speed_dev;
   if (!isNumber(value)) return `<td title="${title}">–</td>`;
-  if (kind === "speed") {
-    const strength = Math.min(0.5, Math.abs(value) * 0.5).toFixed(2);
-    return `<td title="${title}" style="background-color:rgba(${value < 0 ? "214,48,49" : "37,125,224"},${strength})">${signed(value, 1)}</td>`;
-  }
-  const shade = rank <= 10 ? 0.5 : rank <= 20 ? 0.33 : rank <= 30 ? 0.17 : 0;
-  return `<td title="${title}"${shade ? ` style="background-color:rgba(37,125,224,${shade})"` : ""}>${kind === "dgw" ? fmt(value) : value}</td>`;
+  if (kind === "speed") return `<td title="${title}"${teamSpeedBar(value)}>${signed(value, 1)}</td>`;
+  const color = teamRankColor(kind === "dgw" ? jump.dgw_rank : rank);   // the colour goes with the number shown
+  return `<td title="${title}"${color ? ` style="background-color:${color}"` : ""}>${kind === "dgw" ? fmt(value) : value}</td>`;
+}
+
+// The columns of teamTable for SJELO instead of the rounds, one per individual competition: { heads, cells(row), axis } (as Event › SJELO,
+// sjeloField, but the bars lie: right and green better, left and red worse; the same scale in all). null: no competition yet
+function teamSjelo(comp, rows, data) {
+  const codexes = Object.keys(data.ranks);
+  const fields = codexes.map((codex) => new Map(sjeloField(data.ranks[codex], data.elo).map((x) => [x.fis, x])));
+  const values = rows.flatMap((row) => fields.map((f) => f.get(row.fis)).filter(Boolean).flatMap((x) => [x.elo, x.reached]));
+  if (!values.length) return null;
+  const least = Math.min(...values), most = Math.max(...values);
+  const step = [50, 100, 200].find((s) => (most - least) / s <= 4) || 500;
+  const low = Math.floor(least / step) * step, high = Math.max(low + step, Math.ceil(most / step) * step);
+  const at = (v) => (100 * (v - low)) / (high - low);
+  const ticks = Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => low + i * step);
+  const lines = ticks.map((t) => `<s style="left:${at(t)}%"></s>`).join("");
+  return {
+    heads: codexes.map((codex) => {
+      const round = comp.rounds.find((r) => r.codex === codex && r.round_type === "W");
+      return `<th class="line" title="From his SJELO to the SJELO that belongs to his place in this field (5th = the 5th best SJELO); number: difference">` +
+        `${weekdayDate(round.date)} · ${escapeHtml(String(codex).slice(-4))}</th>`;
+    }).join(""),
+    cells: (row) => fields.map((f) => {
+      const x = f.get(row.fis);
+      if (!x) return `<td class="line sjelo"><div>${lines}</div></td>`;
+      const diff = x.reached - x.elo, from = at(Math.min(x.elo, x.reached));
+      return `<td class="line sjelo" title="SJELO ${x.expected}. ${x.elo}\nRank ${x.rank}. ${x.reached}"><div>${lines}` +
+        `<i style="left:${from}%;width:${at(Math.max(x.elo, x.reached)) - from}%;background:${diff < 0 ? SJELO_DOWN : SJELO_UP}"></i>` +
+        `<b style="left:${at(x.elo)}%"></b><em class="${diff < 0 ? "minus" : "plus"}" style="left:${at(x.reached)}%">${diff < 0 ? "−" : ""}${Math.abs(diff)}</em></div></td>`;
+    }).join(""),
+    axis: (rest) => `<tr class="sjelo-axis"><td class="name muted">SJELO</td>${fields.map(() =>
+      `<td class="line sjelo"><div>${ticks.map((t) => `<span style="left:${at(t)}%">${t}</span>`).join("")}</div></td>`).join("")}<td class="line" colspan="${rest}"></td></tr>`,
+  };
 }
 
 function teamTable(comp, rows, rounds, days, data) {
+  const sjelo = teamChoice.cells === "sjelo" ? teamSjelo(comp, rows, data) : null;
+  if (teamChoice.cells === "sjelo" && !sjelo) return '<p class="muted">No individual competition with a result yet.</p>';
   const line = (r, i) => (i === 0 || (r.date !== rounds[i - 1].date) ? " line" : "");
   const day = (comp.rounds.find((r) => r.date) || {}).date;
   const elo = data.elo_date ? ` (list of ${longDate(data.elo_date)})` : "";
-  return `<table class="team-table"><thead><tr><th class="name">Name</th>` +
-    rounds.map((r, i) => `<th class="${line(r, i)}" title="${escapeHtml(`${r.label} · ${weekdayDate(r.date)}`)}">${r.tab}</th>`).join("") +
+  return `<table class="team-table${teamChoice.cells === "speed" ? " bars" : ""}"><thead><tr><th class="name">Name</th>` +
+    (sjelo ? sjelo.heads : rounds.map((r, i) => `<th class="${line(r, i)}" title="${escapeHtml(`${r.label} · ${weekdayDate(r.date)}`)}">${r.tab}</th>`).join("")) +
     `<th class="line" title="Place expected: by SJELO before the event${elo} in the field of the first competition">Exp.</th>` +
     days.map((d) => `<th title="Final rank of the competition; ▲▼ places better or worse than expected (from 3 places on)">${d}</th>`).join("") + "</tr></thead><tbody>" +
     rows.map((row) => `<tr data-fis="${row.fis}"><td class="name">${teamName(row)}${cardMark(row.fis, day)}</td>` +
-      rounds.map((r, i) => teamCell(r, row.jumps.get(r)).replace("<td", `<td data-c="${line(r, i).trim()}"`)).join("") +
+      (sjelo ? sjelo.cells(row) : rounds.map((r, i) => teamCell(comp, r, row.jumps.get(r)).replace("<td", `<td data-c="${line(r, i).trim()}"`)).join("")) +
       `<td class="line exp"${row.elo ? ` title="SJELO ${row.elo}"` : ""}>${row.expected ?? "–"}</td>` +
       row.results.map((r) => {
-        if (!r.rank) return `<td class="off">${r.status}</td>`;
+        if (!r.rank) return `<td class="off">${r.status}${teamDsqCard(comp, row.fis, r.status, r.date)}</td>`;
         const better = isNumber(row.expected) ? row.expected - r.rank : 0;
-        return `<td class="final">${r.rank}${Math.abs(better) >= 3 ? `<small class="${better > 0 ? "up" : "down"}">${better > 0 ? "▲" : "▼"}${Math.abs(better)}</small>` : ""}</td>`;
-      }).join("") + "</tr>").join("") + (teamChoice.cells === "speed" && rows.length > 1 ? teamSpeedRow(rows, rounds, line, days.length + 1) : "") + "</tbody></table>";
+        return `<td class="final" style="background-color:${teamRankColor(r.rank)}">${r.rank}${Math.abs(better) >= 3 ? `<small class="${better > 0 ? "up" : "down"}">${better > 0 ? "▲" : "▼"}${Math.abs(better)}</small>` : ""}</td>`;
+      }).join("") + "</tr>").join("") + (sjelo ? sjelo.axis(days.length + 1) : "") + (teamChoice.cells === "speed" && rows.length > 1 ? teamSpeedRow(rows, rounds, line, days.length + 1) : "") + "</tbody></table>";
 }
 
 // The mean speed of the own jumpers per round
 function teamSpeedRow(rows, rounds, line, rest) {
   return `<tr class="mean"><td class="name">Mean of the team</td>` + rounds.map((r, i) => {
     const speeds = rows.map((row) => row.jumps.get(r)).filter((j) => j && isNumber(j.speed_dev) && !NOT_JUMPED.includes(j.status)).map((j) => j.speed_dev);
-    return `<td data-c="${line(r, i).trim()}">${speeds.length > 1 ? teamSigned(teamMean(speeds)) : ""}</td>`;
+    return `<td data-c="${line(r, i).trim()}"${speeds.length > 1 ? `${teamSpeedBar(teamMean(speeds))}>${teamSigned(teamMean(speeds))}` : ">"}</td>`;
   }).join("") + `<td class="line" colspan="${rest}"></td></tr>`;
 }
 
@@ -293,79 +363,22 @@ function teamMetreBars(rows, days) {
       `<em style="left:${x(v)}%">${v ? signed(v) : "0"}</em>`).join("")}</span><span class="sum">m</span></div></div>`;
 }
 
-// Wind luck: a bar per jumper from the middle, + to the right
-function teamLuckBars(comp, data, rows) {
-  const shown = rows.map((row) => ({ row, luck: teamLuck(comp, data, row) })).filter((x) => x.luck).sort((a, b) => b.luck.mean - a.luck.mean);
-  if (!shown.length) return "";
-  const most = Math.max(3, ...shown.map((x) => Math.abs(x.luck.mean)));
-  const count = Math.max(...shown.map((x) => x.luck.rounds.length));
-  return '<div class="team-bars">' + shown.map(({ row, luck }) => {
-    const width = (50 * Math.abs(luck.mean)) / most;
-    const title = luck.rounds.map((x) => `${x.round.tab}: ${teamSigned(x.value)} m · Wind ${signed(x.jump.wind, 2)} m/s · Median ${signed(x.median, 2)} m/s`).join("\n");
-    return `<div class="team-bar luck" data-fis="${row.fis}" title="${escapeHtml(title)}"><span class="name">${teamName(row)}` +
-      `${luck.rounds.length < count ? ` <small>${luck.rounds.map((x) => x.round.tab).join(", ")}</small>` : ""}</span>` +
-      `<span class="track"><i class="tick zero" style="left:50%"></i><b class="${luck.mean < 0 ? "bad" : "good"}" style="left:${luck.mean < 0 ? 50 - width : 50}%;width:${width}%"></b></span>` +
-      `<span class="sum">${teamSigned(luck.mean)}</span></div>`;
-  }).join("") + "</div>";
+// ---------- beyond the event: form, starting places, cards, selection (sie/team.py, more) ----------
+// The SJELO on the last day of the event and its change over 4 weeks
+function teamElo(row, form) {
+  const values = form.elo[row.fis] || [];
+  const last = values[values.length - 1];
+  const day = form.dates.length ? jovMs(form.dates[form.dates.length - 1]) - 28 * 86400000 : 0;
+  const before = values[form.dates.findLastIndex((d) => jovMs(d) <= day)];
+  return { last: last ?? null, change: isNumber(last) && isNumber(before) ? last - before : null };
 }
-
-// ---------- beyond the event: form, hill, starting places, cards, selection (sie/team.py, more) ----------
-const teamYear = (day) => day.slice(0, 4);
-function teamResult(r, small) {
-  const title = [longDate(r.date), r.place, r.hill, r.category].filter(Boolean).join(" · ");
-  return `<a class="team-result" href="#comp=${r.comp_id}&tab=team" data-comp="${r.comp_id}" title="${escapeHtml(title)}">` +
-    `${r.rank ? `<b>${r.rank}.</b>` : `<span class="off">${r.status}</span>`}<small>${small}</small></a>`;
-}
-
-function teamForm(rows, form) {
-  const curves = rows.map((row) => (form.elo[row.fis] || []).filter(isNumber));
-  const span = Math.max(40, ...curves.filter((c) => c.length).map((c) => Math.max(...c) - Math.min(...c)));
-  const [w, h] = [120, 26];
-  const curve = (row) => {
-    const values = form.elo[row.fis] || [];
-    const known = values.map((v, i) => [i, v]).filter(([, v]) => isNumber(v));
-    if (known.length < 2) return "";
-    const low = Math.min(...known.map(([, v]) => v)), high = Math.max(...known.map(([, v]) => v));
-    const x = (i) => 3 + (i * (w - 6)) / (form.dates.length - 1);
-    const y = (v) => h / 2 - ((v - (low + high) / 2) * (h - 6)) / span;
-    const [i, last] = known[known.length - 1];
-    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${known.map(([k, v]) => `${x(k).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>` +
-      `<circle cx="${x(i)}" cy="${y(last)}" r="2.5"/></svg>`;
-  };
-  return `<table class="team-table team-more"><thead><tr><th class="name">Name</th><th title="SJELO of the last Sunday before the event">SJELO</th>` +
-    `<th class="curve" title="SJELO of the last 12 weeks; the same scale for all">SJELO 12 weeks</th><th title="Change of the SJELO in the last 4 weeks">± 4 weeks</th>` +
-    `<th class="left" title="Final ranks of the last individual competitions before the event, the newest first; NQ: not qualified">Last results</th></tr></thead><tbody>` +
-    rows.map((row) => {
-      const values = form.elo[row.fis] || [];
-      const last = values[values.length - 1], before = values[values.length - 5];
-      const change = isNumber(last) && isNumber(before) ? last - before : null;
-      return `<tr data-fis="${row.fis}"><td class="name">${teamName(row)}</td><td>${isNumber(last) ? last : "–"}</td><td class="curve">${curve(row)}</td>` +
-        `<td class="${change >= 10 ? "up" : change <= -10 ? "down" : ""}">${change === null ? "" : change ? signed(change) : "0"}</td>` +
-        `<td class="left">${(form.results[row.fis] || []).map((r) => teamResult(r, r.category)).join("")}</td></tr>`;
-    }).join("") + "</tbody></table>";
-}
-
-function teamHill(rows, hill) {
-  const known = rows.filter((row) => (hill.results[row.fis] || []).length || hill.best[row.fis]);
-  const first = rows.filter((row) => !known.includes(row));
-  if (!hill.events.length && !known.length) return '<p class="muted">No earlier event on this hill in the database.</p>';
-  const people = known.length ? `<table class="team-table team-more"><thead><tr><th class="name">Name</th><th title="Longest jump here before this event, all rounds">Longest</th>` +
-    `<th class="left" title="Final ranks of the earlier individual competitions here, the newest first; NQ: not qualified">Earlier results here</th></tr></thead><tbody>` +
-    known.map((row) => `<tr data-fis="${row.fis}"><td class="name">${teamName(row)}</td><td>${hill.best[row.fis] ? `${fmt(hill.best[row.fis])} m` : "–"}</td>` +
-      `<td class="left">${(hill.results[row.fis] || []).map((r) => teamResult(r, `${r.category} ${teamYear(r.date).slice(2)}`)).join("")}</td></tr>`).join("") + "</tbody></table>" : "";
-  const none = first.length ? `<p class="muted team-foot"><span>First time here:</span> <span data-no-i18n>${first.map((r) => escapeHtml(r.name)).join(", ")}</span></p>` : "";
-  const range = (low, high, digits) => (!isNumber(low) ? "–" : low === high ? fmt(low, digits) : `${digits ? signed(low, digits) : low} … ${digits ? signed(high, digits) : high}`);
-  const events = hill.events.length ? `<h4>Gates and wind of the last events here</h4><table class="team-table team-more"><thead><tr><th class="name" title="Last day of the event">Date</th>` +
-    `<th title="Category of the event">Cup</th><th title="Lowest and highest gate in the competition rounds">Gates</th><th title="Lowest and highest wind in the competition rounds; −: tailwind">Wind [m/s]</th></tr></thead><tbody>` +
-    hill.events.map((e) => `<tr><td class="name"><a href="#comp=${e.comp_id}&tab=team" data-comp="${e.comp_id}">${longDate(e.date)}</a></td><td>${e.category || ""}</td>` +
-      `<td>${range(e.gate_low, e.gate_high, 0)}</td><td>${range(e.wind_low, e.wind_high, 1)}</td></tr>`).join("") + "</tbody></table>" : "";
-  return people + none + events;
-}
+const teamChange = (change) => (change === null ? "" : change ? signed(change) : "0");
+const teamTrend = (change) => (change >= 10 ? "up" : change <= -10 ? "down" : "");
 
 function teamPlaces(places) {
   if (!places.length) return "";
   const person = (p, sign) => (p ? `<span data-no-i18n>${jumperLink(p.fis_code, escapeHtml(p.name))}</span> <small>${sign}${p.gap}</small>` : "–");
-  return `<table class="team-table team-more"><thead><tr><th class="name" title="World Cup or Continental Cup and nation">Quota</th><th title="Starting places valid in the period of the event">This period</th>` +
+  return `<table class="team-table team-more"><thead><tr><th class="name team-sub" title="World Cup or Continental Cup and nation">Quota</th><th title="Starting places valid in the period of the event">This period</th>` +
     `<th title="Starting places of the next period, from the list as it stands at the end of this period or today">Next period</th>` +
     `<th class="left" title="The last jumper of the nation in the list and his points ahead of the first one outside">Last in the list</th>` +
     `<th class="left" title="The next jumper of the nation and the points he lacks for a place; –: the nation has its most places from the list, or nobody with points">Next one, points missing</th></tr></thead><tbody>` +
@@ -388,23 +401,6 @@ function teamCards(rows, cards) {
     if (c.yellow) lines.push(`yellow card, open until ${longDate(c.yellow)}: the next one is red`);
     return `<li data-fis="${row.fis}">${teamName(row)}<ul>${lines.map((l) => `<li>${l}</li>`).join("")}</ul></li>`;
   }).join("")}</ul>`;
-}
-
-const TEAM_SELECTIONS = { squads: ["Squad 27/28", "Highest squad with a criterion met, as of today"], wsc: ["WSC Falun", "Criteria of Swiss-Ski for the World Championships in Falun, as of today"],
-  jwsc: ["JWSC Otepää", "Criteria of Swiss-Ski for the JWSC in Otepää, as of today; –: not born 2007 to 2011"] };
-function teamSelections(rows, lists) {
-  const swiss = rows.filter((row) => row.nsa === "SUI");
-  if (!lists.length || !swiss.length) return "";
-  const cell = (row, list) => {
-    const s = list.jumpers[row.fis];
-    if (list.born && !(row.born >= list.born[0] && row.born <= list.born[1])) return '<td class="off">–</td>';
-    if (!s) return "<td></td>";
-    const text = list.part === "squads" && s.squad ? s.squad : s.state === "part" ? "in part" : SWISS_STATES[s.state][0];
-    return `<td class="sw-${list.part === "squads" && s.squad ? "met" : s.state}" title="${SWISS_STATES[list.part === "squads" && s.squad ? "met" : s.state][1]}">${text}</td>`;
-  };
-  return `<h4>Selection criteria of Swiss-Ski</h4><table class="team-table team-more"><thead><tr><th class="name">Name</th>` +
-    lists.map((l) => `<th title="${TEAM_SELECTIONS[l.part][1]}">${TEAM_SELECTIONS[l.part][0]}</th>`).join("") + "</tr></thead><tbody>" +
-    swiss.map((row) => `<tr data-fis="${row.fis}"><td class="name">${teamName(row)}</td>${lists.map((l) => cell(row, l)).join("")}</tr>`).join("") + "</tbody></table>";
 }
 
 function teamNations(main, days, own) {
@@ -463,7 +459,7 @@ function teamCourse(element, rounds, paint) {
     animation: false,
     grid: { left: 60, right: right(), top: 34, bottom: 30 },
     tooltip: { trigger: "item", borderColor: "#e06666", padding: [6, 10], formatter: (p) => (p.data && p.data.jump ? tooltip(p.data.jump, p.data.round) : "") },
-    xAxis: { type: "category", data: slots.map((r) => (phone() ? r.tab : `${r.tab} ${r.label}`)), axisTick: { show: false }, axisLabel: { fontSize: phone() ? 9 : 12, interval: 0 } },
+    xAxis: { type: "category", data: slots.map((r) => r.tab), axisTick: { show: false }, axisLabel: { fontSize: phone() ? 9 : 12, interval: 0 } },
     yAxis: { type: "value", name: "DGW [m]", nameLocation: "middle", nameGap: 44, nameTextStyle: { fontWeight: 600, fontSize: 12 },
              axisLabel: { fontSize: 11, formatter: "{value} m" }, ...range() },
     toolbox: { right: 4, top: 0, itemSize: 12, feature: { saveAsImage: { title: "Save as PNG" } } },
@@ -484,6 +480,17 @@ function teamCourse(element, rounds, paint) {
 }
 
 // ---------- the view ----------
+// The final ranks, SJELO and wind of the event (sie/team.py), also for Event › SJELO
+async function teamData(comp) {
+  if (!TEAM_DATA.has(comp.comp_id)) TEAM_DATA.set(comp.comp_id, getJson(`/api/competition/${comp.comp_id}/team`));
+  try {
+    return await TEAM_DATA.get(comp.comp_id);
+  } catch (error) {
+    TEAM_DATA.delete(comp.comp_id);
+    throw error;
+  }
+}
+
 async function renderTeam(workspace) {
   const comp = state.comp;
   const chosen = [...state.favNsas].sort();
@@ -499,12 +506,10 @@ async function renderTeam(workspace) {
   page.className = "team-page";
   page.innerHTML = '<p class="placeholder">Loading …</p>';
   workspace.append(page);
-  if (!TEAM_DATA.has(comp.comp_id)) TEAM_DATA.set(comp.comp_id, getJson(`/api/competition/${comp.comp_id}/team`));
   let data;
   try {
-    data = await TEAM_DATA.get(comp.comp_id);
+    data = await teamData(comp);
   } catch (error) {
-    TEAM_DATA.delete(comp.comp_id);
     if (page.isConnected) page.innerHTML = `<p class="placeholder">${escapeHtml(error.message)}</p>`;
     return;
   }
@@ -527,40 +532,33 @@ function drawTeam(page, comp, data) {
   const versus = TEAM_REFS.find(([key]) => key === teamChoice.ref);
   const mainNames = main.map((r) => r.tab).join(" + ");
   const nations = teamNations(main, days, new Set(rows.map((r) => r.nsa)));
-  const cellNotes = { rank: "rank of the round", dgw: "distance corrected for gate and wind", speed: "speed ± gate trend in km/h" };
+  const cellNotes = { rank: "rank of the round", dgw: "distance corrected for gate and wind", speed: "speed ± gate trend in km/h",
+    sjelo: "dot: SJELO before the event · bar: to the SJELO that belongs to his place in this field" };
   const whole = teamSpeedNote(rows);
-  const luck = teamLuckBars(comp, data, rows);
-  const luckRounds = main.some((r) => r.round_type === "W") ? "all rounds of the competitions" : "qualification";
-  const before = !main.some((r) => r.round_type === "W");   // before the first competition: form, hill and places on top
-  const later = (key, name, note) => `<div class="team-block" data-more="${key}"><h3>${name}<span>${note}</span></h3><div class="team-scroll"><p class="muted">Loading …</p></div></div>`;
+  const before = !main.some((r) => r.round_type === "W");   // before the first competition: field and places on top
   const blocks = {
     notes: `<div class="team-block"><h3>What stands out</h3>${notes.length || whole ? `<ul class="team-notes">${whole ? `<li><b>Team</b><ul><li>${escapeHtml(whole)}</li></ul></li>` : ""}${notes.map(([row, list]) =>
-      `<li data-fis="${row.fis}">${teamName(row)}<ul>${list.map((n) => `<li>${escapeHtml(n)}</li>`).join("")}</ul></li>`).join("")}</ul>`
-      : '<p class="muted">Nothing special.</p>'}</div>`,
+      `<li data-fis="${row.fis}">${teamName(row)}<ul>${list.map((n) => `<li>${escapeHtml(n)}</li>`).join("")}</ul></li>`).join("")}</ul>` : '<p class="muted">Nothing special.</p>'}</div>`,
     jumpers: `<div class="team-block"><h3>Jumpers ${toggles(TEAM_CELLS, teamChoice.cells, "cells")}<span>${cellNotes[teamChoice.cells]}</span></h3>` +
     `<div class="team-scroll">${teamTable(comp, rows, rounds, finals, data)}</div></div>`,
     metres: `<div class="team-block"><h3>Where are the metres?<span>${mainNames} · ${versus[2]}</span></h3>${teamMetreBars(rows, days)}` +
     `<p class="muted team-foot"><span>Wind and gate are taken out</span> · <span>${speedNote}</span> · <span>${rest}</span></p></div>`,
-    luck: (luck ? `<div class="team-block"><h3>Wind luck<span>mean per jump in m, ${luckRounds}</span></h3>${luck}` +
-      '<p class="muted team-foot"><span>+: the wind helped more than the compensation took</span> · <span>against the median of the round, an estimate</span></p></div>' : ""),
-    course: `<div class="team-block wide"><h3>DGW over the rounds<span><span>dashed grey: ${versus[2]}</span> · <span>click lines, balls or names to compare them (again: release)</span></span></h3>` +
+    course: `<div class="team-block"><h3>DGW over the rounds<span><span>dashed grey: ${versus[2]}</span> · <span>click lines, balls or names to compare them (again: release)</span></span></h3>` +
     '<div class="chart full team-chart"></div></div>',
     nations: nations ? `<div class="team-block"><h3>Nations<span>DGW of the best four, behind the best nation in m</span></h3><div class="team-nations">${nations}</div></div>` : "",
-    form: later("form", "Form", "before this event"),
-    hill: later("hill", "Hill", "before this event"),
-    places: later("places", "Places and risk", "starting places, cards, selection"),
+    places: `<div class="team-block"><h3>Field strength, places and cards</h3><ul class="team-notes"><li><b class="team-sub">Field strength</b><div><span class="team-field muted">…</span> <span class="muted">SJP points for the win</span></div></li></ul>` +
+      '<div class="team-scroll" data-more="places"><p class="muted">Loading …</p></div></div>',
   };
-  // two columns above and below the chart; order: on narrow screens (one column, app.css)
-  const order = before ? ["form", "hill", "places", "notes", "jumpers", "metres", "luck", "course", "nations"]
-    : ["notes", "jumpers", "metres", "luck", "course", "nations", "places", "form", "hill"];
+  // two columns; order: on narrow screens (one column, app.css)
+  const order = before ? ["places", "notes", "jumpers", "metres", "course", "nations"] : ["notes", "jumpers", "places", "course", "nations", "metres"];
   order.forEach((key, n) => { blocks[key] = blocks[key].replace("<div ", `<div style="--order:${n}" `); });
-  const [top, bottom] = before ? [[["form", "places", "luck", "nations"], ["hill", "notes", "jumpers", "metres"]], null]
-    : [[["notes", "metres"], ["jumpers", "luck"]], [["nations", "form"], ["places", "hill"]]];
-  const columns = (pair) => pair.map((keys) => `<div class="team-col">${keys.map((key) => blocks[key]).join("")}</div>`).join("");
+  const pair = before ? [["places", "notes", "metres"], ["jumpers", "course", "nations"]] : [["notes", "places", "nations"], ["jumpers", "course", "metres"]];
   page.innerHTML =
     `<div class="team-head"><h2>Team <span data-no-i18n>${escapeHtml(team)}</span></h2><span class="muted">${rows.length} jumpers</span>` +
     `<label>Compared with ${toggles(TEAM_REFS, teamChoice.ref, "ref")}</label></div>` +
-    `<div class="team-grid">${columns(top)}${blocks.course}${bottom ? columns(bottom) : ""}</div>`;
+    `<div class="team-grid">${pair.map((keys) => `<div class="team-col">${keys.map((key) => blocks[key]).join("")}</div>`).join("")}</div>` +
+    `<div class="team-people"><h3>Jumper by jumper${dgwToggles()}<span>judges: the points and ± the usual at this distance in the round</span></h3>` +
+    rows.map((row) => `<section class="team-block team-card" data-card="${row.fis}"><h3>${teamName(row)}<span class="facts"></span></h3><div class="team-charts"></div></section>`).join("") + "</div>";
   I18N.now(page);
   page.querySelectorAll("[data-choice]").forEach((box) => box.addEventListener("click", (event) => {
     const button = event.target.closest("button");
@@ -581,41 +579,163 @@ function drawTeam(page, comp, data) {
     });
   };
   follow(page);
-  drawTeamMore(page, comp, rows, follow);
+  shortGolf(page.querySelector(".team-field"), comp);   // with the tooltip of Overview › Short
+  const more = drawTeamMore(page, comp, rows, follow);
+  teamPeople(page, comp, data, rows, more);
   const element = page.querySelector(".team-chart");
-  element.style.height = `${phone() ? 360 : Math.max(380, Math.min(560, rows.length * 22 + 240))}px`;
+  element.style.height = `${Math.max(320, Math.min(480, rows.length * 20 + 180))}px`;
   teamCourse(element, rounds, paint);
 }
 
-// Form, hill, places and risk: a request of its own, the event itself is shown before
+// Form, places and cards: a request of its own, the event itself is shown before; returns the answer (null: failed)
 async function drawTeamMore(page, comp, rows, follow) {
   const grid = page.querySelector(".team-grid");
   const fis = rows.map((r) => r.fis).sort((a, b) => a - b).join(",");
   const nsas = [...new Set([...state.favNsas, ...rows.map((r) => r.nsa)])].filter((n) => rows.some((r) => r.nsa === n)).sort().join(",");
   const address = `/api/competition/${comp.comp_id}/team/more?fis=${fis}&nsa=${nsas}`;
   if (!TEAM_MORE.has(address)) TEAM_MORE.set(address, getJson(address));
-  const fill = (key, html) => { grid.querySelector(`[data-more="${key}"] .team-scroll`).innerHTML = html; };
+  const places = grid.querySelector('[data-more="places"]');
   let more;
   try {
     more = await TEAM_MORE.get(address);
   } catch (error) {
     TEAM_MORE.delete(address);
-    for (const key of ["form", "hill", "places"]) fill(key, `<p class="muted">${escapeHtml(error.message)}</p>`);
-    return;
+    places.innerHTML = `<p class="muted">${escapeHtml(error.message)}</p>`;
+    return null;
   }
-  if (!grid.isConnected) return;
-  fill("form", teamForm(rows, more.form));
-  fill("hill", teamHill(rows, more.hill));
-  fill("places", `${teamPlaces(more.places)}${teamCuts(more.cuts)}<h4>Cards</h4>${teamCards(rows, more.cards)}${teamSelections(rows, more.selections)}`);
-  const blocks = grid.querySelectorAll("[data-more]");
-  blocks.forEach((block) => {
-    I18N.now(block);
-    follow(block);
-    block.querySelectorAll("a[data-comp]").forEach((link) => link.addEventListener("click", async (event) => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-      event.preventDefault();
-      await selectCompetition(Number(link.dataset.comp));
-      await setPage("competition");
-    }));
+  if (!grid.isConnected) return null;
+  places.innerHTML = `${teamPlaces(more.places)}${teamCuts(more.cuts)}<h4 class="team-sub">Cards</h4>${teamCards(rows, more.cards)}`;
+  I18N.now(places);
+  follow(places);
+  return more;
+}
+
+// ---------- jumper by jumper: five charts each, drawn when they come into sight ----------
+function teamPeople(page, comp, data, rows, more) {
+  const drawn = [];
+  const draw = async (card) => {
+    const row = rows.find((r) => r.fis === Number(card.dataset.card));
+    const box = card.querySelector(".team-charts");
+    box.innerHTML = '<p class="muted">Loading …</p>';
+    try {
+      const [person, beyond] = await Promise.all([jumperData(row.fis), more]);
+      if (!card.isConnected) return;
+      drawn.push(teamCharts(card, box, comp, data, row, person, beyond));
+    } catch (error) {
+      if (card.isConnected) box.innerHTML = `<p class="muted">${escapeHtml(error.message)}</p>`;
+    }
+  };
+  const observer = new IntersectionObserver((entries) => {
+    if (!page.isConnected) { observer.disconnect(); return; }
+    entries.filter((e) => e.isIntersecting).forEach((e) => { observer.unobserve(e.target); draw(e.target); });
+  }, { rootMargin: "300px 0px" });
+  page.querySelectorAll(".team-card").forEach((card) => observer.observe(card));
+  // the parts of the DGW shown: the same choice as on the jumper page
+  page.querySelectorAll(".team-people .dgw-toggles button").forEach((button) => button.addEventListener("click", () => {
+    const part = button.dataset.part;
+    if (state.dgwParts.has(part)) state.dgwParts.delete(part); else state.dgwParts.add(part);
+    button.classList.toggle("on", state.dgwParts.has(part));
+    drawn.forEach((again) => again());
+  }));
+}
+
+// The charts of one jumper; returns the function that draws speed and DGW again
+function teamCharts(card, box, comp, data, row, person, more) {
+  const lastDay = comp.rounds.map((r) => r.date).filter(Boolean).sort().pop() || comp.date;
+  if (more) {
+    const elo = teamElo(row, more.form);
+    const [rank, sjp] = [more.form.rank[row.fis], more.form.sjp[row.fis]];
+    card.querySelector(".facts").innerHTML = [isNumber(elo.last) ? `<span><span title="${TEAM_HEADS.elo}">SJELO</span> ${rank ? `<b>${rank}.</b> ` : ""}<small>${elo.last} <span>pts</span></small>` +
+        `${elo.change === null ? "" : ` <span class="${teamTrend(elo.change)}"><b>${teamChange(elo.change)}</b> <span>in 4 weeks</span></span>`}</span>` : "",
+      sjp ? `<span><span title="${TEAM_HEADS.sjp}">SJP52</span> <b>${sjp[0]}.</b> <small>${sjp[1]} <span>pts</span></small></span>` : "",
+      ...more.cups.filter((c) => c.jumpers[row.fis]).map((c) => `<span class="${c.provisional ? "prov" : ""}"><span>${c.label}</span> <b>${c.jumpers[row.fis][0]}.</b> <small>${c.jumpers[row.fis][1]}</small></span>`)]
+      .filter(Boolean).join("");
+  }
+  const luck = new Map(teamLuckRounds(comp, data, row).map((x) => [x.round.round_id, x.value]));
+  const jumps = teamJumps(comp, row, person).map((x) => ({ ...x, luck: luck.get(x.round.round_id) ?? null }));
+  const speeds = jumps.map((x) => x.jump.speed_dev).filter(isNumber);
+  const lucks = jumps.map((x) => x.luck).filter(isNumber);
+  const gaps = jumps.map((x) => x.gap).filter(isNumber);
+  const head = (name, tip, values, digits) => `<h4 title="${tip}">${name}${values.length ? ` <span>Mean ${signedText(Number(teamMean(values).toFixed(digits)) || 0, digits)}</span>` : ""}</h4>`;
+  // speed, wind luck, DGW and judges: a row per round, the same rounds at the same height
+  box.innerHTML = `<div class="speed">${head("Speed ± trend [km/h]", TEAM_HEADS.speed, speeds, 2)}${teamBarRows(jumps, 1, 2, (x) => x.jump.speed_dev)}</div>` +
+    `<div class="luck">${head("Wind luck [m]", TEAM_HEADS.luck, lucks, 1)}${teamBarRows(jumps, TEAM_LUCK, 1, (x) => x.luck)}</div>` +
+    `<div><h4 title="${TEAM_HEADS.dgw}">DGW [m]</h4><div class="team-lines dgw"></div></div>` +
+    `<div class="judges">${head("Judges points ± trend", TEAM_HEADS.judges, gaps, 1)}${teamBarRows(jumps, TEAM_JUDGES, 1, (x) => x.gap, (x) => x.jump.jpts)}</div>` +
+    `<div class="wide"><div class="jov-chart last"></div></div><div class="wide"><h4 title="${TEAM_HEADS.elo}">SJELO<span>last 90 days</span></h4><div class="jov-chart elo"></div></div>`;
+  const again = () => { const part = box.querySelector(".team-lines.dgw"); part.innerHTML = teamDgwRows(jumps); I18N.now(part); };
+  again();
+  speedTips(box, box.querySelector(".speed"), jumps);
+  speedTips(box, box.querySelector(".luck"), jumps, (x) => ["Wind luck", isNumber(x.luck) ? `${signedText(x.luck)} m` : "–"]);
+  speedTips(box, box.querySelector(".judges"), jumps, (x) => ["Judges ± trend", isNumber(x.gap) ? signedText(x.gap) : "–"]);
+  const [last, elo] = [box.querySelector(".last"), box.querySelector(".elo")];
+  last.style.height = `${TEAM_THIN}px`;
+  elo.style.height = `${TEAM_THIN - 20}px`;   // its title is above it
+  const charts = [drawLastResults(last, jumperFinals(person).filter((r) => r.day <= lastDay).slice(-10), true), more && teamEloChart(elo, comp, row, more.form)];
+  state.charts.push(...charts.filter(Boolean));
+  I18N.now(card);
+  return again;
+}
+
+// His jumps of this event as on the jumper page; the speed as in the table above, gap: judges points ± trend (teamJudgesGap)
+function teamJumps(comp, row, person) {
+  const event = person.events.find((e) => e.comp_id === comp.comp_id);
+  if (!event) return [];
+  const here = new Map([...row.jumps].map(([r, j]) => [r.round_id, [r, j]]));
+  return event.rounds.filter((r) => !NOT_JUMPED.includes(r.jump.status)).map((round, index) => {
+    const [own, jump] = here.get(round.round_id) || [];
+    return { event, round, index, date: round.date || event.date, jump: jump ? { ...round.jump, speed_dev: jump.speed_dev } : round.jump, gap: jump ? teamJudgesGap(own, jump) : null };
   });
+}
+
+// the explanations at the heads (title; by touch: a long press)
+const TEAM_HEADS = {
+  speed: "Speed of the inrun compared with the usual one from the same gate. Trend: the level of the round (median) and km/h per gate from all rounds of the event. + green: faster. Mean: over his rounds.",
+  luck: "How many metres the wind gave (+) or cost (−) him after the compensation, against the median of the round. (his wind − median) × metres per m/s of this event + (his wind points − median) ÷ meter value. An estimate.",
+  dgw: "Distance corrected for gate and wind: distance + (gate points + wind points) ÷ meter value. So jumps with another gate and wind can be compared. Red line: the DGW; pink: judges points in metres.",
+  judges: "His judges points minus the usual ones at this distance. Trend: line through the judges points of all jumpers over the distance, per round. + green: better marks than usual. Bold: his judges points.",
+  elo: "Ski Jump Elo: the strength now, from comparing all jumpers in pairs in every round of qualification and competition. 100 more: about 64 % chance to be ahead. Rounds 4 weeks of jumping ago count half. A list every Sunday and on the last day of the event.",
+  sjp: "Ski Jump Points: the sum of his points of the competitions of the last 52 weeks. Points of a competition: by rank (win = 100) × field strength.",
+};
+
+const teamDayLine = (jumps, i) => (i && jumps[i].date !== jumps[i - 1].date ? ' class="day"' : "");   // another day: a dashed line above
+
+// A row per round: the bar from the middle, no middle line without a value (+ green to the right, − red to the left, the whole half: limit; ◂▸ beyond it), the value; points: written after it
+function teamBarRows(jumps, limit, digits, valueOf, points = null) {
+  if (!jumps.length) return '<p class="muted">No jumps.</p>';
+  return `<div class="team-lines">${jumps.map((x, i) => {
+    const raw = valueOf(x);
+    const v = isNumber(raw) ? Number(raw.toFixed(digits)) || 0 : null;
+    const width = v === null ? 0 : 50 * Math.min(1, Math.abs(v) / limit);
+    const cut = v !== null && Math.abs(v) > limit ? (v > 0 ? "▸" : "◂") : "";
+    const shown = points && !isNumber(points(x)) ? "" : v === null ? "–" : `${signedText(v, digits)}${cut}`;
+    return `<div data-jump="${x.index}"${teamDayLine(jumps, i)}><span>${x.round.tab}</span><span class="cell bar${v === null ? " none" : ""}">${v ? `<i class="${v < 0 ? "minus" : "plus"}" style="left:${v < 0 ? 50 - width : 50}%;width:${width}%"></i>` : ""}</span>` +
+      `<em>${shown}</em>${points ? `<b>${isNumber(points(x)) ? fmt(points(x)) : ""}</b>` : ""}</div>`;
+  }).join("")}<div class="axis"><span></span><span class="cell"><s style="left:0">−${limit}</s><s style="left:50%">0</s><s style="left:100%">+${limit}</s></span><em></em>${points ? "<b></b>" : ""}</div></div>`;
+}
+
+// The DGW as Jumper › DGW › Event, a thin row per round
+function teamDgwRows(jumps) {
+  if (!jumps.length) return '<p class="muted">No jumps.</p>';
+  const rounds = jumps.map((x) => x.round);
+  dgwCells([{ event: jumps[0].event, rounds }]);
+  return rounds.map((r, i) => `<div${teamDayLine(jumps, i)}><span>${r.tab}</span><span class="cell">${r.jump.dgw_svg || ""}</span><b>${isNumber(r.jump.dgw) ? fmt(r.jump.dgw) : "–"}</b></div>`).join("");
+}
+
+// His SJELO of the last 90 days, the days of the event grey
+function teamEloChart(box, comp, row, form) {
+  const values = form.elo[row.fis] || [];
+  if (values.filter(isNumber).length < 2) { box.innerHTML = '<p class="muted">Not rated in these weeks.</p>'; return null; }
+  const days = comp.rounds.map((r) => r.date).filter(Boolean).sort();
+  const chart = jovChart(box);
+  chart.setOption({
+    animation: false, grid: { left: 36, right: 40, top: 8, bottom: 20 },
+    tooltip: { trigger: "axis", formatter: (items) => (items[0] ? `${longDate(jovIso(items[0].value[0]))}<br>SJELO <b>${items[0].value[1] ?? "–"}</b>` : "") },
+    xAxis: { type: "time", splitNumber: 3, axisLabel: { fontSize: 10, hideOverlap: true, formatter: (t) => `${jovIso(t).slice(8, 10)}.${jovIso(t).slice(5, 7)}.` } },
+    yAxis: { type: "value", scale: true, minInterval: 10, splitNumber: 2, axisLabel: { fontSize: 10, formatter: (v) => String(v) }, splitLine: { lineStyle: { color: "#eee" } } },
+    series: [{ type: "line", color: SJELO_COLOR, symbolSize: 4, lineStyle: { width: 1.8 }, data: form.dates.map((d, i) => [jovMs(d), values[i] ?? null]),
+      endLabel: { show: true, fontSize: 12, fontWeight: 600, color: SJELO_COLOR, formatter: (p) => `${p.value[1] ?? ""}` },
+      markArea: { silent: true, itemStyle: { color: "rgba(0,0,0,.07)" }, data: [[{ xAxis: jovMs(days[0]) }, { xAxis: jovMs(days[days.length - 1]) }]] } }],
+  });
+  return chart;
 }

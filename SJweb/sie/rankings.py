@@ -484,6 +484,28 @@ def _provisional(connection: sqlite3.Connection, cup: str, gender: str, events: 
     return found
 
 
+def _add_provisional(jumpers: dict, provisional: dict) -> None:
+    by_name = {(j["name"].casefold(), j["nsa"]): k for k, j in jumpers.items() if not j["fis_code"]}   # standings without the code
+    for key, results in provisional.items():
+        for fis, name, nsa, points in results:
+            jumper = jumpers.get(str(fis)) or jumpers.get(by_name.get(((name or "").casefold(), nsa)))
+            if jumper is None:
+                jumper = jumpers[str(fis)] = {"fis_code": fis, "name": name, "nsa": nsa, "events": {}}
+            jumper["events"][key] = points
+
+
+def cup_day(connection: sqlite3.Connection, cup: str, gender: str, season: str, day: str) -> dict:
+    """The standing of a cup on a day: {"ranks": {fis_code: [rank, points]}, "provisional": with points not yet in the standings
+    of the FIS}. season as in the standings («2026», «2026/2027»); equal points: equal rank."""
+    events, jumpers = _safe_load(connection, (cup,), gender)
+    held = {k: e for k, e in events.items() if e["season"] == season and e["date"] <= day}
+    provisional = _provisional(connection, cup, gender, held, _scored(events, jumpers), day) if held else {}
+    _add_provisional(jumpers, provisional)
+    totals = {j["fis_code"]: sum(v for k, v in j["events"].items() if k in held) for j in jumpers.values() if j["fis_code"]}
+    values = sorted((t for t in totals.values() if t), reverse=True)
+    return {"ranks": {f: [values.index(t) + 1, t] for f, t in totals.items() if t}, "provisional": bool(provisional)}
+
+
 def _mark_provisional(listed: list[dict], provisional: dict) -> None:
     for event in listed:
         if event["key"] in provisional:
@@ -849,13 +871,7 @@ def cup_season(connection: sqlite3.Connection, cup: str = "WC", gender: str = "M
     official = _scored(events, jumpers)
     provisional = _provisional(connection, cups[0] if len(cups) == 1 else cup, gender,
                                {k: events[k] for k in in_season}, official, today)
-    by_name = {(j["name"].casefold(), j["nsa"]): k for k, j in jumpers.items() if not j["fis_code"]}   # standings without the code
-    for key, results in provisional.items():
-        for fis, name, nsa, points in results:
-            jumper = jumpers.get(str(fis)) or jumpers.get(by_name.get(((name or "").casefold(), nsa)))
-            if jumper is None:
-                jumper = jumpers[str(fis)] = {"fis_code": fis, "name": name, "nsa": nsa, "events": {}}
-            jumper["events"][key] = points
+    _add_provisional(jumpers, provisional)
     rows = []
     born_from = season + 1 - under if under else None
     births = ({r["fis_code"]: r["birth_year"] for r in connection.execute("SELECT fis_code, birth_year FROM jumper")}
