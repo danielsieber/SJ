@@ -561,7 +561,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Seto (WC Klingenthal 13.12.2025, DSQ zu spät gestartet) ist richtig (Daniel, 2026-12-27): `api.DSQ_KEEPS`, vorher `LIST_RANKS`; der Fall löst sich beim nächsten Import. Alle
   anderen DSQ im Final 2025/26 (Material) verloren laut Cup-Ständen auch den 1. Durchgang, das Datum `DSQ_LOSES_ALL` (2025-05-01) bleibt.
 
-## Event › SJELO, Team pro Springer (2026-12-30, gepusht, noch nicht deployt)
+## Event › SJELO, Team pro Springer (2026-12-30, deployt c7a00e2 19:56, Eintrag 4744f87 im sieberlab-Repo, nicht gepusht)
 
 - Event › SJELO (neu, nach Punkte; `sjelo-view.js`): Resultat gegenüber dem SJELO, ein Balken pro Springer vom eigenen SJELO bis zu dem, das zu seinem Rang
   im Feld gehört; Wettkämpfe untereinander, Namen einmal. Team › Springer hat dafür den Knopf «SJELO» (`teamSjelo`). README, Abschnitt «SJELO».
