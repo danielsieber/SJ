@@ -234,7 +234,7 @@ class CrlTests(unittest.TestCase):
 
     def test_jwsc_places(self):
         """The first 3, one per nation, nobody moves up; valid until the next JWSC of the FIS calendar."""
-        rows = [{"rank": i + 1, "nsa": nsa, "name": nsa} for i, nsa in enumerate(["AUT", "USA", "AUT", "SLO"])]
+        rows = [{"rank": i + 1, "nsa": nsa, "name": nsa} for i, nsa in enumerate(["AUT", "USA", "AUT", "SLO", "GER", "NOR", "FIN"])]
         results = lambda *a: [{"date": "2026-03-05", "place": "X", "codex": "1", "rows": [dict(r) for r in rows]}]
         connection = sqlite3.connect(":memory:")
         connection.row_factory = sqlite3.Row
@@ -244,7 +244,7 @@ class CrlTests(unittest.TestCase):
         with mock.patch.object(rankings, "_jwsc_results", results):
             valid = rankings.jwsc_quota(connection, "M", "2027-01-17")
             self.assertEqual([r["nsa"] for r in valid["places"]], ["AUT", "USA"])
-            self.assertEqual([(r["nsa"], r["place"]) for r in valid["shown"]], [("AUT", True), ("USA", True), ("AUT", False)])
+            self.assertEqual([(r["nsa"], r["place"]) for r in valid["shown"]], [("AUT", True), ("USA", True), ("AUT", False), ("SLO", False), ("GER", False), ("NOR", False)])   # 4 to 6: only shown
             self.assertEqual((valid["next"], valid["next_place"], valid["over"]), ("2027-01-21", "Otepaa", False))
             self.assertEqual(valid["until"], "2027-01-17")   # the Sunday before the week of the JWSC
             self.assertTrue(rankings.jwsc_quota(connection, "M", "2027-01-18")["over"])

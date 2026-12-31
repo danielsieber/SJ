@@ -780,7 +780,7 @@ def jwsc_quota(connection: sqlite3.Connection, gender: str, day: str) -> dict:
     over = day > until
     return {"date": junior["date"], "place": junior["place"], "next": coming, "next_place": place, "until": until, "over": over,
             "places": [] if over else [r for r in junior["rows"] if r["place"]],
-            "shown": [] if over else [r for r in junior["rows"] if r["rank"] <= WC_PLACES]}   # also those without a place
+            "shown": [] if over else [r for r in junior["rows"] if r["rank"] <= WC_SHOWN]}   # also those without a place (grey)
 
 
 def wrl(connection: sqlite3.Connection, gender: str = "M", season: int | None = None, period: int | None = None,

@@ -128,7 +128,7 @@ Die Seite liest die DB nur (read-only).
 - SJELO (`sie/static/sjelo-view.js`, Daten von `/api/competition/<id>/team`): Resultat gegenüber dem SJELO, eine Grafik, die Einzelwettkämpfe untereinander. x: Springer
   nach SJELO vor dem Anlass (Liste vom Sonntag davor, für alle Wettkämpfe gleich), links der schwächste; y: SJELO-Skala. Säule vom eigenen SJELO bis zu dem, das zu
   seinem Rang im Feld gehört (Rang 5 = das fünftbeste SJELO, `sjeloField`), grün besser, rot schlechter; Zahl = Differenz in SJELO. Namen einmal zuunterst:
-  «SIEBER M. 19./15. (25.)» = Ränge der Wettkämpfe (– ohne Rang, dort leer), in Klammern der Rang nach SJELO im letzten Wettkampf mit Rang; Favoriten rot. Feld: wer einen
+  «25. [Flagge] SIEBER M. 19./15.» = Rang nach SJELO (im letzten Wettkampf mit Rang), Flagge, Name, Ränge der Wettkämpfe (– ohne Rang, dort leer); Favoriten rot. Feld: wer einen
   Schlussrang (`api.codex_ranks`) und ein SJELO hat (gerechnet mit dem Rang unter diesen); ohne SJELO weggelassen (Name oben), DSQ und in der Quali Ausgeschiedene nicht dabei.
   Ein Tooltip für alle Wettkämpfe, Klick auf einen Springer hebt ihn hervor (`rowSelect`).
 - Team (`sie/static/team-view.js`, `sie/team.py`, `/api/competition/<id>/team`): der Event für Trainer, mit den Springern der
@@ -654,7 +654,7 @@ Die Seite liest die DB nur (read-only).
   Quotentabellen auf sportforen.de. 22 von 27 Tabellen gleich (2026-12-31).
   Frauen vor 2026/27: keine Quote nach Rangliste, 6 pro Nation (Reglement Art. 2.3; `WOMEN_QUOTA_FROM`, `fixed`), auch in den Saisonlisten und Event › Team.
   JWSC-Plätze (`rankings.jwsc_quota`, Weltcup-Reglement Art. 4.1): die ersten 3 des Einzels, höchstens einer pro Nation, ohne
-  Nachrücken (Lake Placid 2025 AUT, USA, AUT, SLO: in der FIS-Quote für Periode V 2025/26 nur AUT und USA). Gültig bis zur Woche vor
+  Nachrücken, Ränge ohne Platz bis 6 grau (Lake Placid 2025 AUT, USA, AUT, SLO: in der FIS-Quote für Periode V 2025/26 nur AUT und USA). Gültig bis zur Woche vor
   der nächsten JWSC (`until`, Sonntag davor; Datum aus der DB, sonst aus dem FIS-Kalender, `calendar` WJC); danach keine Plätze, bis deren
   Resultat da ist. Massgebend ist der Beginn der Periode (wie in der Quotenliste der FIS), in der laufenden Periode der heutige Tag.
   WC Q: unter der dicken Linie nach dem letzten Platz zählt Rk weiter (46., 47., … schwarz, `next`),

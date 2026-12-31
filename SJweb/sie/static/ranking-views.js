@@ -460,7 +460,7 @@ function wcQuotaSide(q, gender, season) {
   const where = j.next ? `${longDate(j.next)}${j.next_place ? ` ${escapeHtml(j.next_place)}` : ""}` : "";
   const jwscBlock = "<div><h4>JWSC</h4>" + (j.since ? line(`no places: they exist since the season ${j.since}`) : !j.date ? line("no individual JWSC competition in the database")
     : j.over ? line(where ? `no places: they come from the next JWSC, ${where}` : "no places: they come from the next JWSC")
-      : line(`individual ${longDate(j.date)} ${escapeHtml(j.place || "")}: the first 3, +1 for the nation, at most one place per nation`) +
+      : line(`individual ${longDate(j.date)} ${escapeHtml(j.place || "")}; green: the first 3, +1 for the nation, at most one place per nation`) +
         line(`valid until ${longDate(j.until)}` + (where ? ` (the week before the next JWSC, ${where})` : "")) + sideTable(j.shown || j.places, null)) + "</div>";
   return table + quotaCutBlock(q.quota_cuts) + cocBlock + jwscBlock;
 }

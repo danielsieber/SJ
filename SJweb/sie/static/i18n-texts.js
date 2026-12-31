@@ -1375,7 +1375,7 @@ Starting quota of the next period: at least #, at most #¦Startquote der nächst
 World Cup quota of the next period, at most #¦Weltcup-Quote der nächsten Periode, höchstens #¦Wältcup-Quote vo de nöchschte Periode, höchschtens #
 +1: the first # of the individual JWSC, at most one place per nation¦+1: die ersten # des JWM-Einzels, höchstens ein Platz pro Nation¦+1: di erschte # vom JWM-Einzel, höchschtens ein Platz pro Nation
 the first #, +# for the nation, at most one place per nation¦die ersten #, +# für die Nation, höchstens ein Platz pro Nation¦di erschte #, +# für d Nation, höchschtens ein Platz pro Nation
-individual # {}: the first #, +# for the nation, at most one place per nation¦Einzel # {}: die ersten #, +# für die Nation, höchstens ein Platz pro Nation¦Einzel # {}: di erschte #, +# für d Nation, höchschtens ein Platz pro Nation
+individual # {}; green: the first #, +# for the nation, at most one place per nation¦Einzel # {}; grün: die ersten #, +# für die Nation, höchstens ein Platz pro Nation¦Einzel # {}; grüen: di erschte #, +# für d Nation, höchschtens ein Platz pro Nation
 valid until # (the week before the next JWSC, # {})¦gültig bis # (Woche vor der nächsten JWM, # {})¦gültig bis # (Wuche vor de nöchschte JWM, # {})
 valid until # (the week before the next JWSC, #)¦gültig bis # (Woche vor der nächsten JWM, #)¦gültig bis # (Wuche vor de nöchschte JWM, #)
 # per nation, no quota by a ranking list yet (it exists since the season #/#)¦# pro Nation, noch keine Quote nach Rangliste (es gibt sie seit der Saison #/#)¦# pro Nation, no kei Quote nach Ranglischte (es git si sit de Saison #/#)
@@ -2185,7 +2185,7 @@ dot: SJELO before the event (list of {}) · column: to the SJELO that belongs to
 better than expected¦besser als erwartet¦besser als erwartet
 worse¦schlechter¦schlächter
 click a jumper: pick him¦Springer anklicken: hervorheben¦Springer aaklicke: füreheebe
-name: rank (rank by SJELO)¦Name: Rang (Rang nach SJELO)¦Name: Rang (Rang nach SJELO)
+below: rank by SJELO · name · rank¦unten: Rang nach SJELO · Name · Rang¦unde: Rang nach SJELO · Name · Rang
 of those with SJELO¦von denen mit SJELO¦vo dene mit SJELO
 without SJELO, left out¦ohne SJELO, weggelassen¦ohni SJELO, wägglaa
 No individual competition with a result yet.¦Noch kein Einzelwettkampf mit Resultat.¦No kei Einzelwettkampf mit Resultat.

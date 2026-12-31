@@ -2,7 +2,7 @@
 // Event › SJELO: how each jumper did against his SJELO: one chart, the individual competitions below each other. From left to right the jumpers by
 // their SJELO before the event (the same list and order for all competitions of the event). A column starts at the SJELO of the jumper and
 // ends at the SJELO that belongs to his place in this field: 5th = the 5th best SJELO of the field. Green: better, red: worse.
-// One name per jumper at the bottom, with his ranks and the rank by SJELO; no place in a competition: nothing there. Data: /api/competition/<id>/team (sie/team.py).
+// One name per jumper at the bottom, with the rank by SJELO before it and his ranks after it; no place in a competition: nothing there. Data: /api/competition/<id>/team (sie/team.py).
 
 const SJELO_UP = "#5aa96a", SJELO_DOWN = "#d9696b", SJELO_HOVER = "#fff4c8";   // --row-hover
 
@@ -57,12 +57,12 @@ function drawSjelo(page, workspace, comp, data) {
   page.innerHTML = '<div class="sjelo-head"><b>Result against the SJELO</b><span class="muted">dot: SJELO before the event' +
     `${data.elo_date ? ` (list of ${longDate(data.elo_date)})` : ""} · column: to the SJELO that belongs to his place in this field ` +
     `(5th = the 5th best SJELO)</span><span class="key"><i style="background:${SJELO_UP}"></i><span>better than expected</span></span>` +
-    `<span class="key"><i style="background:${SJELO_DOWN}"></i><span>worse</span></span><span class="muted">name: rank (rank by SJELO)</span>` +
+    `<span class="key"><i style="background:${SJELO_DOWN}"></i><span>worse</span></span><span class="muted">below: rank by SJELO · name · rank</span>` +
     `<span class="muted">click a jumper: pick him</span>${missing.size ? `<span class="muted"><span>without SJELO, left out</span>: ${escapeHtml([...missing].join(", "))}</span>` : ""}</div>` +
     '<div class="chart"></div>';
   const element = page.querySelector(".chart");
   element.style.width = `${workspace.clientWidth - 32}px`;
-  const names = phone() ? 170 : 184;   // px below the lowest axis
+  const names = phone() ? 186 : 200;   // px below the lowest axis
   element.style.height = `${Math.max(names + fields.length * (phone() ? 190 : 210), workspace.clientHeight - page.querySelector(".sjelo-head").offsetHeight - 56)}px`;
   sjeloChart(element, fields, order, people, range, names);
 }
@@ -102,15 +102,18 @@ function sjeloChart(element, fields, order, people, [min, max, step], below) {
       .sort(([a], [b]) => state.teamHighlight.has(b) - state.teamHighlight.has(a));
     return places.reduce((kept, [, i]) => ([...kept].some((k) => Math.abs(k - i) * slot < 11) ? kept : kept.add(i)), new Set());
   };
-  // «SIEBER M. 19./15. (25.)»: his ranks, then the rank by SJELO (in the last competition with a place)
+  // «25. [flag] SIEBER M. 19./15.»: the rank by SJELO (in the last competition with a place), then his ranks
   const nameOf = (fis, on) => {
-    const list = maps.map((m) => m.get(fis)), name = shortName(people.get(fis));
+    const list = maps.map((m) => m.get(fis)), name = shortName(people.get(fis)), nsa = people.get(fis).country;
     const style = (key) => (on(fis) ? key : "pale");
-    return `{${style(own(fis) ? "own" : "name")}|${name.length > 16 ? `${name.slice(0, 15)}…` : name}}` +
-      `{${style("rank")}| ${list.map((x) => (x ? `${x.rank}.` : "–")).join("/")}}{${style("expected")}| (${list.filter(Boolean).pop().expected}.)}`;
+    return `{${style("expected")}|${list.filter(Boolean).pop().expected}. }${state.flags.has(nsa) ? `{${on(fis) ? "f" : "p"}${nsa}|}` : ""}` +
+      `{${style(own(fis) ? "own" : "name")}| ${name.length > 16 ? `${name.slice(0, 15)}…` : name}}` +
+      `{${style("rank")}| ${list.map((x) => (x ? `${x.rank}.` : "–")).join("/")}}`;
   };
+  const flags = Object.fromEntries([...new Set(order.map((fis) => people.get(fis).country))].filter((nsa) => state.flags.has(nsa))
+    .flatMap((nsa) => [[`f${nsa}`, flagRich(nsa)], [`p${nsa}`, { ...flagRich(nsa), borderWidth: 0, opacity: 0.25 }]]));   // f: shown, p: pale (with a border ECharts fades only that)
   const labels = (on, shown = narrow()) => ({ rotate: 90, interval: 0, margin: 6, formatter: (_, i) => (slot < 11 && !shown.has(i) ? "" : nameOf(order[i], on)),
-    rich: { name: { fontSize: 11, color: "#333" }, own: { fontSize: 11, fontWeight: 700, color: "#d01818" }, rank: { fontSize: 11, fontWeight: 700, color: "#333" },
+    rich: { ...flags, name: { fontSize: 11, color: "#333" }, own: { fontSize: 11, fontWeight: 700, color: "#d01818" }, rank: { fontSize: 11, fontWeight: 700, color: "#333" },
       expected: { fontSize: 11, color: "#999" }, pale: { fontSize: 11, color: "#cfcfd4" } } });
   const xAxes = (on) => fields.map((_, n) => ({ id: `x${n}`, axisLabel: n === count - 1 ? labels(on) : { show: false } }));
   const column = (params, api) => {
