@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-31 (Weltcup-Quote: Regeln pro Saison, JWM-Plätze)
+Zuletzt aktualisiert: 2026-12-31 (SJELO-Beschriftung, JWM Ränge 4–6)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -581,6 +581,8 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Wettkampf bei ICOC W 2025/26 (Oberhof 15.02.2026), COC M 2021/22, WC W 2020/21, GP W 2017 und OPA M 2016/17. Auf dem Server am 2026-12-31 eingelesen.
   Druckfehler der FIS im Datum: `DATE_FIXES` in `sie/standings.py` (Iron Mountain 03.03.2023).
 - **Lokal kein Import von Hand nach «Server-DB holen»:** Die DB ist dann neuer als das lokale PDF-Archiv, `import_standings` nimmt ältere Stände. Zuerst «Update week».
+- Danach (deployt 301c0c3 2026-12-31 20:21, Eintrag 2cb7680 im sieberlab-Repo, nicht gepusht): JWM-Tabelle mit den Rängen 4–6 in Grau (nur Info, echte
+  Ränge, eine Nation kann zweimal vorkommen); Event › SJELO: Beschriftung «42. [Flagge] TRUNZ F. 31./27.» (Rang nach SJELO zuvorderst).
 - Gegenprobe: 17 von 21 WCAL-Listen und 20 von 27 veröffentlichten Quotentabellen gleich; Rest einzelne Plätze. Mit den hergeleiteten COC-Perioden 22 von 27.
   Nicht belegt: Reglemente vor 2023/24 (nur Medien und Foren), Frauen vor 2019/20.
 
