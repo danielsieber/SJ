@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-30 (Event › SJELO, Team pro Springer)
+Zuletzt aktualisiert: 2026-12-31 (Weltcup-Quote: Regeln pro Saison, JWM-Plätze)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -560,6 +560,16 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Vinatzer ist lokal und auf dem Server freigegeben (die beiden DBs wissen nichts voneinander; Kommandozeile: README). Zu prüfen sind noch Cai (FC Kranj 20.09.2026), Droz Vincent (AC Chaux-Neuve 09.01.2026).
 - Seto (WC Klingenthal 13.12.2025, DSQ zu spät gestartet) ist richtig (Daniel, 2026-12-27): `api.DSQ_KEEPS`, vorher `LIST_RANKS`; der Fall löst sich beim nächsten Import. Alle
   anderen DSQ im Final 2025/26 (Material) verloren laut Cup-Ständen auch den 1. Durchgang, das Datum `DSQ_LOSES_ALL` (2025-05-01) bleibt.
+
+## Weltcup-Quote: Regeln pro Saison, JWM-Plätze (2026-12-31, gepusht, noch nicht deployt)
+
+- Lists › World Cup Quota rechnet jede Saison nach ihren Regeln (`WC_LIST_RULES` in `sie/rankings.py`, Tabelle und Quellen in der README). Männer:
+  bis 2020/21 WRL Top 55, 6 pro Nation, niemand rückt nach, höchstens 7; 2021/22 und 2022/23 Allocation List Top 50, 6 mit Nachrücken, höchstens 7;
+  2023/24 Top 45, 5, höchstens 6; ab 2024/25 Top 45, 5, höchstens 7. Frauen vor 2026/27: fest 6 pro Nation. **Neue Regel: dort eintragen.**
+- JWM-Plätze gibt es seit 2024/25 (Männer) und 2026/27 (Frauen, `JWSC_QUOTA_FROM`): die ersten 3, einer pro Nation, niemand rückt nach (wer keinen Platz
+  holt, steht grau). Gültig bis zum Sonntag vor der Woche der nächsten JWM (Otepää 21.01.2027: bis 17.01.2027), danach erst wieder mit deren Resultat (`jwsc_quota`).
+- Gegenprobe: 16 von 21 WCAL-Listen und 19 von 27 veröffentlichten Quotentabellen gleich; Rest einzelne Plätze, meist COC (Periodendaten vor 2024/25 nicht bekannt).
+  Nicht belegt: Reglemente vor 2023/24 (nur Medien und Foren), Frauen vor 2019/20.
 
 ## Event › SJELO, Team pro Springer (2026-12-30, deployt c7a00e2 19:56, Eintrag 4744f87 im sieberlab-Repo, nicht gepusht)
 

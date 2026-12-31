@@ -418,17 +418,23 @@ function sortRows(rows, sortBy) {
   return [...rows].sort((a, b) => value(b) - value(a) || b.total - a.total || (a.rank - b.rank) || a.name.localeCompare(b.name));
 }
 
+// value null: without the last column, # = the rank of the row (JWSC)
 const sideTable = (list, value, cls = (a) => (a.place ? "wc-place" : "later")) =>
-  `<table class="ranking-table crl-wc"><thead><tr><th class="num">#</th><th>Name</th><th>NSA</th><th class="num">Pts</th></tr></thead><tbody>` +
-  list.map((a, i) => `<tr class="${favClass(a, cls(a))}"><td class="num">${i + 1}.</td>${nameCell(a)}` +
-    `<td>${rankingFlag(a.nsa)}${a.nsa}</td><td class="num">${value(a)}</td></tr>`).join("") + "</tbody></table>";
+  `<table class="ranking-table crl-wc"><thead><tr><th class="num">#</th><th>Name</th><th>NSA</th>${value ? '<th class="num">Pts</th>' : ""}</tr></thead><tbody>` +
+  list.map((a, i) => `<tr class="${favClass(a, cls(a))}"><td class="num">${value ? i + 1 : a.rank}.</td>${nameCell(a)}` +
+    `<td>${rankingFlag(a.nsa)}${a.nsa}</td>${value ? `<td class="num">${value(a)}</td>` : ""}</tr>`).join("") + "</tbody></table>";
 
 // The World Cup quota for the next period (WC, GP, WC Quota, WRL): per nation
 // the places of the allocation list, +1 from the COC period, +1 from the JWSC;
 // below the COC period (the best of the first 6 nations) and the JWSC.
+// (women before 2026/27: no quota by a list, a fixed number per nation)
+const fixedQuota = (n) => `<p class="crl-note">${n} per nation, no quota by a ranking list yet (it exists since the season 2026/27)</p>`;
 function wcQuotaSide(q, gender, season) {
   if (!q || !q.quota) return "";
   const label = `${seasonFull(q.season ?? season)} ${q.label}`;
+  if (q.fixed) {
+    return `<div><h4>WC quota period ${periodAfter(q.season ?? season, q.period)}</h4>${fixedQuota(q.fixed)}</div>` + quotaCutBlock(q.quota_cuts);
+  }
   const coc = q.coc || {};
   const cup = coc.cup || (gender === "W" ? "ICOC" : "COC");
   const anyCoc = q.quota.some((x) => x.coc);
@@ -437,7 +443,7 @@ function wcQuotaSide(q, gender, season) {
     `<table class="ranking-table crl-quota"><thead><tr><th>NSA</th>` +
     `<th class="num" title="Places in the allocation list (top ${q.rules.top}, at most ${q.rules.per_nation} per nation)">WC Q</th>` +
     (anyCoc ? `<th class="num" title="+1: the best of the first 3 nations of the ${cup} period">${cup}</th>` : "") +
-    (anyJwsc ? '<th class="num" title="+1: the best of the first 3 nations of the individual JWSC">JWSC</th>' : "") +
+    (anyJwsc ? '<th class="num" title="+1: the first 3 of the individual JWSC, at most one place per nation">JWSC</th>' : "") +
     `<th class="num" title="World Cup quota of the next period, at most ${q.rules.max}">Quota</th></tr></thead><tbody>` +
     q.quota.map((x) => `<tr class="${favClass(x)}"><td>${rankingFlag(x.nsa)}${x.nsa}</td><td class="num">${x.wrl}</td>` +
       (anyCoc ? `<td class="num">${x.coc ? `+${x.coc}` : ""}</td>` : "") + (anyJwsc ? `<td class="num">${x.jwsc ? `+${x.jwsc}` : ""}</td>` : "") +
@@ -447,8 +453,13 @@ function wcQuotaSide(q, gender, season) {
     : `${stateLine(cocLabel, coc.progress)}<p class="crl-note">the best of the first 6 nations; green: the first 3, +1 for the World Cup quota of the nation</p>` +
       ((coc.shown || []).length ? sideTable(coc.shown, (a) => a.points) : '<p class="crl-note">no points yet</p>')) + "</div>";
   const j = q.jwsc || {};
-  const jwscBlock = `<div><h4>JWSC</h4><p class="crl-note">${j.date ? `individual ${longDate(j.date)} ${escapeHtml(j.place || "")}: the best of the first 3 nations, +1 for the nation`
-    : "no individual JWSC competition in the database"}</p>${(j.places || []).length ? sideTable(j.places, (a) => `${a.rank}.`) : ""}</div>`;
+  // the places are valid until the week before the next JWSC (World Cup rules art. 4.1); then none until its result is there
+  const line = (text) => `<p class="crl-note">${text}</p>`;
+  const where = j.next ? `${longDate(j.next)}${j.next_place ? ` ${escapeHtml(j.next_place)}` : ""}` : "";
+  const jwscBlock = "<div><h4>JWSC</h4>" + (j.since ? line(`no places: they exist since the season ${j.since}`) : !j.date ? line("no individual JWSC competition in the database")
+    : j.over ? line(where ? `no places: they come from the next JWSC, ${where}` : "no places: they come from the next JWSC")
+      : line(`individual ${longDate(j.date)} ${escapeHtml(j.place || "")}: the first 3, +1 for the nation, at most one place per nation`) +
+        line(`valid until ${longDate(j.until)}` + (where ? ` (the week before the next JWSC, ${where})` : "")) + sideTable(j.shown || j.places, null)) + "</div>";
   return table + quotaCutBlock(q.quota_cuts) + cocBlock + jwscBlock;
 }
 
@@ -493,13 +504,15 @@ function quotaPerPeriod(q, gender, stateHtml = "") {
     COC: gender === "W" ? "places in the top 50 of the ICRL after the period before (the quota itself: 8 per nation)"
       : "valid in the period, from the lists after the period before: places in the CRL top 50 (at most 6, at least 4 per nation) + 1 for the first 3 nations of the FIS Cup period; at most 7 per nation (COC rules art. 2.3)",
     FC: "the first 3 nations of the FIS Cup period: +1 for the COC quota of the next period" }[q.kind];
+  const fixed = q.fixed || [];
+  if (fixed.length && fixed.every(Boolean)) return `<div><h4>${title}</h4>${fixedQuota(fixed[0])}</div>`;
   const projected = q.projected || [];
   const projectionNote = "projection: the list after the period before with the points there are " +
     "(what drops out of the 7 periods drops, nothing new comes; JWSC places after the next JWSC: 0)";
   const cls = (i) => `num${i === q.current ? " current" : ""}${projected[i] ? " projected" : ""}`;
   const unknown = q.unknown || [];
   const unknownNote = "beyond the preview: the list of the period before lies more than one year ahead";
-  const cell = (v, i) => (unknown[i] ? `<td class="${cls(i)}" title="${unknownNote}">–</td>`
+  const cell = (v, i) => (fixed[i] ? `<td class="${cls(i)}">${fixed[i]}</td>` : unknown[i] ? `<td class="${cls(i)}" title="${unknownNote}">–</td>`
     : `<td class="${cls(i)}"${projected[i] ? ` title="${projectionNote}"` : ""}>${v ?? ""}</td>`);
   const head = q.periods.map((p, i) => `<th class="${cls(i)}" title="Period ${seasonFull(p.season)} ${p.label}` +
     `${projected[i] ? ` · ${projectionNote}` : ""}">${p.label}</th>`).join("");
@@ -551,7 +564,7 @@ function renderWindowList(workspace, data, key) {
         `<td class="pts${sortBy === i ? " sorted" : ""}${isOpen(c) ? " opened" : ""}${blockEnd(i)}"${provisionalSumTip(provisionalSum(r, c.list))}>${r.points[i] || ""}</td>`).join("") +
       `<td class="num total${byTotal ? " sorted" : ""}"${provisionalSumTip(provisionalSum(r, data.columns.flatMap((c) => c.list)))}>${r.total}</td></tr>`;
   }).join("");
-  const names = { wrl: "World Ranking List", wc45: "World Cup Quota · allocation list top 45", wc35: "World Cup Quota · allocation list top 35",
+  const names = { wrl: "World Ranking List", wc45: `World Cup Quota · ${data.rules && data.rules.skip === false ? "World Ranking List" : "allocation list"} top ${data.rules ? data.rules.top : 45}`, wc35: "World Cup Quota · allocation list top 35",
     coc: "Continental Ranking List", icoc: "Inter-Continental Ranking List" };
   const cupNames = { WC: "World Cup", GP: "Grand Prix", COC: "Continental Cup", ICOC: "Inter-Continental Cup" };
   const partNames = { all: "", win: " winter", sum: " summer" };
@@ -578,9 +591,12 @@ function renderWindowList(workspace, data, key) {
       "After each period its results replace those of the same period a season before"];
     info = ["Periods as the FIS lists give them (WCSL/WCAL); periods not yet listed: the dates of the rules 2026/27"];
     if (alloc) {
-      rules.push(`Allocation list (art. 4.2.2): one place per athlete from the top of the WRL, at most ${data.rules.per_nation} per nation; ` +
+      if (data.rules.skip === false) {
+        rules.push(`Quota before the season 2021/22: one place per athlete in the top ${data.rules.top} of the WRL, at most ${data.rules.per_nation} per nation; nobody moves up`,
+          "Plus the top 3 of the COC period, one per nation");
+      } else rules.push(`Allocation list (art. 4.2.2): one place per athlete from the top of the WRL, at most ${data.rules.per_nation} per nation; ` +
         `a nation with ${data.rules.per_nation} is skipped and the next athlete moves up until ${data.rules.top} are reached; equal points on the last place: all of them`,
-        data.top === 35 ? "Women: top 35 for joint events of men and women, top 45 for women's events (art. 4.1)" : "Plus the top 3 of the COC period and of the individual JWSC, one per nation (art. 4.1)");
+        data.top === 35 ? "Women: top 35 for joint events of men and women, top 45 for women's events (art. 4.1)" : (data.jwsc && data.jwsc.since) ? "Plus the top 3 of the COC period, one per nation" : "Plus the top 3 of the COC period and of the individual JWSC, one per nation (art. 4.1)");
       info.unshift(`Rk: place in the allocation list (green), WRL: rank in the World Ranking List; grey «${data.rules.per_nation + 1}+»: beyond the ${data.rules.per_nation} of his nation; thick line after the last place, below it the places counted on (without green)`);
     }
     rules.push(...startingPlaceRules(data.gender));

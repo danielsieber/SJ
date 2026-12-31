@@ -640,6 +640,23 @@ Die Seite liest die DB nur (read-only).
   Damen 6; `rankings.wrl` «quota»; bei WC/GP nach der neuesten begonnenen Periode),
   darunter «Quota cuts (red cards)» (gekürzte Quoten der Nationen aus der Kartenliste, `api.quota_cuts`),
   die COC-Periode (Beste der ersten 6 Nationen, die ersten 3 grün) und die JWSC.
+  JWSC-Plätze gibt es seit 2024/25 (Männer) und 2026/27 (Frauen): `JWSC_QUOTA_FROM`.
+  Männer, Regel pro Saison (`WC_LIST_RULES`, seit 2015/16 geprüft am 31.12.2026):
+
+  | Saison | Liste | pro Nation aus der Liste | Nachrücken | höchstens |
+  | --- | --- | --- | --- | --- |
+  | 2015/16 bis 2020/21 | WRL Top 55 | 6 | nein | 7 (mit COC) |
+  | 2021/22, 2022/23 | Allocation List Top 50 | 6 | ja | 7 (mit COC) |
+  | 2023/24 | Allocation List Top 45 | 5 | ja | 6 (mit COC) |
+  | ab 2024/25 | Allocation List Top 45 | 5 | ja | 7 (mit COC und JWSC) |
+
+  Quellen: FIS-Reglemente ab 2023/24, WCAL-PDFs ab Periode IV 2021/22, davor skijumping.pl, skokinarciarskie.pl, skispringen-news.de und die
+  Quotentabellen auf sportforen.de. Abweichungen bei einzelnen COC-Plätzen vor 2024/25: Periodendaten des COC nicht bekannt.
+  Frauen vor 2026/27: keine Quote nach Rangliste, 6 pro Nation (Reglement Art. 2.3; `WOMEN_QUOTA_FROM`, `fixed`), auch in den Saisonlisten und Event › Team.
+  JWSC-Plätze (`rankings.jwsc_quota`, Weltcup-Reglement Art. 4.1): die ersten 3 des Einzels, höchstens einer pro Nation, ohne
+  Nachrücken (Lake Placid 2025 AUT, USA, AUT, SLO: in der FIS-Quote für Periode V 2025/26 nur AUT und USA). Gültig bis zur Woche vor
+  der nächsten JWSC (`until`, Sonntag davor; Datum aus der DB, sonst aus dem FIS-Kalender, `calendar` WJC); danach keine Plätze, bis deren
+  Resultat da ist. Massgebend ist der Beginn der Periode (wie in der Quotenliste der FIS), in der laufenden Periode der heutige Tag.
   WC Q: unter der dicken Linie nach dem letzten Platz zählt Rk weiter (46., 47., … schwarz, `next`),
   «6+» grau wie darüber, nur ohne Grün.
   JWSC: der Einzelwettkampf ist der Codex mit den meisten rangierten Springern im ersten Durchgang
@@ -668,7 +685,7 @@ Die Seite liest die DB nur (read-only).
   Hochrechnung ohne geschätzte Punkte: die Liste nach der Periode davor mit den Punkten, die es
   gibt (was aus den 7 Perioden fällt, fällt weg; nichts Neues). WC-Quote der nächsten Periode
   mit den COC-Plätzen der laufenden COC-Periode (COC Quota), danach COC +0; JWSC-Plätze nach
-  der nächsten JWSC (letzte + 358 Tage) 0. COC-Quote gleich (CRL rollend, FC-Bonus nur aus
+  der nächsten JWSC 0 (`jwsc_quota`). COC-Quote gleich (CRL rollend, FC-Bonus nur aus
   Perioden mit Punkten). Über der Tabelle der Stand der laufenden Periode, wenn sie zur Liste gehört
   (`running`, braun «period 2026/27 III: after 4 of 6 competitions», fertig schwarz «complete»).
   Die Saison nach der neuesten begonnenen ist wählbar (‹ ›, Auswahl): ohne Wettkämpfe, rechts nur die

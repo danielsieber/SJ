@@ -1,5 +1,7 @@
 import json
+import sqlite3
 import unittest
+from unittest import mock
 
 from sie import db, rankings
 
@@ -203,6 +205,47 @@ class CrlTests(unittest.TestCase):
         data = rankings.wrl(connection, "M", 2026, 3, today="2026-12-20")
         self.assertEqual([r.get("alloc") for r in data["rows"]], [1, 2, 3, 4, 5, None, None, 6])
         self.assertTrue(data["rows"][5]["over"])
+        connection.close()
+
+    def test_wc_quota_rules_per_season(self):
+        """Men: top 55 of the WRL without moving up to 2020/21, then 50/6, 45/5 (at most 6), 45/5 (at most 7)."""
+        for season, expected in ((2019, (55, 6, False, 7)), (2021, (50, 6, True, 7)), (2022, (50, 6, True, 7)),
+                                 (2023, (45, 5, True, 6)), (2024, (45, 5, True, 7)), (2026, (45, 5, True, 7))):
+            connection = db.connect(":memory:")
+            connection.row_factory = lambda cursor, row: {d[0]: v for d, v in zip(cursor.description, row)}
+            name = f"{season}/{season + 1}"
+            connection.execute("INSERT INTO cup_standing_event(cup, gender, season, event_no, place, date) "
+                               "VALUES ('WC','M',?,1,'A',?)", (name, f"{season}-12-01"))
+            rows = [("WC", "M", name, f"AUT {i}", "AUT", 1000 + i, json.dumps({"1": 900 - i})) for i in range(8)]
+            rows += [("WC", "M", name, f"X {i}", f"N{i // 4:02d}", 2000 + i, json.dumps({"1": 500 - i})) for i in range(60)]
+            connection.executemany("INSERT INTO cup_standing(cup, gender, season, name, nsa, fis_code, points) VALUES (?,?,?,?,?,?,?)", rows)
+            data = rankings.wrl(connection, "M", season, 3, today=f"{season}-12-28")
+            rules = data["rules"]
+            self.assertEqual((rules["top"], rules["per_nation"], rules["skip"], rules["max"]), expected)
+            placed = [r for r in data["rows"] if r.get("alloc")]
+            self.assertEqual(sum(r["nsa"] == "AUT" for r in placed), expected[1])
+            self.assertEqual(len(placed), 53 if season == 2019 else expected[0])   # 2019: the places of the 7th and 8th are lost
+            connection.close()
+
+    def test_jwsc_places(self):
+        """The first 3, one per nation, nobody moves up; valid until the next JWSC of the FIS calendar."""
+        rows = [{"rank": i + 1, "nsa": nsa, "name": nsa} for i, nsa in enumerate(["AUT", "USA", "AUT", "SLO"])]
+        results = lambda *a: [{"date": "2026-03-05", "place": "X", "codex": "1", "rows": [dict(r) for r in rows]}]
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+        connection.execute("CREATE TABLE calendar(date, place, cat1, gender)")
+        connection.executemany("INSERT INTO calendar VALUES (?,?,?,?)", [("2026-03-07", "X", "WJC", "M"),
+            ("2027-01-20", "Otepaa", "WJC", "W"), ("2027-01-21", "Otepaa", "WJC", "M"), ("2027-01-23", "Otepaa", "WJC", "M")])
+        with mock.patch.object(rankings, "_jwsc_results", results):
+            valid = rankings.jwsc_quota(connection, "M", "2027-01-17")
+            self.assertEqual([r["nsa"] for r in valid["places"]], ["AUT", "USA"])
+            self.assertEqual([(r["nsa"], r["place"]) for r in valid["shown"]], [("AUT", True), ("USA", True), ("AUT", False)])
+            self.assertEqual((valid["next"], valid["next_place"], valid["over"]), ("2027-01-21", "Otepaa", False))
+            self.assertEqual(valid["until"], "2027-01-17")   # the Sunday before the week of the JWSC
+            self.assertTrue(rankings.jwsc_quota(connection, "M", "2027-01-18")["over"])
+            after = rankings.jwsc_quota(connection, "M", "2027-02-01")
+            self.assertEqual((after["places"], after["over"], after["next"]), ([], True, "2027-01-21"))
+            self.assertEqual(rankings.jwsc_quota(connection, "M", "2026-01-01"), {"places": []})
         connection.close()
 
     def test_wc_resolver(self):

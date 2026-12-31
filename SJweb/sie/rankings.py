@@ -689,8 +689,11 @@ def _jwsc_results(connection: sqlite3.Connection, gender: str) -> list[dict]:
 
 def jwsc(connection: sqlite3.Connection, gender: str = "M", year: int | None = None) -> dict:
     """The individual result of a JWSC (default: the newest in the database)
-    with the rank within the nation; «place»: the best of the first 3
-    nations (a World Cup quota place for the nation until the next JWSC)."""
+    with the rank within the nation; «place»: the first 3 jumpers, at most
+    one per nation (a World Cup quota place for the nation until the next
+    JWSC). Nobody moves up for the second jumper of a nation («top 3 athletes
+    only», World Cup rules art. 4.1; FIS quota for period V 2025/26 after
+    Lake Placid 2025 with AUT, USA, AUT, SLO: AUT and USA, not SLO)."""
     gender = "W" if gender == "W" else "M"
     try:
         results = _jwsc_results(connection, gender)
@@ -700,26 +703,66 @@ def jwsc(connection: sqlite3.Connection, gender: str = "M", year: int | None = N
         return {"kind": "jwsc", "gender": gender, "available": [], "rows": []}
     chosen = next((r for r in results if year and r["date"].startswith(str(year))), results[0])
     seen: dict[str, int] = {}
-    places = 0
     for row in chosen["rows"]:
         seen[row["nsa"]] = seen.get(row["nsa"], 0) + 1
         row["nsa_rank"] = seen[row["nsa"]]
         row["best"] = seen[row["nsa"]] == 1
-        row["place"] = row["best"] and places < WC_PLACES
-        places += row["place"]
+        row["place"] = row["best"] and row["rank"] <= WC_PLACES
     return {"kind": "jwsc", "gender": gender, "date": chosen["date"], "place": chosen["place"],
             "codex": chosen["codex"], "available": [{"year": r["date"][:4], "label": f"{r['date'][:4]} {r['place']}"}
                                                     for r in results],
             "rows": chosen["rows"], "rules": {"places": WC_PLACES}}
 
 
+# first season with World Cup places from the JWSC: men 2024/25 (the rules of 2023/24 have none and at most 6 per nation; the
+# FIS quota list for period I 2024/25 has them), women 2026/27 (the rules up to 2025/26 have none)
+JWSC_QUOTA_FROM = {"M": 2024, "W": 2026}
+# men, World Cup quota: from the season on (top, at most per nation from the list, the next one moves up, at most with the
+# additional places). To 2020/21 the top 55 of the WRL, nobody moves up; the allocation list since 2021/22 (FIS lists WCAL).
+WC_LIST_RULES = [(2024, 45, 5, True, 7), (2023, 45, 5, True, 6), (2021, 50, 6, True, 7), (0, 55, 6, False, 7)]
+# women: no quota by a ranking list before 2026/27, each nation could enter 6 (World Cup rules women to 2025/26 art. 2.3)
+WOMEN_QUOTA_FROM, WOMEN_FIXED = 2026, 6
+
+
+def jwsc_quota(connection: sqlite3.Connection, gender: str, day: str) -> dict:
+    """The JWSC whose quota places are valid on a day: the newest before it, until the week before the next
+    JWSC (art. 4.1; «until»: the Sunday before the week of its first competition of the gender: in the database, else in
+    the FIS calendar, else a year later). «over»: after that day, no places until the next result."""
+    try:
+        dates = [r["date"] for r in _jwsc_results(connection, gender)]
+    except sqlite3.OperationalError:
+        dates = []
+    last = max((d for d in dates if d <= day), default=None)
+    if not last:
+        return {"places": []}
+    junior = jwsc(connection, gender, int(last[:4]))
+    after = (date.fromisoformat(last) + timedelta(days=30)).isoformat()   # not the team event of the same JWSC
+    coming = min((d for d in dates if d > last), default=None)
+    place = None
+    if not coming:
+        try:
+            row = connection.execute("SELECT date, place FROM calendar WHERE cat1 = 'WJC' AND gender = ? AND date > ? "
+                                     "ORDER BY date LIMIT 1", (gender, after)).fetchone()
+        except sqlite3.OperationalError:
+            row = None
+        if row:
+            coming, place = row["date"], row["place"]
+    first = date.fromisoformat(coming) if coming else date.fromisoformat(last) + timedelta(days=364)
+    until = (first - timedelta(days=first.weekday() + 1)).isoformat()   # Lake Placid Wed 12.02.2025: Sun 09.02.2025
+    over = day > until
+    return {"date": junior["date"], "place": junior["place"], "next": coming, "next_place": place, "until": until, "over": over,
+            "places": [] if over else [r for r in junior["rows"] if r["place"]],
+            "shown": [] if over else [r for r in junior["rows"] if r["rank"] <= WC_PLACES]}   # also those without a place
+
+
 def wrl(connection: sqlite3.Connection, gender: str = "M", season: int | None = None, period: int | None = None,
         top: int = 45, today: str | None = None) -> dict:
     """The WRL after a period (World Cup and Grand Prix points of the 7
     periods) with the allocation list: «alloc» = place 1 ... top (at most 5
-    per nation, the next one moves up; equal points on the last place: all),
-    «over» = beyond the 5 of his nation, «next» = the place counted on beyond the top. Besides: the best of the first 3
-    nations of the continental cup period and of the newest individual JWSC."""
+    per nation, the next one moves up; equal points on the last place: all; men
+    before 2023/24: WC_LIST_RULES), «over» = beyond the 5 of his nation, «next» = the place counted on beyond the top. Besides: the best of the first 3
+    nations of the continental cup period and the places of the JWSC valid at the start of the next period, as in the
+    quota list of the FIS (jwsc_quota; in the running period today's)."""
     gender = "W" if gender == "W" else "M"
     top = 35 if gender == "W" and top == 35 else 45
     today = today or date.today().isoformat()
@@ -731,6 +774,10 @@ def wrl(connection: sqlite3.Connection, gender: str = "M", season: int | None = 
         return _empty("wrl", gender, "WC")
     season, period = chosen
     rows, columns = _window_list(events, jumpers, season, period, today, dates)
+    following = (season, period + 1) if period < 7 else (season + 1, 1)   # the quota is for this period
+    from_list, skip, most = WC_PER_NATION, True, WC_MAX[gender]
+    if gender == "M":
+        top, from_list, skip, most = next(r[1:] for r in WC_LIST_RULES if following[0] >= r[0])
     per_nation: dict[str, int] = {}
     allocated: dict[str, int] = {}   # places in the allocation list (the top), counted for the quota
     places = 0
@@ -739,8 +786,11 @@ def wrl(connection: sqlite3.Connection, gender: str = "M", season: int | None = 
     for row in rows:
         if not cut and places >= top and row["total"] != last_total:
             cut = True
-        if per_nation.get(row["nsa"], 0) >= WC_PER_NATION:
+        if per_nation.get(row["nsa"], 0) >= from_list:
             row["over"] = True
+            if not skip:   # his place in the top is lost
+                places += 1
+                last_total = last_total if cut else row["total"]
             continue
         per_nation[row["nsa"]] = per_nation.get(row["nsa"], 0) + 1
         places += 1
@@ -751,27 +801,37 @@ def wrl(connection: sqlite3.Connection, gender: str = "M", season: int | None = 
         allocated[row["nsa"]] = allocated.get(row["nsa"], 0) + 1
         last_total = row["total"]
     coc = period_list(connection, CRL_CUPS[gender][0], gender, season, period, today)
-    junior = jwsc(connection, gender)
+    start, end = dates(*following)
+    junior = jwsc_quota(connection, gender, today if start <= today <= end else start)
+    if junior.get("over") and junior["next"] and junior["next"] <= min(end, today):
+        # the period begins in the week of a JWSC (women, period VI 2022/23): the places of this one
+        fresh = jwsc_quota(connection, gender, junior["next"])
+        junior = junior if fresh["over"] else fresh
+    since = JWSC_QUOTA_FROM[gender]
+    if following[0] < since:
+        junior = {"places": [], "since": f"{since}/{(since + 1) % 100:02d}"}
     coc_places = [a for a in coc.get("wc", []) if a["place"]]
-    jwsc_places = [r for r in junior["rows"] if r.get("place")]
+    jwsc_places = junior["places"]
     # the World Cup quota per nation for the next period: places of the
     # allocation list (at most 5) + 1 per place from the COC period and the JWSC
     # (World Cup rules art. 4.1: at most 7 per nation, women 6)
-    most = WC_MAX[gender]
     bonus_coc = {a["nsa"]: 1 for a in coc_places}
     bonus_jwsc = {a["nsa"]: 1 for a in jwsc_places}
     quota = [{"nsa": nsa, "wrl": allocated.get(nsa, 0), "coc": bonus_coc.get(nsa, 0), "jwsc": bonus_jwsc.get(nsa, 0),
               "total": min(most, allocated.get(nsa, 0) + bonus_coc.get(nsa, 0) + bonus_jwsc.get(nsa, 0))}
              for nsa in set(allocated) | set(bonus_coc) | set(bonus_jwsc)]
     quota.sort(key=lambda q: (-q["total"], -q["wrl"], q["nsa"]))
+    fixed = WOMEN_FIXED if gender == "W" and following[0] < WOMEN_QUOTA_FROM else None
+    if fixed:
+        quota = []
     return {"kind": "wrl", "gender": gender, "cup": "WC", "season": season, "period": period, "top": top,
             "available": _labels(available), "columns": columns, "rows": rows,
             "progress": _progress(events, scored, chosen),
             "coc": {"cup": coc.get("cup"), "label": coc.get("label"), "progress": coc.get("progress"),
                     "places": coc_places, "shown": coc.get("wc", [])},
-            "jwsc": {"date": junior.get("date"), "place": junior.get("place"), "places": jwsc_places},
-            "quota": quota, "label": ROMAN[period - 1],
-            "rules": {"top": top, "per_nation": WC_PER_NATION, "max": most}}
+            "jwsc": junior,
+            "quota": quota, "fixed": fixed, "label": ROMAN[period - 1],
+            "rules": {"top": top, "per_nation": from_list, "max": most, "skip": skip}}
 
 
 def season_list(connection: sqlite3.Connection, cup: str = "FC", gender: str = "M",
@@ -945,6 +1005,7 @@ def season_quotas(connection: sqlite3.Connection, kind: str, gender: str, period
     values: dict[str, list] = {}
     begun = []
     projected = []
+    fixed = []     # women before 2026/27: the same number for each nation, no quota by a list
     unknown = []   # the list of the period before lies beyond the preview (one year ahead): no value
     for index, (season, period) in enumerate(periods):
         start = dates(season, period)[0]
@@ -953,17 +1014,12 @@ def season_quotas(connection: sqlite3.Connection, kind: str, gender: str, period
         # the points there are: what drops out of the 7 periods drops, nothing
         # new comes (the COC / FIS Cup places of periods without points: none)
         projected.append(start > today)
+        fixed.append(None)
         if kind == "WC":
             data = wrl(connection, gender, *_before(season, period), today=today)
             unknown.append((data.get("season"), data.get("period")) != _before(season, period))   # beyond the preview: the default list
-            got = {}
-            # JWSC places: valid until the next JWSC (a year after the last, less a week): later 0
-            jwsc_date = (data.get("jwsc") or {}).get("date")
-            jwsc_over = bool(jwsc_date) and start > (date.fromisoformat(jwsc_date) + timedelta(days=358)).isoformat()
-            for q in data.get("quota") or []:
-                total = q["total"] if not (jwsc_over and q["jwsc"]) else min(data["rules"]["max"], q["wrl"] + q["coc"])
-                if total:
-                    got[q["nsa"]] = total
+            fixed[-1] = data.get("fixed")
+            got = {q["nsa"]: q["total"] for q in data.get("quota") or [] if q["total"]}
         elif kind == "COC":
             data = crl(connection, gender, *_before(season, period), today=today)
             unknown.append((data.get("season"), data.get("period")) != _before(season, period))   # beyond the preview: the default list
@@ -984,7 +1040,7 @@ def season_quotas(connection: sqlite3.Connection, kind: str, gender: str, period
     # order: by the period running (else the first), then the others
     first = current if current is not None else 0
     rows.sort(key=lambda r: (-(r["values"][first] or 0), [-(x or 0) for x in r["values"]], r["nsa"]))
-    total = [None if unknown[i] else sum(r["values"][i] or 0 for r in rows) for i in range(len(periods))]
+    total = [None if unknown[i] or fixed[i] else sum(r["values"][i] or 0 for r in rows) for i in range(len(periods))]
     return {"kind": kind, "periods": [{"season": s, "period": p, "label": ROMAN[p - 1]} for s, p in periods],
-            "current": current, "projected": projected, "unknown": unknown, "rows": rows, "total": total,
+            "current": current, "projected": projected, "unknown": unknown, "fixed": fixed, "rows": rows, "total": total,
             "other": BASIC_QUOTA if kind == "COC" and gender == "M" else None}

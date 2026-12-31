@@ -165,10 +165,12 @@ def starting_places(connection: sqlite3.Connection, gender: str, day: str, nsas:
         if (now.get("season"), now.get("period")) != rankings._before(season, period) or (then.get("season"), then.get("period")) != (season, period):
             continue
         basic = 0 if kind == "WC" else rankings.BASIC_QUOTA
-        quota = lambda data, nsa: next((q["total"] for q in data["quota"] if q["nsa"] == nsa), basic)
+        quota = lambda data, nsa: data.get("fixed") or next((q["total"] for q in data["quota"] if q["nsa"] == nsa), basic)
         rows = []
         for nsa in nsas:
             places = _places(then["rows"], nsa, kind, then["rules"]["per_nation"])
+            if then.get("fixed"):   # women before 2026/27: no places by the list
+                places = {"places": then["fixed"], "last": None, "next": None}
             rows.append({"nsa": nsa, "now": quota(now, nsa), "then": quota(then, nsa), **places})
         out.append({"kind": kind, "label": rankings.ROMAN[period - 1], "season": season, "rows": rows, "progress": then["progress"],
                     "top": then["rules"]["top"], "per_nation": then["rules"]["per_nation"], "basic": basic})

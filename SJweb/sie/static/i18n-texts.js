@@ -1276,6 +1276,9 @@ SJELO + SJP52 Calculation¦SJELO + SJP52 Berechnung¦SJELO + SJP52 Berächnig
 Documents archive¦Dokumenten-Archiv¦Dokumänte-Archiv
 FIS links¦FIS-Links
 Ski length¦Skilänge¦Skilängi
+World Cup Quota · World Ranking List top #¦Weltcup-Quote · Weltrangliste Top #¦Wältcup-Quote · Wältranglischte Top #
+Quota before the season #/#: one place per athlete in the top # of the WRL, at most # per nation; nobody moves up¦Quote vor der Saison #/#: ein Platz pro Athlet in den Top # der WRL, höchstens # pro Nation; niemand rückt nach¦Quote vor de Saison #/#: en Platz pro Athlet i de Top # vo de WRL, höchschtens # pro Nation; niemert ruckt nache
+Plus the top # of the COC period, one per nation¦Dazu die Top # der COC-Periode, einer pro Nation¦Dezue d Top # vo de COC-Periode, eine pro Nation
 World Cup Quota · allocation list top #¦Weltcup-Quote · Allocation List Top #¦Wältcup-Quote · Allocation List Top #
 allocation list top #¦Allocation List Top #
 Rules¦Regeln¦Regle
@@ -1368,7 +1371,16 @@ Athletes in the top # of the CRL, at most #¦Athleten in den Top # der CRL, höc
 Athletes in the top # of the CRL¦Athleten in den Top # der CRL¦Athlete i de Top # vo de CRL
 Starting quota of the next period: at least #, at most #¦Startquote der nächsten Periode: mindestens #, höchstens #¦Startquote vo de nöchschte Periode: mindeschtens #, höchschtens #
 World Cup quota of the next period, at most #¦Weltcup-Quote der nächsten Periode, höchstens #¦Wältcup-Quote vo de nöchschte Periode, höchschtens #
-+1: the best of the first 3 nations of the individual JWSC¦+1: der Beste der ersten 3 Nationen des JWSC-Einzels¦+1: de Bescht vo de erschte 3 Natione vom JWSC-Einzel
++1: the first # of the individual JWSC, at most one place per nation¦+1: die ersten # des JWM-Einzels, höchstens ein Platz pro Nation¦+1: di erschte # vom JWM-Einzel, höchschtens ein Platz pro Nation
+the first #, +# for the nation, at most one place per nation¦die ersten #, +# für die Nation, höchstens ein Platz pro Nation¦di erschte #, +# für d Nation, höchschtens ein Platz pro Nation
+individual # {}: the first #, +# for the nation, at most one place per nation¦Einzel # {}: die ersten #, +# für die Nation, höchstens ein Platz pro Nation¦Einzel # {}: di erschte #, +# für d Nation, höchschtens ein Platz pro Nation
+valid until # (the week before the next JWSC, # {})¦gültig bis # (Woche vor der nächsten JWM, # {})¦gültig bis # (Wuche vor de nöchschte JWM, # {})
+valid until # (the week before the next JWSC, #)¦gültig bis # (Woche vor der nächsten JWM, #)¦gültig bis # (Wuche vor de nöchschte JWM, #)
+# per nation, no quota by a ranking list yet (it exists since the season #/#)¦# pro Nation, noch keine Quote nach Rangliste (es gibt sie seit der Saison #/#)¦# pro Nation, no kei Quote nach Ranglischte (es git si sit de Saison #/#)
+no places: they exist since the season #/#¦keine Plätze: Es gibt sie seit der Saison #/#¦kei Plätz: Es git si sit de Saison #/#
+no places: they come from the next JWSC¦keine Plätze: Sie kommen aus der nächsten JWM¦kei Plätz: Si chömed us de nöchschte JWM
+no places: they come from the next JWSC, # {}¦keine Plätze: Sie kommen aus der nächsten JWM, # {}¦kei Plätz: Si chömed us de nöchschte JWM, # {}
+no places: they come from the next JWSC, #¦keine Plätze: Sie kommen aus der nächsten JWM, #¦kei Plätz: Si chömed us de nöchschte JWM, #
 +1: the best of the first 3 nations of the {} period¦+1: der Beste der ersten 3 Nationen der {}-Periode¦+1: de Bescht vo de erschte 3 Natione vo de {}-Periode
 The # places: ahead of the best of the first nation without a place; the best of the other nations: behind the last place; grey: behind the best of his nation¦Die # Plätze: Vorsprung auf den Besten der ersten Nation ohne Platz; der Beste der übrigen Nationen: Rückstand auf den letzten Platz; grau: Rückstand auf den Besten seiner Nation¦Di # Plätz: Vorsprung uf de Bescht vo de erschte Nation ohni Platz; de Bescht vo de andere Natione: Ruckstand uf de letscht Platz; grau: Ruckstand uf de Bescht vo sinere Nation
 WC quota per period¦WC-Quote pro Periode
