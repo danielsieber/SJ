@@ -113,7 +113,9 @@ def _wc_periods(connection: sqlite3.Connection, gender: str) -> dict:
 def _resolver(table: dict):
     """period_of with the periods of a table where the season has them: the
     last period that began on or before the day (a day between two periods
-    counts to the one before); other seasons: the dates of the rules."""
+    counts to the one before, but at most 2 days before the next one to that one: a
+    cancelled competition made up on the Friday before a period, Lahti 01.03.2024, FIS
+    lists WCAL after VI 2023/24); other seasons: the dates of the rules."""
     seasons = {s for s, _ in table}
 
     def resolve(day: str) -> tuple[int, int]:
@@ -124,7 +126,10 @@ def _resolver(table: dict):
         known = max(p for s, p in table if s == season)
         starts = [(p, (table.get((season, p)) or period_dates(season, p))[0]) for p in range(1, 8)
                   if (season, p) in table or p > known]
-        begun = [(start, p) for p, start in starts if start <= day]
+        eve = (date.fromisoformat(day) + timedelta(days=2)).isoformat()
+        ended = {p: table[(season, p)][1] for p, _ in starts if (season, p) in table}
+        begun = [(start, p) for p, start in starts
+                 if start <= day or (start <= eve and ended.get(p - 1, day) < day)]
         return (season, max(begun)[1]) if begun else (season, 1)
 
     def dates(season: int, period: int) -> tuple[str, str]:
@@ -516,10 +521,18 @@ def _labels(available: list[tuple]) -> list[dict]:
     return [{"season": s, "period": p, "label": f"{s}/{str(s + 1)[2:]} {ROMAN[p - 1]}"} for s, p in available]
 
 
-def _progress(events: dict, scored: set, period: tuple) -> dict:
-    """How many events of the period are held (with points) of all."""
+def _over(period: tuple, today: str, dates=period_dates) -> bool:
+    """Has the next period begun (each cup by its own dates; after VII: the season is over on 1 May)? Then the
+    competitions without points were cancelled, the period is final."""
+    season, number = period
+    begins = dates(season, number + 1)[0] if number < 7 else period_dates(season + 1, 1)[0]
+    return begins <= today
+
+
+def _progress(events: dict, scored: set, period: tuple, today: str, dates=period_dates) -> dict:
+    """How many events of the period are held (with points) of all; «over»: the next period has begun."""
     keys = [k for k, e in events.items() if e["period"] == period]
-    return {"done": sum(1 for k in keys if k in scored), "of": len(keys)}
+    return {"done": sum(1 for k in keys if k in scored), "of": len(keys), "over": _over(period, today, dates)}
 
 
 def _window_list(events: dict, jumpers: dict, season: int, period: int, today: str,
@@ -573,7 +586,7 @@ def crl(connection: sqlite3.Connection, gender: str = "M", season: int | None = 
     rows, columns = _window_list(events, jumpers, season, period, today)
     out = {"kind": "crl", "gender": gender, "cup": cup, "season": season, "period": period,
            "available": _labels(available), "columns": columns, "rows": rows,
-           "progress": _progress(events, scored, chosen),
+           "progress": _progress(events, scored, chosen, today),
            "rules": {"top": CRL_TOP, "per_nation": CRL_PER_NATION, "fc_top": FC_TOP, "max": QUOTA_MAX,
                      "basic": BASIC_QUOTA, "fixed": ICOC_QUOTA if gender == "W" else None}}
     if gender == "W":
@@ -595,7 +608,7 @@ def crl(connection: sqlite3.Connection, gender: str = "M", season: int | None = 
         row["quota"] = True
         row["q"] = places
     fc_events, fc_jumpers = _safe_load(connection, ("FC",), gender)
-    fc_progress = _progress(fc_events, _scored(fc_events, fc_jumpers), chosen)
+    fc_progress = _progress(fc_events, _scored(fc_events, fc_jumpers), chosen, today)
     # the best of the first 6 nations, the first 3 get +1
     fc_shown = _best_per_nation(_period_ranking(fc_events, fc_jumpers, chosen), WC_SHOWN)
     fc_top = fc_shown[:FC_TOP]
@@ -647,7 +660,7 @@ def period_list(connection: sqlite3.Connection, cup: str = "COC", gender: str = 
             "label": ROMAN[p - 1], "from": period_dates(s, p)[0], "to": period_dates(s, p)[1],
             "available": _labels(available), "rows": rows,
             "events": _event_list(events, [k for k, e in events.items() if e["period"] == chosen], today),
-            "progress": _progress(events, scored, chosen),
+            "progress": _progress(events, scored, chosen, today),
             "wc": [{k: r[k] for k in ("fis_code", "name", "nsa", "points", "place")} for r in rows if r["best"]][:WC_SHOWN],
             "rules": {"places": WC_PLACES}}
 
@@ -826,7 +839,7 @@ def wrl(connection: sqlite3.Connection, gender: str = "M", season: int | None = 
         quota = []
     return {"kind": "wrl", "gender": gender, "cup": "WC", "season": season, "period": period, "top": top,
             "available": _labels(available), "columns": columns, "rows": rows,
-            "progress": _progress(events, scored, chosen),
+            "progress": _progress(events, scored, chosen, today, dates),
             "coc": {"cup": coc.get("cup"), "label": coc.get("label"), "progress": coc.get("progress"),
                     "places": coc_places, "shown": coc.get("wc", [])},
             "jwsc": junior,
@@ -885,7 +898,8 @@ def season_list(connection: sqlite3.Connection, cup: str = "FC", gender: str = "
     return {"kind": "season", "gender": gender, "cup": cup, "season": season, "quotas": quotas,
             "available": [{"season": s, "label": s} for s in reversed(seasons)], "rows": rows,
             "events": listed,
-            "progress": {"done": sum(1 for k in events if k in scored), "of": len(events), "provisional": len(provisional)}}
+            "progress": {"done": sum(1 for k in events if k in scored), "of": len(events), "provisional": len(provisional),
+                         "over": _over((int(season[:4]), 7), today)}}
 
 
 # Season standings by periods (page Lists: WC, GP, COC all / win / sum):
@@ -957,7 +971,7 @@ def cup_season(connection: sqlite3.Connection, cup: str = "WC", gender: str = "M
     current = next(((s, p) for s, p in window if dates(s, p)[0] <= today <= dates(s, p)[1]), None)
     running = None
     if current:
-        running = {"season": current[0], "label": ROMAN[current[1] - 1], **_progress(events, official, current)}   # beside the quotas: without the provisional ones
+        running = {"season": current[0], "label": ROMAN[current[1] - 1], **_progress(events, official, current, today, dates)}   # beside the quotas: without the provisional ones
     quotas = season_quotas(connection, "WC" if cup in ("WC", "GP") else "COC", gender, window, today, dates)
     return {"kind": "cupseason", "quotas": quotas, "gender": gender, "cup": cups[0], "part": part, "season": season,
             "under": under, "born_from": born_from,
@@ -965,7 +979,8 @@ def cup_season(connection: sqlite3.Connection, cup: str = "WC", gender: str = "M
             "available": [{"season": s, "label": str(s) if part == "sum" else f"{s}/{str(s + 1)[2:]}"}
                           for s in reversed(seasons)],
             "from": columns[0]["from"], "to": columns[-1]["to"], "columns": columns, "rows": rows,
-            "progress": {"done": len(scored), "of": len(in_season), "provisional": len(provisional)}, "running": running}
+            "progress": {"done": len(scored), "of": len(in_season), "provisional": len(provisional),
+                         "over": _over(window[-1], today, dates)}, "running": running}
 
 
 def quota_cuts_for(connection: sqlite3.Connection, gender: str, cuts: list[dict], data: dict) -> list[dict]:

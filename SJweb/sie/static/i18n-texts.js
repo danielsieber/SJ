@@ -1294,6 +1294,8 @@ periods¦Perioden¦Periode
 Periods¦Perioden¦Periode
 Periods {}¦Perioden {}¦Periode {}
 after {}¦nach {}
+# of # competitions held¦# von # Wettkämpfen ausgetragen¦# vo # Wettkämpf duregfüehrt
+complete, # of # competitions held¦vollständig, # von # Wettkämpfen ausgetragen¦komplett, # vo # Wettkämpf duregfüehrt
 after # of # competitions¦nach # von # Wettkämpfen¦nach # vo # Wettkämpf
 # provisional¦davon # provisorisch¦devo # provisorisch
 of these # provisional¦davon # provisorisch¦devo # provisorisch

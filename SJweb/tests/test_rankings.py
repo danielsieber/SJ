@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from datetime import date, timedelta
 import unittest
 from unittest import mock
 
@@ -63,7 +64,11 @@ class CrlTests(unittest.TestCase):
         self.assertEqual([r["nsa_rank"] for r in data["rows"]], [1, 1])
         period = rankings.period_list(connection, "COC", "M", 2026, 2, today="2026-12-20")
         self.assertEqual([(r["name"], r["best"], r["place"]) for r in period["rows"]], [("Y Two", True, True), ("X One", True, True)])
-        self.assertEqual(period["progress"], {"done": 1, "of": 1})
+        self.assertEqual(period["progress"], {"done": 1, "of": 1, "over": True})
+        end = rankings.period_dates(2026, 3)[0]   # final when the next period begins
+        self.assertFalse(rankings._over((2026, 2), (date.fromisoformat(end) - timedelta(days=1)).isoformat()))
+        self.assertTrue(rankings._over((2026, 2), end))
+        self.assertTrue(rankings._over((2025, 7), rankings.period_dates(2026, 1)[0]))
         # periods to choose: up to one year ahead (also without competitions)
         self.assertEqual(data["available"][-1]["label"], "2027/28 III")
 
@@ -115,7 +120,7 @@ class CrlTests(unittest.TestCase):
         whole = rankings.cup_season(connection, "COC", "M", "all", today="2026-12-20")
         self.assertEqual((whole["season"], [c["label"] for c in whole["columns"]]), (2026, ["I", "II", "III", "IV", "V", "VI", "VII"]))
         self.assertEqual([(r["name"], r["total"]) for r in whole["rows"]], [("X One", 100), ("Y Two", 60)])
-        self.assertEqual(whole["progress"], {"done": 2, "of": 3, "provisional": 0})
+        self.assertEqual(whole["progress"], {"done": 2, "of": 3, "provisional": 0, "over": False})
         winter = rankings.cup_season(connection, "COC", "M", "win", today="2026-12-20")
         self.assertEqual([(r["name"], r["total"], r["rank"]) for r in winter["rows"]], [("Y Two", 60, 1), ("X One", 20, 2)])
         summer = rankings.cup_season(connection, "COC", "M", "sum", today="2026-12-20")
@@ -162,7 +167,7 @@ class CrlTests(unittest.TestCase):
         put(2)
         data = lists()
         self.assertEqual(totals(data), {"Two Yves": 180, "One Xaver": 160, "NEW Zeno": 80})   # Yves: no code in the standing
-        self.assertEqual(data["progress"], {"done": 2, "of": 3, "provisional": 1})
+        self.assertEqual(data["progress"], {"done": 2, "of": 3, "provisional": 1, "over": False})
         self.assertEqual((data["running"]["done"], data["running"]["of"]), (1, 2))   # beside the quotas: the official ones
         self.assertEqual([e["key"] for c in data["columns"] for e in c["list"] if e.get("provisional")], ["COC|2026/2027|2"])
         # the standing of the FIS arrives: it counts
@@ -252,6 +257,8 @@ class CrlTests(unittest.TestCase):
         resolve, dates = rankings._resolver({(2025, 5): ("2026-01-10", "2026-01-25"), (2025, 6): ("2026-01-30", "2026-03-01"),
                                              (2025, 7): ("2026-03-06", "2026-03-29")})
         self.assertEqual(resolve("2026-01-27"), (2025, 5))     # between two periods: the one before
+        # made up on the Friday before a period (Lahti 2024 for Szczyrk): the new one; still inside a period: that one
+        self.assertEqual([resolve(d) for d in ("2026-01-28", "2026-03-04", "2026-03-01")], [(2025, 6), (2025, 7), (2025, 6)])
         self.assertEqual(resolve("2026-02-25"), (2025, 6))     # P6 to 1 March (not 21 Feb)
         self.assertEqual(resolve("2024-02-25"), (2023, 7))     # season without FIS dates: the rules
         self.assertEqual(dates(2025, 6), ("2026-01-30", "2026-03-01"))

@@ -196,16 +196,18 @@ const nsaCell = (r) => `<td class="nsa-cell">${rankingFlag(r.nsa)}${escapeHtml(r
   `${r.nsa_rank ? `<span class="nsa-rank" title="Rank within the nation">${r.nsa_rank}</span>` : ""}</td>`;
 const nameCell = (r, extra = "") => `<td class="name${extra}">${r.fis_code
   ? `<a href="#jumper=${r.fis_code}" data-jumper="${r.fis_code}">${escapeHtml(r.name)}</a>` : escapeHtml(r.name)}</td>`;
-const progressText = (p) => [p && p.of && p.done < p.of ? `after ${p.done} of ${p.of} competitions` : "",
+const progressText = (p) => [p && p.of && p.done < p.of && !p.over ? `after ${p.done} of ${p.of} competitions` : "",
   p && p.provisional ? `${p.provisional} provisional` : ""].filter(Boolean).join(" · ");
+// over (the next period has begun): the competitions without points were cancelled, nothing is open any more
+const heldText = (p) => (p && p.over && p.of && p.done < p.of ? `${p.done} of ${p.of} competitions held` : "");
 // a competition whose cup standing the FIS has not published yet: the points from the ranks of the result list
 const PROVISIONAL_TIP = "Provisional: from the ranks of the result list, until the cup standing of the FIS is there";
 const provisionalSum = (r, events) => events.reduce((sum, e) => sum + (e.provisional ? r.events[e.key] || 0 : 0), 0);
 const provisionalSumTip = (n) => (n ? ` title="of these ${n} provisional"` : "");
-// The state of a period above its table: running brown and bold, complete black; no competitions: a note.
-const stateLine = (label, p) => (!p || !p.of ? "" : p.done < p.of
+// The state of a period above its table: running brown and bold, complete black (also with cancelled competitions); no competitions: a note.
+const stateLine = (label, p) => (!p || !p.of ? "" : p.done < p.of && !p.over
   ? `<p class="rk-state running">period ${label}: after ${p.done} of ${p.of} competitions</p>`
-  : `<p class="rk-state">period ${label}: complete</p>`);
+  : `<p class="rk-state">period ${label}: complete${heldText(p) ? `, ${heldText(p)}` : ""}</p>`);
 const noEvents = (label, what = "no quota places from this period") =>
   `<p class="rk-empty">No competitions in period ${label}: ${what}.</p>`;
 // list | tables | Rules/Info (narrow window: Rules/Info under the tables)
@@ -641,11 +643,11 @@ function renderWindowList(workspace, data, key) {
     ? rankingHead(`${names[key]} · ${data.gender === "W" ? "Women" : "Men"}`, data.available, String(data.season),
       (a) => a.label, `${longDate(data.from)} – ${longDate(data.to)}`,
       progressText(data.progress) ? `season: ${progressText(data.progress)}` : "",
-      data.progress.of ? "" : "no competitions in this season")
+      data.progress.of ? heldText(data.progress) : "no competitions in this season")
     : rankingHead(`${names[key]} · ${data.gender === "W" ? "Women" : "Men"}`, [...data.available].reverse(),
     `${data.season}|${data.period}`, (a) => `after ${a.label}`, `${longDate(last.from)} – ${longDate(last.to)}`,
     !blocks && progressText(data.progress) ? `period ${last.label}: ${progressText(data.progress)}` : "",
-    last.events ? "" : "no competitions in this period")) +
+    last.events ? (blocks ? "" : heldText(data.progress)) : "no competitions in this period")) +
     rankingLayout(`<table class="ranking-table results-table crl-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`,
       side, rankingInfo(rules, info));
   workspace.append(section);
@@ -723,7 +725,7 @@ function renderSeasonList(workspace, data) {
   const section = document.createElement("section");
   section.className = "ranking crl-page";
   section.innerHTML = rankingHead(`${data.cup === "FC" ? "FIS Cup" : "Alpen Cup"} · ${data.gender === "W" ? "Women" : "Men"}`,
-    data.available, data.season, (a) => a.label, "", progressText(data.progress)) +
+    data.available, data.season, (a) => a.label, "", progressText(data.progress), heldText(data.progress)) +
     rankingLayout(`<table class="ranking-table results-table crl-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`,
       quotaPerPeriod(data.quotas, data.gender),
       rankingInfo([], ["Standings of the season as the FIS lists them", "Click a competition: sort by it; competitions still to come: grey",

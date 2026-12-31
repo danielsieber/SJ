@@ -568,7 +568,10 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   2023/24 Top 45, 5, höchstens 6; ab 2024/25 Top 45, 5, höchstens 7. Frauen vor 2026/27: fest 6 pro Nation. **Neue Regel: dort eintragen.**
 - JWM-Plätze gibt es seit 2024/25 (Männer) und 2026/27 (Frauen, `JWSC_QUOTA_FROM`): die ersten 3, einer pro Nation, niemand rückt nach (wer keinen Platz
   holt, steht grau). Gültig bis zum Sonntag vor der Woche der nächsten JWM (Otepää 21.01.2027: bis 17.01.2027), danach erst wieder mit deren Resultat (`jwsc_quota`).
-- Gegenprobe: 16 von 21 WCAL-Listen und 19 von 27 veröffentlichten Quotentabellen gleich; Rest einzelne Plätze, meist COC (Periodendaten vor 2024/25 nicht bekannt).
+- Danach (2026-12-31, noch nicht deployt): Eine Periode gilt als fertig, sobald die nächste des gleichen Cups begonnen hat (nach VII ab 1. Mai), auch mit
+  abgesagten Wettkämpfen («vollständig, 7 von 8 Wettkämpfen ausgetragen», `rankings._over`). Nachgeholte Wettkämpfe zählen zur Periode, in der sie
+  stattfinden; am Freitag vor dem Periodenbeginn der FIS-Liste (Lahti 01.03.2024) zur neuen (`_resolver`; vorher bei uns zur alten).
+- Gegenprobe: 17 von 21 WCAL-Listen und 20 von 27 veröffentlichten Quotentabellen gleich; Rest einzelne Plätze, meist COC (Periodendaten vor 2024/25 nicht bekannt).
   Nicht belegt: Reglemente vor 2023/24 (nur Medien und Foren), Frauen vor 2019/20.
 
 ## Event › SJELO, Team pro Springer (2026-12-30, deployt c7a00e2 19:56, Eintrag 4744f87 im sieberlab-Repo, nicht gepusht)

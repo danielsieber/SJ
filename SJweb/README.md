@@ -721,7 +721,7 @@ Die Seite liest die DB nur (read-only).
   zentriert, Summe rechtsbündig; Namen schwarz, Favoriten-Nation auch rechts hellblau.
   Drei Spalten: Liste · Tabellen · Rules/Info (einklappbar; unter 1600 px unter den
   Tabellen; die rechte Spalte bleibt stehen und scrollt für sich). Der Stand steht über
-  der Tabelle, zu der er gehört (läuft: braun fett, fertig: «complete»); ohne Wettkämpfe
+  der Tabelle, zu der er gehört (läuft: braun fett, fertig: «complete»; hat die nächste Periode des Cups begonnen, nach VII ab 1. Mai, gilt sie als fertig, auch mit abgesagten Wettkämpfen: «complete, 7 of 8 competitions held», `rankings._over`; ein nachgeholter Wettkampf zählt zur Periode, in der er stattfindet, auch wenn er bis 2 Tage vor deren Beginn in den FIS-Listen liegt, z. B. Lahti 01.03.2024 für Szczyrk: `_resolver`, gegen 21 WCAL-Listen geprüft); ohne Wettkämpfe
   in der Periode ein Hinweis statt Quotenplätzen. Ein Grün für «qualifiziert»; Favorit
   und qualifiziert: grün mit blauem Balken links. Nationenwechsel: die neueste NSA
   (Springerliste, sonst neueste Wertung), nur diese. FIS-Cup-Block immer
