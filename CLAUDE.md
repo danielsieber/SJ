@@ -691,7 +691,8 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   setzen (ersetzt den alten: nur ein Schlüssel). Log `cards-watch.log`.
 - Abend-Erinnerung (2026-12-21): ab 20:00 einmal Windows-Meldung «FIS-Kartenliste holen?» mit Knopf (öffnet den FIS-Link im
   Browser; Download bleibt ein Klick), nur wenn jemand den Laptop benutzt (`user_present`, 2026-12-22: im Standby um 20:00
-  ging sie ungesehen durch), sonst bei einem späteren Lauf; bei gescheiterter Übertragung «Internet/VPN» einmal pro Datei.
+  ging sie ungesehen durch), sonst bei einem späteren Lauf; seit 2026-12-31 bleibt sie stehen, bis man sie
+  schliesst, und kommt stündlich wieder (höchstens 3-mal pro Abend), bis die Liste da ist; bei gescheiterter Übertragung «Internet/VPN» einmal pro Datei.
 
 
 - Deploy 2026-12-17 23:02 (05a644c): Karten 2026/27 aus Datei eingelesen (79, 8 rot), 123 « (n).pdf» im Server-Archiv weg

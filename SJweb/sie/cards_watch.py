@@ -12,8 +12,8 @@ with --install) and does the rest:
   4. on success the files go to <data>\\fis-cards (else they stay for the next run; a Windows notification
      «not sent: check the internet or switch on the VPN», once per file)
   5. each evening from 20:00 a Windows notification «get the FIS cards list?» with a button for the download in the
-     browser, once and only while somebody uses the laptop (off, standby, locked: at a later run); not when a list
-     of this evening is already there
+     browser, only while somebody uses the laptop (off, standby, locked: at a later run); it stays on the screen until
+     it is closed and comes again every hour, at most 3 times, until a list of this evening is there
 
     py -m sie.cards_watch               # once (what the task runs)
     py -m sie.cards_watch --new-key     # make the upload key of this PC; prints only its SHA-256 for the server:
@@ -102,27 +102,32 @@ def upload_ssh(path: Path) -> str:
 
 # ---------- Windows notifications (no extra package: the toast API through PowerShell) ----------
 REMIND_HOUR = 20   # each evening from 20:00 (laptop off: at the next run)
+REMIND_AGAIN = timedelta(minutes=55)   # no list yet: again after an hour (the task runs every 10 minutes)
+REMIND_TIMES = 3   # at most per evening
 # the app id of Windows PowerShell: a toast needs a registered one
 TOAST_APP = r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe"
 
 
-def notify(title: str, text: str, url: str | None = None, button: str = "") -> bool:
-    """A Windows notification; with url a button that opens it in the default browser. True: Windows took it."""
+def notify(title: str, text: str, url: str | None = None, button: str = "", tag: str = "") -> bool:
+    """A Windows notification; with url a button that opens it in the default browser, and it stays on the screen until
+    it is closed (without, it is gone after some seconds). The same tag replaces the last one. True: Windows took it."""
     from xml.sax.saxutils import escape, quoteattr
     actions = (f'<actions><action content={quoteattr(button)} activationType="protocol" arguments={quoteattr(url)}/></actions>'
                if url else "")
     launch = f' activationType="protocol" launch={quoteattr(url)}' if url else ""
-    xml = (f'<toast{launch} duration="long"><visual><binding template="ToastGeneric"><text>{escape(title)}</text>'
+    stay = ' scenario="reminder"' if url else ' duration="long"'   # reminder: Windows wants a button
+    xml = (f'<toast{launch}{stay}><visual><binding template="ToastGeneric"><text>{escape(title)}</text>'
            f"<text>{escape(text)}</text></binding></visual>{actions}</toast>")
     script = (
         "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; "
         "[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null; "
         "$x = New-Object Windows.Data.Xml.Dom.XmlDocument; $x.LoadXml($env:SIE_TOAST); "
+        "$t = [Windows.UI.Notifications.ToastNotification]::new($x); if ($env:SIE_TOAST_TAG) { $t.Tag = $env:SIE_TOAST_TAG }; "
         f"[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{TOAST_APP}')"
-        ".Show([Windows.UI.Notifications.ToastNotification]::new($x))")
+        ".Show($t)")
     try:
         result = subprocess.run(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", script],
-                                env={**os.environ, "SIE_TOAST": xml}, capture_output=True, timeout=30,
+                                env={**os.environ, "SIE_TOAST": xml, "SIE_TOAST_TAG": tag}, capture_output=True, timeout=30,
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError) as error:
         log(f"notification not shown ({error})")
@@ -207,12 +212,15 @@ def last_slot(now: datetime) -> datetime:
 
 
 def remind(now: datetime | None = None) -> bool:
-    """Once per evening from 20:00, when somebody uses the laptop (else at a later run): «get the FIS cards list?» with a
-    button for the download in the browser. Not when a list of this evening is already imported or waits in the download folder."""
+    """Each evening from 20:00, when somebody uses the laptop (else at a later run): «get the FIS cards list?» with a
+    button for the download in the browser. Again every hour, at most REMIND_TIMES (missed on 2026-12-26: shown once, two
+    minutes after a restart). Not when a list of this evening is already imported or waits in the download folder."""
     now = now or datetime.now()
     slot = last_slot(now)
     state = load_state()
-    if state.get("reminded", "") >= slot.isoformat(timespec="seconds"):
+    last = state.get("reminded", "")
+    times = state.get("times", 1) if last >= slot.isoformat(timespec="seconds") else 0   # shown this evening
+    if times >= REMIND_TIMES or (times and now - datetime.fromisoformat(last) < REMIND_AGAIN):
         return False
     imported = None
     try:
@@ -232,11 +240,12 @@ def remind(now: datetime | None = None) -> bool:
         return False
     if not notify("SIE: FIS-Kartenliste holen?",
                   "Die Kartenliste im Browser laden; einlesen und an den Server schicken geht danach von selbst.",
-                  sanctions.URL, "Kartenliste laden"):
+                  sanctions.URL, "Kartenliste laden", tag="sie-cards"):
         return False
     state["reminded"] = now.isoformat(timespec="seconds")
+    state["times"] = times + 1
     save_state(state)
-    log("reminder shown")
+    log(f"reminder shown ({times + 1} of {REMIND_TIMES})")
     return True
 
 

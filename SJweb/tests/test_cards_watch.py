@@ -9,7 +9,7 @@ from sie import cards_watch, db, sanctions
 
 
 class ReminderTests(unittest.TestCase):
-    """The evening reminder: once per evening from 20:00 (or at the next run), not when this evening's list is there."""
+    """The evening reminder: from 20:00 (or at the next run), every hour, at most 3 times, not when this evening's list is there."""
 
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -41,7 +41,24 @@ class ReminderTests(unittest.TestCase):
         self.imported("2026-12-20 21:00:00")   # the list of yesterday evening
         self.assertFalse(cards_watch.remind(datetime(2026, 12, 21, 19, 59)))
 
-    def test_once_after_20(self):
+    def test_again_every_hour_until_the_list_is_there(self):
+        self.imported("2026-12-21 12:19:16")
+        shown = [f"{h}:{m:02}" for h in range(20, 24) for m in range(0, 60, 10)
+                 if cards_watch.remind(datetime(2026, 12, 21, h, m, 7))]
+        self.assertEqual(shown, ["20:00", "21:00", "22:00"])
+        self.assertFalse(cards_watch.remind(datetime(2026, 12, 22, 8, 0)))
+        self.assertTrue(cards_watch.remind(datetime(2026, 12, 22, 20, 0)))   # the next evening
+        self.imported("2026-12-22 20:30:00")
+        self.assertFalse(cards_watch.remind(datetime(2026, 12, 22, 21, 0)))
+
+    def test_state_without_times(self):
+        """The state file of the version before: shown once this evening."""
+        self.imported("2026-12-26 12:00:00")
+        cards_watch.save_state({"reminded": "2026-12-26T20:00:07"})
+        self.assertFalse(cards_watch.remind(datetime(2026, 12, 26, 20, 10)))
+        self.assertTrue(cards_watch.remind(datetime(2026, 12, 26, 21, 50)))
+
+    def test_not_twice_within_an_hour(self):
         self.imported("2026-12-21 12:19:16")
         self.assertTrue(cards_watch.remind(datetime(2026, 12, 21, 20, 5)))
         self.assertFalse(cards_watch.remind(datetime(2026, 12, 21, 20, 15)))
