@@ -38,8 +38,8 @@ Zuletzt aktualisiert: 2026-12-31 (Weltcup-Quote: Regeln pro Saison, JWM-Plätze)
   - Stand 2026-12-22: 2024/25, 2025/26 und 2026/27 eingetragen; COC Männer gegen sechs Quotenlisten geprüft (für P2, P3, P5,
     P6 2025/26, P1 und P4 2026/27): Ränge, Punkte, Quoten gleich. 2015/16 bis 2023/24 am 2026-12-31 aus den Punkten pro Periode auf skokinarciarskie.pl
     hergeleitet (CRL `/m/crl-kontynentalna-lista-rankingowa/<Endjahr>,7,suma,DESC`, FIS Cup `/m/lista-rankingowa-fis-cup/…`): COC Männer jede Saison auf den Punkt gleich,
-    2016/17 bei zwei Springern 1 Punkt. COC Lake Placid 06./07.10.2023 am 2026-12-31 von der FIS geholt und lokal eingelesen (Cup-Stand mit allen drei Wettkämpfen;
-    Resultate nur 3208, bei 3204 und 3206 liegen hinter den FIS-Links Resultate eines Jugendanlasses in Oberwiesenthal, darum in `_replaced`). **Fehlt auf dem Server:** beim Deploy den Ordner hinkopieren und einlesen. Frauen nicht einzeln geprüft (gleiche Grenzen).
+    2016/17 bei zwei Springern 1 Punkt. COC Lake Placid 06./07.10.2023 am 2026-12-31 von der FIS geholt und eingelesen, lokal und auf dem Server (Cup-Stand mit allen drei Wettkämpfen;
+    Resultate nur 3208, bei 3204 und 3206 liegen hinter den FIS-Links Resultate eines Jugendanlasses in Oberwiesenthal, darum in `_replaced`). Frauen nicht einzeln geprüft (gleiche Grenzen).
   - COC-Quote: FIS Cup +1 kommt auf die Basisquote 4 (FRA 5, vorher bei uns 4).
   - Startplätze im Weltcup pro Anlass (einzeln, gemeinsam, Tournee): `STARTING_PLACES` und `startingPlaceRules` in `ranking-views.js`,
     Weltcup-Reglement Männer/Frauen Art. 4.1 und 4.2.2 (gemeinsame Anlässe). Geprüft 2026-12-23, jede Saison mit dem neuen Reglement vergleichen.
@@ -574,11 +574,11 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Danach (2026-12-31, deployt a003f8e 10:43, Eintrag cd89df6 im sieberlab-Repo, nicht gepusht): Eine Periode gilt als fertig, sobald die nächste des gleichen Cups begonnen hat (nach VII ab 1. Mai), auch mit
   abgesagten Wettkämpfen («vollständig, 7 von 8 Wettkämpfen ausgetragen», `rankings._over`). Nachgeholte Wettkämpfe zählen zur Periode, in der sie
   stattfinden; am Freitag vor dem Periodenbeginn der FIS-Liste (Lahti 01.03.2024) zur neuen (`_resolver`; vorher bei uns zur alten).
-- Danach (2026-12-31, noch nicht deployt): Periode II 2025/26 der Frauen aus der FIS-Liste (Klingenthal 25.10.2025 war bei uns Periode I); abgekürzte Namen
+- Danach (deployt 11329f9 2026-12-31 12:03, Eintrag 84db4db im sieberlab-Repo, nicht gepusht): Periode II 2025/26 der Frauen aus der FIS-Liste (Klingenthal 25.10.2025 war bei uns Periode I); abgekürzte Namen
   der WC-Stände 2022/23 und 2023/24 («LARSON C.») nach Geschlecht zugeordnet, in den Listen der volle Name. Alle WCAL-Listen seit Herbst 2025 (474 Zeilen)
   und die FIS-Quote für Periode IV 2026/27 (Männer, Frauen) stimmen.
-- Danach (2026-12-31, noch nicht deployt): Bei mehreren Cup-Ständen vom letzten Tag gilt der mit den meisten gewerteten Wettkämpfen, nicht der höchste Codex. Es fehlte der letzte
-  Wettkampf bei ICOC W 2025/26 (Oberhof 15.02.2026), COC M 2021/22, WC W 2020/21, GP W 2017 und OPA M 2016/17. Der erste Import danach liest diese Dateien einmal neu.
+- Danach (deployt 11329f9 2026-12-31 12:03, Eintrag 84db4db im sieberlab-Repo, nicht gepusht): Bei mehreren Cup-Ständen vom letzten Tag gilt der mit den meisten gewerteten Wettkämpfen, nicht der höchste Codex. Es fehlte der letzte
+  Wettkampf bei ICOC W 2025/26 (Oberhof 15.02.2026), COC M 2021/22, WC W 2020/21, GP W 2017 und OPA M 2016/17. Auf dem Server am 2026-12-31 eingelesen.
   Druckfehler der FIS im Datum: `DATE_FIXES` in `sie/standings.py` (Iron Mountain 03.03.2023).
 - **Lokal kein Import von Hand nach «Server-DB holen»:** Die DB ist dann neuer als das lokale PDF-Archiv, `import_standings` nimmt ältere Stände. Zuerst «Update week».
 - Gegenprobe: 17 von 21 WCAL-Listen und 20 von 27 veröffentlichten Quotentabellen gleich; Rest einzelne Plätze. Mit den hergeleiteten COC-Perioden 22 von 27.
