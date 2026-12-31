@@ -561,7 +561,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Seto (WC Klingenthal 13.12.2025, DSQ zu spät gestartet) ist richtig (Daniel, 2026-12-27): `api.DSQ_KEEPS`, vorher `LIST_RANKS`; der Fall löst sich beim nächsten Import. Alle
   anderen DSQ im Final 2025/26 (Material) verloren laut Cup-Ständen auch den 1. Durchgang, das Datum `DSQ_LOSES_ALL` (2025-05-01) bleibt.
 
-## Weltcup-Quote: Regeln pro Saison, JWM-Plätze (2026-12-31, gepusht, noch nicht deployt)
+## Weltcup-Quote: Regeln pro Saison, JWM-Plätze (2026-12-31, deployt f0a2c3c 10:24, Eintrag e0219be im sieberlab-Repo, nicht gepusht)
 
 - Lists › World Cup Quota rechnet jede Saison nach ihren Regeln (`WC_LIST_RULES` in `sie/rankings.py`, Tabelle und Quellen in der README). Männer:
   bis 2020/21 WRL Top 55, 6 pro Nation, niemand rückt nach, höchstens 7; 2021/22 und 2022/23 Allocation List Top 50, 6 mit Nachrücken, höchstens 7;
