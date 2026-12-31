@@ -13,7 +13,7 @@ def database() -> sqlite3.Connection:
     c.executescript("""
         CREATE TABLE cup_standing(cup, gender, season, name, nsa, fis_code, rank, total, points);
         CREATE TABLE cup_standing_event(cup, gender, season, event_no, place, date);
-        CREATE TABLE jumper(fis_code, name, nsa, birth_year);
+        CREATE TABLE jumper(fis_code, name, nsa, birth_year, surname, firstname);
     """)
     events = [("WC", "2025/2026", 1, "2026-03-01"), ("WC", "2026/2027", 1, "2026-11-28"), ("WC", "2026/2027", 2, "2026-12-05"),
               ("GP", "2026", 1, "2026-08-08"), ("COC", "2026", 1, "2026-08-15"), ("COC", "2026/2027", 1, "2026-12-12")]
@@ -23,7 +23,7 @@ def database() -> sqlite3.Connection:
               ("GP", "2026", 2, {1: 50}), ("COC", "2026", 3, {1: 100}), ("COC", "2026/2027", 3, {1: 60})]
     c.executemany("INSERT INTO cup_standing VALUES (?, 'M', ?, ?, 'SUI', ?, 0, 0, ?)",
                   [(cup, s, f"J{f}", f, json.dumps(p)) for cup, s, f, p in points])
-    c.executemany("INSERT INTO jumper VALUES (?, ?, 'SUI', ?)", [(1, "J1", 2000), (2, "J2", 2004), (3, "J3", 2009)])
+    c.executemany("INSERT INTO jumper(fis_code, name, nsa, birth_year) VALUES (?, ?, 'SUI', ?)", [(1, "J1", 2000), (2, "J2", 2004), (3, "J3", 2009)])
     return c
 
 

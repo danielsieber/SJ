@@ -260,7 +260,7 @@ class CrlTests(unittest.TestCase):
         # made up on the Friday before a period (Lahti 2024 for Szczyrk): the new one; still inside a period: that one
         self.assertEqual([resolve(d) for d in ("2026-01-28", "2026-03-04", "2026-03-01")], [(2025, 6), (2025, 7), (2025, 6)])
         self.assertEqual(resolve("2026-02-25"), (2025, 6))     # P6 to 1 March (not 21 Feb)
-        self.assertEqual(resolve("2024-02-25"), (2023, 7))     # season without FIS dates: the rules
+        self.assertEqual(resolve("2024-02-25"), (2023, 6))     # season without FIS dates: the rules
         self.assertEqual(dates(2025, 6), ("2026-01-30", "2026-03-01"))
 
 

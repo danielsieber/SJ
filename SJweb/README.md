@@ -651,7 +651,7 @@ Die Seite liest die DB nur (read-only).
   | ab 2024/25 | Allocation List Top 45 | 5 | ja | 7 (mit COC und JWSC) |
 
   Quellen: FIS-Reglemente ab 2023/24, WCAL-PDFs ab Periode IV 2021/22, davor skijumping.pl, skokinarciarskie.pl, skispringen-news.de und die
-  Quotentabellen auf sportforen.de. Abweichungen bei einzelnen COC-Plätzen vor 2024/25: Periodendaten des COC nicht bekannt.
+  Quotentabellen auf sportforen.de. 22 von 27 Tabellen gleich (2026-12-31).
   Frauen vor 2026/27: keine Quote nach Rangliste, 6 pro Nation (Reglement Art. 2.3; `WOMEN_QUOTA_FROM`, `fixed`), auch in den Saisonlisten und Event › Team.
   JWSC-Plätze (`rankings.jwsc_quota`, Weltcup-Reglement Art. 4.1): die ersten 3 des Einzels, höchstens einer pro Nation, ohne
   Nachrücken (Lake Placid 2025 AUT, USA, AUT, SLO: in der FIS-Quote für Periode V 2025/26 nur AUT und USA). Gültig bis zur Woche vor
@@ -728,7 +728,7 @@ Die Seite liest die DB nur (read-only).
   die ersten 6 Nationen.
   - WRL: WC- und GP-Punkte der letzten 7 Perioden (WC-Reglement Art. 4.2.1). Die
     WC-Perioden wechseln jede Saison: aus dem Kopf der FIS-Listen `…WCSL.pdf` /
-    `…WCAL.pdf` (`standings.import_wc_periods`, Tabelle `ranking_period`), noch
+    `…WCAL.pdf` (`standings.import_wc_periods`, Tabelle `ranking_period`; fehlt eine Periode der Saison davor, aus der ältesten Liste der Saison), noch
     fehlende Perioden mit den Daten des Reglements. Geprüft mit der FIS-Liste nach P2 2026/27.
   - WC 45 / WC 35: Allocation List (Art. 4.2.2): Platz für Platz von oben, höchstens 5
     pro Nation, der Nächste rückt nach bis 45 (Damen gemeinsam: 35), Gleichstand auf
@@ -742,7 +742,7 @@ Die Seite liest die DB nur (read-only).
     der FIS (für P2, P3, P5, P6 2025/26, P1 und P4 2026/27; 2026-12-22: Ränge, Punkte, Quoten gleich).
     Damen: Quote fest 8 pro Nation (I-COC Art. 2.2); ältere Damen-Saisons als COC W.
     Perioden pro Saison (`PERIOD_ENDS`, jede Saison neu eintragen und prüfen, siehe CLAUDE.md); 2026/27: P1 bis 13.09., P2 bis 25.10., P3 bis 20.12., P4 bis 10.01., P5 bis 31.01.,
-    P6 bis 21.02., P7 bis Saisonende. 2024/25 und 2025/26 mit ihren eigenen Daten; davor die Daten von 2026/27.
+    P6 bis 21.02., P7 bis Saisonende. 2024/25 und 2025/26 mit ihren eigenen Daten; 2015/16 bis 2023/24 aus den Punkten pro Periode auf skokinarciarskie.pl hergeleitet (CRL und FIS Cup); davor die Daten von 2026/27.
   - COC / ICOC / FC Quota: eine Periode mit ihren Wettkämpfen und der Summe, Gleichstand
     nach Siegen, dann Rängen; fett die Beste jeder Nation, grün die ersten 3 davon; Spalte
     Diff: die 3 mit Vorsprung auf die Beste der 4. Nation, die anderen mit Rückstand auf

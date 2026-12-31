@@ -1,6 +1,8 @@
 import json
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from sie import api, db, paths, standings
 
@@ -153,6 +155,65 @@ class RoundStatsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ImportTests(unittest.TestCase):
+    def test_short_names(self):
+        """«LARSON C.» of a men's list: Casey, not Cara; two men with the same letter: nobody."""
+        connection = db.connect(":memory:")
+        connection.executemany("INSERT INTO jumper(fis_code, surname, firstname, nsa, gender) VALUES (?,?,?,?,?)",
+                               [(1, "LARSON", "Casey", "USA", "M"), (2, "LARSON", "Cara", "USA", "W"),
+                                (3, "KOS", "Lovro", "SLO", "M"), (4, "KOS", "Luka", "SLO", "M")])
+        connection.executemany("INSERT INTO cup_standing(cup, gender, season, name, nsa, points) VALUES ('WC','M','2022/2023',?,?,'{}')",
+                               [("LARSON C.", "USA"), ("KOS L.", "SLO")])
+        db.set_meta(connection, "standings_parser", standings.PARSER_VERSION)
+        with tempfile.TemporaryDirectory() as folder:
+            standings.import_standings(connection, Path(folder))
+        self.assertEqual([tuple(r) for r in connection.execute("SELECT name, fis_code FROM cup_standing ORDER BY name")],
+                         [("KOS L.", None), ("LARSON C.", 1)])
+        connection.close()
+
+    def test_the_last_list_of_the_day(self):
+        """Two lists of the last day: the one with the most competitions, whatever its codex; read once only."""
+        lists = {"2022JP4006STC.pdf": 3, "2022JP4044STC.pdf": 2, "2022JP4005STC.pdf": 1}
+        read = []
+
+        def one(path, gender):
+            read.append(path.name)
+            return {"title": "", "head": "Cup Standing", "events": [{"no": 1, "place": "Zakopane", "date": "2022-03-12"}],
+                    "rows": [{"rank": 1, "name": "A B", "nsa": "AUT", "total": lists[path.name],
+                              "points": {no + 1: 1 for no in range(lists[path.name])}}]}
+        connection = db.connect(":memory:")
+        with tempfile.TemporaryDirectory() as folder:
+            day = Path(folder) / "2022-03-13 M COC Zakopane HS140"
+            day.mkdir()
+            for name in lists:
+                (day / name).write_bytes(b"x")
+            with mock.patch.object(standings, "read_standings", one):
+                self.assertEqual(standings.import_standings(connection, Path(folder)), 1)
+                self.assertEqual(standings.import_standings(connection, Path(folder)), 0)
+        self.assertEqual(len(read), 3)
+        self.assertEqual([tuple(r) for r in connection.execute("SELECT total FROM cup_standing")], [(3,)])
+        self.assertTrue(connection.execute("SELECT file FROM cup_standing_file").fetchone()[0].endswith("2022JP4006STC.pdf"))
+        connection.close()
+
+    def test_periods_of_the_season_before(self):
+        """The newest list of the season has only the last periods of the season before; those missing: from the oldest."""
+        lists = {"2026-08-09 W GP X": [(2, "2025-10-25", "2025-10-26"), (3, "2025-11-21", "2025-12-21"), (1, "2026-08-01", "2026-08-09")],
+                 "2026-12-20 W WC Y": [(3, "2025-11-22", "2025-12-21"), (4, "2025-12-31", "2026-01-11"), (5, "2026-01-16", "2026-01-25"),
+                                       (1, "2026-08-01", "2026-08-09"), (2, "2026-09-19", "2026-10-25")]}
+        connection = db.connect(":memory:")
+        with tempfile.TemporaryDirectory() as folder:
+            for name in lists:
+                (Path(folder) / name).mkdir()
+                (Path(folder) / name / "1WCAL.pdf").write_bytes(b"")
+            with mock.patch.object(standings, "read_wc_periods", lambda path: lists[path.parent.name]):
+                standings.import_wc_periods(connection, Path(folder))
+                standings.import_wc_periods(connection, Path(folder))
+        rows = {(r[0], r[1]): r[2] for r in connection.execute("SELECT season, period, start FROM ranking_period")}
+        self.assertEqual(rows[(2025, 2)], "2025-10-25")
+        self.assertEqual(rows[(2025, 3)], "2025-11-22")   # the newest list counts
+        connection.close()
 
 
 class WcPeriodTests(unittest.TestCase):

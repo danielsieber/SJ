@@ -32,7 +32,7 @@ the top 3 of the COC period and of the individual JWSC, one per nation.
 
 The periods are cut by the dates of the rules of the season (PERIOD_ENDS;
 the FIS changes them every season: add each new one). Seasons not listed
-there: the dates of 2026/27 (the dates before 2024/25 are not known here).
+there (before 2015/16): the dates of 2026/27.
 """
 
 from __future__ import annotations
@@ -50,6 +50,17 @@ ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII"]
 # and page 1 of the COC quota list (links: Lists > FIS links). 2024/25 and 2025/26: the editions of then (web.archive.org);
 # a quota list gives the first and last competition of a period, so the ends lie in the gaps between them.
 PERIOD_ENDS = {
+    # 2015/16 to 2023/24: derived from the points per period of the CRL and the FIS Cup list on skokinarciarskie.pl
+    # (2026-12-31): the only cuts between two competitions with which the sums of the jumpers agree
+    2015: [(8, 30), (10, 4), (12, 20), (1, 10), (1, 31), (2, 28)],
+    2016: [(8, 28), (10, 2), (12, 18), (1, 8), (1, 29), (2, 26)],
+    2017: [(8, 27), (10, 3), (12, 17), (1, 7), (1, 28), (3, 4)],
+    2018: [(8, 26), (10, 3), (12, 23), (1, 6), (1, 27), (3, 3)],
+    2019: [(8, 18), (10, 6), (12, 22), (1, 6), (2, 2), (3, 1)],
+    2020: [(8, 23), (10, 4), (12, 20), (1, 10), (1, 31), (2, 28)],
+    2021: [(8, 29), (10, 3), (12, 19), (1, 9), (1, 30), (3, 6)],
+    2022: [(9, 4), (10, 9), (12, 18), (1, 8), (2, 5), (2, 26)],
+    2023: [(9, 10), (10, 15), (12, 17), (1, 7), (1, 28), (2, 25)],
     2024: [(9, 1), (10, 6), (12, 22), (1, 6), (1, 26), (3, 2)],
     2025: [(9, 21), (10, 26), (12, 21), (1, 6), (1, 25), (3, 1)],
     2026: [(9, 13), (10, 25), (12, 20), (1, 10), (1, 31), (2, 21)],
@@ -150,13 +161,17 @@ def _load(connection: sqlite3.Connection, cups: tuple, gender: str, resolve=None
                        "place": row["place"], "date": row["date"], "period": (resolve or period_of)(row["date"])}
     jumpers: dict[str, dict] = {}
     # the newest nation: of the jumper list, else of his newest standings (a change of nation: «nsa_old»)
-    current = {r["fis_code"]: r["nsa"] for r in connection.execute("SELECT fis_code, nsa FROM jumper WHERE nsa IS NOT NULL")}
+    listed = connection.execute("SELECT fis_code, nsa, surname, firstname FROM jumper").fetchall()
+    current = {r["fis_code"]: r["nsa"] for r in listed if r["nsa"]}
+    # World Cup lists 2022/23 and 2023/24 shorten names («EMBACHER S.»): the full one of the jumper list
+    full = {r["fis_code"]: f"{r['surname']} {r['firstname']}" for r in listed if r["surname"] and r["firstname"]}
     rows = connection.execute(f"SELECT cup, season, name, nsa, fis_code, points FROM cup_standing "
                               f"WHERE cup IN ({marks}) AND gender = ?", (*cups, gender)).fetchall()
     rows.sort(key=lambda r: (int(r["season"][:4]), len(r["season"])))   # summer «2026» before winter «2026/2027»
     for row in rows:
         key = str(row["fis_code"]) if row["fis_code"] else f"{row['name']}|{row['nsa']}"
-        jumper = jumpers.setdefault(key, {"fis_code": row["fis_code"], "name": row["name"], "nsa": row["nsa"],
+        name = full.get(row["fis_code"], row["name"]) if re.search(r" [^ ]\.$", row["name"]) else row["name"]
+        jumper = jumpers.setdefault(key, {"fis_code": row["fis_code"], "name": name, "nsa": row["nsa"],
                                           "events": {}, "nsas": []})
         jumper["nsa"] = current.get(row["fis_code"], row["nsa"])
         if row["nsa"] not in jumper["nsas"]:

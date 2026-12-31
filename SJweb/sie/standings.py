@@ -251,6 +251,10 @@ def candidates(archive: Path) -> dict[tuple, list[Path]]:
     return {key: [path for _, path in sorted(files, reverse=True)] for key, files in found.items()}
 
 
+# dates printed wrong: (cup, gender, season, number of the event) -> the day of the result list
+DATE_FIXES = {("COC", "M", "2022/2023", 19): "2023-03-03"}   # Iron Mountain, «03 FEB 2023»
+
+
 def import_standings(connection: sqlite3.Connection, archive: Path, log=print) -> int:
     """Read the newest file of each cup, gender and season when it is new or
     changed (or the reading changed); jumpers found by name and NSA in the jumps."""
@@ -261,13 +265,15 @@ def import_standings(connection: sqlite3.Connection, archive: Path, log=print) -
         with connection:   # all read again (the seasons may be cut differently)
             for table in ("cup_standing", "cup_standing_event", "cup_standing_file"):
                 connection.execute(f"DELETE FROM {table}")
-    fis = {}
-    for surname, firstname, nsa, code in connection.execute("SELECT surname, firstname, nsa, fis_code FROM jumper"):
+    fis, sex = {}, {}
+    for surname, firstname, nsa, code, of in connection.execute("SELECT surname, firstname, nsa, fis_code, gender FROM jumper"):
+        sex[code] = of
         fis[(f"{surname or ''} {firstname or ''}".strip().upper(), nsa)] = code
     for name, nsa, code in connection.execute(
             "SELECT name_pdf, nsa, fis_code FROM jump WHERE name_pdf IS NOT NULL AND nsa IS NOT NULL GROUP BY name_pdf, nsa"):
         fis[(name.upper(), nsa)] = code
-    # «NIKAIDO R.» (older World Cup lists): surname and the first letter, when only one jumper has them
+    # «NIKAIDO R.» (older World Cup lists): surname and the first letter, when only one jumper of the
+    # gender has them (LARSON C.: Casey, not Cara; SATO Y.: Yukiya, not Yuzuki)
     initials: dict[tuple, set] = {}
     for (name, nsa), code in fis.items():
         parts = name.split(" ")
@@ -275,32 +281,41 @@ def import_standings(connection: sqlite3.Connection, archive: Path, log=print) -
             if parts[i][:1].isalpha():
                 initials.setdefault((f"{' '.join(parts[:i])} {parts[i][0]}.", nsa), set()).add(code)
 
-    def code_of(name: str, nsa: str):
+    def code_of(name: str, nsa: str, gender: str):
         key = (name.upper(), nsa)
         if key in fis:
             return fis[key]
-        codes = initials.get(key, set())
+        codes = {code for code in initials.get(key, ()) if (sex.get(code) or gender) == gender}
         return next(iter(codes)) if len(codes) == 1 else None
     count = 0
     for (cup, gender, season), paths_ in sorted(candidates(archive).items()):
-        # the newest file that is a standings list (an AC folder may hold another «…STC.pdf»)
-        for path in paths_[:5]:
-            file = f"{path.parent.name}/{path.name}"
-            size = path.stat().st_size
-            if known.get((cup, gender, season)) == (file, size):
-                data = None
+        # the newest file that is a standings list (an AC folder may hold another «…STC.pdf»); with several of the
+        # last day the one with the most competitions scored, the codex alone does not tell (Zakopane 13.03.2022: 4006 after 4044)
+        day = paths_[0].parent.name[:10]
+        newest = [path for path in paths_ if path.parent.name[:10] == day]
+        all_size = sum(path.stat().st_size for path in newest)
+        read = known.get((cup, gender, season))
+        if read and read[1] == all_size and read[0] in {f"{path.parent.name}/{path.name}" for path in newest}:
+            continue
+        data, most = None, -1
+        for path in newest + paths_[len(newest):][:4]:
+            if path not in newest and most >= 0:
+                break
+            name = f"{path.parent.name}/{path.name}"
+            size = all_size if path in newest else path.stat().st_size
+            if read == (name, size):
                 break
             try:
-                data = read_standings(path, gender)
+                found = read_standings(path, gender)
             except Exception as error:   # a broken PDF must not stop the import
-                log(f"  {file}: {error}")
+                log(f"  {name}: {error}")
                 continue
-            if is_standings(data, next(k for k in KINDS if path.name.endswith(f"{k}.pdf"))):
-                break
-            if path == paths_[0]:   # the newest file is not read: say so (an older one is used)
-                log(f"  {file}: not read as standings ({len(data['rows'])} rows), an older list is used")
-        else:
-            continue
+            if is_standings(found, next(k for k in KINDS if path.name.endswith(f"{k}.pdf"))):
+                scored = len({no for r in found["rows"] for no, value in r["points"].items() if value})
+                if scored > most:   # equal: the higher codex (first here), it may hold corrected points
+                    data, most, file, file_size = found, scored, name, size
+            elif path == paths_[0]:   # the newest file is not read: say so (an older one is used)
+                log(f"  {name}: not read as standings ({len(found['rows'])} rows), an older list is used")
         if data is None:
             continue
         with connection:
@@ -313,12 +328,22 @@ def import_standings(connection: sqlite3.Connection, archive: Path, log=print) -
             connection.executemany(
                 "INSERT OR REPLACE INTO cup_standing(cup, gender, season, name, nsa, fis_code, rank, total, points) "
                 "VALUES (?,?,?,?,?,?,?,?,?)",
-                [(cup, gender, season, r["name"], r["nsa"], code_of(r["name"], r["nsa"]), r["rank"],
+                [(cup, gender, season, r["name"], r["nsa"], code_of(r["name"], r["nsa"], gender), r["rank"],
                   r["total"], json.dumps(r["points"])) for r in data["rows"]])
             connection.execute("INSERT OR REPLACE INTO cup_standing_file(cup, gender, season, file, size) "
-                               "VALUES (?,?,?,?,?)", (cup, gender, season, file, size))
+                               "VALUES (?,?,?,?,?)", (cup, gender, season, file, file_size))
         count += 1
-    with connection:
+    with connection:   # misprints of the FIS
+        for key, day in DATE_FIXES.items():
+            connection.execute("UPDATE cup_standing_event SET date = ? WHERE cup = ? AND gender = ? AND season = ? "
+                               "AND event_no = ? AND date != ?", (day, *key, day))
+    with connection:   # those without a jumper so far: perhaps he is in the lists now
+        for cup, gender, season, name, nsa in connection.execute(
+                "SELECT cup, gender, season, name, nsa FROM cup_standing WHERE fis_code IS NULL").fetchall():
+            code = code_of(name, nsa, gender)
+            if code:
+                connection.execute("UPDATE cup_standing SET fis_code = ? WHERE cup = ? AND gender = ? AND season = ? "
+                                   "AND name = ? AND nsa = ?", (code, cup, gender, season, name, nsa))
         db.set_meta(connection, "standings_parser", PARSER_VERSION)
     return count
 
@@ -351,7 +376,8 @@ def import_wc_periods(connection: sqlite3.Connection, archive: Path, log=print) 
     """The World Cup periods of each season from the newest World Ranking
     List (…WCSL.pdf) or Allocation List (…WCAL.pdf) per gender and season of
     the archive; each lists the 7 periods it counts (the summer periods 1, 2
-    in the season of their year)."""
+    in the season of their year). Periods of the season before still missing (no
+    list of then: women 2025/26 II) come from the oldest list of the season."""
     files: dict[tuple, list] = {}
     for path in list(archive.glob("*/*WCAL.pdf")) + list(archive.glob("*/*WCSL.pdf")):
         parts = path.parent.name.split(" ")
@@ -365,7 +391,7 @@ def import_wc_periods(connection: sqlite3.Connection, archive: Path, log=print) 
     except sqlite3.OperationalError:
         return 0
     count = 0
-    for (gender, _), paths_ in sorted(files.items()):
+    for (gender, first_year), paths_ in sorted(files.items()):
         for _, _, path in sorted(paths_, reverse=True)[:3]:
             file = f"{path.parent.name}/{path.name}"
             if file in known:
@@ -385,6 +411,23 @@ def import_wc_periods(connection: sqlite3.Connection, archive: Path, log=print) 
                                        "end, file) VALUES ('WC',?,?,?,?,?,?)", (gender, season, period, start, end, file))
             count += 1
             break
+        season = first_year
+        have = {r[0] for r in connection.execute("SELECT period FROM ranking_period WHERE cup = 'WC' AND gender = ? "
+                                                 "AND season = ?", (gender, season - 1))}
+        oldest = min(paths_)[2]
+        file = f"{oldest.parent.name}/{oldest.name}"
+        if len(have) == 7 or file in known:
+            continue
+        try:
+            periods = read_wc_periods(oldest)
+        except Exception as error:
+            log(f"  {file}: {error}")
+            continue
+        with connection:
+            for period, start, end in periods:
+                if (int(start[:4]) if int(start[5:7]) >= 5 else int(start[:4]) - 1) == season - 1 and period not in have:
+                    connection.execute("INSERT INTO ranking_period(cup, gender, season, period, start, end, file) "
+                                       "VALUES ('WC',?,?,?,?,?,?)", (gender, season - 1, period, start, end, file))
     return count
 
 
