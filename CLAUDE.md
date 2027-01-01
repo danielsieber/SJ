@@ -586,7 +586,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Gegenprobe: 17 von 21 WCAL-Listen und 20 von 27 veröffentlichten Quotentabellen gleich; Rest einzelne Plätze. Mit den hergeleiteten COC-Perioden 22 von 27.
   Nicht belegt: Reglemente vor 2023/24 (nur Medien und Foren), Frauen vor 2019/20.
 
-## K.-o.-Rangliste ohne Final, Warnung «PDF not read» (2027-01-01, gepusht, Deploy folgt)
+## K.-o.-Rangliste ohne Final, Warnung «PDF not read» (2027-01-01, deployt 613feb0 18:47, Eintrag 97312ff im sieberlab-Repo, nicht gepusht)
 
 - Garmisch 01.01.2027 (0024): 2. Durchgang abgesagt, RL = RL1, ohne die Zeile «Not Qualified for Final round» zwischen den Duellsiegern mit Lucky Losern
   und den übrigen Verlierern. Die Prüfung in SJpdf verwarf darum beide PDFs; jetzt `_ko_groups` in `pdf2xlsx_Resultate.py`. 200 Tournee-Listen geprüft.
