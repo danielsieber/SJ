@@ -66,7 +66,7 @@ def all_rankings(connection: sqlite3.Connection, gender: str = "M", until: str |
         lists[key] = values
         columns.append({"key": key, "count": len(values), **more})
 
-    # the values of the SJELO list of the day (not chained over the weeks)
+    # the values of the SJELO list of the day
     values = data["elo_lists"][at]
     elo = {f: [round(values[f]), ranks[at]] for f, ranks in data["elo"].items() if ranks[at] and f in values}
     add("SJELO", elo)

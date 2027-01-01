@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2027-01-01 (K.-o.-Rangliste ohne Final)
+Zuletzt aktualisiert: 2027-01-01 (SJELO ab HS 85, Springer › SJELO; Deploy wartet, Server-SSD voll)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -585,6 +585,16 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Ränge, eine Nation kann zweimal vorkommen); Event › SJELO: Beschriftung «42. [Flagge] TRUNZ F. 31./27.» (Rang nach SJELO zuvorderst).
 - Gegenprobe: 17 von 21 WCAL-Listen und 20 von 27 veröffentlichten Quotentabellen gleich; Rest einzelne Plätze. Mit den hergeleiteten COC-Perioden 22 von 27.
   Nicht belegt: Reglemente vor 2023/24 (nur Medien und Foren), Frauen vor 2019/20.
+
+## SJELO ab HS 85 mit festem Platz, Springer › SJELO (2027-01-01, gepusht, NICHT deployt: SSD des Servers voll)
+
+- **Server-SSD voll** (01.01.2027 23:55: 193 von 193 GB, 0 frei). Grösste Posten, nicht von uns: Cache von Jellyfin 50 GB, Docker-Images 62 GB, Build-Cache 55 GB,
+  `services/vantage` 16 GB. SIE: 0.75 GB auf der SSD, 11 GB auf der HDD. Nichts selber aufräumen (Marius/Robin). Vor dem Deploy `df -h /` prüfen.
+- **SJELO** (`sie/tournament.py`): nur Schanzen ab HS 85 (`MIN_HS`, ICR Normal Hill), 1500 hat ein fester Platz: Männer 200, Frauen 80 (`PLACE_1500`), vorher der
+  Median (ein Kinderanlass hob am 29.01.2023 alle um 180 Punkte). Listen nicht mehr verkettet: jede Grafik zeigt den Wert der Liste des Tages. `MODEL_VERSION` 4:
+  nach dem Deploy auf dem Server einmal alles neu rechnen (`py -m sie.precompute --force`, lokal ca. 3 Min.).
+- Springer › SJELO (neu, `jumper_sjelo.py`, `sjelo-view.js`): Wettkämpfe (Tabelle, «Erw.» immer im Feld des 1. Durchgangs) und Verlauf (Linie, Säule pro Wettkampf,
+  Perioden, Ort und Cup, anfangs 4 Monate). Event › SJELO: Springer und Feldstärke (Herleitung). Richter › Ranking statt Compare. README.
 
 ## K.-o.-Rangliste ohne Final, Warnung «PDF not read» (2027-01-01, deployt 613feb0 18:47, Eintrag 97312ff im sieberlab-Repo, nicht gepusht)
 

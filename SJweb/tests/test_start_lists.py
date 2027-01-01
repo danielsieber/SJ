@@ -109,6 +109,23 @@ class FieldTests(unittest.TestCase):
         self.add_round(4, "W", "2027JP0034", range(1, 15), "2026-12-30")   # without a qualification
         self.assertEqual(seen()[1], ("0034", "2026-12-30", 14, "R1", False))
 
+    def test_detail_gives_the_same_strength(self):
+        self.add_round(2, "W", "2027JP0363", range(6, 21))   # the best five do not start, 1 (DNS) never jumped
+        history = {"dates": ["2026-12-21"], "jumpers": [{"fis_code": f, "elo": [2000 - 10 * f]} for f in range(1, 25)]}
+        reader = api.open_readonly(self.path)
+        self.addCleanup(reader.close)
+        with mock.patch.object(golf.tournament, "elo_history", lambda *a, **k: history), \
+                mock.patch.object(golf, "_starts", lambda *a: lambda day: set(range(2, 21))):
+            entry, = golf.field_strengths(reader, 1)["events"]
+            detail, = golf.field_detail(reader, 1)["events"]
+        self.assertEqual({k: detail[k] for k in entry}, entry)
+        self.assertEqual([x["fis"] for x in detail["start_list"]], list(range(6, 21)))
+        self.assertEqual([(x["fis"], x["starts"]) for x in detail["best"]][:5], [(2, False), (3, False), (4, False), (5, False), (6, True)])
+        self.assertEqual([x["fis"] for x in detail["absent"]], [1])   # not active
+        self.assertEqual((detail["start_list"][0]["place"], detail["gap"]), (5, -40.0))
+        # the rank in the whole list: 1, not active, is counted
+        self.assertEqual((detail["start_list"][0]["rank"], detail["best"][0]["rank"], detail["absent"][0]["rank"]), (6, 2, 1))
+
     def test_two_qualifications_after_a_competition(self):
         self.add_round(3, "W", "2027JP0036", range(1, 13))   # the one of the first day listed after it (Villach 2026)
         self.add_round(5, "Q", "2027JP0035", range(1, 17))

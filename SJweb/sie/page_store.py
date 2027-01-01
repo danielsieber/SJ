@@ -20,7 +20,7 @@ from contextlib import closing
 from datetime import date, timedelta
 from pathlib import Path
 
-from . import api, tournament
+from . import api, jumper_sjelo, tournament
 
 WEEKS = 52   # SJELO lists computed ahead: the last Sundays
 SCHEMA = """
@@ -42,6 +42,7 @@ def _code(*names: str) -> str:
 
 EVENT_CODE = _code("api.py", "page_store.py")
 LIST_CODE = _code("api.py", "tournament.py", "page_store.py")
+JUMPER_SJELO_CODE = _code("api.py", "jumper_sjelo.py", "team.py", "tournament.py", "page_store.py")
 
 
 def path(db_path: Path | str) -> Path:
@@ -147,6 +148,13 @@ def jumper(connection: sqlite3.Connection, db_path: Path | str, fis_code: int) -
     parts = [pieces.get(e["comp_id"]) or dumps(api.competition_entries(connection, e["comp_id"], fis_code)[fis_code])
              for e in events]
     return b'{"events":[' + b",".join(parts) + b"]," + dumps(rest)[1:]
+
+
+def jumper_against_sjelo(connection: sqlite3.Connection, db_path: Path | str, fis_code: int, store=None) -> bytes:
+    """/api/jumper/<fis>/sjelo: Jumper > SJELO, computed at the first visit, valid until results change."""
+    data = api.data_stamp(connection)
+    return cached(db_path, f"jumper-sjelo/{fis_code}", data and f"{JUMPER_SJELO_CODE}|{data}",
+                  lambda: jumper_sjelo.results(connection, fis_code, store))
 
 
 def refresh(connection: sqlite3.Connection, db_path: Path | str, log=print) -> None:

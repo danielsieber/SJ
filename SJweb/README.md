@@ -116,13 +116,13 @@ Die Seite liest die DB nur (read-only).
     | `gate.round` | Gate |
     | `wind.round` | Wind |
     | `distance.round` / `.compare` / `.jumpers` / `.ranking` / `.groups` | Distance (Startpos., Punkte-Linien) / D1 / D2 / D3 / Distance NSA, Jahrgang |
-    | `judges.round` / `.compare` / `.jumpers` | Judges / wie DGW3 mit den Jurypunkten / Springer |
+    | `judges.round` / `.jumpers` / `.ranking` | Judges / Springer / Einfluss der Haltungspunkte auf das Klassement |
     | `points.round` / `points.compare` | P2 / P1 |
     | `dgw.round` / `.compare` / `.jumpers` / `.ranking` / `.groups` | DGW2 / DGW3 + DGW1 / Springer / Rangliste (früher unter DGW3) / DGW4 |
     | `field.all` / `field.round` | F1 / F2 |
     | `info`, `results.01T` | Info (auch der frühere Tab Fair), Durchgangs-Tab |
     | `team` | neu 2026-12-29 |
-    | `sjelo` | neu 2026-12-30 |
+    | `sjelo.jumpers` / `sjelo.field` | Resultat gegenüber dem SJELO (bis 2027-01-01 `sjelo`) / Herleitung der Feldstärke |
 
   Trial und Qualification ohne Nummer (nur eine pro Codex).
 - Resultat, Vergleich und Verlauf (`sie/static/result-views.js`, seit 2027-01-01):
@@ -138,9 +138,19 @@ Die Seite liest die DB nur (read-only).
   - Points · Jumpers (`renderDuel`): zwei Springer, woher der Abstand kommt, Schritt für Schritt: Richter = Differenz der Jpts; Speed = Differenz des
     Speed ± Trend × Meter pro km/h (`metresPerKmh`) × Meterwert (Schätzung); Sprung = Rest. Die Summe ist genau der Abstand in der Rangliste. Nur
     Durchgänge, in denen beide gesprungen sind.
+  - Judges · Ranking (`renderJudgesRanks`, statt Judges · Compare rounds): pro Einzelwettkampf eine Säule pro Springer in der Reihenfolge der Rangliste:
+    Plätze, die er durch die Haltungspunkte gewonnen (grün) oder verloren (rot) hat, gegenüber einer Rangliste ohne Jpts (= alle hätten die gleichen
+    Noten: pro Sprung der Median). Verglichen nur in der Gruppe (`judgesRanks`): Finalisten, im 1. Durchgang Ausgeschiedene, im K.-o. Sieger und Verlierer; gestrichelt die
+    Grenze. Darüber, wer nur dank der Noten im Final war und wer ihn deswegen verpasst hat (`judgesCut`, nicht im K.-o.). Unten: Rang · Name · Rang ohne
+    Haltungspunkte. Ränge aus `/api/competition/<id>/team`. Gelber Balken auch über den Namen und für den gleichen Springer in allen Wettkämpfen,
+    ein Tooltip mit einer Spalte pro Wettkampf.
   - Course («Verlauf», `renderCourse`): pro Quali- und Wettkampfdurchgang in Startreihenfolge Gate (Linie: Gate der Jury), Wind und Punkte mit der
     Führung (Namen: `leadNames`, wo Platz ist); gestrichelt jeder Gatewechsel. Tabelle darunter: Median von Wind, Speed, Weite und DGW pro Gate-Block.
-- SJELO (`sie/static/sjelo-view.js`, Daten von `/api/competition/<id>/team`): Resultat gegenüber dem SJELO, eine Grafik, die Einzelwettkämpfe untereinander. x: Springer
+- SJELO · Field strength (`renderFieldStrength` in `sjelo-view.js`, `/api/ranking?list=golf&part=field&comp=<id>` = `golf.field_detail`): Herleitung der Feldstärke
+  eines Einzelwettkampfs (Knöpfe bei mehreren). Nebeneinander die besten 30 der Startliste und die besten 30 der Welt, je mit dem Rang der SJELO-Liste (dort zählen auch nicht aktive, darum Lücken), dazwischen die
+  Differenz pro Zeile; grün: in beiden Listen; Springer unter der Maus in beiden gelb. Rechts die Rechnung (Mittel, Abstand, 10^(Abstand / 600)), SJP pro Rang und wer
+  zählt (ohne SJELO, nicht aktive). Immer frisch aus den SJELO-Listen gerechnet, die übrigen Seiten nehmen für vergangene Wettkämpfe den Wert der letzten Nacht.
+- SJELO · Jumpers (`sie/static/sjelo-view.js`, Daten von `/api/competition/<id>/team`): Resultat gegenüber dem SJELO, eine Grafik, die Einzelwettkämpfe untereinander. x: Springer
   nach SJELO vor dem Anlass (Liste vom Sonntag davor, für alle Wettkämpfe gleich), links der schwächste; y: SJELO-Skala. Säule vom eigenen SJELO bis zu dem, das zu
   seinem Rang im Feld gehört (Rang 5 = das fünftbeste SJELO, `sjeloField`), grün besser, rot schlechter; Zahl = Differenz in SJELO. Namen einmal zuunterst:
   «25. [Flagge] SIEBER M. 19./15.» = Rang nach SJELO (im letzten Wettkampf mit Rang), Flagge, Name, Ränge der Wettkämpfe (– ohne Rang, dort leer); Favoriten rot. Feld: wer einen
@@ -304,7 +314,8 @@ Die Seite liest die DB nur (read-only).
     rechts, unter der Säule die Flagge aufrecht, darunter der Name gedreht
     (Platz nach dem längsten Namen, Favorit rot), die
     Distanz darüber; Farbe nach Zone (P bis K blau, K bis HS rot, über HS
-    dunkelrot, vor P grau). Hover markiert den Springer in allen Durchgängen.
+    dunkelrot, vor P grau). Hover: gelber Balken über Säule und Name, der gleiche
+    Springer in allen Durchgängen (`columnHover`, auch Judges · Ranking und Points · Jumpers; liegende Grafiken: `rowHover`).
     Dasselbe mit DGW (unter DGW3, eine Farbe, Favorit rot)
   - DGW3: alle Durchgänge in einem Diagramm über den ganzen Arbeitsbereich,
     DGW-Bänder der Ränge (Podest, Top 10 … Top 80; Hover: Durchgang und DGW
@@ -322,8 +333,6 @@ Die Seite liest die DB nur (read-only).
     heftet in diesen Grafiken darum keinen Tooltip an; alle
     anderen als kleine weisse Kugeln mit dunklem Rand, gleiche DGW
     nebeneinander (Beeswarm); dünne weisse Linien zwischen den Bändern.
-    Judges · Compare rounds: das Gleiche mit den Jurypunkten (`renderDgw3(w, BANDS_JUDGES)`), ohne Durchgänge ohne Jury;
-    Werte weit unter den anderen (Stürze, mehr als 2 Punkte unter den schlechtesten 5 %) als rotes ▼ unten, damit die Skala fein bleibt.
     DGW-Achse rechts. Bänder (alle solchen Diagramme): Podest gold, Top 10–30
     grün, Top 40 mittelblau, Top 50 hellblau, ab Top 60 rot (WC-Qualifikation
     = 50), Top 70, 80 heller
@@ -554,7 +563,9 @@ Die Seite liest die DB nur (read-only).
   | `jumps` | Tabelle aller Sprünge |
   | `results.ranks` | Schlussränge, Farbe = Stufe, DNQ unten |
   | `results.cup` | Cup-Punkte als Treppe je Cup und Saison aus den Standings-PDFs (auch Events ohne RL), Endrang, Tabelle Saison/Cup/Rang/Punkte/Leader |
-  | `results.gain` | Rang nach dem 1. DG minus Schlussrang je Wettkampf mit 2 DG (Wettkampf = W-Durchgänge bis zur Runde des Schlussrangs) |
+  | `results.gain` | Rang nach dem 1. DG minus Schlussrang je Wettkampf mit 2 DG (Wettkampf = W-Durchgänge bis zur Runde des Schlussrangs); unten Ort und Datum senkrecht («Engelb. 28.12.26») |
+  | `sjelo.time` | SJELO über die Zeit (`drawSjeloTime`): schwarze Stufenlinie = Wochenlisten (gelten ab Montag), senkrechte Linien = Ende der WC-Perioden (nach VII stärker), pro Einzelwettkampf eine Säule vom SJELO vor dem Anlass bis zu dem, das zum Schlussrang gehört; unter der Achse Ort und Cup («Engelb. COC», Cup in seiner Farbe), sobald Platz ist (sonst nur der erste Wettkampf des Anlasses, ohne die zu nahen; fehlte mehr als ein Viertel: nichts); anfangs 4 Monate, Zeitband unten |
+  | `sjelo.comps` | Resultat gegenüber dem SJELO (`renderJumperSjelo` in `sjelo-view.js`, `/api/jumper/<fis>/sjelo` = `jumper_sjelo.results`): Tabelle wie Sprünge, pro Event (Kopf: SJELO / Rang in der Liste) seine Quali- und Wettkampfdurchgänge (Training und Probe zählen auch im SJELO nicht) und nach dem letzten Durchgang jedes Einzelwettkampfs eine Zeile mit dem Schlussrang. Waagrechter Balken vom SJELO vor dem Anlass (Liste vom Sonntag davor, Punkt) bis zu dem, das zu seinem Platz im Feld des Durchgangs gehört; im 2. Durchgang zählt das ganze Feld des 1. (wer ausschied, ist geschlagen), «Erw.» bleibt darum gleich; eine Skala für alle Zeilen, ohne die tiefsten 3 % (Balken am Rand abgeschnitten, «◂» mit der Zahl neben dem Punkt). Gleiche Rechnung wie Event › SJELO (`sjeloField`); nur Springer mit SJELO zählen. Mixed-Anlässe und Anlässe vor seinem ersten SJELO fehlen. Antwort pro Springer in `sie-pages.db` bis zur nächsten Datenänderung |
   | `results.h2h` | Head-to-head: Punktedifferenz ÷ Meter Value je gemeinsamem Durchgang, Bilanz Durchgänge und Schlussränge |
   | `form` | wie bisher (4 Grafiken, Last 10/30/50/100) |
   | `speed.all` / `.top1` / `.top10` / `.top30` | ±Trend bzw. gegenüber der schnellsten, 10., 30. Speed; `.top1` unten auf −3 begrenzt, `.top10`/`.top30` feste Skala ±3 (`SPEED_SCALE`, `clampLow`): Werte darüber hinaus als rotes ▼/▲ am Rand, Tooltip mit dem echten Wert, in der Linie als ±3 gezählt (Messfehler bis 6 km/h; grössere lässt der Server weg) |
@@ -784,9 +795,10 @@ Die Seite liest die DB nur (read-only).
     Unten steht noch Elo/Golf für SJELO/SJP52.
   - SJELO (Tab-Titel SJ Ranking; intern Tournament, `sie/tournament.py`, `list=tournament`, `list=h2h&a=&b=`): Gesamtrangliste
     aller Cups aus Paarvergleichen. Jeder Wettkampf- und Qualifikationsdurchgang vergleicht jedes Paar
-    (Training und Probe zählen nicht, `COUNTED`); Punktdifferenz → weicher Sieg Φ(d / (σ√2)), Gewicht
+    (Training und Probe zählen nicht, `COUNTED`; nur Schanzen ab HS 85, `MIN_HS`, ICR: Normal Hill HS 85–109, seit 2027-01-01); Punktdifferenz → weicher Sieg Φ(d / (σ√2)), Gewicht
     0.5^(Alter/Halbwertszeit), jeder Sprung gleich (keine Obergrenze; `JUMP_CAP` = 0, `_cap` nur noch wählbar im Code).
-    Bradley-Terry (MM) → Stärke; Elo auf der Schachskala (400 = 10 : 1 pro Sprung, Median 1500, Kalibrierung c = 0.8),
+    Bradley-Terry (MM) → Stärke; Elo auf der Schachskala (400 = 10 : 1 pro Sprung, Kalibrierung c = 0.8). 1500 hat ein fester Platz der Liste: Männer 200, Frauen 80
+    (`PLACE_1500`, `_level_1500`, seit 2027-01-01; vorher der Median: 97 schwache Neue, davon 50 vom Kinderanlass Harrachov, hoben am 29.01.2023 alle um 180 Punkte),
     ± aus der Fisher-Information gegen das Feld. ▲▼ und Δ Elo gegen die Liste von X Tagen vorher.
     pts: erwartete Punkte pro Sprung gegen den Ersten (lineares Modell Springer + Durchgang).
     Standard seit 2026-12-14 (Ziel: eine aussagekräftige Liste der aktuellen Stärke): Alterung «weeks with jumping»
@@ -854,15 +866,15 @@ Die Seite liest die DB nur (read-only).
     17. gepunktet), für beide Listen gemeinsam (`sie.eloHistory`); ▶ zeichnet langsam; Doppelklick gross. Vergleich (2026-12-22):
     Klick auf Linie oder Namen rechts hält Springer in voller Farbe fest (beliebig viele, nochmals = loslassen, «Show all» = alle),
     der unter der Maus kommt dazu, die übrigen blass; beide Diagramme gemeinsam, auch das Ausblenden in der Legende (`focus`,
-    `state.linesPinned` pro Geschlecht für SJELO und SJP52, nicht gespeichert); Skala und Periodenlinien bleiben immer schwarz. SJELO verkettet (mittlere
-    Änderung der in beiden Eingestuften 0), auf dem Niveau der gewählten Liste (`elo_shift`): dort gleiche Werte. Lücke = nicht in der Liste (SJELO: weniger als 25
+    `state.linesPinned` pro Geschlecht für SJELO und SJP52, nicht gespeichert); Skala und Periodenlinien bleiben immer schwarz. SJELO: die Werte der
+    Liste des Tages (bis 2026-12-31 verkettet). Lücke = nicht in der Liste (SJELO: weniger als 25
     gewichtete Vergleiche): fein gestrichelt überbrückt (Rang geometrisch); vor dem ersten und nach dem letzten Wert keine Linie.
     Jede gerechnete Elo-Liste wird in der DB gespeichert (Tabelle `elo_list`, pro Geschlecht, Alterung und Tag, mit
     Fingerabdruck aus Modellversion und den gelesenen Sprüngen: ändert sich ein Sprung im Fenster, wird sie neu gerechnet);
-    das nächtliche Update rechnet Wochen- und Periodenlisten vor (`tournament.precompute`). `MODEL_VERSION` 3 (2026-12-20):
+    das nächtliche Update rechnet Wochen- und Periodenlisten vor (`tournament.precompute`). `MODEL_VERSION` 4 (2027-01-01):
     nach dem Deploy einmal alles neu, einige Minuten. Andere Alterungen nur noch im Code
     (`HISTORY_VARIANTS`, für Rückblick-Tests).
-- Wind · Compare rounds und unter DGW · Compare rounds: «Check: DGW over wind» wie in der
+- Wind · Compare rounds (bis 2027-01-01 auch unter DGW · Compare rounds): «Check: DGW over wind» wie in der
   Fairness (`renderFairCheckSection`, alle gezeigten Durchgänge, nicht pro Durchgang, da 3
   Sprünge pro Springer nötig). Field «Places for a few metres»: Legende und Tooltip nach
   Grösse (+10, +5, +2, −2, −5, −10 m).

@@ -8,13 +8,13 @@
 
 const J_SECTIONS = [["overview", "Overview"], ["jumps", "Jumps"], ["results", "Results"], ["mycharts", "★ My charts"], ["form", "Form"],
                     ["speed", "Speed"], ["wind", "Wind"], ["distance", "Distance"], ["dgw", "DGW"], ["judges", "Judges"],
-                    ["points", "Points"], ["hills", "Hills"]];
-const J_GROUPS = [["overview", "jumps", "results"], ["mycharts", "form", "speed", "wind", "distance", "dgw", "judges", "points"],
+                    ["points", "Points"], ["sjelo", "SJELO"], ["hills", "Hills"]];
+const J_GROUPS = [["overview", "jumps", "results"], ["mycharts", "form", "speed", "wind", "distance", "dgw", "judges", "points", "sjelo"],
                   ["hills"]];
 const J_VIEW_NAMES = {
   all: "All", top1: "vs 1st", top10: "vs 10th", top30: "vs 30th", event: "Event", ranks: "Ranks", cup: "Cup points",
   gain: "Round gain", h2h: "Head-to-head", training: "Training → comp.", consistency: "Consistency",
-  seasons: "Seasons", style: "Style bonus", luck: "Wind luck", start: "Start position", comps: "Competitions", weekends: "Per weekend",
+  seasons: "Seasons", style: "Style bonus", luck: "Wind luck", start: "Start position", comps: "Competitions", weekends: "Per weekend", time: "Over time",
 };
 const J_SECTION_VIEWS = {
   results: ["ranks", "cup", "gain", "h2h"],
@@ -24,10 +24,11 @@ const J_SECTION_VIEWS = {
   dgw: ["event", "top1", "top10", "top30", "training", "consistency", "seasons"],
   judges: ["all", "style"],
   points: ["top1", "top10", "top30", "comps"],
+  sjelo: ["comps", "time"],
   hills: ["top1", "top10", "top30"],
 };
 // Views that take fixed round types: only these buttons T/P/Q/C act (the others grey).
-const J_TYPES_USED = { "results.gain": "", "points.comps": "", "dgw.training": "", "dgw.consistency": "W" };
+const J_TYPES_USED = { "results.gain": "", "points.comps": "", "dgw.training": "", "dgw.consistency": "W", "sjelo.comps": "QW", "sjelo.time": "" };
 // the tabs of before (and the views of the first version)
 const J_OLD = { Jumps: "jumps", Form: "form", Points: "points.top1", DGW: "dgw.event", Results: "results.ranks",
                 Speed: "speed.all", Judges: "judges.all", Hills: "hills.top1", equipment: "overview", Equipment: "overview",
@@ -41,6 +42,8 @@ const jSection = (view) => String(view || "").split(".")[0];
 const J_RENDER = {
   jumps: (w) => renderJumpsTable(w),
   form: (w) => renderJumperForm(w),
+  "sjelo.comps": (w) => renderJumperSjelo(w, drawJumperSjelo),   // sjelo-view.js
+  "sjelo.time": (w) => renderJumperSjelo(w, drawSjeloTime),
   "results.ranks": (w) => { jumperLegend(w, false); renderResultsChart(w, jumperName()); },
   "results.cup": (w) => renderCupPoints(w),
   "points.comps": (w) => renderCupComps(w),
@@ -806,7 +809,9 @@ function roundGains() {
     const ends = event.result_rounds || [];
     let rounds = [];
     for (const round of [...event.rounds].sort((a, b) => a.round_no - b.round_no)) {
-      if (round.round_type === "W") rounds.push(round);
+      if (round.round_type !== "W") continue;
+      if (rounds.length && rounds[0].codex !== round.codex) rounds = [];   // another competition before (team, out after its 1st round)
+      rounds.push(round);
       const at = ends.indexOf(round.round_id);
       if (at < 0) continue;
       const final = (event.results || [])[at];
@@ -834,16 +839,20 @@ function renderRoundGain(w) {
     (mean === null ? "" : `, mean ${signedText(mean)}`));
   if (!rows.length) { element.parentElement.remove(); jPlaceholder(w, "No competition with two rounds."); return; }
   const option = baseOption("Competition", "Places won in the 2nd round");
-  option.grid = { left: 56, right: 24, top: 30, bottom: 40 };
-  option.xAxis = { type: "category", data: rows.map((r, i) => i + 1), name: "Competition (oldest left)", nameLocation: "middle",
-                   nameGap: 26, axisLabel: { fontSize: 10 }, nameTextStyle: { fontWeight: 600, fontSize: 11 } };
+  option.grid = { left: 56, right: 24, top: 30, bottom: 104 };
+  // «Engelb. 28.12.26» upright, the oldest left; too many for the width: not every one (zoom in)
+  option.xAxis = { type: "category", data: rows.map((r, i) => String(i)), axisTick: { show: false }, axisLabel: { rotate: 90, margin: 6,
+    formatter: (v) => `{p|${headPlace(resultPlace(rows[v].event))}} {d|${shortDate(rows[v].date)}${rows[v].date.slice(2, 4)}}`,
+    rich: { p: { fontSize: 11, fontWeight: 600, color: "#333" }, d: { fontSize: 11, color: "#777" } } } };
+  // on the whole column and the name below, also where no place was won or lost
+  option.tooltip = { ...option.tooltip, trigger: "axis", axisPointer: { type: "none" }, formatter: (items) => (items.length ? items[0].data.tip : "") };
   option.series = [{ type: "bar", barMaxWidth: 18, data: rows.map((r) => ({
     value: r.gain,
     itemStyle: { color: r.gain > 0 ? "#2e8b3d" : r.gain < 0 ? "#c62828" : "#999", borderColor: GROUP_COLORS[groupOf(r.event)], borderWidth: 1 },
     tip: `<div class="round">${escapeHtml(r.event.name)}</div><div>${r.date}</div>` +
          `<div>after the 1st round <b>${r.after1}.</b> · final <b>${r.final}.</b></div><div>gain <b>${signedText(r.gain, 0)}</b></div>`,
   })) }];
-  makeChart(element, option);
+  columnHover([{ chart: makeChart(element, option), ids: rows.map((r, i) => i) }]);
 }
 
 // Head-to-head: the rounds both jumped; his points less the other's.

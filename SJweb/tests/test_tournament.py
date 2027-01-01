@@ -123,6 +123,31 @@ class TournamentTests(unittest.TestCase):
         tournament._CACHE.clear()
         self.assertTrue(set(range(11, 17)) <= codes())
 
+    def test_only_hills_from_hs85(self):
+        rows = lambda: len(tournament._rows(self.c, "M", "2026-01-01", "2026-12-31"))
+        every = rows()
+        self.c.execute("UPDATE competition SET name = '2026-12-01 M CHI Ruhpolding HS45' WHERE comp_id = 1")   # no hill in the list: the name
+        self.assertEqual(rows(), every - 6)
+        self.c.execute("UPDATE competition SET name = '2026-12-01 M FC Villach HS98' WHERE comp_id = 1")
+        self.assertEqual(rows(), every)
+        self.c.execute("INSERT INTO hill(hill_id, hs) VALUES ('Medium', 84), ('Normal', 85)")
+        self.c.execute("UPDATE competition SET hill_id = 'Medium' WHERE comp_id = 1")
+        self.assertEqual(rows(), every - 6)
+        self.c.execute("UPDATE competition SET hill_id = 'Normal' WHERE comp_id = 1")
+        self.assertEqual(rows(), every)
+
+    def test_a_fixed_place_has_1500(self):
+        strengths = [float(x) for x in range(400, 0, -1)]
+        self.assertEqual(tournament._level_1500(strengths, "M"), 201.0)   # 200th of 400
+        self.assertEqual(tournament._level_1500(strengths, "W"), 321.0)   # 80th
+        self.assertEqual(tournament._level_1500(strengths + [-50.0] * 97, "M"), 201.0)   # weak newcomers move nothing
+        self.assertEqual(tournament._level_1500([3.0, 2.0, 1.0], "M"), 2.0)   # a short list: the place in proportion
+        with mock.patch.object(tournament, "PLACE_1500", {"M": 2, "W": 2}):
+            rows = tournament.tournament(self.c, "M", half_life=0, top=6, compare=0)["rows"]
+            history = tournament.elo_history(self.c, "M", "days", "2026-11-01", "2026-12-01")
+        self.assertEqual(rows[1]["elo"], 1500)
+        self.assertEqual(sorted((round(e) for e in history["lists"][-1].values()), reverse=True)[1], 1500)
+
     def test_head_to_head_never_met(self):
         h = tournament.head_to_head(self.c, 1, 6, "M", half_life=0, days=365)
         self.assertEqual(h["count"], 0)

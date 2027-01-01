@@ -2,6 +2,7 @@
 // Event: who won and why.
 //   Overview › Result    the podium of every competition and the own jumpers; before it the next start and the favourites
 //   Points · Jumpers     two jumpers against each other: where the points between them come from, round by round
+//   Judges · Ranking     the places each jumper won or lost through the judges points
 //   Course               each round in start order: gate, wind and the lead, and what every gate brought
 // Computed here from the jumps of the event; final ranks, SJELO and the next starts come from sie/team.py (teamData).
 
@@ -185,10 +186,10 @@ function duelChart(element, both, names) {
   const ends = bars.flatMap((x) => [x.from, x.to, 0]);
   const pad = Math.max(1, (Math.max(...ends) - Math.min(...ends)) * 0.1), step = Math.max(...ends) - Math.min(...ends) > 50 ? 10 : Math.max(...ends) - Math.min(...ends) > 12 ? 5 : 2;
   const text = (v) => (v === null ? "–" : teamSigned(v));
-  makeChart(element, {
+  const chart = makeChart(element, {
     animation: false,
     grid: { left: 52, right: 14, top: 34, bottom: phone() ? 54 : 34 },   // phone: the button of the full window below
-    tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, formatter: (items) => {
+    tooltip: { trigger: "axis", axisPointer: { type: "none" }, formatter: (items) => {
       const x = bars[items[0].dataIndex];
       return `<b>${x.round.tab} · ${x.name}</b><br>${x.value === null ? "not measured, part of the jump" : `${text(x.value)} points`}` +
         `${x.sum ? "" : `<br><span class="muted">lead of A: ${text(x.from)} → ${text(x.to)}</span>`}`;
@@ -211,6 +212,7 @@ function duelChart(element, both, names) {
         return { type: "group", children: parts };
       } }],
   });
+  columnHover([{ chart, ids: bars.map((x, i) => i) }]);
 }
 
 // The values behind it: A, B and the difference per round
@@ -357,4 +359,153 @@ function courseTable(round) {
         cell(middle(jumps.map((j) => j.wind)), 2) + cell(middle(jumps.map((j) => j.speed)), 1) + cell(middle(far), 1) + cell(far.length ? Math.max(...far) : null, 1) +
         (hill.hs ? `<td>${far.filter((d) => d >= hill.hs * 0.95).length}</td>` : "") + cell(middle(jumps.map((j) => j.dgw)), 1) + "</tr>";
     }).join("") + "</tbody></table>";
+}
+
+// ---------- Judges · Ranking: what the judges points did to the ranking ----------
+// Everybody with a rank in the order of the result list: { fis, jump, rank, points, judges, marks (per round), without (his rank without judges
+// points), moved (places won through them) }. Without judges points = everybody with the median mark for each of his jumps. Compared only within his group: the
+// finalists, who was out before, and in a KO round the winners and the losers (a new group where the points rise from one rank to the next).
+function judgesRanks(race, ranks) {
+  const people = new Map();
+  race.rounds.forEach((r) => jumpedOf(r).filter((j) => isNumber(j.rpts) && !["DSQ", "NPS", "DNS"].includes(j.status) && ranks[j.fis_code]).forEach((j) => {
+    const x = people.get(j.fis_code) || { fis: j.fis_code, rank: ranks[j.fis_code], points: 0, judges: 0, marks: [], complete: true };
+    Object.assign(x, { jump: j, points: x.points + j.rpts, judges: x.judges + (j.jpts || 0), complete: x.complete && isNumber(j.jpts) });
+    x.marks.push(j.jpts);
+    people.set(j.fis_code, x);
+  }));
+  const list = [...people.values()].filter((x) => x.complete).sort((a, b) => a.rank - b.rank || b.points - a.points);
+  // a finalist: on the list of the last round (with one jump too: not started, disqualified). From «out» on nobody is.
+  const final = new Set(race.rounds[race.rounds.length - 1].jumps.map((j) => j.fis_code));
+  const out = list.length - [...list].reverse().findIndex((x) => final.has(x.fis));
+  const mark = quantile(list.flatMap((x) => x.marks).sort((a, b) => a - b), 0.5);
+  list.forEach((x, i) => {
+    const before = list[i - 1];
+    x.group = !before ? 0 : before.group + (i === out || x.points > before.points + 0.05 ? 1 : 0);
+  });
+  const ahead = (x, value) => list.filter((y) => y.group === x.group && value(y) > value(x) + 0.05).length;
+  list.forEach((x) => {
+    x.moved = ahead(x, (y) => y.points - y.judges + y.marks.length * mark) - ahead(x, (y) => y.points);
+    x.without = x.rank + x.moved;
+    const marks = list.filter((y) => y.group === x.group).map((y) => y.judges).sort((a, b) => a - b);
+    x.usual = quantile(marks, 0.5);
+  });
+  return list;
+}
+
+// The final round: who was in it only through the marks of the first round, who missed it because of them. null: no cut by the points (KO).
+function judgesCut(race) {
+  if (race.rounds.length !== 2) return null;
+  const [first, second] = race.rounds.map((r) => r.jumps);
+  const inFinal = new Set(second.map((j) => j.fis_code));
+  const list = first.filter((j) => isNumber(j.rpts) && isNumber(j.jpts) && !["DSQ", "NPS", "DNS"].includes(j.status));
+  const [yes, no] = [list.filter((j) => inFinal.has(j.fis_code)), list.filter((j) => !inFinal.has(j.fis_code))];
+  if (!yes.length || !no.length || Math.min(...yes.map((j) => j.rpts)) < Math.max(...no.map((j) => j.rpts)) - 0.05) return null;
+  const bare = (j) => j.rpts - j.jpts;
+  const place = (j) => 1 + list.filter((k) => bare(k) > bare(j) + 0.05).length;
+  return { saved: yes.filter((j) => place(j) > yes.length), missed: no.filter((j) => place(j) <= yes.length) };
+}
+
+async function renderJudgesRanks(workspace) {
+  const comp = state.comp;
+  const page = document.createElement("section");
+  page.className = "sjelo-page";
+  page.innerHTML = '<p class="placeholder">Loading …</p>';
+  workspace.append(page);
+  let data;
+  try {
+    data = await teamData(comp);   // the ranks as in the result list
+  } catch (error) {
+    if (page.isConnected) page.innerHTML = `<p class="placeholder">${escapeHtml(error.message)}</p>`;
+    return;
+  }
+  if (!page.isConnected) return;   // another view opened meanwhile
+  const races = eventRaces(comp, "W").filter((r) => !r.team && data.ranks[r.codex])
+    .map((race) => ({ race, list: judgesRanks(race, data.ranks[race.codex]), cut: judgesCut(race) })).filter((x) => x.list.length >= 2);
+  if (!races.length) {
+    page.innerHTML = '<p class="placeholder">No individual competition with judges points yet.</p>';
+    return;
+  }
+  const names = (jumps) => jumps.map((j) => `<span data-no-i18n${isFavourite(j) ? ' class="own"' : ""}>${escapeHtml(shortName(j))}</span>`).join(", ");
+  page.innerHTML = '<div class="sjelo-head"><b>What the judges points did to the ranking</b>' +
+    '<span class="muted">places against a ranking without judges points, as if everybody had the same marks; finalists and the others apart</span>' +
+    `<span class="key"><i style="background:${SJELO_UP}"></i><span>places won through the marks</span></span>` +
+    `<span class="key"><i style="background:${SJELO_DOWN}"></i><span>places lost</span></span>` +
+    '<span class="muted">below: rank · name · rank without judges points</span><span class="muted">click a jumper: pick him</span></div>' +
+    races.map(({ race, cut }) => `<div class="judges-race"><b data-no-i18n>${raceName(race)}</b>` +
+      (cut && cut.saved.length ? `<span><span class="muted">In the final round only through the marks:</span> ${names(cut.saved)}</span>` : "") +
+      (cut && cut.missed.length ? `<span><span class="muted">Missed it because of the marks:</span> ${names(cut.missed)}</span>` : "") +
+      '</div><div class="chart"></div>').join("");
+  const below = phone() ? 186 : 170;   // px for the names
+  const height = Math.max(below + 180, Math.min(520, (workspace.clientHeight - page.querySelector(".sjelo-head").offsetHeight - 30) / races.length - 50));
+  // one tooltip for all the competitions, as in Event › SJELO
+  const days = teamDays(races.map((x) => x.race.rounds[0]));
+  const tip = (fis) => judgesRankTip(races.map((x) => x.list.find((y) => y.fis === fis)), days);
+  columnHover([...page.querySelectorAll(".chart")].map((element, i) => {
+    element.style.width = `${workspace.clientWidth - 32}px`;
+    element.style.height = `${height}px`;
+    return { chart: judgesRankChart(element, races[i].list, below, tip), ids: races[i].list.map((x) => x.fis) };
+  }));
+}
+
+// A column per competition; list: his row in each of them (undefined: no rank)
+function judgesRankTip(list, days) {
+  const jump = list.find(Boolean).jump;
+  const row = (label, cell) => `<tr><td>${label}</td>${list.map((x) => `<td class="num">${x ? cell(x) : "–"}</td>`).join("")}</tr>`;
+  return `<b data-no-i18n>${escapeHtml(shortName(jump))}</b> <span class="muted" data-no-i18n>${escapeHtml(jump.country || "")}</span><table class="sjelo-tip">` +
+    (list.length > 1 ? `<tr><td></td>${days.map((d) => `<td class="num muted">${d}</td>`).join("")}</tr>` : "") +
+    row("Rank", (x) => `<b>${x.rank}.</b>`) + row("Rank without judges points", (x) => `<b>${x.without}.</b>`) + row("Total", (x) => fmt(x.points)) +
+    row("Judges points", (x) => (x.marks.length > 1 ? `${x.marks.map((m) => fmt(m)).join(" + ")} = ` : "") + fmt(x.judges)) +
+    row("Against the median of his group", (x) => teamSigned(x.judges - x.usual)) + "</table>";
+}
+
+function judgesRankChart(element, list, below, tip) {
+  const left = phone() ? 30 : 46, right = 12, top = 14;
+  const slot = (parseFloat(element.style.width) - left - right) / list.length;
+  const own = (x) => isFavourite(x.jump);
+  const all = (fis) => !state.teamHighlight.size || state.teamHighlight.has(fis);
+  // narrow: only the names of the own jumpers and the picked ones (these first), none over another
+  const narrow = () => list.map((x, i) => [x, i]).filter(([x]) => own(x) || state.teamHighlight.has(x.fis))
+    .sort(([a], [b]) => state.teamHighlight.has(b.fis) - state.teamHighlight.has(a.fis))
+    .reduce((kept, [, i]) => ([...kept].some((k) => Math.abs(k - i) * slot < 11) ? kept : kept.add(i)), new Set());
+  const nsas = [...new Set(list.map((x) => x.jump.country))].filter((nsa) => state.flags.has(nsa));
+  const flags = Object.fromEntries(nsas.flatMap((nsa) => [[`f${nsa}`, flagRich(nsa)], [`p${nsa}`, { ...flagRich(nsa), borderWidth: 0, opacity: 0.25 }]]));
+  const nameOf = (x, on) => {
+    const name = shortName(x.jump), nsa = x.jump.country, style = (key) => (on(x.fis) ? key : "pale");
+    return `{${style("rank")}|${x.rank}. }${state.flags.has(nsa) ? `{${on(x.fis) ? "f" : "p"}${nsa}|}` : ""}` +
+      `{${style(own(x) ? "own" : "name")}| ${name.length > 16 ? `${name.slice(0, 15)}…` : name}}{${style("without")}| ${x.without}.}`;
+  };
+  const label = (on, shown = narrow()) => ({ rotate: 90, interval: 0, margin: 6, formatter: (_, i) => (slot < 11 && !shown.has(i) ? "" : nameOf(list[i], on)),
+    rich: { ...flags, name: { fontSize: 11, color: "#333" }, own: { fontSize: 11, fontWeight: 700, color: "#d01818" }, rank: { fontSize: 11, fontWeight: 700, color: "#333" },
+      without: { fontSize: 11, color: "#999" }, pale: { fontSize: 11, color: "#cfcfd4" } } });
+  const bars = (on) => list.map((x) => ({ value: x.moved, itemStyle: { color: x.moved > 0 ? SJELO_UP : SJELO_DOWN, opacity: on(x.fis) ? 1 : 0.18 },
+    label: { show: slot >= 13 && x.moved !== 0, position: x.moved > 0 ? "top" : "bottom", distance: 2, formatter: String(Math.abs(x.moved)), fontSize: 10, color: "#444", opacity: on(x.fis) ? 1 : 0.18 } }));
+  const most = (sign) => Math.max(2, ...list.map((x) => sign * x.moved)) + 1;
+  // a line between the groups (finalists ┊ the others)
+  const edges = list.map((x, i) => i).filter((i) => i && list[i].group !== list[i - 1].group);
+  const edge = (params, api) => {
+    const x = api.coord([api.value(0), 0])[0] - api.size([1, 0])[0] / 2, box = params.coordSys;
+    return { type: "line", shape: { x1: x, x2: x, y1: box.y, y2: box.y + box.height }, style: { stroke: "#999", lineWidth: 1, lineDash: [4, 3] } };
+  };
+  const chart = makeChart(element, {
+    animation: false, grid: [{ left, right, top, bottom: below }, { left, right, height: below, bottom: 0 }],   // the second, empty: the tooltip over the names too
+    axisPointer: { link: [{ xAxisIndex: "all" }] },
+    tooltip: { trigger: "axis", padding: [6, 10], axisPointer: { type: "none" }, formatter: (items) => (items.length ? tip(list[items[0].dataIndex].fis) : "") },
+    xAxis: [{ id: "x", type: "category", data: list.map((x) => String(x.fis)), axisTick: { show: false }, axisLine: { onZero: false, lineStyle: { color: "#999" } }, axisLabel: label(all), z: 2 },
+      { id: "names", gridIndex: 1, type: "category", data: list.map((x) => String(x.fis)), show: false }],
+    yAxis: [{ type: "value", min: -most(-1), max: most(1), minInterval: 1, name: phone() ? "" : "Places", nameLocation: "middle", nameGap: 28, nameTextStyle: { fontSize: 11 },
+      axisLabel: { fontSize: 11, showMinLabel: false, showMaxLabel: false, formatter: (v) => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : "0") }, splitLine: { lineStyle: { color: "#e6e6ea" } } },
+      { gridIndex: 1, type: "value", min: 0, max: 1, show: false }],
+    toolbox: { right: 4, top: 0, itemSize: 12, feature: { saveAsImage: { title: "Save as PNG" } } },
+    series: [{ id: "bars", type: "bar", barWidth: "66%", barMaxWidth: 22, data: bars(all), emphasis: { disabled: true }, z: 3,
+      markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: "#555", width: 1, type: "solid" }, data: [{ yAxis: 0 }] } },
+      { id: "edges", type: "custom", silent: true, renderItem: edge, data: edges.map((i) => [i, 0]), tooltip: { show: false }, z: 2 },
+      { id: "names", type: "scatter", silent: true, symbolSize: 0, xAxisIndex: 1, yAxisIndex: 1, data: list.map((_, i) => [i, 0.5]) }],
+  });
+  rowSelect(chart, (on) => chart.setOption({ xAxis: { id: "x", axisLabel: label(on) }, series: [{ id: "bars", data: bars(on) }] }), (x, y) => {
+    // touch: the names only, a tap on a column shows the tooltip
+    if (y < (touchUi() ? chart.getHeight() - below : top) || x < left || x > chart.getWidth() - right) return null;
+    const at = list[chart.convertFromPixel({ xAxisIndex: 0 }, x)];
+    return at ? at.fis : null;
+  });
+  return chart;
 }

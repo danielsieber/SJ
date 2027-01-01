@@ -17,7 +17,9 @@ Bradley-Terry on W, N (MM algorithm, Hunter 2004) gives a strength s per
 jumper; P(i ahead of j in one jump) = logistic((s_i - s_j) / C_CAL). C_CAL was
 fitted by predicting each week of 2025-12 … 2026-12 from the weeks before
 (walk-forward, 260 000 pairs; 76 % of the pairs right). Elo: the same on the
-chess scale (400 points = odds 10 : 1), median of the rated jumpers 1500.
+chess scale (400 points = odds 10 : 1), a fixed place of the list 1500 (PLACE_1500: men 200th, women
+80th; until 2027-01-01 the median, which moved with the weak jumpers coming and going: +180 for all on
+2023-01-29 after a children's event). Only hills from HS 85 on count (MIN_HS).
 
 The tournament of the best (matrix, voting rules) uses per pair
 P = (W + K * P_model) / (N + K): pairs that met often count by what happened,
@@ -41,6 +43,8 @@ import numpy as np
 
 from . import api
 
+MIN_HS = 85             # normal, large and flying hills (ICR: normal hill HS 85-109); smaller ones do not count
+PLACE_1500 = {"M": 200, "W": 80}   # the jumper at this place of the list has 1500
 C_CAL = 0.80            # calibration of one jump (walk-forward test)
 HALF_LIFE = 4           # weeks with jumping (default of the list)
 HALF_LIFE_DAYS = 30     # the default when the age is counted in calendar days
@@ -86,10 +90,12 @@ def _rows(connection: sqlite3.Connection, gender: str, start: str, end: str):
                then j.dpts + coalesce(j.jpts, 0) + coalesce(j.gate_pts, 0) + coalesce(j.wpts, 0)
                else j.rpts end as points, r.round_type
         from jump j join round r using (round_id) join competition c using (comp_id)
-          join jumper p on p.fis_code = j.fis_code
+          join jumper p on p.fis_code = j.fis_code left join hill h on h.hill_id = c.hill_id
         where (j.status is null or j.status = 'Not Qualified') and p.gender = ?
           and (j.distance is null or j.distance > 0)   -- 0.0 m: no jump
-          and r.date > ? and r.date <= ?""", (gender, start, end)).fetchall()
+          -- the HS of the hill list, without one that in the name («… Ruhpolding HS45»); unknown: counts
+          and coalesce(h.hs, case when instr(c.name, ' HS') > 0 then cast(substr(c.name, instr(c.name, ' HS') + 3) as real) end, ?) >= ?
+          and r.date > ? and r.date <= ?""", (gender, MIN_HS, MIN_HS, start, end)).fetchall()
     return [tuple(row.values()) if isinstance(row, dict) else tuple(row) for row in rows]
 
 
@@ -317,7 +323,7 @@ def _model(connection: sqlite3.Connection, gender: str, end: str, days: int, hal
     np.fill_diagonal(L, -L.sum(1))
     # a weak prior (variance 1 / 0.05 = 20 logits²) keeps jumpers with hardly any links from blowing it up
     cov = np.linalg.inv(L + 0.05 * np.eye(J)) if rows is None else None
-    model = dict(jumpers=jumpers, ji=ji, strength=strength, theta=theta, sigma=sigma, W=W, N=N, C=C,
+    model = dict(gender=gender, jumpers=jumpers, ji=ji, strength=strength, theta=theta, sigma=sigma, W=W, N=N, C=C,
                  linked=_linked(N), cov=cov, cups=cups, competition=competition, last=last, by_round=by_round, start=start, end=end)
     if stamp and rows is None:
         _CACHE[key] = model
@@ -340,6 +346,13 @@ def _names(connection: sqlite3.Connection) -> dict:
     return out
 
 
+def _level_1500(strengths, gender: str) -> float:
+    """The strength that is 1500: of the jumper at PLACE_1500. A short list (the first weeks of 2015, other round types): the
+    place in proportion, else the last one of 200 would be 1500 and all the others far above."""
+    place = min(PLACE_1500[gender], max(1, round(len(strengths) / 1.3)))
+    return float(np.sort(strengths)[::-1][place - 1])
+
+
 def _ranks(model: dict) -> tuple[dict, dict]:
     """rank and Elo per fis_code of the rated jumpers of a model."""
     if not model["jumpers"]:
@@ -348,9 +361,9 @@ def _ranks(model: dict) -> tuple[dict, dict]:
     rated = [i for i in np.argsort(-s) if model["linked"][i] and N[i].sum() >= MIN_COMPARISONS]
     if not rated:
         return {}, {}
-    median = float(np.median(s[rated]))
+    level = _level_1500(s[rated], model["gender"])
     return ({J[i]: r + 1 for r, i in enumerate(rated)},
-            {J[i]: 1500 + ELO_SCALE * (float(s[i]) - median) / C_CAL for i in rated})
+            {J[i]: 1500 + ELO_SCALE * (float(s[i]) - level) / C_CAL for i in rated})
 
 
 def level(rounds: Counter | None, gender: str) -> str:
@@ -384,8 +397,7 @@ def tournament(connection: sqlite3.Connection, gender: str = "M", half_life: int
     rated = [i for i in np.argsort(-s) if model["linked"][i] and N[i].sum() >= MIN_COMPARISONS]
     if not rated:
         return base
-    median = float(np.median(s[rated]))
-    elo = 1500 + ELO_SCALE * (s - median) / C_CAL
+    elo = 1500 + ELO_SCALE * (s - _level_1500(s[rated], gender)) / C_CAL
     # standard error against the field (the rated jumpers): var(s_i − mean of the rated)
     sub = cov[:, rated]
     var = np.diag(cov) - 2 * sub.mean(1) + float(cov[np.ix_(rated, rated)].mean())
@@ -410,7 +422,7 @@ def tournament(connection: sqlite3.Connection, gender: str = "M", half_life: int
             rows[-1]["move"] = (old - rank) if old else None   # + up, − down, None: new in the list
             rows[-1]["elo_change"] = (float(elo[i]) - before["elo"][f]) if old else None
     if before:
-        # the anchor (median 1500) moves with the jumpers coming and going: the shift of all is no change
+        # the anchor (PLACE_1500) moves a little with the jumpers coming and going: the shift of all is no change
         common = [r["elo_change"] for r in rows if r["elo_change"] is not None]
         shift = float(np.median(common)) if common else 0.0
         for r in rows:
@@ -601,7 +613,7 @@ def _months_back(end: str, months: int) -> list[str]:
 
 MAX_HISTORY_POINTS = 400
 
-MODEL_VERSION = f"3/{'+'.join(COUNTED)}/{JUMP_CAP}/{C_CAL}/{MIN_COMPARISONS}"
+MODEL_VERSION = f"4/HS{MIN_HS}/{PLACE_1500['M']}-{PLACE_1500['W']}/{'+'.join(COUNTED)}/{JUMP_CAP}/{C_CAL}/{MIN_COMPARISONS}"
 
 
 def _checksums(rows: list) -> list[int]:
@@ -649,9 +661,8 @@ def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str 
                 store=None, limit: int = MAX_HISTORY_POINTS, types: tuple = COUNTED) -> dict:
     """store(gender, variant, lists): keeps the lists computed (see store_lists); the stored lists
     with the same fingerprint are read instead of computed."""
-    """Elo of every rated jumper on the 1st of each month and on the last day. The lists are chained: the median change of the
-    jumpers rated in two following months is 0, the last month as in the list (its own median
-    1500), so the level does not jump when the field changes (summer, other cups)."""
+    """Elo of every rated jumper on the 1st of each month and on the last day. The values are those of the list
+    of the day (PLACE_1500 keeps the level; until 2027-01-01 the lists were chained by the median change)."""
     mode, days, half_life = HISTORY_VARIANTS[variant]
     end = until or _last_day(connection)
     if not start:
@@ -668,7 +679,7 @@ def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str 
         dates, labels = history_dates(start, end, step)[-limit:], None
     if not dates:
         return {"kind": "elo_history", "gender": gender, "variant": variant, "step": step, "dates": [],
-                "labels": [], "rated": [], "lists": [], "shift": [], "jumpers": [], "jaggedness": None, "seconds": 0,
+                "labels": [], "rated": [], "lists": [], "jumpers": [], "jaggedness": None, "seconds": 0,
                 "computed": 0, "stored": 0}
     began = time.perf_counter()
     reach = days if mode in ("days", "freeze", "weeks") else 31 * days if mode == "active" else 120 * days
@@ -698,17 +709,12 @@ def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str 
                 store(gender, stored_as, new)
             except sqlite3.Error:
                 pass   # busy (an update running): computed again next time
-    shift = [0.0] * len(dates)
-    for k in range(len(dates) - 1, 0, -1):
-        a, b = lists[k - 1][1], lists[k][1]
-        common = sorted(b[f] + shift[k] - a[f] for f in a if f in b)
-        shift[k - 1] = common[len(common) // 2] if common else shift[k]
     names = _names(connection)
     series: dict[int, list] = defaultdict(lambda: [None] * len(dates))
     ranks: dict[int, list] = defaultdict(lambda: [None] * len(dates))
     for k, (rank, elo) in enumerate(lists):
         for f, e in elo.items():
-            series[f][k] = round(e + shift[k])
+            series[f][k] = round(e)
             ranks[f][k] = rank[f]
     # change from one list to the next: how jagged the lines are (mean absolute change, best 50)
     steps = []
@@ -724,8 +730,7 @@ def elo_history(connection: sqlite3.Connection, gender: str = "M", variant: str 
               "period_ends": [[d, l] for d, l, complete in period_points(connection, gender, dates[0], end) if complete],
               "half_life": half_life, "dates": dates, "rated": [len(r) for r, _e in lists],
               "computed": len(new), "stored": len(dates) - len(new),
-              "shift": shift,   # the chaining per date (0 at the last one)
-              "lists": [e for _r, e in lists],   # {fis_code: Elo} per date, not rounded, not chained (golf._field)
+              "lists": [e for _r, e in lists],   # {fis_code: Elo} per date, not rounded (golf._field)
               "jaggedness": round(sum(steps) / len(steps), 1) if steps else None, "jumpers": jumpers}
     if stamp:
         _HISTORY[key] = result

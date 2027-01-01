@@ -31,10 +31,7 @@ def team(connection: sqlite3.Connection, comp_id: int, store=None) -> dict | Non
     rounds = [dict(r) for r in connection.execute(
         "SELECT round_id, round_type, date, codex FROM round WHERE comp_id = ? ORDER BY round_no", (comp_id,))]
     result = {"ranks": {}, "elo": {}, "elo_date": None, "wind": wind(connection, comp_id)}
-    for codex in dict.fromkeys(r["codex"] for r in rounds if r["round_type"] == "W" and r["codex"]):
-        ranks = api.codex_ranks(connection, [r for r in rounds if r["codex"] == codex and r["round_type"] == "W"])
-        if ranks and len(set(ranks.values())) >= 0.7 * len(ranks):   # a team competition: shared ranks
-            result["ranks"][codex] = ranks
+    result["ranks"] = individual_ranks(connection, rounds)
     result["field"] = start_field(connection, gender, rounds, result["ranks"])
     result["upcoming"] = upcoming(connection, gender, rounds)
     days = [r["date"] for r in rounds if r["date"]]
@@ -44,6 +41,16 @@ def team(connection: sqlite3.Connection, comp_id: int, store=None) -> dict | Non
             result["elo_date"] = history["dates"][-1]
             result["elo"] = {fis: round(elo) for fis, elo in history["lists"][-1].items()}
     return result
+
+
+def individual_ranks(connection: sqlite3.Connection, rounds: list[dict]) -> dict[str, dict[int, int]]:
+    """{codex: {fis_code: final rank}} of the individual competitions of an event (its rounds in order)."""
+    out = {}
+    for codex in dict.fromkeys(r["codex"] for r in rounds if r["round_type"] == "W" and r["codex"]):
+        ranks = api.codex_ranks(connection, [r for r in rounds if r["codex"] == codex and r["round_type"] == "W"])
+        if ranks and len(set(ranks.values())) >= 0.7 * len(ranks):   # a team competition: shared ranks
+            out[codex] = ranks
+    return out
 
 
 def upcoming(connection: sqlite3.Connection, gender: str, rounds: list[dict]) -> list[dict]:
@@ -114,7 +121,7 @@ def _marks(values) -> str:
 
 
 def form(connection: sqlite3.Connection, gender: str, last_day: str, fis: list[int], store=None) -> dict:
-    """The SJELO of the last 10 weeks: the Sundays up to the event and its last day, nothing later (chained, tournament.elo_history);
+    """The SJELO of the last 10 weeks: the Sundays up to the event and its last day, nothing later (tournament.elo_history);
     rank: in the last of these lists; sjp: [rank, points] in the SJP52."""
     out = {"dates": [], "elo": {}, "rank": {}, "sjp": {}}
     if gender in ("M", "W"):

@@ -7,6 +7,7 @@ Serves the page (sie/static) and the JSON API:
     /api/competition/{id}      a competition with hill, rounds and jumps
     /api/jumpers               jumpers with jumps (jumper picker)
     /api/jumper/{fis_code}     a jumper with all his jumps per event
+    /api/jumper/{fis_code}/sjelo   his rounds and competitions against the SJELO before the event
     /api/ranking               Lists: ?list=crl|wrl|period|season|cupseason|calendar|cards|tournament|golf|form|h2h|lines|rankings&part=all|win|sum&gender=M&cup=COC&season=2026&period=3&top=45&year=2026
     /api/refresh               POST starts an update (sie/update.py; ?kind=short, season or
                                homologation), GET its progress
@@ -191,6 +192,8 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
             store = lambda g, v, lists: write(tournament.store_lists, g, v, lists)
             if query.get("part") == "events" and number("comp"):   # Overview › Short
                 return JSONResponse(read(golf.field_strengths, number("comp"), store))
+            if query.get("part") == "field" and number("comp"):   # Event › SJELO · Field strength
+                return JSONResponse(read(golf.field_detail, number("comp"), store))
             if query.get("part") == "strengths":   # Jumper › Jumps, column SJP
                 return JSONResponse(read(golf.strengths, gender, store))
             data = read(golf.golf, gender, until, begin, store, min(number("compare") or 0, 90))
@@ -230,6 +233,11 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         if body is None:
             return JSONResponse({"error": "Jumper not found"}, status_code=404)
         return Response(body, media_type="application/json")
+
+    def jumper_sjelo(request):
+        """Jumper › SJELO: his rounds and competitions against the SJELO before the event."""
+        store = lambda g, v, lists: write(tournament.store_lists, g, v, lists)
+        return Response(read(page_store.jumper_against_sjelo, db_path, request.path_params["fis_code"], store), media_type="application/json")
 
     def pdf(request):
         source = read(api.round_pdf, request.path_params["round_id"], request.path_params["kind"])
@@ -500,6 +508,7 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         Route("/api/jumpers", jumpers),
         Route("/api/ranking", ranking),
         Route("/api/jumper/{fis_code:int}", jumper),
+        Route("/api/jumper/{fis_code:int}/sjelo", jumper_sjelo),
         Route("/api/hill-profiles", hill_profiles),
         Route("/api/refresh", refresh, methods=["GET", "POST"]),
         Route("/api/update-runs", update_runs),

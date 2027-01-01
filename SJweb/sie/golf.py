@@ -209,13 +209,13 @@ def _start(e: dict) -> set:
     return set(e.get("start") or e["ranks"])
 
 
-def _field(events: list[dict], history: dict, active=None) -> None:
+def _field(events: list[dict], history: dict, active=None, detail: bool = False) -> None:
     """e['field']: mean Elo of the best FIELD starters (the list before the competition, of the day
     e['elo_date']); e['world']: of as many best jumpers of that list (active(day): who
     counts besides the starters; None: all); e['gap']: field - world, at
-    most 0 (None: too few rated starters)."""
+    most 0 (None: too few rated starters). detail: also e['detail'], the jumpers behind the two means."""
     dates = history["dates"]
-    # the lists as computed: the rounded, chained values of the lines would move a win by a point or two
+    # the lists as computed: the rounded values of the lines would move a win by a point or two
     elo_at = history.get("lists") or [
         {j["fis_code"]: j["elo"][k] for j in history["jumpers"] if j["elo"][k] is not None} for k in range(len(dates))]
     active_at = [set(elo) if active is None else active(d) & set(elo) for d, elo in zip(dates, elo_at)]
@@ -239,6 +239,16 @@ def _field(events: list[dict], history: dict, active=None) -> None:
             # for the tooltip: how many of the world's best start here
             e["rated"] = len(values)
             e["top_in"] = len(set(best) & start)
+            if detail:
+                elo = elo_at[k]
+                place = {f: n for n, f in enumerate(sorted(pool, key=lambda f: -elo[f]), 1)}
+                own = sorted((f for f in start if f in elo), key=lambda f: -elo[f])[:len(values)]
+                e["detail"] = {"starters": [(f, elo[f], place[f]) for f in own], "world": [(f, elo[f], f in start) for f in best],
+                               # as good as these, but without a jump in the ACTIVE weeks
+                               "absent": [(f, elo[f]) for f in sorted(elo, key=lambda f: -elo[f]) if f not in pool and elo[f] >= elo[best[-1]]],
+                               "unrated": sum(f not in elo for f in start),
+                               # the rank in the SJELO list, where also those not active count (place: without them)
+                               "rank": {f: n for n, f in enumerate(sorted(elo, key=lambda f: -elo[f]), 1)}}
 
 
 def _factor(e: dict) -> float:
@@ -338,19 +348,54 @@ def field_strengths(connection: sqlite3.Connection, comp_id: int, store=None) ->
     follows in the night). Final from the start list of the qualification, without one of the 1st round (the PDF, later the
     jumps); before any of them provisional from the start list of the training. points: SJP of the ranks 1, 2, …"""
     result = {"kind": "fields", "events": [], "rules": {"scale": SCALE, "decay": DECAY, "field": FIELD, "active": ACTIVE}}
-    row = connection.execute("SELECT gender, category, place FROM competition WHERE comp_id = ?", (comp_id,)).fetchone()
-    comp = dict(row) if row else None
-    if not comp or comp["category"] not in CUPS or comp["gender"] not in ("M", "W"):
-        return result
     key = (tournament.api._db_stamp(connection), "fields", comp_id)
     if key[0] and key in _CACHE:
         return _CACHE[key]
+    gender, events = _field_events(connection, comp_id)
+    if not gender:
+        return result
+    # computed in the night already (not the ones stored by an older rule: without source)
+    stored = load_stored(connection, f"golf/{gender}/2015-01-01/0", "")[0] if events and all(e["ranks"] for e in events) else None
+    held = {e["codex"]: e for e in stored["events"] if "source" in e} if stored else {}
+    if events and all(e["codex"] in held for e in events):
+        result["events"] = [_field_entry(held[e["codex"]], held[e["codex"]]["strength"] / 100) for e in events]
+    elif events:
+        result["events"] = [_field_entry(e, _factor(e)) for e in _with_field(connection, gender, events, store)]
+    if key[0]:
+        _CACHE[key] = result
+        while len(_CACHE) > 8:
+            _CACHE.pop(next(iter(_CACHE)))
+    return result
+
+
+def field_detail(connection: sqlite3.Connection, comp_id: int, store=None) -> dict:
+    """Event › SJELO · Field strength: how the field strength of each individual competition comes about: the best starters and the best of
+    the world with their SJELO (not rounded) of the same list, always computed from the lists (not the values of the night)."""
+    gender, events = _field_events(connection, comp_id)
+    names = tournament._names(connection) if events else {}
+    out = []
+    for e in _with_field(connection, gender, events, store, detail=True) if events else []:
+        d = e["detail"]
+        who = lambda f: {"fis": f, "name": names.get(f, ("", "", ""))[0], "nsa": names.get(f, ("", "", ""))[1], "rank": d["rank"][f]}
+        out.append({**_field_entry(e, _factor(e)), "gap": round(e["gap"], 2), "unrated": d["unrated"],
+                    "start_list": [{**who(f), "elo": round(v, 1), "place": n} for f, v, n in d["starters"]],
+                    "best": [{**who(f), "elo": round(v, 1), "starts": starts} for f, v, starts in d["world"]],
+                    "absent": [{**who(f), "elo": round(v, 1)} for f, v in d["absent"]]})
+    return {"kind": "field_detail", "events": out, "rules": {"scale": SCALE, "decay": DECAY, "field": FIELD, "active": ACTIVE}}
+
+
+def _field_events(connection: sqlite3.Connection, comp_id: int) -> tuple:
+    """(gender, the individual competitions of an event with their start lists); gender None: no cup of SJP52."""
+    row = connection.execute("SELECT gender, category, place FROM competition WHERE comp_id = ?", (comp_id,)).fetchone()
+    comp = dict(row) if row else None
+    if not comp or comp["category"] not in CUPS or comp["gender"] not in ("M", "W"):
+        return None, []
     gender = comp["gender"]
     rounds = [dict(r) for r in connection.execute(
         "SELECT round_id, round_type, date, codex FROM round WHERE comp_id = ? AND date IS NOT NULL ORDER BY date, round_no", (comp_id,))]
     codexes = sorted({r["codex"] for r in rounds if r["codex"]})
     if not codexes:
-        return result
+        return None, []
     jumped = {r["codex"] for r in rounds if r["round_type"] == "W"}
     before = (date.fromisoformat(rounds[0]["date"]) - timedelta(days=1)).isoformat()
     events = [e for e in _events(connection, gender, before, rounds[-1]["date"]) if e["codex"] in jumped]
@@ -374,26 +419,17 @@ def field_strengths(connection: sqlite3.Connection, comp_id: int, store=None) ->
         start = training["jumpers"] if training else [dict(r)["fis_code"] for r in connection.execute(
             "SELECT fis_code FROM jump WHERE round_id = ?", (first["round_id"],))]
         events = [new(first["codex"], first["date"], start, "T")]
-    # computed in the night already (not the ones stored by an older rule: without source)
-    stored = load_stored(connection, f"golf/{gender}/2015-01-01/0", "")[0] if events and all(e["ranks"] for e in events) else None
-    held = {e["codex"]: e for e in stored["events"] if "source" in e} if stored else {}
-    if events and all(e["codex"] in held for e in events):
-        result["events"] = [_field_entry(held[e["codex"]], held[e["codex"]]["strength"] / 100) for e in events]
-    elif events:
-        days = sorted(e["date"] for e in events)
-        history = tournament.elo_history(connection, gender, tournament.DEFAULT_MODE,
-                                         (date.fromisoformat(days[0]) - timedelta(days=21)).isoformat(),
-                                         (_monday(days[-1]) - timedelta(days=1)).isoformat(), "week", store, limit=5000)
-        _field(events, history, _starts(connection, gender, tournament._time_units(connection, gender, "weeks")))
-        for e in sorted(events, key=lambda e: (e["date"], e["codex"])):
-            if e["field"] is None:
-                continue
-            result["events"].append(_field_entry({**e, "starters": len(_start(e))}, _factor(e)))
-    if key[0]:
-        _CACHE[key] = result
-        while len(_CACHE) > 8:
-            _CACHE.pop(next(iter(_CACHE)))
-    return result
+    return gender, events
+
+
+def _with_field(connection: sqlite3.Connection, gender: str, events: list[dict], store=None, detail: bool = False) -> list[dict]:
+    """The competitions (_field_events) with their field computed, by date; without the ones with too few rated starters."""
+    days = sorted(e["date"] for e in events)
+    history = tournament.elo_history(connection, gender, tournament.DEFAULT_MODE,
+                                     (date.fromisoformat(days[0]) - timedelta(days=21)).isoformat(),
+                                     (_monday(days[-1]) - timedelta(days=1)).isoformat(), "week", store, limit=5000)
+    _field(events, history, _starts(connection, gender, tournament._time_units(connection, gender, "weeks")), detail)
+    return [{**e, "starters": len(_start(e))} for e in sorted(events, key=lambda e: (e["date"], e["codex"])) if e["field"] is not None]
 
 
 CALCULATION = ("field", "world", "elo_date", "rated", "top_in", "starters")   # of a field strength
@@ -507,7 +543,7 @@ def _form(connection: sqlite3.Connection, gender: str, end: str, start: str, sto
     result = {"kind": "form", "gender": gender, "dates": dates, "period_ends": elo["period_ends"],
               "elo": {j["fis_code"]: j["rank"] for j in elo["jumpers"]},
               "elo_points": {j["fis_code"]: j["elo"] for j in elo["jumpers"]},   # Jumper › Overview
-              "elo_lists": elo["lists"], "elo_shift": elo["shift"],   # not chained (lines)
+              "elo_lists": elo["lists"],   # not rounded (all_rankings)
               "golf": golf_ranks, "golf_points": [{f: p for f, (_r, p) in s.items()} for s in standings], "rated": elo["rated"], "golf_rated": [len(g) for g in golf_ranks]}
     if key[0]:
         _FORM[key] = result
@@ -528,10 +564,7 @@ def lines(connection: sqlite3.Connection, gender: str = "M", what: str = "golf",
         values, ranks = data["elo_points"], data["elo"]
         now = {f: v[at] for f, v in values.items() if v[at] is not None}
         newest = {f: next((x for x in reversed(v) if x is not None), 0) for f, v in values.items()}
-        # chained as in the history, but the level of the list of day: there the values are those of the list
-        shift = [s - data["elo_shift"][at] for s in data["elo_shift"]]
-        series = lambda f: ([round(x[f] + s) if f in x else None for x, s in zip(data["elo_lists"], shift)],
-                            ranks.get(f, [None] * len(dates)))
+        series = lambda f: (values.get(f, [None] * len(dates)), ranks.get(f, [None] * len(dates)))
     else:
         now = data["golf_points"][at] if dates else {}
         newest = {f: p for points in data["golf_points"] for f, p in points.items()}

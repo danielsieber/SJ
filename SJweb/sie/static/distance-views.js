@@ -631,6 +631,42 @@ function rowHover(chart, rows, onRow = null) {
   return show;
 }
 
+// The same for columns: pointer on a column or on the name below it: a yellow band from the top of the chart over the name, for the
+// same jumper in all the charts. group: [{ chart, ids }], ids = who stands in which column.
+function columnHover(group) {
+  let shown = null;
+  const show = (id) => {
+    if (id === shown) return;
+    shown = id;
+    group.forEach((entry) => {
+      const { chart, ids } = entry;
+      if (chart.isDisposed()) return;
+      const zr = chart.getZr(), column = id === null ? -1 : ids.indexOf(id);
+      if (entry.band) zr.remove(entry.band);
+      entry.band = null;
+      if (column < 0) return;
+      const grid = chart.getModel().getComponent("grid").coordinateSystem.getRect(), at = (i) => chart.convertToPixel({ xAxisIndex: 0 }, i);
+      const width = ids.length > 1 ? at(1) - at(0) : grid.width;   // also after a zoom
+      const left = Math.max(grid.x, at(column) - width / 2), right = Math.min(grid.x + grid.width, at(column) + width / 2);
+      entry.band = new echarts.graphic.Rect({ silent: true, z: 1, style: { fill: "rgba(255, 205, 40, 0.28)" },
+        shape: { x: left, y: grid.y, width: right - left, height: chart.getHeight() - grid.y } });
+      zr.add(entry.band);
+    });
+  };
+  group.forEach(({ chart, ids }) => {
+    chart.getZr().on("mousemove", (event) => {
+      if (chart.isDisposed()) return;
+      const grid = chart.getModel().getComponent("grid").coordinateSystem.getRect();
+      const inside = event.offsetY >= grid.y && event.offsetX >= grid.x && event.offsetX <= grid.x + grid.width;
+      const column = inside ? chart.convertFromPixel({ xAxisIndex: 0 }, event.offsetX) : -1;
+      show(ids[column] ?? null);
+    });
+    chart.getZr().on("globalout", () => show(null));
+    chart.on("datazoom", () => show(null));
+    new ResizeObserver(() => show(null)).observe(chart.getDom());   // the full window: other places
+  });
+}
+
 // ---------- V3: ranking per round (D3; DGW in DGW3) ----------
 // One chart per round over the whole width: a column per jumper, the best
 // right; under it his name and flag (favourite red), the value above it.
@@ -708,7 +744,7 @@ function renderRanking(workspace, cfg, alone = false) {
         label: { show: true, position: "top", fontSize: 9, color: "#333", rotate: narrow ? 90 : 0,
                  align: narrow ? "left" : "center", verticalAlign: "middle", distance: narrow ? 4 : 5,
                  formatter: (p) => fmt(p.data.real) },
-        emphasis: { itemStyle: { borderColor: "#e0a800", borderWidth: 2 } },
+        emphasis: { disabled: true },
         data: list.map((j) => {
           const v = cfg.value(j);
           const color = cfg.zones ? ZONE_COLORS[zoneOf(v)] : isFavourite(j) ? FAVOURITE : "#4a78c2";
@@ -717,7 +753,6 @@ function renderRanking(workspace, cfg, alone = false) {
     ];
     if (cfg.zones) option.series.push(distanceBands("y", [min, max]));
     const chart = makeChart(element, option);
-    const entry = { list, chart };
     const columns = option.series[0].data;
     rowSelect(chart, (picked) => {
       on = picked;
@@ -728,19 +763,9 @@ function renderRanking(workspace, cfg, alone = false) {
       const i = y > grid.y + grid.height && x >= grid.x && x <= grid.x + grid.width ? chart.convertFromPixel({ xAxisIndex: 0 }, x) : -1;
       return ids[i] ?? null;
     });
-    chart.on("mouseover", (p) => {
-      if (p.seriesIndex !== 0) return;
-      const fis = list[p.dataIndex].fis_code;
-      linked.forEach((e) => {
-        if (e.chart.isDisposed()) return;
-        e.chart.dispatchAction({ type: "downplay", seriesIndex: 0 });
-        const i = e.list.findIndex((j) => j.fis_code === fis);
-        if (i >= 0) e.chart.dispatchAction({ type: "highlight", seriesIndex: 0, dataIndex: i });
-      });
-    });
-    chart.on("mouseout", () => linked.forEach((e) => !e.chart.isDisposed() && e.chart.dispatchAction({ type: "downplay", seriesIndex: 0 })));
-    linked.push(entry);
+    linked.push({ chart, ids });
   }
+  columnHover(linked);
 }
 
 // ---------- F1, F2 (Field): how close together the jumpers were, per round ----------

@@ -14,12 +14,13 @@ const SECTIONS = [["info", "Overview"], ["results", "Results"], ["team", "Team"]
 // The groups of the bar, with a gap between them: the competition, the charts, the field.
 const SECTION_GROUPS = [["info", "results", "team"], ["mycharts", ...MEASURES.map(([key]) => key), "sjelo"], ["course", "field"]];
 const FIELD_VIEWS = [["field.all", "All rounds"], ["field.round", "Per round"]];
+const SJELO_VIEWS = [["sjelo.jumpers", "Jumpers"], ["sjelo.field", "Field strength"]];
 // Old tab names (saved settings, links) and the view they are now.
 const OLD_TABS = { Info: "info", F1: "field.all", F2: "field.round", Gate: "gate.round", Speed: "speed.round",
                    Wind: "wind.round", Distance: "distance.round", D1: "distance.compare", D2: "distance.jumpers",
                    D3: "distance.ranking", DGW1: "dgw.compare", DGW2: "dgw.round", DGW3: "dgw.compare",
                    DGW4: "dgw.groups", Fair: "info", fair: "info", Judges: "judges.round", P1: "points.compare",
-                   P2: "points.round" };
+                   P2: "points.round", "judges.compare": "judges.ranking", sjelo: "sjelo.jumpers" };
 // One colour per kind of value, everywhere: [strong for bars and graphics,
 // light for tabs]. Also set as CSS variables (--c-wind, --c-wind-light …).
 const CATEGORY = {
@@ -491,6 +492,8 @@ async function reloadCompetitions() {
 async function dataUpdated() {
   JUMPER_CACHE.clear();
   GOLF_EVENTS.clear();
+  FIELD_DETAIL.clear();
+  JUMPER_SJELO.clear();
   TEAM_DATA.clear();
   TEAM_MORE.clear();
   SJP_STRENGTHS.clear();
@@ -767,6 +770,8 @@ function renderSubtabs() {
     items = VIEW_NAMES.map(([v, name]) => [`${section}.${v}`, name, !VIEWS[`${section}.${v}`]]);
   } else if (section === "field") {
     items = FIELD_VIEWS.map(([key, name]) => [key, name, false]);
+  } else if (section === "sjelo") {
+    items = SJELO_VIEWS.map(([key, name]) => [key, name, false]);
   } else if (section === "results") {
     items = rounds.map((r) => [`results.${r.tab}`, r.tab, false, `${r.label} · ${r.date || ""}`]);
   }
@@ -994,12 +999,12 @@ const VIEWS = {
   "distance.ranking": (w) => renderDistanceV3(w),
   "distance.groups": (w) => renderChartTab(w, "distance.groups"),
   "judges.round": (w) => renderChartTab(w, "judges.round"),
-  "judges.compare": (w) => renderDgw3(w, BANDS_JUDGES),
   "judges.jumpers": (w) => renderJumperRounds(w, JUMPER_ROUNDS.Judges, true),
+  "judges.ranking": (w) => renderJudgesRanks(w),
   "points.round": (w) => renderChartTab(w, "points.round"),
   "points.compare": (w) => renderPointsCompared(w),
   "dgw.round": (w) => renderChartTab(w, "dgw.round"),
-  "dgw.compare": (w) => { renderDgw3(w); renderDgwCompared(w); renderFairCheckSection(w); },
+  "dgw.compare": (w) => { renderDgw3(w); renderDgwCompared(w); },
   "dgw.jumpers": (w) => renderJumperRounds(w, JUMPER_ROUNDS.DGW, true),
   "dgw.ranking": (w) => renderRanking(w, RANKINGS.DGW, true),
   "dgw.groups": (w) => renderChartTab(w, "dgw.groups"),
@@ -1007,7 +1012,8 @@ const VIEWS = {
   "field.round": (w) => renderField2(w),
   info: (w) => renderInfoTab(w),
   team: (w) => renderTeam(w),
-  sjelo: (w) => renderSjelo(w),
+  "sjelo.jumpers": (w) => renderSjelo(w),
+  "sjelo.field": (w) => renderFieldStrength(w),
   course: (w) => renderCourse(w),
   "points.jumpers": (w) => renderDuel(w),
   mycharts: (w) => renderMyCharts(w),
@@ -3152,26 +3158,23 @@ function dgwBandSeries(lists, tabs, barWidth = "55%", text = (v) => `DGW ${fmt(v
   return series;
 }
 
-// The same chart for another value (Judges · Compare rounds). low: values far below the others (falls) are drawn as a red ▼ at
-// the bottom, so they do not press the scale together.
 const BANDS_DGW = { what: "DGW", value: (j) => j.dgw, step: 5, axis: "DGW [m]", unit: " m" };
-const BANDS_JUDGES = { what: "Judges points", value: (j) => j.jpts, step: 1, axis: "Judges points", unit: "", low: true };
 
-function renderDgw3(workspace, cfg = BANDS_DGW) {
+function renderDgw3(workspace) {
+  const cfg = BANDS_DGW;
   const hasValue = (j) => cfg.value(j) !== null && cfg.value(j) !== undefined;
-  // rounds without judges left out
-  const shown = state.comp.rounds.filter((r) => !state.hiddenRounds.has(r.tab) && (cfg === BANDS_DGW || jumpedOf(r).some(hasValue)));
+  const shown = state.comp.rounds.filter((r) => !state.hiddenRounds.has(r.tab));
   const slots = shown;   // the categories; codex and day changes: lines between them
   const sorted = slots.map((r) => (r ? jumpedOf(r).filter(hasValue).map(cfg.value).sort((a, b) => b - a) : []));
   if (!sorted.some((list) => list.length)) {
-    workspace.innerHTML = `<p class="placeholder">No ${cfg.what} in ${cfg === BANDS_DGW ? "this competition" : "the rounds shown"}.</p>`;
+    workspace.innerHTML = `<p class="placeholder">No ${cfg.what} in this competition.</p>`;
     return;
   }
   const section = document.createElement("section");
   section.className = "round-row";
   section.innerHTML = `<div class="round-title">${cfg.what} of all rounds<span>bands: ${cfg.what} of the ranks · ` +
     'balls joined: favourite NSA (dashed: round left out) · white: the others · ' +
-    'click lines, balls (white too) or names to compare them (again: release)' + (cfg.low ? " · red ▼: below the scale (fall)" : "") + "</span></div>" +
+    'click lines, balls (white too) or names to compare them (again: release)</span></div>' +
     '<div class="chart full"></div>';
   workspace.append(section);
   const element = section.querySelector(".chart");
@@ -3180,13 +3183,8 @@ function renderDgw3(workspace, cfg = BANDS_DGW) {
 
   const series = dgwBandSeries(sorted, slots.map((r) => (r ? r.tab : "")), "55%", (v) => `${cfg.what} ${fmt(v)}${cfg.unit}`, BANDS_PALE);
   const values = sorted.flat().sort((a, b) => a - b);
-  // low: down to 2 below the worst 5 % of the jumps
-  const lowest = cfg.low ? Math.max(values[0], quantile(values, 0.05) - 2) : values[0];
-  const [yMin, yMax] = [Math.floor(lowest / cfg.step) * cfg.step - cfg.step, Math.ceil(values[values.length - 1] / cfg.step) * cfg.step + (cfg.low ? cfg.step : 0)];
-  const isLow = (j) => cfg.value(j) < yMin;
-  const at = (j) => (isLow(j) ? yMin + (yMax - yMin) * 0.015 : cfg.value(j));   // the height in the chart
-  const lowMark = (item) => (isLow(item.jump) ? { ...item, symbol: "triangle", symbolRotate: 180, symbolSize: Math.max(10, item.symbolSize - 2),
-    itemStyle: { ...item.itemStyle, color: "#d22" } } : item);
+  const [yMin, yMax] = [Math.floor(values[0] / cfg.step) * cfg.step - cfg.step, Math.ceil(values[values.length - 1] / cfg.step) * cfg.step];
+  const at = cfg.value;
   // Pixels per metre (about), for spreading balls of the same DGW side by side.
   const perMetre = (Math.max(380, workspace.clientHeight - TITLE_HEIGHT - 24) - 76) / (yMax - yMin);
 
@@ -3198,8 +3196,6 @@ function renderDgw3(workspace, cfg = BANDS_DGW) {
   slots.forEach((r, slot) => {
     if (!r) return;
     const placed = [];   // [dy px, dx px] of the balls in this column
-    // judges points: many jumps with the same value, so the white balls beside the large ones of the favourites
-    if (cfg.low) jumpedOf(r).filter((j) => hasValue(j) && isFavourite(j)).forEach((j) => [0, -7, 7].forEach((dx) => placed.push([at(j) * perMetre, dx])));
     jumpedOf(r).filter(hasValue).sort((a, b) => cfg.value(b) - cfg.value(a)).forEach((j) => {
       if (isFavourite(j)) {
         if (!favourites.has(j.fis_code)) favourites.set(j.fis_code, { ...favs.get(j.fis_code), points: [] });
@@ -3211,8 +3207,8 @@ function renderDgw3(workspace, cfg = BANDS_DGW) {
       let dx = 0;
       for (let k = 1; near.some(([, px]) => px === dx); k += 1) dx = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 7;
       placed.push([y, dx]);
-      others.push(lowMark({ value: [slot, at(j)], jump: j, round: r, symbolSize: 6, symbolOffset: [dx, 0],
-                            itemStyle: { color: "#fff", borderColor: "#333", borderWidth: 0.8 } }));
+      others.push({ value: [slot, at(j)], jump: j, round: r, symbolSize: 6, symbolOffset: [dx, 0],
+                    itemStyle: { color: "#fff", borderColor: "#333", borderWidth: 0.8 } });
     });
   });
   // Lines from ball to ball (white edge): dashed where a round lies between (left out).
@@ -3240,7 +3236,7 @@ function renderDgw3(workspace, cfg = BANDS_DGW) {
   };
   // (the names on the right: dgw3Names, as graphics)
   // (the pale ones first: under the others)
-  const balls = () => [...favourites].sort(([a], [b]) => favFocus.has(a) - favFocus.has(b)).flatMap(([fis, fav]) => fav.points.map((p) => lowMark({
+  const balls = () => [...favourites].sort(([a], [b]) => favFocus.has(a) - favFocus.has(b)).flatMap(([fis, fav]) => fav.points.map((p) => ({
     value: [p.slot, at(p.jump)], jump: p.jump, round: p.round, symbolSize: 16, symbolOffset: [beside(fis, p), 0],
     itemStyle: { color: sphere(fav.color), borderColor: "#fff", borderWidth: 1.5, opacity: favFocus.has(fis) ? 1 : 0.2 } })));
   series.push({ id: "favBalls", type: "scatter", z: 6, symbol: "circle", data: balls() });
@@ -3258,7 +3254,7 @@ function renderDgw3(workspace, cfg = BANDS_DGW) {
              axisTick: { show: false }, axisLabel: { fontSize: 12, interval: 0 } },
     yAxis: { type: "value", name: cfg.axis, nameLocation: "middle", nameGap: 44,
              nameTextStyle: { fontWeight: 600, fontSize: 12 }, axisLabel: { fontSize: 11, formatter: `{value}${cfg.unit}` },
-             min: yMin, max: yMax, ...(cfg.low ? { interval: yMax - yMin > 20 ? 2 : 1 } : {}) },
+             min: yMin, max: yMax },
     toolbox: { right: 4, top: 0, itemSize: 12, feature: { saveAsImage: { title: "Save as PNG" } } },
     series,
   };
@@ -5401,7 +5397,7 @@ function renderFairness(page) {
   section.querySelectorAll(".fair-chart").forEach((el, i) => rows[i].chart(el, colorOf));
 }
 
-// The check of Fairness as a chart of its own (Wind and DGW · Compare rounds):
+// The check of Fairness as a chart of its own (Wind · Compare rounds):
 // the DGW of each jump against the median DGW of the same jumper over the
 // wind, all rounds; flat = fair. Not per round: it needs 3 jumps per jumper.
 function renderFairCheckSection(workspace) {
@@ -5447,7 +5443,7 @@ async function loadMyCharts() {
     try { saved = JSON.parse(localStorage.getItem(MY_KEY) || "null"); } catch { saved = null; }
   }
   if (saved && Array.isArray(saved.items)) {
-    const items = saved.items.filter((id) => typeof id === "string").map((id) => (id === "fair" ? "info.fairness" : id));
+    const items = saved.items.filter((id) => typeof id === "string").map((id) => (id === "fair" ? "info.fairness" : ["sjelo", "judges.compare"].includes(id) ? OLD_TABS[id] : id));
     const jumper = saved.jumper && Array.isArray(saved.jumper.items) ? saved.jumper : {};
     state.myCharts = { items: [...new Set(items)], rounds: myRoundTypes(saved.rounds),
                        start: saved.start || "last",
@@ -5533,7 +5529,7 @@ function myItem(id) {
     const section = sectionOf(id);
     const what = (SECTIONS.find(([k]) => k === section) || [, section])[1];
     const how = id.includes(".") ? ((VIEW_NAMES.find(([v]) => `${section}.${v}` === id)
-      || FIELD_VIEWS.find(([k]) => k === id) || [, ""])[1]) : "";
+      || [...FIELD_VIEWS, ...SJELO_VIEWS].find(([k]) => k === id) || [, ""])[1]) : "";
     return { kind: "view", view: id, title: how ? `${what} · ${how}` : what };
   }
   const gate = GATE_CHARTS.find(([which]) => `gate.round.${which}` === id);
@@ -5633,7 +5629,7 @@ function renderMyCharts(workspace) {
 function myViewName(view) {
   const section = sectionOf(view);
   const what = (SECTIONS.find(([k]) => k === section) || [, view])[1];
-  const how = (VIEW_NAMES.find(([v]) => `${section}.${v}` === view) || FIELD_VIEWS.find(([k]) => k === view) || [, ""])[1];
+  const how = (VIEW_NAMES.find(([v]) => `${section}.${v}` === view) || [...FIELD_VIEWS, ...SJELO_VIEWS].find(([k]) => k === view) || [, ""])[1];
   return how ? `${what} · ${how}` : what;
 }
 
@@ -6771,7 +6767,7 @@ function drawDgwBars(section, workspace, items) {
   const option = {
     animation: false,
     grid: { left: Math.max(140, 7 * Math.max(...rows.map((r) => r.label.length)) + 16), right: 70, top: 30, bottom: 36 },
-    tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, borderColor: "#e06666", padding: [6, 10],
+    tooltip: { trigger: "axis", axisPointer: { type: "none" }, borderColor: "#e06666", padding: [6, 10],
                formatter: (items) => tip(items[0].dataIndex) },
     xAxis: { type: "value", name: "m", nameLocation: "end", interval: 10,
              min: (v) => Math.min(0, Math.floor(v.min / 10) * 10), max: (v) => Math.ceil(v.max / 10) * 10, axisLabel: { fontSize: 10 },
@@ -6783,6 +6779,7 @@ function drawDgwBars(section, workspace, items) {
   tooltipInWindow(option, element);
   const chart = echarts.init(element);
   chart.setOption(option);
+  rowHover(chart, rows.length);
   state.charts.push(chart);
 }
 

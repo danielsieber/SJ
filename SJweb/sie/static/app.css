@@ -570,7 +570,7 @@ svg.status-icon { display: inline-block; vertical-align: -2px; margin-right: 5px
 .info-col .red, .info-table .red { color: var(--favourite); }
 .info-col .used { font-weight: 600; }
 .info-col .pdf-button { margin-left: 6px; vertical-align: 1px; }
-.info-col i.flag, .info-table i.flag, .event-result i.flag { display: inline-block; width: 13px; height: 13px; margin-right: 4px;
+.info-col i.flag, .info-table i.flag, .event-result i.flag, .fs-table i.flag { display: inline-block; width: 13px; height: 13px; margin-right: 4px;
   vertical-align: -2px; background-size: cover; border-radius: 50%; }
 .info-note { margin: 4px 0 0 110px; }
 .hill-profile { flex: none; margin-left: 16px; }
@@ -1595,13 +1595,77 @@ a.sw-res:hover { text-decoration: underline; }
   .team-table td.final small { margin-left: 1px; font-size: 9px; }
 }
 
-/* Event › SJELO (sjelo-view.js) */
+/* Event › SJELO · Field strength (sjelo-view.js) */
+.fs-page { padding: 8px 0 16px; }
+.fs-columns { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: flex-start; margin-top: 8px; }
+.fs-table { border-collapse: collapse; background: #fff; font-size: 13px; font-variant-numeric: tabular-nums; }
+.fs-table th, .fs-table td { padding: 2px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid #eeeef2; }
+.fs-table th { font-size: 12px; color: var(--muted); }
+.fs-table thead tr:first-child th { padding-top: 5px; font-size: 13px; color: inherit; border-bottom: 0; }
+.fs-table thead tr:last-child th { border-bottom: 1px solid #c8c8d0; }
+.fs-table .num { text-align: right; }
+.fs-table .place, .fs-table .world { color: var(--muted); }
+.fs-table .diff { border-left: 1px solid #c8c8d0; border-right: 1px solid #c8c8d0; }
+.fs-table .both, .fs-key { background: #dff0e2; }
+.fs-table .own, .fs-table .own a { font-weight: 700; color: #d01818; }
+.fs-table td.hot { background: var(--row-hover); }
+.fs-table tfoot td { font-weight: 700; border-top: 1px solid #888; border-bottom: 0; }
+.fs-key { display: inline-block; width: 22px; height: 11px; border: 1px solid #bcd8c1; vertical-align: -1px; }
+.fs-sum { flex: 0 1 430px; font-size: 13px; }
+.fs-sum h4 { margin: 14px 0 4px; font-size: 14px; }
+.fs-sum h4:first-child { margin-top: 4px; }
+.fs-sum p { margin: 4px 0; }
+.fs-sum ol { margin: 0; padding: 0; list-style: none; }
+.fs-sum ol li { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid #e0e0e6; }
+.fs-sum ol b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.fs-sum ol small { color: var(--muted); }
+.fs-sum ol .result { font-size: 15px; border-bottom: 2px solid #888; }
+.fs-sum ul { margin: 4px 0; padding-left: 18px; }
+.fs-sum ul li { margin: 2px 0; }
+.fs-points { border-collapse: collapse; background: #fff; font-variant-numeric: tabular-nums; }
+.fs-points th, .fs-points td { padding: 2px 12px; text-align: right; border: 1px solid #e0e0e6; }
+.fs-points th { font-size: 12px; color: var(--muted); }
+@media (max-width: 767px) {
+  .fs-table, .fs-table th { font-size: 12px; }
+  .fs-table th, .fs-table td { padding: 3px; }
+  .fs-table thead tr:first-child th { white-space: normal; }
+  .fs-table .world { padding: 0; width: 0; font-size: 0; }   /* no room: the rank in the SJELO list */
+  .fs-sum { order: -1; flex-basis: 100%; }
+}
+
+/* Jumper › SJELO (sjelo-view.js) */
+.ranking.jumper-sjelo-page { width: auto; }
+.ranking-table.js-table { width: 100%; font-variant-numeric: tabular-nums; }
+.js-table td.num, .js-table th.num { text-align: right; }
+.js-table .js-tab, .js-table .js-label { width: 1%; white-space: nowrap; }
+.js-table th.num, .js-table td.num { width: 1%; white-space: nowrap; }
+.js-table td.up, .js-table td.up b { color: #2e7d40; }
+.js-table td.down, .js-table td.down b { color: #c0392b; }
+.ranking-table.js-table tbody tr.result td { background-color: #d9e8dd; font-weight: 600; }
+.ranking-table.js-table td.js-bar, .ranking-table.js-table th.js-axis { padding: 0; border-left: 1px solid #c8c8d0; }
+.ranking-table.js-table td.js-bar { background-image: repeating-linear-gradient(to right, rgba(0, 0, 0, .13) 0 1px, transparent 1px var(--step)); }
+.js-bar div, .js-axis div { position: relative; height: 18px; }
+.js-bar i { position: absolute; top: 3px; bottom: 3px; }
+.js-bar i.up { background: #5aa96a; }
+.js-bar i.down { background: #d9696b; }
+.js-bar b { position: absolute; top: 6px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #222; }
+.js-bar span { position: absolute; top: 1px; padding: 0 6px; font-size: 11px; line-height: 16px; color: #444; }
+.js-bar span.before { transform: translateX(-100%); }
+.js-axis span { position: absolute; top: 1px; transform: translateX(-50%); font-size: 11px; font-weight: 400; }
+@media (max-width: 767px) {
+  .js-table .js-wide, .js-table .js-label { display: none; }
+  .js-table tr.event td, .js-table tr.event .event-text { white-space: normal; }   /* else the long name makes the table too wide */
+}
+
+/* Event › SJELO · Jumpers (sjelo-view.js) */
 .sjelo-page { padding: 8px 0 16px; }
 .sjelo-head { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; font-size: 13px; margin-bottom: 6px; }
 .sjelo-head b { font-size: 15px; }
 .sjelo-tip td { padding: 1px 0 1px 10px; }
 .sjelo-tip td:first-child { padding-left: 0; }
 .sjelo-head .key { display: inline-flex; align-items: center; gap: 5px; }
+.judges-race { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: baseline; margin: 12px 0 2px; font-size: 13px; }
+.judges-race .own { font-weight: 700; color: #d01818; }
 .sjelo-head .key i { width: 10px; height: 12px; border-radius: 2px; }
 
 /* Event: Overview › Result, Points · Jumpers, Course (result-views.js) */

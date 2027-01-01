@@ -1211,16 +1211,16 @@ function renderTournament(workspace, data) {
     return;
   }
   const info = rankingInfo([], [
-    "Every competition and qualification round of all cups in the 52 weeks before the day of the list compares each pair of jumpers in it",
+    "Every competition and qualification round of all cups on hills from HS 85 on in the 52 weeks before the day of the list compares each pair of jumpers in it",
     `The points difference gives a soft win: P = Φ(diff / (σ√2)), σ = ${data.sigma} points: one point ahead ≈ half a win, 20 points almost a full one`,
     "Each round weighs 0.5 ^ (age / 4), the age in weeks with jumping: a week without jumping does not age (no change in the spring break); every jump counts the same",
     "Bradley-Terry on the soft wins: a strength per jumper, also for pairs that never met (through the jumpers in between)",
-    "SJELO: on the chess scale (400 more = 10 : 1 per jump), median of the list 1500; ± standard error",
+    `SJELO: on the chess scale (400 more = 10 : 1 per jump), place ${data.gender === "W" ? 80 : 200} of the list = 1500; ± standard error`,
     `▲▼ and Δ SJELO: against the list of ${data.compare ? longDate(data.compare_until) : "–"} `,
     "pts: expected points per jump against the first (linear model points = jumper + round)",
     "Not in the list: fewer than 25 weighted comparisons, or a group that has met nobody else yet (the Alpen Cup at the start of a season)",
     "A, then B beside two jumpers: the head-to-head of both",
-    "The charts: the same list of each Sunday, at the level of the list on the left (older lists chained: median change of the jumpers rated in both 0)",
+    "The charts: the same list of each Sunday",
     "Default chosen by a backtest (the lists since July 2023 against the competitions of the next 8 weeks, 1.3 million pairs): " +
       "weeks with jumping, half-life 4, better than 30 calendar days for men (77.3 % of the pairs right), the same for women (80 %), " +
       "steadier (summer: a third of the rank changes); training and trial changed less than 0.1 %",
@@ -1234,7 +1234,7 @@ function renderTournament(workspace, data) {
     `<td class="tm-pick"><button data-pick="a" class="${r.fis_code === duel.a ? "on" : ""}" title="Head-to-head: A">A</button><button data-pick="b" title="Head-to-head against A: opens H2H">B</button></td></tr>`).join("");
   const table = '<table class="ranking-table results-table crl-table tm-table"><thead><tr>' +
     '<th class="num">Rk</th><th title="Against the list of «▲▼ against» days before">▲▼</th><th>Name</th><th>NSA</th>' +
-    '<th class="num" title="SJELO on the chess scale: 400 more = odds 10 : 1 per jump; median of the list 1500">SJELO</th>' +
+    '<th class="num" title="SJELO on the chess scale: 400 more = odds 10 : 1 per jump; 1500: place 200 of the list (men), 80 (women)">SJELO</th>' +
     '<th class="num" title="Standard error">±</th>' +
     (data.compare ? `<th class="num" title="SJELO change against ${longDate(data.compare_until)}">Δ SJELO</th>` : "") +
     '<th class="num" title="Chance to be ahead of the first in one jump">vs 1st</th>' +
@@ -2136,8 +2136,8 @@ last 52 weeks. SJP52 says: <i>what has he achieved in a year, and against whom?<
 <section><h4>In detail</h4>
 <p><b>SJELO</b></p>
 <ul>
-<li><b>Which jumps</b>: every qualification and competition round of all cups (WC, GP, COC, FC, AC); training and trial
-not. The last 52 weeks before the day of the list.</li>
+<li><b>Which jumps</b>: every qualification and competition round of all cups (WC, GP, COC, FC, AC) on hills from HS 85 on (normal, large and
+flying hills); training and trial not. The last 52 weeks before the day of the list.</li>
 <li><b>Pairs</b>: in each round every jumper is compared with every other one. The points difference makes a <i>soft</i>
 win of it: 1 point ahead is hardly more than a draw, 20 points almost a full win. A lucky gust does not decide everything.</li>
 <li><b>Ageing</b>: the weight of a round halves every 4 weeks with jumping. Weeks without jumping do not count, so nothing
@@ -2145,7 +2145,7 @@ fades in the spring break.</li>
 <li><b>One scale for all cups</b>: jumpers who never met are compared through the ones both of them met, so a COC jumper
 and a World Cup jumper stand on the same scale. A group that has met nobody else yet (the Alpen Cup at the start of a season)
 is not rated until somebody links it.</li>
-<li><b>Chess scale</b>: 400 more means 10 : 1 per jump; the middle of the list is 1500.</li>
+<li><b>Chess scale</b>: 400 more means 10 : 1 per jump. 1500 has the jumper at place 200 of the list (men) or 80 (women).</li>
 </ul>
 <p><b>SJP52</b></p>
 <ol>
@@ -2173,7 +2173,7 @@ weeks with jumping only.</li>
 <li><b>Model</b>: P(i ahead of j) = 1 / (1 + e<sup>−(θ<sub>i</sub> − θ<sub>j</sub>)</sup>); the θ maximise the
 weighted log-likelihood with the s<sub>ij</sub> as targets (cross-entropy with soft labels). The comparison graph is
 connected, so pairs that never met are defined too.</li>
-<li><b>SJELO</b> = 1500 + (400 / ln 10) · (θ − median θ), with ± standard error; rated from 25 weighted comparisons.</li>
+<li><b>SJELO</b> = 1500 + (400 / ln 10) · (θ − θ<sub>place 200</sub>) for men, θ<sub>place 80</sub> for women, with ± standard error; rated from 25 weighted comparisons.</li>
 <li><b>Matrix</b>: shrinks the observed pairs towards the model: P<sub>ij</sub> = (W<sub>ij</sub> + K · P<sub>model</sub>)
 / (N<sub>ij</sub> + K), K = 10.</li>
 <li><b>Parameters</b> by a backtest since 07.2023: each list predicts the pairs of the competitions of the next 8 weeks
@@ -2201,7 +2201,7 @@ rank changes from week to week (top 50 of the men 0.7 places, SJELO 1.5), and ex
 <tr><td>Opponents</td><td>one per game</td><td>everybody in the round: 50 jumpers = 49 duels per jump</td></tr>
 <tr><td>Forgetting</td><td>never; old games only fade because later ones overwrite them</td><td>on purpose: half-life 4 weeks with jumping</td></tr>
 <tr><td>A break</td><td>the rating stays frozen, even for years</td><td>who does not jump loses weight and drops out of the list</td></tr>
-<tr><td>Middle of the scale</td><td>drifts over the years</td><td>median always 1500</td></tr>
+<tr><td>Middle of the scale</td><td>drifts over the years</td><td>place 200 (women 80) always 1500</td></tr>
 </tbody></table>
 <p class="elo-info-sum">Chess Elo is a running account; SJELO a snapshot, estimated afresh from the last months.</p>
 <p><b>SJP52 and the golf world ranking (OWGR)</b>. The same: points by rank, more for a strong field.

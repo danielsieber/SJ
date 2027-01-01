@@ -669,8 +669,6 @@ Judge points¦Haltungspunkte¦Haltigspünkt
 judges points¦Haltungspunkte¦Haltigspünkt
 Best judges points¦Beste Haltungspunkte¦Beschti Haltigspünkt
 Judges points #¦Haltungspunkte #¦Haltigspünkt #
-Judges points of the ranks¦Haltungspunkte der Ränge¦Haltigspünkt vo de Räng
-Judges points of all rounds¦Haltungspunkte aller Durchgänge¦Haltigspünkt vo allne Durchgäng
 Judges points: the three middle marks added (the highest and the lowest do not count)¦Haltungspunkte: Summe der drei mittleren Noten (die höchste und die tiefste zählen nicht)¦Haltigspünkt: Summe vo de drü mittlere Note (di höchscht und di tüüfscht zelled nöd)
 Style marks of one judge (A to E), 20 at most¦Haltungsnoten eines Richters (A bis E), höchstens 20¦Haltigsnote vomene Richter (A bis E), höchschtens 20
 Judges points ÷ #¦Haltungspunkte ÷ #¦Haltigspünkt ÷ #
@@ -1034,7 +1032,6 @@ No gate and wind in the list (no compensation): DGW behind = distance behind¦Ke
 jumps of the ranks¦Sprünge der Ränge¦Sprüng vo de Räng
 bands¦Bänder
 bands: {} · balls joined: favourite NSA (dashed: round left out) · white: the others · click lines, balls (white too) or names to compare them (again: release)¦Bänder: {} · verbundene Kugeln: Favoriten-NSA (gestrichelt: Durchgang ausgelassen) · weiss: die anderen · Klick auf Linien, Kugeln (auch weisse) oder Namen: vergleichen (nochmals: loslassen)¦Bänder: {} · verbundeni Chugle: Favorite-NSA (gstrichlet: Durchgang usglah) · wiiss: di andere · Klick uf Linie, Chugle (au wiissi) oder Näme: vergliiche (namal: loslah)
-bands: {} · balls joined: favourite NSA (dashed: round left out) · white: the others · click lines, balls (white too) or names to compare them (again: release) · red ▼: below the scale (fall)¦Bänder: {} · verbundene Kugeln: Favoriten-NSA (gestrichelt: Durchgang ausgelassen) · weiss: die anderen · Klick auf Linien, Kugeln (auch weisse) oder Namen: vergleichen (nochmals: loslassen) · rotes ▼: unter der Skala (Sturz)¦Bänder: {} · verbundeni Chugle: Favorite-NSA (gstrichlet: Durchgang usglah) · wiiss: di andere · Klick uf Linie, Chugle (au wiissi) oder Näme: vergliiche (namal: loslah) · rots ▼: under de Skala (Sturz)
 Jumpers · sorted¦Springer · sortiert
 sorted by the median {} of the rounds shown¦sortiert nach dem Median: {} der gezeigten Durchgänge¦sortiert nach em Median: {} vo de zeigte Durchgäng
 filled = competition round, ring = training, trial, qualification¦gefüllt = Wettkampfdurchgang, Ring = Training, Probe, Qualifikation¦gfüllt = Wettkampfdurchgang, Ring = Training, Prob, Qualifikation
@@ -1150,7 +1147,6 @@ No competition with two rounds¦Kein Wettkampf mit zwei Durchgängen¦Kein Wettk
 No event with training (or trial) and competition¦Kein Event mit Training (oder Probe) und Wettkampf¦Kein Event mit Training (oder Prob) und Wettkampf
 per competition: mean of his jumps (round types shown) · x: number of the competition, the newest on the right¦pro Wettkampf: Mittel seiner Sprünge (gezeigte Durchgangsarten) · x: Nummer des Wettkampfs, der neuste rechts¦pro Wettkampf: Mittel vo sine Sprüng (zeigti Durchgangsarte) · x: Nummere vom Wettkampf, de neuscht rächts
 number of the competition¦Nummer des Wettkampfs¦Nummere vom Wettkampf
-Competition (oldest left)¦Wettkampf (der älteste links)¦Wettkampf (de ältischt links)
 Judges: Jpts ÷ #¦Richter: Jpts ÷ #
 median of the summer¦Median des Sommers¦Median vom Summer
 median of the winter¦Median des Winters¦Median vom Winter
@@ -1816,15 +1812,15 @@ rank # then¦damals Rang #¦dezmal Rang #
 projection: the list after the period before with the points there are¦Hochrechnung: die Liste nach der Periode davor mit den vorhandenen Punkten¦Hochrächnig: d Lischte nach de Periode devor mit de Pünkt, wo s git
 grey: projection¦grau: Hochrechnung¦grau: Hochrächnig
 projection: the list after the period before with the points there are (what drops out of the # periods drops, nothing new comes; JWSC places after the next JWSC: #)¦Hochrechnung: die Liste nach der Periode davor mit den vorhandenen Punkten (was aus den # Perioden fällt, fällt weg, nichts Neues kommt dazu; JWSC-Plätze nach der nächsten JWSC: #)¦Hochrächnig: d Lischte nach de Periode devor mit de Pünkt, wo s git (was us de # Periode gheit, gheit wäg, nüt Neus chunnt dezue; JWSC-Plätz nach de nöchschte JWSC: #)
-Every competition and qualification round of all cups in the # weeks before the day of the list compares each pair of jumpers in it¦Jeder Wettkampf- und Qualifikationsdurchgang aller Cups in den # Wochen vor dem Tag der Liste vergleicht jedes Paar von Springern darin¦Jede Wettkampf- und Qualifikationsdurchgang vo allne Cups i de # Wuche vor em Tag vo de Lischte vergliicht jedes Paar vo Springer drin
+Every competition and qualification round of all cups on hills from HS # on in the # weeks before the day of the list compares each pair of jumpers in it¦Jeder Wettkampf- und Qualifikationsdurchgang aller Cups auf Schanzen ab HS # in den # Wochen vor dem Tag der Liste vergleicht jedes Springerpaar darin¦Jede Wettkampf- und Qualifikationsdurchgang vo allne Cups uf Schanze ab HS # i de # Wuche vor em Tag vo de Lischte vergliicht jedes Springerpaar drin
 The points difference gives a soft win: P = Φ(diff / (σ√2)), σ = # points: one point ahead ≈ half a win, # points almost a full one¦Die Punktedifferenz gibt einen weichen Sieg: P = Φ(diff / (σ√2)), σ = # Punkte: ein Punkt Vorsprung ≈ ein halber Sieg, # Punkte fast ein voller¦D Punktedifferänz git en weiche Siig: P = Φ(diff / (σ√2)), σ = # Pünkt: ein Punkt Vorsprung ≈ en halbe Siig, # Pünkt fascht en volle
 Each round weighs # ^ (age / #), the age in weeks with jumping: a week without jumping does not age (no change in the spring break); every jump counts the same¦Jeder Durchgang zählt # ^ (Alter / #), das Alter in Springwochen: eine Woche ohne Springen altert nicht (keine Änderung in der Frühlingspause); jeder Sprung zählt gleich¦Jede Durchgang zellt # ^ (Alter / #), s Alter i Springwuche: e Wuche ohni Springe alteret nöd (kei Änderig i de Früeligspause); jede Sprung zellt gliich
-SJELO: on the chess scale (# more = # : # per jump), median of the list #; ± standard error¦SJELO: auf der Schachskala (# mehr = # : # pro Sprung), Median der Liste #; ± Standardfehler¦SJELO: uf de Schachskala (# meh = # : # pro Sprung), Median vo de Lischte #; ± Standardfähler
-SJELO on the chess scale: # more = odds # : # per jump; median of the list #¦SJELO auf der Schachskala: # mehr = Chancen # : # pro Sprung; Median der Liste #¦SJELO uf de Schachskala: # meh = Chance # : # pro Sprung; Median vo de Lischte #
+SJELO: on the chess scale (# more = # : # per jump), place # of the list = #; ± standard error¦SJELO: auf der Schachskala (# mehr = # : # pro Sprung), Platz # der Liste = #; ± Standardfehler¦SJELO: uf de Schachskala (# meh = # : # pro Sprung), Platz # vo de Lischte = #; ± Standardfähler
+SJELO on the chess scale: # more = odds # : # per jump; #: place # of the list (men), # (women)¦SJELO auf der Schachskala: # mehr = Chancen # : # pro Sprung; #: Platz # der Liste (Männer), # (Frauen)¦SJELO uf de Schachskala: # meh = Chance # : # pro Sprung; #: Platz # vo de Lischte (Manne), # (Fraue)
 ▲▼ and Δ SJELO: against the list of {}¦▲▼ und Δ SJELO: gegenüber der Liste vom {}¦▲▼ und Δ SJELO: gägenüber de Lischte vom {}
 pts: expected points per jump against the first (linear model points = jumper + round)¦pts: erwartete Punkte pro Sprung gegen den Ersten (lineares Modell Punkte = Springer + Durchgang)¦pts: erwarteti Pünkt pro Sprung gäge de Erscht (linears Modäll Pünkt = Springer + Durchgang)
 A, then B beside two jumpers: the head-to-head of both¦A, dann B neben zwei Springern: das Direktduell der beiden¦A, dänn B näbed zwei Springer: s Direktduell vo beidne
-The charts: the same list of each Sunday, at the level of the list on the left (older lists chained: median change of the jumpers rated in both #)¦Die Grafiken: die gleiche Liste von jedem Sonntag, auf dem Niveau der Liste links (ältere Listen verkettet: mittlere Änderung der in beiden eingestuften Springer #)¦D Grafike: di gliich Lischte vo jedem Sunntig, uf em Niveau vo de Lischte links (älteri Lischte verchettet: mittleri Änderig vo de Springer, wo i beidne iigstuft sind, #)
+The charts: the same list of each Sunday¦Die Grafiken: die gleiche Liste von jedem Sonntag¦D Grafike: di gliich Lischte vo jedem Sunntig
 Default chosen by a backtest (the lists since July # against the competitions of the next # weeks, # million pairs)¦Standard aus einem Rückblick-Test (die Listen seit Juli # gegen die Wettkämpfe der nächsten # Wochen, # Millionen Paare)¦Standard us eme Ruckblick-Tescht (d Lischte sit Juli # gäge d Wettkämpf vo de nöchschte # Wuche, # Millione Paar)
 weeks with jumping, half-life #, better than # calendar days for men (# % of the pairs right), the same for women (# %), steadier (summer: a third of the rank changes)¦Springwochen, Halbwertszeit #, bei den Männern besser als # Kalendertage (# % der Paare richtig), bei den Frauen gleich gut (# %), ruhiger (Sommer: ein Drittel der Rangwechsel)¦Springwuche, Halbwärtsziit #, bi de Manne besser als # Kaländertäg (# % vo de Paar richtig), bi de Fraue gliich guet (# %), rüebiger (Summer: en Drittel vo de Rangwächsel)
 training and trial changed less than # %¦Training und Probe änderten weniger als # %¦Training und Prob händ weniger als # % gänderet
@@ -2327,4 +2323,48 @@ The same in metres: points behind ÷ meter value of the hill¦Das Gleiche in Met
 Places won (▲) or lost (▼) in this round; in brackets the rank before it¦In diesem Durchgang gewonnene (▲) oder verlorene (▼) Plätze; in Klammern der Rang davor¦I dem Durchgang gwunneni (▲) oder verloreni (▼) Plätz; i Chlammere de Rang devor
 Speed ±Trend: difference to the gate trend of the competition; Dist. ±Med: to the median of the same gate¦Speed ±Trend: Differenz zum Gate-Trend des Wettkampfs; Dist. ±Med: zum Median des gleichen Gates¦Speed ±Trend: Differänz zum Gate-Trend vom Wettkampf; Dist. ±Med: zum Median vom gliiche Gate
 Gap: points behind the first (m: in metres, ÷ meter value); ▲▼: places won or lost in this round, in brackets the rank before it. A click on the gap compares him with the first¦Abstand: Punkte Rückstand auf den Ersten (m: in Metern, ÷ Meterwert); ▲▼: in diesem Durchgang gewonnene oder verlorene Plätze, in Klammern der Rang davor. Ein Klick auf den Abstand vergleicht ihn mit dem Ersten¦Abstand: Pünkt Ruckstand uf de Erscht (m: i Meter, ÷ Meterwärt); ▲▼: i dem Durchgang gwunneni oder verloreni Plätz, i Chlammere de Rang devor. En Klick uf de Abstand vergliicht en mit em Erschte
+What the judges points did to the ranking¦Was die Haltungspunkte am Klassement ändern¦Was d Haltigspünkt am Klassemänt ändered
+places against a ranking without judges points, as if everybody had the same marks; finalists and the others apart¦Plätze gegenüber einer Rangliste ohne Haltungspunkte, wie wenn alle die gleichen Noten hätten; Finalisten und die anderen getrennt¦Plätz gägenüber enere Ranglischte ohni Haltigspünkt, wie wänn all di gliiche Note hetted; Finalischte und di andere trännt
+places won through the marks¦dank der Noten gewonnene Plätze¦dank de Note gwunneni Plätz
+places lost¦verlorene Plätze¦verloreni Plätz
+below: rank · name · rank without judges points¦unten: Rang · Name · Rang ohne Haltungspunkte¦une: Rang · Name · Rang ohni Haltigspünkt
+In the final round only through the marks:¦Nur dank der Noten im Final:¦Nur dank de Note im Final:
+Missed it because of the marks:¦Wegen der Noten verpasst:¦Wäge de Note verpasst:
+Rank without judges points¦Rang ohne Haltungspunkte¦Rang ohni Haltigspünkt
+Against the median of his group¦Gegenüber dem Median seiner Gruppe¦Gägenüber em Median vo sinere Gruppe
+No individual competition with judges points yet.¦Noch kein Einzelwettkampf mit Haltungspunkten.¦No kein Einzelwettkampf mit Haltigspünkt.
+How the field strength comes about¦Herleitung der Feldstärke¦Herleitig vo de Fäldstärchi
+Best # of the start list¦Die besten # der Startliste¦Di beschte # vo de Startlischte
+Best # of the world¦Die besten # der Welt (SJELO)¦Di beschte # vo de Wält (SJELO)
+Calculation¦Rechnung¦Rächnig
+Mean SJELO of the best # of the start list¦Mittleres SJELO der besten # der Startliste¦Mittlers SJELO vo de beschte # vo de Startlischte
+Mean SJELO of the best # of the world¦Mittleres SJELO der besten # der Welt¦Mittlers SJELO vo de beschte # vo de Wält
+100 %: the best # of the world all start. # SJELO less: 10 %.¦100 %: Die besten # der Welt starten alle. # SJELO weniger: 10 %.¦100 %: Di beschte # vo de Wält started all. # SJELO weniger: 10 %.
+SJP points¦SJP-Punkte¦SJP-Pünkt
+Rank 1 gets # points, each further rank # % less:¦Rang 1 gibt # Punkte, jeder weitere Rang # % weniger:¦Rang 1 git # Pünkt, jede witeri Rang # % weniger:
+Who counts¦Wer zählt¦Wer zellt
+# of them in the world's top #¦# davon in den Top # der Welt¦# devo i de Top # vo de Wält
+# without SJELO, not counted¦# ohne SJELO, nicht gezählt¦# ohni SJELO, nöd zellt
+SJELO list of {}, the Sunday before the competition¦SJELO-Liste vom {}, dem Sonntag vor dem Wettkampf¦SJELO-Lischte vom {}, em Sunntig vor em Wettkampf
+World: who jumped a competition or qualification in the # weeks with jumping before, or starts here¦Welt: wer in den # Springwochen davor einen Wettkampf oder eine Quali gesprungen ist oder hier startet¦Wält: wer i de # Springwuche devor en Wettkampf oder e Quali gsprunge isch oder da startet
+As good, but not active:¦Gleich gut, aber nicht aktiv:¦Gliich guet, aber nöd aktiv:
+Result #¦Resultat #¦Resultat #
+# competitions: # better, # worse, mean {}¦# Wettkämpfe: # besser, # schlechter, Mittel {}¦# Wettkämpf: # besser, # schlächter, Mittel {}
+# rounds: # better, # worse, mean {}¦# Durchgänge: # besser, # schlechter, Mittel {}¦# Durchgäng: # besser, # schlächter, Mittel {}
+dot: SJELO before the event · bar: to the SJELO that belongs to his rank in this field (5th = the 5th best SJELO)¦Punkt: SJELO vor dem Anlass · Balken: bis zum SJELO, das zu seinem Rang in diesem Feld gehört (5. = das fünftbeste SJELO)¦Punkt: SJELO vor em Aalass · Balke: bis zum SJELO, wo zu sim Rang i dem Fäld ghört (5. = s füftbescht SJELO)
+No round with a SJELO before the event.¦Kein Durchgang mit einem SJELO vor dem Anlass.¦Kein Durchgang mit eme SJELO vor em Aalass.
+Rank of the round; result: final rank of the competition¦Rang des Durchgangs; Resultat: Schlussrang des Wettkampfs¦Rang vom Durchgang; Resultat: Schlussrang vom Wettkampf
+Places better (▲) or worse (▼) than expected¦Plätze besser (▲) oder schlechter (▼) als erwartet¦Plätz besser (▲) oder schlächter (▼) als erwartet
+The SJELO that belongs to his place: 5th = the 5th best SJELO of the field¦Das SJELO, das zu seinem Platz gehört: 5. = das fünftbeste SJELO des Feldes¦S SJELO, wo zu sim Platz ghört: 5. = s füftbescht SJELO vom Fäld
+That SJELO less his own before the event¦Dieses SJELO minus sein eigenes vor dem Anlass¦Das SJELO minus sis eigene vor em Aalass
+Round of the event; «=»: the result of a competition¦Durchgang des Anlasses; «=»: das Resultat eines Wettkampfs¦Durchgang vom Aalass; «=»: s Resultat vomene Wettkampf
+SJELO: dot his own before the event, bar to the one that belongs to his rank¦SJELO: Punkt = sein eigenes vor dem Anlass, Balken bis zu dem, das zu seinem Rang gehört¦SJELO: Punkt = sis eigene vor em Aalass, Balke bis zu dem, wo zu sim Rang ghört
+Rank in the SJELO list; who is not active has a rank there too, but does not count here¦Rang in der SJELO-Liste; wer nicht aktiv ist, hat dort auch einen Rang, zählt hier aber nicht¦Rang i de SJELO-Lischte; wer nöd aktiv isch, hät det au en Rang, zellt da aber nöd
+Place by SJELO among the # who count here¦Platz nach SJELO unter den #, die hier zählen¦Platz nach SJELO under de #, wo da zelled
+The place his SJELO stands for in the field of the competition; in the #nd round also with those who missed it: he beat them in the #st. Without those disqualified or without a SJELO¦Der Platz, für den sein SJELO im Feld des Wettkampfs steht; im #. Durchgang auch mit denen, die ihn verpassten: Er hat sie im #. geschlagen. Ohne Disqualifizierte und ohne die ohne SJELO¦De Platz, wo sis SJELO im Fäld vom Wettkampf defür staht; im #. Durchgang au mit dene, wo en verpasst händ: Er hät si im #. gschlage. Ohni Disqualifizierti und ohni die ohni SJELO
+Over time¦Verlauf¦Verlauf
+SJELO, weekly¦SJELO, wöchentlich¦SJELO, wüchentlich
+column per competition: from the SJELO before the event to the one that belongs to his final rank¦Säule pro Wettkampf: vom SJELO vor dem Anlass bis zu dem, das zu seinem Schlussrang gehört¦Süüle pro Wettkampf: vom SJELO vor em Aalass bis zu dem, wo zu sim Schlussrang ghört
+No SJELO yet.¦Noch kein SJELO.¦No kei SJELO.
+upright lines: end of a World Cup period¦senkrechte Linien: Ende einer Weltcup-Periode¦senkrächti Linie: Ändi vonere Wältcup-Periode
 `);

@@ -13,8 +13,8 @@ letzten 52 Wochen. SJP52 sagt: <i>Was hat er in einem Jahr erreicht, und gegen w
 <section><h4>Im Detail</h4>
 <p><b>SJELO</b></p>
 <ul>
-<li><b>Welche Sprünge</b>: jeder Quali- und Wettkampfdurchgang aller Cups (WC, GP, COC, FC, AC); Training und Probe
-nicht. Die letzten 52 Wochen vor dem Tag der Liste.</li>
+<li><b>Welche Sprünge</b>: jeder Quali- und Wettkampfdurchgang aller Cups (WC, GP, COC, FC, AC) auf Schanzen ab HS 85 (Normal-, Gross- und
+Flugschanzen); Training und Probe nicht. Die letzten 52 Wochen vor dem Tag der Liste.</li>
 <li><b>Paare</b>: In jedem Durchgang wird jeder Springer mit jedem anderen verglichen. Die Punktedifferenz macht daraus einen <i>weichen</i>
 Sieg: 1 Punkt Vorsprung ist kaum mehr als ein Unentschieden, 20 Punkte sind fast ein voller Sieg. Eine glückliche Böe entscheidet nicht alles.</li>
 <li><b>Alterung</b>: Das Gewicht eines Durchgangs halbiert sich alle 4 Springwochen. Wochen ohne Springen zählen nicht, in der
@@ -22,7 +22,7 @@ Frühlingspause verblasst also nichts.</li>
 <li><b>Eine Skala für alle Cups</b>: Springer, die sich nie trafen, werden über jene verglichen, die beide getroffen haben. So stehen ein COC-Springer
 und ein Weltcup-Springer auf der gleichen Skala. Eine Gruppe, die noch niemanden sonst getroffen hat (der Alpencup zu Beginn einer Saison),
 wird nicht eingestuft, bis jemand sie verbindet.</li>
-<li><b>Schachskala</b>: 400 mehr bedeutet 10 : 1 pro Sprung; die Mitte der Liste ist 1500.</li>
+<li><b>Schachskala</b>: 400 mehr bedeutet 10 : 1 pro Sprung. 1500 hat, wer auf Platz 200 der Liste steht (Männer) oder auf Platz 80 (Frauen).</li>
 </ul>
 <p><b>SJP52</b></p>
 <ol>
@@ -50,7 +50,7 @@ Springwochen gezählt.</li>
 <li><b>Modell</b>: P(i vor j) = 1 / (1 + e<sup>−(θ<sub>i</sub> − θ<sub>j</sub>)</sup>); die θ maximieren die
 gewichtete Log-Likelihood mit den s<sub>ij</sub> als Zielwerten (Kreuzentropie mit weichen Labels). Der Vergleichsgraph ist
 zusammenhängend, darum sind auch Paare bestimmt, die sich nie trafen.</li>
-<li><b>SJELO</b> = 1500 + (400 / ln 10) · (θ − Median θ), mit ± Standardfehler; eingestuft ab 25 gewichteten Vergleichen.</li>
+<li><b>SJELO</b> = 1500 + (400 / ln 10) · (θ − θ<sub>Platz 200</sub>) bei den Männern, θ<sub>Platz 80</sub> bei den Frauen, mit ± Standardfehler; eingestuft ab 25 gewichteten Vergleichen.</li>
 <li><b>Matrix</b>: zieht die beobachteten Paare zum Modell hin: P<sub>ij</sub> = (W<sub>ij</sub> + K · P<sub>Modell</sub>)
 / (N<sub>ij</sub> + K), K = 10.</li>
 <li><b>Parameter</b> aus einem Rückblick-Test seit 07.2023: Jede Liste sagt die Paare der Wettkämpfe der nächsten 8 Wochen voraus
@@ -78,7 +78,7 @@ Rangwechseln von Woche zu Woche (Top 50 der Männer 0.7 Plätze, SJELO 1.5) und 
 <tr><td>Gegner</td><td>einer pro Partie</td><td>alle im Durchgang: 50 Springer = 49 Duelle pro Sprung</td></tr>
 <tr><td>Vergessen</td><td>nie; alte Partien verblassen nur, weil spätere sie überschreiben</td><td>mit Absicht: Halbwertszeit 4 Springwochen</td></tr>
 <tr><td>Eine Pause</td><td>die Zahl bleibt eingefroren, auch über Jahre</td><td>wer nicht springt, verliert Gewicht und fällt aus der Liste</td></tr>
-<tr><td>Mitte der Skala</td><td>driftet über die Jahre</td><td>Median immer 1500</td></tr>
+<tr><td>Mitte der Skala</td><td>driftet über die Jahre</td><td>Platz 200 (Frauen 80) immer 1500</td></tr>
 </tbody></table>
 <p class="elo-info-sum">Schach-Elo ist ein laufendes Konto; SJELO eine Momentaufnahme, aus den letzten Monaten neu geschätzt.</p>
 <p><b>SJP52 und die Golf-Weltrangliste (OWGR)</b>. Gleich: Punkte nach Rang, mehr bei starkem Feld.
@@ -106,8 +106,8 @@ letschte 52 Wuche. SJP52 seit: <i>Was hät er imene Jahr erreicht, und gäge wer
 <section><h4>Im Detail</h4>
 <p><b>SJELO</b></p>
 <ul>
-<li><b>Weli Sprüng</b>: jede Quali- und Wettkampfdurchgang vo allne Cups (WC, GP, COC, FC, AC); Training und Prob
-nöd. Di letschte 52 Wuche vor em Tag vo de Lischte.</li>
+<li><b>Weli Sprüng</b>: jede Quali- und Wettkampfdurchgang vo allne Cups (WC, GP, COC, FC, AC) uf Schanze ab HS 85 (Normal-, Gross- und
+Flugschanze); Training und Prob nöd. Di letschte 52 Wuche vor em Tag vo de Lischte.</li>
 <li><b>Paar</b>: I jedem Durchgang wird jede Springer mit jedem andere vergliche. D Punktedifferänz macht drus en <i>weiche</i>
 Siig: 1 Punkt Vorsprung isch chuum meh als es Unentschide, 20 Pünkt sind fascht en volle Siig. E glücklichi Böe entscheidet nöd alles.</li>
 <li><b>Alterig</b>: S Gwicht vomene Durchgang halbiert sich all 4 Springwuche. Wuche ohni Springe zelled nöd, i de
@@ -115,7 +115,7 @@ Früeligspause verblasst also nüt.</li>
 <li><b>Ei Skala für alli Cups</b>: Springer, wo sich nie troffe händ, wärded über die vergliche, wo beidi troffe händ. So stönd en COC-Springer
 und en Wältcup-Springer uf de gliiche Skala. E Gruppe, wo na niemer anders troffe hät (de Alpecup am Aafang vonere Saison),
 wird nöd iigstuft, bis öpper si verbindet.</li>
-<li><b>Schachskala</b>: 400 meh heisst 10 : 1 pro Sprung; d Mitti vo de Lischte isch 1500.</li>
+<li><b>Schachskala</b>: 400 meh heisst 10 : 1 pro Sprung. 1500 hät, wer uf Platz 200 vo de Lischte staht (Manne) oder uf Platz 80 (Fraue).</li>
 </ul>
 <p><b>SJP52</b></p>
 <ol>
@@ -143,7 +143,7 @@ Springwuche zellt.</li>
 <li><b>Modäll</b>: P(i vor j) = 1 / (1 + e<sup>−(θ<sub>i</sub> − θ<sub>j</sub>)</sup>); d θ maximiered di
 gwichtet Log-Likelihood mit de s<sub>ij</sub> als Ziilwärt (Chrüüzentropie mit weiche Labels). De Vergliichsgraph hanget
 zäme, drum sind au Paar bestimmt, wo sich nie troffe händ.</li>
-<li><b>SJELO</b> = 1500 + (400 / ln 10) · (θ − Median θ), mit ± Standardfähler; iigstuft ab 25 gwichtete Vergliich.</li>
+<li><b>SJELO</b> = 1500 + (400 / ln 10) · (θ − θ<sub>Platz 200</sub>) bi de Manne, θ<sub>Platz 80</sub> bi de Fraue, mit ± Standardfähler; iigstuft ab 25 gwichtete Vergliich.</li>
 <li><b>Matrix</b>: zieht di beobachtete Paar zum Modäll ane: P<sub>ij</sub> = (W<sub>ij</sub> + K · P<sub>Modäll</sub>)
 / (N<sub>ij</sub> + K), K = 10.</li>
 <li><b>Parameter</b> us eme Ruckblick-Tescht sit 07.2023: Jedi Lischte seit d Paar vo de Wettkämpf vo de nöchschte 8 Wuche voruus
@@ -171,7 +171,7 @@ Rangwächsel vo Wuche zu Wuche (Top 50 vo de Manne 0.7 Plätz, SJELO 1.5) und oh
 <tr><td>Gägner</td><td>eine pro Partie</td><td>alli im Durchgang: 50 Springer = 49 Duell pro Sprung</td></tr>
 <tr><td>Vergässe</td><td>nie; alti Partie verblassed nume, wil spöteri si überschriibed</td><td>mit Absicht: Halbwärtsziit 4 Springwuche</td></tr>
 <tr><td>E Pause</td><td>d Zahl blibt iigfrore, au über Jahr</td><td>wer nöd springt, verlüürt Gwicht und gheit us de Lischte</td></tr>
-<tr><td>Mitti vo de Skala</td><td>driftet über d Jahr</td><td>Median immer 1500</td></tr>
+<tr><td>Mitti vo de Skala</td><td>driftet über d Jahr</td><td>Platz 200 (Fraue 80) immer 1500</td></tr>
 </tbody></table>
 <p class="elo-info-sum">Schach-Elo isch es laufends Konto; SJELO e Momäntufnahm, us de letschte Mönet neu gschätzt.</p>
 <p><b>SJP52 und d Golf-Wältranglischte (OWGR)</b>. Gliich: Pünkt nach Rang, meh bi starchem Fäld.
