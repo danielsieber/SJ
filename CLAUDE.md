@@ -586,7 +586,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Gegenprobe: 17 von 21 WCAL-Listen und 20 von 27 veröffentlichten Quotentabellen gleich; Rest einzelne Plätze. Mit den hergeleiteten COC-Perioden 22 von 27.
   Nicht belegt: Reglemente vor 2023/24 (nur Medien und Foren), Frauen vor 2019/20.
 
-## Prüfung nach den Startzeiten, Team-Seite (2027-01-01, gepusht, Deploy folgt)
+## Prüfung nach den Startzeiten, Team-Seite (2027-01-01, deployt 2ec53fe 12:45, Eintrag dff0a7d im sieberlab-Repo, nicht gepusht)
 
 - **Neue PDFs** (`sie/check_times.py`, README «Prüfung nach den Startzeiten»): statt stündlich 16–21 Uhr jede halbe Stunde von 1½ bis 4 Stunden nach jedem
   Start (Training, Quali, Wettkampf), bis die Rangliste da ist, in WC und GP auch der EQCR; dazu immer 18 und 20 Uhr. Höchstens alle 15 Minuten. Startzeit
