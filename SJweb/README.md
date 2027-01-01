@@ -125,6 +125,21 @@ Die Seite liest die DB nur (read-only).
     | `sjelo` | neu 2026-12-30 |
 
   Trial und Qualification ohne Nummer (nur eine pro Codex).
+- Resultat, Vergleich und Verlauf (`sie/static/result-views.js`, seit 2027-01-01):
+  - Übersicht › Result (zuoberst, `renderResultBlock`): pro Wettkampf das Podest und die eigenen Springer (Ränge wie in der Rangliste, `ranks` von
+    `/api/competition/<id>/team`), Total, Rückstand in Punkten und (grau) Metern (÷ Meterwert); wer nach dem 1. Durchgang
+    ausscheidet: dessen Punkte und der Rückstand auf den Sieger mit beiden Durchgängen wie in der Rangliste der FIS, ohne Meter; Teams: Summe der Springer. Davor bzw. dazwischen «Next»: die noch
+    nicht gesprungenen Wettkämpfe des Anlasses ab heute mit Startzeit am Ort (`team.upcoming`: FIS-Kalender, Zeit aus der Startliste, sonst aus dem
+    Programm) und die Favoriten nach SJELO.
+  - Results (`gapColumns`): ▲▼ nach dem Rang (gewonnene oder verlorene Plätze im Durchgang, in Klammern der Rang davor), nach Total «Gap» (Punkte hinter
+    dem Ersten) und m; Klick auf den Abstand: Points · Jumpers mit dem Ersten. Nicht bei Teams. «Results» öffnet den letzten Durchgang (`latestResults`);
+    innerhalb des gleichen Anlasses den zuletzt gewählten. Handy: zuerst Rang, Name, Weite, Total, Gap, ▲▼; Startnummer, Startplatz und Jahrgang zuletzt
+    (`phoneColumns`).
+  - Points · Jumpers (`renderDuel`): zwei Springer, woher der Abstand kommt, Schritt für Schritt: Richter = Differenz der Jpts; Speed = Differenz des
+    Speed ± Trend × Meter pro km/h (`metresPerKmh`) × Meterwert (Schätzung); Sprung = Rest. Die Summe ist genau der Abstand in der Rangliste. Nur
+    Durchgänge, in denen beide gesprungen sind.
+  - Course («Verlauf», `renderCourse`): pro Quali- und Wettkampfdurchgang in Startreihenfolge Gate (Linie: Gate der Jury), Wind und Punkte mit der
+    Führung (Namen: `leadNames`, wo Platz ist); gestrichelt jeder Gatewechsel. Tabelle darunter: Median von Wind, Speed, Weite und DGW pro Gate-Block.
 - SJELO (`sie/static/sjelo-view.js`, Daten von `/api/competition/<id>/team`): Resultat gegenüber dem SJELO, eine Grafik, die Einzelwettkämpfe untereinander. x: Springer
   nach SJELO vor dem Anlass (Liste vom Sonntag davor, für alle Wettkämpfe gleich), links der schwächste; y: SJELO-Skala. Säule vom eigenen SJELO bis zu dem, das zu
   seinem Rang im Feld gehört (Rang 5 = das fünftbeste SJELO, `sjeloField`), grün besser, rot schlechter; Zahl = Differenz in SJELO. Namen einmal zuunterst:

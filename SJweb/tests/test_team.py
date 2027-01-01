@@ -43,6 +43,20 @@ class TeamTests(unittest.TestCase):
         writer.close()
         self.assertEqual(team.team(self.connection, 1)["field"], {"kind": "Q", "jumpers": list(range(1, 12))})
 
+    def test_upcoming_competitions(self):
+        writer = db.connect(Path(self.directory.name) / "sie.db")
+        writer.executemany("INSERT INTO calendar(codex, season, date, eventid, cat1, cat2, gender) VALUES (?, 2027, ?, '7', ?, 'COC', ?)",
+                           [("A", "2026-12-27", "COC", "M"), ("B", "2026-12-28", "COC", "M"), ("Q", "2026-12-29", "QUA", "M"),
+                            ("C", "2026-12-29", "COC", "M"), ("D", "2026-12-30", "COC", "M"), ("E", "2026-12-30", "COC", "W")])
+        writer.executemany("INSERT INTO event_program(codex, date, time, type, gender, cup, team) VALUES ('A', ?, ?, 'W', ?, '', ?)",
+                           [("2026-12-29", "14:00", "M", 0), ("2026-12-30", "15:00", "M", 1), ("2026-12-30", "11:00", "W", 0)])
+        writer.execute("INSERT INTO start_list(codex, kind, day, individual, jumpers, starts) VALUES ('C', 'W', '2026-12-29', 1, '[]', '{\"W\": \"14:15\"}')")
+        writer.commit()
+        writer.close()
+        # A and B are jumped, Q is a qualification, E the women; the start list is newer than the program
+        self.assertEqual(team.team(self.connection, 1)["upcoming"],
+                         [{"codex": "C", "date": "2026-12-29", "time": "14:15", "team": False}, {"codex": "D", "date": "2026-12-30", "time": "15:00", "team": True}])
+
     def test_elo_of_the_sunday_before(self):
         # the event starts on a Sunday: the list of the week before, not the one with its own jumps
         history = {"dates": ["2026-12-13", "2026-12-20"], "lists": [{1: 1500.0}, {1: 1512.4}]}

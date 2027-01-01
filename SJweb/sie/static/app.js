@@ -10,9 +10,9 @@ const MEASURE_KEYS = new Set(MEASURES.map(([key]) => key));
 const VIEW_NAMES = [["round", "Per round"], ["compare", "Compare rounds"], ["jumpers", "Jumpers"],
                     ["ranking", "Ranking"], ["groups", "Groups"]];
 const SECTIONS = [["info", "Overview"], ["results", "Results"], ["team", "Team"], ["mycharts", "\u2605 My charts"],
-                  ...MEASURES, ["sjelo", "SJELO"], ["field", "Field"]];
+                  ...MEASURES, ["sjelo", "SJELO"], ["course", "Course"], ["field", "Field"]];
 // The groups of the bar, with a gap between them: the competition, the charts, the field.
-const SECTION_GROUPS = [["info", "results", "team"], ["mycharts", ...MEASURES.map(([key]) => key), "sjelo"], ["field"]];
+const SECTION_GROUPS = [["info", "results", "team"], ["mycharts", ...MEASURES.map(([key]) => key), "sjelo"], ["course", "field"]];
 const FIELD_VIEWS = [["field.all", "All rounds"], ["field.round", "Per round"]];
 // Old tab names (saved settings, links) and the view they are now.
 const OLD_TABS = { Info: "info", F1: "field.all", F2: "field.round", Gate: "gate.round", Speed: "speed.round",
@@ -562,6 +562,7 @@ async function openRoundResults(compId, roundId, fis) {
   if (!round) return;   // not loaded: the message is shown, the jumper page stays
   state.tab = `results.${round.tab}`;
   state.lastView.results = state.tab;
+  state.resultsOf = compId;
   state.resultMark = { fis, scroll: true };
   await setPage("competition");
 }
@@ -709,11 +710,20 @@ function renderTabs() {
 
 const sectionOf = (tab) => String(tab || "").split(".")[0];
 
-// The view of a section when it is clicked: the last one shown there, else the first.
+// Results: the last round with jumps (the one everybody looks for), not the first training; a trial only without any other
+function latestResults() {
+  const rounds = state.comp ? state.comp.rounds : [];
+  const jumped = rounds.filter((r) => jumpedOf(r).length);
+  const round = jumped.filter((r) => r.round_type !== "P").pop() || jumped.pop() || rounds[0];
+  return round ? `results.${round.tab}` : "info";
+}
+
+// The view of a section when it is clicked: the last one shown there, else the first. Results: the last one of this
+// event only (resultsOf), in another event its last round.
 function sectionStart(key) {
-  const last = state.lastView[key];
+  const last = key === "results" && (!state.comp || state.resultsOf !== state.comp.comp_id) ? null : state.lastView[key];
   if (last && normalTab(last) === last && sectionOf(last) === key) return last;
-  if (key === "results") return state.comp && state.comp.rounds.length ? `results.${state.comp.rounds[0].tab}` : "info";
+  if (key === "results") return latestResults();
   if (key === "field") return "field.all";
   if (MEASURE_KEYS.has(key)) return `${key}.${VIEW_NAMES.find(([v]) => VIEWS[`${key}.${v}`])[0]}`;
   return key;
@@ -725,7 +735,7 @@ function normalTab(tab) {
   if (!tab) return "gate.round";
   if (OLD_TABS[tab]) return OLD_TABS[tab];
   if (rounds.includes(tab)) return `results.${tab}`;
-  if (tab.startsWith("results.")) return rounds.includes(tab.slice(8)) ? tab : rounds.length ? `results.${rounds[0]}` : "info";
+  if (tab.startsWith("results.")) return rounds.includes(tab.slice(8)) ? tab : latestResults();
   if (VIEWS[tab]) return tab;
   if (MEASURE_KEYS.has(tab) || tab === "results" || tab === "field") return sectionStart(tab);
   return "gate.round";
@@ -735,6 +745,7 @@ function goTo(tab) {
   state.myBack = null;   // the way back from «open» ends with any other choice
   state.tab = normalTab(tab);
   state.lastView[sectionOf(state.tab)] = state.tab;
+  if (state.comp && sectionOf(state.tab) === "results") state.resultsOf = state.comp.comp_id;
   state.myEdit = false;
   if (state.tab === "mycharts") applyMyRounds();
   if (state.comp) history.replaceState(null, "", `#comp=${state.comp.comp_id}&tab=${state.tab}`);
@@ -997,6 +1008,8 @@ const VIEWS = {
   info: (w) => renderInfoTab(w),
   team: (w) => renderTeam(w),
   sjelo: (w) => renderSjelo(w),
+  course: (w) => renderCourse(w),
+  "points.jumpers": (w) => renderDuel(w),
   mycharts: (w) => renderMyCharts(w),
 };
 // Views with charts per round (a star in each chart) and whole views (a star in the bar).
@@ -1868,6 +1881,7 @@ function makeChart(element, option) {
 function fitAxisName(chart, option) {
   const axis = [].concat(option.yAxis || [])[0];
   if (!axis || !axis.name || axis.nameLocation !== "middle" || axis.position === "right" || !option.grid) return;
+  if (Array.isArray(option.grid)) return;   // several grids above each other (Event › Course): one fixed left edge
   const grid = chart.getModel().getComponent("grid").coordinateSystem.getRect();
   let left = Infinity;
   let nameHeight = 14;
@@ -3358,6 +3372,13 @@ function tableCell(j, [, get, kind, options = {}], best, codex = null) {
     classes.push("num", j.coach_success ? "green" : j.coach_success === false ? "red" : "");
     return `<td class="${classes.join(" ")}" title="Coach request, jury gate ${j.gate_jury ?? "–"}">${j.gate ?? ""} (${j.gate_jury ?? "–"})</td>`;
   }
+  if (kind === "behind" && typeof v === "number") {   // a click: he against the first (Points · Jumpers)
+    const text = v ? `−${fmt(v)}` : "0.0";
+    return `<td class="${classes.join(" ")} num">${options.link ? `<a href="#" data-duel="${j.fis_code}">${text}</a>` : text}</td>`;
+  }
+  if (kind === "move" && typeof v === "number") {
+    return `<td class="${classes.join(" ")} num ${v > 0 ? "green" : v < 0 ? "red" : ""}">${v ? `${v > 0 ? "▲" : "▼"}${Math.abs(v)}` : "="} <small>(${j.rank + v})</small></td>`;
+  }
   if (kind === "sjp") {   // data-sjp: filled in when the field strengths are here (loadSjp)
     const tip = v && [`Points for rank ${v.rank} = ${v.perRank.toFixed(2)} (win = 100)`, `Field strength = ${v.strength.toFixed(2)} %`,
       `SJP points: ${v.strength.toFixed(2)} % × ${v.perRank.toFixed(2)} = ${(v.strength * v.perRank / 100).toFixed(2)} → ${v.points}`].join("\n");
@@ -3469,12 +3490,48 @@ function freezeColumns(table, n, only = null) {
   }
 }
 
+// After Total: the points behind the first, also in metres; after Rk: in a later competition round the places won or lost in it.
+// Not for teams (the points are those of the jumper). Earlier points: the total before the round, among all of that round.
+function gapColumns(round, jumps) {
+  if (jumps.some((j) => TEAM_BIB.test(String(j.bib || "")))) return [];
+  const points = (j) => (NOT_JUMPED.includes(j.status) || j.prev ? null : j.total ?? j.rpts ?? null);
+  const best = Math.max(...jumps.map(points).filter((v) => v !== null));
+  const meter = state.comp.hill && state.comp.hill.pts_per_m;
+  const behind = (j) => (points(j) === null ? null : Math.max(0, best - points(j)));
+  const duel = ["Q", "W"].includes(round.round_type);
+  const columns = [["Behind", behind, "behind", { bold: true, label: "Gap", title: "Points behind the first (total; before there is one: points of the round)." +
+    (duel ? "\nClick: compare him with the first, round by round" : ""), link: duel }],
+    ["Behind m", (j) => (behind(j) === null || !meter ? null : -behind(j) / meter), "num1", { label: "m", group: true, title: "The same in metres: points behind ÷ meter value of the hill" }]];
+  const before = round.round_type === "W" && state.comp.rounds.slice(0, state.comp.rounds.indexOf(round))
+    .filter((r) => r.round_type === "W" && r.codex === round.codex).pop();
+  if (before) {
+    const then = new Map(jumpedOf(before).filter((j) => points(j) !== null).map((j) => [j.fis_code, points(j)]));
+    const move = (j) => (then.has(j.fis_code) && Number.isInteger(j.rank) && points(j) !== null
+      ? 1 + [...then.values()].filter((p) => p > then.get(j.fis_code)).length - j.rank : null);
+    columns.push(["Move", move, "move", { label: "▲▼", title: "Places won (▲) or lost (▼) in this round; in brackets the rank before it" }]);
+  }
+  return columns;
+}
+
+// Phone: rank, name and what everybody looks for first; the rest behind, bib, start order and year of birth last.
+function phoneColumns(columns) {
+  const total = columns.find(([name]) => name === "Total"), named = (names) => names.map((n) => columns.find(([name]) => name === n)).filter(Boolean);
+  const judged = state.comp.rounds.some((r) => `results.${r.tab}` === state.tab && r.jumps.some((j) => total[1](j) !== null));
+  const first = named(["Rk", "Name", "Dist.", judged ? "Total" : "Rpts", "Behind", "Move", "NSA", "Cup"]), last = named(["Bib", "Start", "YoB"]);
+  const plain = ([name, get, kind, options = {}], i) => [name, get, kind, { ...options, group: i === first.length - 1 }];
+  return [...first.map(plain), ...columns.filter((c) => !first.includes(c) && !last.includes(c)), ...last];
+}
+
 function renderRoundTab(workspace, round) {
   const { main: jumps, prevRows, outRows } = roundTableRows(round);
   const all = [...jumps, ...prevRows, ...outRows];
-  const columns = TABLE_COLUMNS.filter(([name, value]) => name !== "Time" || all.some((j) => value(j)));
+  let columns = TABLE_COLUMNS.filter(([name, value]) => name !== "Time" || all.some((j) => value(j)));
   const cup = cupOf(round);
   if (cup) columns.splice(columns.findIndex(([name]) => name === "Total") + 1, 0, cupColumn(cup));
+  const gaps = gapColumns(round, jumps);
+  columns.splice(columns.findIndex(([name]) => name === "Total") + 1, 0, ...gaps.slice(0, 2));
+  columns.splice(1, 0, ...gaps.slice(2));
+  if (phone()) columns = phoneColumns(columns);
   const sortKey = state.tableSort && state.tableSort.column < columns.length ? state.tableSort : { column: 0, up: true };
   const [, value] = columns[sortKey.column];
   const rankOf = (j) => j.rank ?? j.round_rank;
@@ -3510,11 +3567,14 @@ function renderRoundTab(workspace, round) {
     .map(([kind, text, what, source, url]) => `<a class="pdf-button" href="${escapeHtml(url || `/pdf/${round.round_id}/${kind}`)}" target="_blank" ` +
       `rel="noopener" title="FIS ${what} ${escapeHtml(source)}">PDF ${text}</a>`).join("");
   section.innerHTML = `<div class="round-title"><b style="color:${roundTitleColor(round)}">${round.tab} ${round.label}</b>${pdfs}<span>${round.date || ""} · ` +
-    `${jumpedOf(round).length} jumps · Speed ±Trend: difference to the gate trend of the competition · Dist. ±Med: to the median of the same gate · ` +
-    `bars: full = best of the round, empty = 30 m (Dist., DGW), 60 (Rpts), 120 points (Total) behind</span></div>` +
+    `${jumpedOf(round).length} jumps</span></div>` +
     `<table class="ranking-table results-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
   workspace.append(section);
-  freezeColumns(section.querySelector("table"), columns.findIndex(([name]) => name === "YoB") + 1);
+  freezeColumns(section.querySelector("table"), columns.findIndex(([name]) => name === (phone() ? "Name" : "YoB")) + 1);
+  section.querySelectorAll("a[data-duel]").forEach((a) => a.addEventListener("click", (event) => {
+    event.preventDefault();
+    openDuel(round.codex, round.round_type, Number(a.dataset.duel));
+  }));
   const row = section.querySelector("tr.marked");
   if (row && state.resultMark.scroll) {
     row.scrollIntoView({ block: "center" });
@@ -5060,7 +5120,8 @@ function renderInfoTab(workspace) {
 }
 
 // The blocks of Overview: key, name (My charts), how drawn.
-const INFO_BLOCKS = [["short", "Short", (page) => renderShort(page)],
+const INFO_BLOCKS = [["result", "Result", (page) => renderResultBlock(page)],
+                     ["short", "Short", (page) => renderShort(page)],
                      ["timeline", "Timeline", (page) => renderTimeline(page)],
                      ["equipment", "Equipment control", (page) => renderEquipmentControl(page)],
                      ["fairness", "Fairness", (page) => renderFairness(page)],
@@ -5094,10 +5155,11 @@ function renderInfoBlock(workspace, key) {
 // the gates (range, then comp / real as in Fairness, all rounds).
 // Men · Women · Mixed, with «Team» / «Super Team» only for a team competition (bibs «7-2»; two per team: Super Team);
 // individual and team codices in one folder: «Men + Super Team»
+const TEAM_BIB = /^\d+-\d+$/;
 function shortKind(comp) {
   const gender = ({ M: "Men", W: "Women", A: "Mixed" })[comp.gender] || "";
   const finals = comp.rounds.filter((r) => r.round_type === "W");
-  const teamBib = (j) => /^\d+-\d+$/.test(String(j.bib || ""));
+  const teamBib = (j) => TEAM_BIB.test(String(j.bib || ""));
   const team = finals.filter((r) => r.jumps.some(teamBib));
   if (!team.length) return gender;
   const perTeam = Math.max(...team.flatMap((r) => r.jumps.filter(teamBib).map((j) => Number(String(j.bib).split("-")[1]))));

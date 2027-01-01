@@ -130,6 +130,22 @@ class ImportTests(unittest.TestCase):
         self.assertEqual([r[0] for r in c.execute("SELECT name FROM competition")], [new])
         self.assertEqual(c.execute("SELECT COUNT(*) FROM jump").fetchone()[0], 3)
 
+    def test_event_stays_together_when_the_archive_is_behind(self):
+        # The database (from the server) has both competitions, the folder of this PC only the first one.
+        path = self.folder / "r.xlsx"
+        full, part = "2026-12-28 M COC Engelberg HS140", "2026-12-27 M COC Engelberg HS140"
+        first = lambda name, distance: jump_row(f"{name} 01W", 1001, "AMMANN Simon", distance, source="2027JP0363RL")
+        second = jump_row(f"{full} 02W", 1001, "AMMANN Simon", 130, source="2027JP0364RL")
+        write_ranglisten(path, [first(full, 120), second])
+        import_ranglisten(self.connection, path)
+        write_ranglisten(path, [first(part, 121)])
+        c = self.connection
+        for _ in range(2):   # a second run changes nothing
+            import_ranglisten(c, path)
+            self.assertEqual([r[0] for r in c.execute("SELECT name FROM competition")], [full])
+            self.assertEqual([tuple(r) for r in c.execute("SELECT r.jump_id, j.distance FROM round r JOIN jump j USING(round_id) ORDER BY 1")],
+                             [(f"{full} 01W", 121), (f"{full} 02W", 130)])
+
     def test_old_database_is_migrated(self):
         import sqlite3
         path = self.folder / "old.db"

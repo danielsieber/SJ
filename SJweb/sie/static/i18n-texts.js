@@ -2281,4 +2281,50 @@ Speed ± trend [km/h]¦Speed ± Trend [km/h]¦Speed ± Trend [km/h]
 Judges points ± trend¦Noten ± Trend¦Note ± Trend
 Judges ± trend¦Noten ± Trend¦Note ± Trend
 Mean #¦Mittel #¦Mittel #
+// ---------- Event: result, two jumpers, course
+Course¦Verlauf¦Verlauf
+Course of the rounds¦Verlauf der Durchgänge¦Verlauf vo de Durchgäng
+in start order¦in Startreihenfolge¦i de Startreihefolg
+balls: colour of the gate¦Kugeln: Farbe des Gates¦Chugle: Farb vom Gate
+dashed: the jury changed the gate¦gestrichelt: die Jury hat das Gate geändert¦gstrichlet: d Jury hät s Gate gänderet
+blue line: the lead at that moment¦blaue Linie: die Führung in diesem Moment¦blaui Linie: d Füehrig i dem Momänt
+No qualification or competition round shown.¦Kein Durchgang der Quali oder des Wettkampfs eingeblendet.¦Kein Durchgang vo de Quali oder vom Wettkampf iiblendet.
+Gate of the jury (coach requests: not a change)¦Gate der Jury (Coach Requests zählen nicht als Wechsel)¦Gate vo de Jury (Coach Requests zelled nöd als Wächsel)
+Start order from – to¦Startreihenfolge von – bis¦Startreihefolg vo – bis
+Jumps with this gate¦Sprünge mit diesem Gate¦Sprüng mit dem Gate
+Median wind of these jumps in m/s (+ headwind, − tailwind)¦Medianwind dieser Sprünge in m/s (+ Aufwind, − Rückenwind)¦Medianwind vo dene Sprüng i m/s (+ Ufwind, − Ruggewind)
+Median speed in km/h¦Median des Speeds in km/h¦Median vom Speed i km/h
+Median distance in m¦Median der Weite in m¦Median vo de Wiiti i m
+Longest¦Weiteste¦Wiitischti
+Longest distance in m¦Grösste Weite in m¦Gröscht Wiiti i m
+Jumps of # % of the hill size (# m) or more¦Sprünge mit # % der Hillsize (# m) oder mehr¦Sprüng mit # % vo de Hillsize (# m) oder meh
+Median DGW in m: the distance corrected for gate and wind¦Median der DGW in m: die Weite, korrigiert um Gate und Wind¦Median vo de DGW i m: d Wiiti, korrigiert um Gate und Wind
+No competition yet.¦Noch kein Wettkampf.¦No kein Wettkampf.
+Open the results¦Resultate öffnen¦Resultat ufmache
+Compare him with the first, round by round¦Mit dem Ersten vergleichen, Durchgang für Durchgang¦Mit em Erschte vergliiche, Durchgang für Durchgang
+Next¦Als Nächstes¦Als Nächschts
+time at the place¦Ortszeit¦Ortsziit
+Favourites by SJELO¦Favoriten nach SJELO¦Favorite nach SJELO
+No comparison for this round.¦Für diesen Durchgang gibt es keinen Vergleich.¦Für de Durchgang gits kein Vergliich.
+They have no round in common.¦Sie sind in keinem Durchgang beide gesprungen.¦Si sind i keim Durchgang beidi gsprunge.
+ahead by¦vorne mit¦vorne mit
+only the rounds both jumped¦nur die Durchgänge, in denen beide gesprungen sind¦nur d Durchgäng, wo beidi gsprunge sind
+up: A gains, down: B gains¦nach oben: A gewinnt dazu, nach unten: B¦ufe: A gwünnt dezue, abe: B
+Speed is an estimate¦Speed ist eine Schätzung¦Speed isch e Schätzig
+Judges: from the list. Speed: difference to the gate trend × metres per km/h × meter value, an estimate. Jump: the rest.¦Richter: aus der Liste. Speed: Differenz zum Gate-Trend × Meter pro km/h × Meterwert, eine Schätzung. Sprung: der Rest.¦Richter: us de Lischte. Speed: Differänz zum Gate-Trend × Meter pro km/h × Meterwärt, e Schätzig. Sprung: de Räscht.
+Lead of A [points]¦Vorsprung von A [Punkte]¦Vorsprung vo A [Pünkt]
+lead of A¦Vorsprung von A¦Vorsprung vo A
+not measured, part of the jump¦nicht gemessen, steckt im Sprung¦nöd gmässe, steckt im Sprung
+Swap A and B¦A und B tauschen¦A und B tuusche
+Jumper A¦Springer A¦Springer A
+Jumper B¦Springer B¦Springer B
+Round and jumper¦Durchgang und Springer¦Durchgang und Springer
+Speed less the gate trend of the competition, in km/h¦Speed minus Gate-Trend des Wettkampfs, in km/h¦Speed minus Gate-Trend vom Wettkampf, i km/h
+Distance corrected for gate and wind, in m¦Weite, korrigiert um Gate und Wind, in m¦Wiiti, korrigiert um Gate und Wind, i m
+Points behind the first (total; before there is one: points of the round).¦Punkte Rückstand auf den Ersten (Total; solange es keines gibt: Punkte des Durchgangs).¦Pünkt Ruckstand uf de Erscht (Total; solang s keis git: Pünkt vom Durchgang).
+Click: compare him with the first, round by round¦Klick: mit dem Ersten vergleichen, Durchgang für Durchgang¦Klick: mit em Erschte vergliiche, Durchgang für Durchgang
+The same in metres: points behind ÷ meter value of the hill¦Das Gleiche in Metern: Rückstand in Punkten ÷ Meterwert der Schanze¦S Gliiche i Meter: Ruckstand i Pünkt ÷ Meterwärt vo de Schanze
+Places won (▲) or lost (▼) in this round; in brackets the rank before it¦In diesem Durchgang gewonnene (▲) oder verlorene (▼) Plätze; in Klammern der Rang davor¦I dem Durchgang gwunneni (▲) oder verloreni (▼) Plätz; i Chlammere de Rang devor
+Speed ±Trend: difference to the gate trend of the competition; Dist. ±Med: to the median of the same gate¦Speed ±Trend: Differenz zum Gate-Trend des Wettkampfs; Dist. ±Med: zum Median des gleichen Gates¦Speed ±Trend: Differänz zum Gate-Trend vom Wettkampf; Dist. ±Med: zum Median vom gliiche Gate
+Gap: points behind the first (m: in metres, ÷ meter value); ▲▼: places won or lost in this round, in brackets the rank before it. A click on the gap compares him with the first¦Abstand: Punkte Rückstand auf den Ersten (m: in Metern, ÷ Meterwert); ▲▼: in diesem Durchgang gewonnene oder verlorene Plätze, in Klammern der Rang davor. Ein Klick auf den Abstand vergleicht ihn mit dem Ersten¦Abstand: Pünkt Ruckstand uf de Erscht (m: i Meter, ÷ Meterwärt); ▲▼: i dem Durchgang gwunneni oder verloreni Plätz, i Chlammere de Rang devor. En Klick uf de Abstand vergliicht en mit em Erschte
 `);

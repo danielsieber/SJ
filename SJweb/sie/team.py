@@ -3,11 +3,13 @@
 ranks: the final ranks of its individual competitions as in the result list (api.codex_ranks);
 elo: the SJELO of the jumpers in the last weekly list (Sunday) before the event, for the place expected;
 field: among whom this place is counted: the start list of the qualification, without one of the 1st round;
+upcoming: the competitions of the event not jumped yet, with their start;
 wind: per round what the wind luck needs (medians, metres per m/s of the event).
 more: the own jumpers beyond the event: form, cup standings, starting places, cards.
 """
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
 from collections import defaultdict
@@ -34,6 +36,7 @@ def team(connection: sqlite3.Connection, comp_id: int, store=None) -> dict | Non
         if ranks and len(set(ranks.values())) >= 0.7 * len(ranks):   # a team competition: shared ranks
             result["ranks"][codex] = ranks
     result["field"] = start_field(connection, gender, rounds, result["ranks"])
+    result["upcoming"] = upcoming(connection, gender, rounds)
     days = [r["date"] for r in rounds if r["date"]]
     if gender in ("M", "W") and days:
         history = _history(connection, gender, min(days), 2, store)
@@ -41,6 +44,30 @@ def team(connection: sqlite3.Connection, comp_id: int, store=None) -> dict | Non
             result["elo_date"] = history["dates"][-1]
             result["elo"] = {fis: round(elo) for fis, elo in history["lists"][-1].items()}
     return result
+
+
+def upcoming(connection: sqlite3.Connection, gender: str, rounds: list[dict]) -> list[dict]:
+    """[{codex, date, time, team}] of the competitions of the event without a round yet (FIS calendar); time: at the place,
+    from the start list, before it from the program of the FIS. Also cancelled ones: the page shows those from today on."""
+    codexes = sorted({r["codex"] for r in rounds if r["codex"]})
+    jumped = {r["codex"] for r in rounds if r["round_type"] == "W"}
+    try:
+        planned = _dicts(connection, "SELECT DISTINCT b.codex, b.date, b.eventid FROM calendar a JOIN calendar b ON b.eventid = a.eventid "
+                         f"AND b.gender = ? WHERE a.codex IN ({_marks(codexes)}) AND b.cat1 <> 'QUA' ORDER BY b.date, b.codex", (gender, *codexes))
+        found = []
+        for race in planned:
+            program = _dicts(connection, "SELECT DISTINCT p.time, p.team FROM event_program p JOIN calendar k ON k.codex = p.codex WHERE k.eventid = ? "
+                             "AND p.date = ? AND p.type = 'W' AND p.gender IN (?, '') ORDER BY p.time", (race["eventid"], race["date"], gender))
+            same_day = [p["codex"] for p in planned if p["date"] == race["date"]]
+            row = program[same_day.index(race["codex"])] if len(program) == len(same_day) else {"time": None, "team": None}
+            printed = _dicts(connection, "SELECT starts, individual FROM start_list WHERE codex = ? AND kind = 'W'", (race["codex"],))
+            clock = json.loads(printed[0]["starts"] or "{}").get("W") if printed else None
+            if race["codex"] not in jumped:
+                found.append({"codex": race["codex"], "date": race["date"], "time": clock or row["time"],
+                              "team": not printed[0]["individual"] if printed else bool(row["team"])})
+        return found
+    except sqlite3.OperationalError:   # an older database without the programs
+        return []
 
 
 def start_field(connection: sqlite3.Connection, gender: str, rounds: list[dict], individual) -> dict | None:

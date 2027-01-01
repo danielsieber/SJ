@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2027-01-01 (Prüfung nach Startzeiten, Team-Seite)
+Zuletzt aktualisiert: 2027-01-01 (Event: Resultat, Vergleich, Verlauf)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -585,6 +585,15 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Ränge, eine Nation kann zweimal vorkommen); Event › SJELO: Beschriftung «42. [Flagge] TRUNZ F. 31./27.» (Rang nach SJELO zuvorderst).
 - Gegenprobe: 17 von 21 WCAL-Listen und 20 von 27 veröffentlichten Quotentabellen gleich; Rest einzelne Plätze. Mit den hergeleiteten COC-Perioden 22 von 27.
   Nicht belegt: Reglemente vor 2023/24 (nur Medien und Foren), Frauen vor 2019/20.
+
+## Event: Resultat, zwei Springer, Verlauf (2027-01-01, gepusht, Deploy folgt)
+
+- `sie/static/result-views.js` (README, Abschnitt «Resultat, Vergleich und Verlauf»): Übersicht › Resultat zuoberst (Podest und eigene Springer pro
+  Wettkampf; wer den 2. Durchgang verpasst: Punkte und Abstand auf den Sieger mit beiden Durchgängen wie im PDF, ohne Meter), Punkte › Springer (woher der
+  Abstand zweier Springer kommt), Verlauf (Gate, Wind, Total in Startreihenfolge).
+- Resultate: ▲▼ nach dem Rang, Abstand in Punkten und Metern nach dem Total; öffnet den letzten Durchgang. Handy: Weite, Total, Abstand gleich nach dem Namen.
+- Geteilter Anlass (COC Engelberg 27./28.12.2026, nur lokal): nach «Server-DB holen» war die DB neuer als das lokale PDF-Archiv, und «Update today» machte aus
+  dem unvollständigen Ordner einen zweiten Eintrag. Der Import hält solche Anlässe jetzt zusammen (`import_ranglisten.keep_together`).
 
 ## Prüfung nach den Startzeiten, Team-Seite (2027-01-01, deployt 2ec53fe 12:45, Eintrag dff0a7d im sieberlab-Repo, nicht gepusht)
 

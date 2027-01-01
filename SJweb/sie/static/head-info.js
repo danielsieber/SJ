@@ -62,6 +62,7 @@ const HEAD_INFO = [
   [RESULTS, "Rpts", null, "rl"],
   [RESULTS, "Rd Rk", null, "rlRank"],
   [RESULTS, "Total", null, "rl"],
+  [RESULTS, /^(Gap|m|▲▼)$/, null, "sie"],
   [RESULTS, "Rank", "Final rank of the competition (rank / ranked jumpers), in the row of the jump it comes from", "rank"],
   [RESULTS, /^(Cup|WC|GP|COC|ICOC|FC|AC)$/, "Cup points of the final rank (after Total in the last competition round)", "cupPoints"],
   [".jumper-table", "SJP", null, "sjp"],
@@ -153,6 +154,7 @@ const HEAD_INFO = [
   [".team-table", /^(SJELO|± 4 weeks)/, null, "elo"],
   [".team-table", /^(WC|GP|I?COC|FC|AC|Quota|This period|Next period|Last in the list|Next one)/, null, "lists"],
   [".team-table", /.*/, null, "sie"],
+  [".duel-table, .course-table", /.*/, null, "sie"],
   [".point-table, .point-follow", /.*/, null, "points"],
   [".doc-table", /.*/, null, "documents"],
 ];

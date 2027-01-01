@@ -182,8 +182,9 @@ def remove_replaced_rounds(connection: sqlite3.Connection, written: set[int]) ->
     """Every jump only once: a round of the same codex and list (Source_RL) as
     a round just written, but under another JumpID, is an old copy (the
     event folder got the date of Sunday after Saturday's import) and goes,
-    with its competition when that has no rounds left. Returns the number of
-    rounds removed."""
+    with its competition when that has no rounds left. Is the archive behind
+    the database (keep_together), the new rounds go to the old competition.
+    Returns the number of rounds removed."""
     rounds = connection.execute("SELECT round_id, comp_id, codex, source_rl FROM round").fetchall()
     lists = {(codex, source) for round_id, _, codex, source in rounds if round_id in written}
     stale = [(round_id, comp_id) for round_id, comp_id, codex, source in rounds
@@ -191,10 +192,37 @@ def remove_replaced_rounds(connection: sqlite3.Connection, written: set[int]) ->
     for round_id, _ in stale:
         connection.execute("DELETE FROM jump WHERE round_id = ?", (round_id,))
         connection.execute("DELETE FROM round WHERE round_id = ?", (round_id,))
-    for comp_id in {comp_id for _, comp_id in stale}:
+    written_comps = {comp_id for round_id, comp_id, _, _ in rounds if round_id in written}
+    for comp_id in {comp_id for _, comp_id in stale} - written_comps:
+        keep_together(connection, comp_id, written)
+    for comp_id in {comp_id for _, comp_id in stale} | written_comps:
         connection.execute("DELETE FROM competition WHERE comp_id = ? AND NOT EXISTS "
                            "(SELECT 1 FROM round WHERE round.comp_id = competition.comp_id)", (comp_id,))
     return len(stale)
+
+
+def keep_together(connection: sqlite3.Connection, comp_id: int, written: set[int]) -> None:
+    """An event is not split when the PDF archive is behind the database (a
+    PC after «Get server DB»: the folder ends with Saturday, the database has
+    Sunday too). comp_id lost rounds to a competition just written; has it
+    other competitions left and a later date than the new one, the new rounds
+    go to it, under its name."""
+    old = connection.execute("SELECT name, date, gender, category, place, hill_label FROM competition WHERE comp_id = ?", (comp_id,)).fetchone()
+    left = connection.execute("SELECT jump_id, codex FROM round WHERE comp_id = ?", (comp_id,)).fetchall()
+    if not old or not left:
+        return
+    name, date_, *event = tuple(old)
+    for new_id, new_name in connection.execute(
+            "SELECT comp_id, name FROM competition WHERE comp_id <> ? AND date < ? AND date >= date(?, '-6 days') "
+            "AND gender IS ? AND category IS ? AND place IS ? AND hill_label IS ?", (comp_id, date_, date_, *event)).fetchall():
+        rounds = connection.execute("SELECT round_id, jump_id, codex FROM round WHERE comp_id = ?", (new_id,)).fetchall()
+        names = {jump_id: name + jump_id[len(new_name):] for _, jump_id, _ in rounds}
+        if (not rounds or any(round_id not in written for round_id, _, _ in rounds)
+                or {codex for _, _, codex in rounds} & {codex for _, codex in left}
+                or set(names.values()) & {jump_id for jump_id, _ in left}):
+            continue
+        for round_id, jump_id, _ in rounds:
+            connection.execute("UPDATE round SET comp_id = ?, jump_id = ? WHERE round_id = ?", (comp_id, names[jump_id], round_id))
 
 
 def import_ranglisten(connection: sqlite3.Connection, path: Path, sheet: str = "Ranglisten") -> ImportResult:
