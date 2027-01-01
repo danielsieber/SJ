@@ -1,11 +1,10 @@
 [Unit]
-Description=SIE - every hour from 16 to 21 h: new PDFs of today at the FIS?
+Description=SIE - every quarter of an hour: is a check for new PDFs due (sie/check_times.py)?
 
 [Timer]
-OnCalendar=*-*-* 16..21:00
-RandomizedDelaySec=2min
+OnCalendar=*:00/15
 AccuracySec=10s
-# a missed hour: the next one or the night
+# a missed check is made up for an hour (sie/check_times.py)
 Persistent=false
 
 [Install]

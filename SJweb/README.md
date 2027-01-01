@@ -133,12 +133,13 @@ Die Seite liest die DB nur (read-only).
   Ein Tooltip für alle Wettkämpfe, Klick auf einen Springer hebt ihn hervor (`rowSelect`).
 - Team (`sie/static/team-view.js`, `sie/team.py`, `/api/competition/<id>/team`): der Event für Trainer, mit den Springern der
   Favoriten-NSA und von myTeam. Umschalter «Compared with» Top 10 / 30th (Mittel der besten 10 bzw. der Plätze 28 bis 32 des Durchgangs).
+  - Reihenfolge der Springer überall nach SJELO vor dem Anlass (`teamRows`), ohne SJELO am Schluss.
   - What stands out (`teamNotes`): Sätze nach festen Regeln. DSQ/NPS mit Karte; Finaldurchgang um höchstens 3 Punkte verpasst; in jedem
     Wettkampf mindestens 5 Plätze besser oder schlechter als erwartet (vor dem ersten Wettkampf: in der Quali); vom ersten zum letzten
     Wettkampf mindestens 5 m mehr oder weniger aus dem Sprung bei gleichem Speed (unter 3 m); Speed in den Wettkampfdurchgängen im Mittel
     mindestens 0.5 km/h unter oder 0.3 über dem Gate-Trend.
-  - Jumpers: Rang, DGW oder Speed ± Trend pro Durchgang; «Exp.» = Platz nach SJELO (Liste vom Sonntag vor dem Anlass) im Feld des ersten
-    Wettkampfs; Schlussränge (`api.codex_ranks`) mit ▲▼ ab 3 Plätzen. Neben DSQ und NPS das Symbol der Karte, die es dafür gab (`teamDsqCard`). «SJELO» statt der
+  - Jumpers: Rang, Speed ± Trend oder DGW pro Durchgang (Spalten in allen drei Ansichten gleich breit); nur in der Ansicht «SJELO» dahinter Exp. und Schlussränge: «Exp.» = Platz nach SJELO (Liste vom Sonntag vor dem Anlass) in der Startliste der Quali
+    (auch Ausgeschiedene; ohne Quali des 1. Durchgangs; `team.start_field`); Schlussränge (`api.codex_ranks`) mit ▲▼ ab 3 Plätzen. Neben DSQ und NPS das Symbol der Karte, die es dafür gab (`teamDsqCard`). «SJELO» statt der
     Durchgänge: liegende Balken wie in Event › SJELO, eine Spalte pro Einzelwettkampf, gleiche Skala (`teamSjelo`).
   - Where are the metres (`teamMetres`): Abstand zum Vergleich in m im 1. Durchgang jedes Einzelwettkampfs, Mittel (sonst Quali, sonst der letzte
     Durchgang nach DGW): Total = Differenz der Rpts ÷ Meterwert; Judges = Differenz der Jpts ÷ Meterwert; Speed = Differenz der Speed ± Trend ×
@@ -146,7 +147,8 @@ Die Seite liest die DB nur (read-only).
     Schätzung; wo der Anlass keinen brauchbaren Wert gibt (unter 3 oder über 15 m, Trend ausserhalb 0.2 bis 0.7 km/h pro Gate),
     der Median nach Schanzengrösse (249 Anlässe seit Sommer 2024): unter HS 105 5.7 m, bis HS 124 6.4 m, bis HS 184 6.7 m, Skiflug 12.5 m.
   - Nations: Mittel der besten vier DGW, nur Nationen mit vier Springern. DGW over the rounds: DGW-Werte (nicht Ränge: im Training
-    springen nicht alle), Hover und Klick wie in den anderen Grafiken (`favSelect`); Maus auf einem Springer irgendwo auf der Seite: die anderen blass.
+    springen nicht alle), dahinter blass die Bänder der Ränge wie in DGW · Compare rounds (`dgwBandSeries`), unten an der Skala der
+    eigenen Springer abgeschnitten, Hover und Klick wie in den anderen Grafiken (`favSelect`); Maus auf einem Springer irgendwo auf der Seite: die anderen blass.
   - Speed im Team: Ansicht «Speed» mit Zeile «Mean of the team»; Satz unter What stands out (`teamSpeedNote`): im Mittel mindestens 0.3 km/h unter
     dem Trend und drei Viertel langsam = eher Ski oder Wachs; nur einer (mindestens 0.5) = eher die Anfahrt. Weitere Sätze: Noten in jedem
     Wettkampfdurchgang tiefer und im Mittel mindestens 1.5 unter dem Trend Jpts × Weite (`teamJudgesGap`, ohne Stürze); Training gegen Wettkampf ab 5 m
@@ -160,8 +162,9 @@ Die Seite liest die DB nur (read-only).
     dieser und der nächsten Periode, letzter Springer in der Liste mit Vorsprung, nächster mit fehlenden Punkten; Quotenkürzungen; offene Karten und
     Sperren am letzten Tag des Anlasses (`team.more`, `/api/competition/<id>/team/more?fis=…&nsa=…`, nach der Seite geladen).
   - Jumper by jumper (`teamPeople`, zuunterst; gezeichnet beim Hinscrollen, Daten der Springerseite): eine dünne Zeile pro Springer, nur dieser Anlass.
-    Eine Zeile pro Durchgang, auf gleicher Höhe (`teamBarRows`, + grün nach rechts, − rot nach links, ohne Wert keine Mittellinie): Speed ± Trend (±1 km/h), Windglück (`teamLuckRounds`, ±2 m, auch Training und Probe; das Mittel hier über alle Durchgänge), DGW (`dgwCells`), Jpts ± Trend der Jpts über die Weite im Durchgang (`teamJudgesGap`, ±2 Punkte, die Jpts
-    rechts; Stürze ohne Balken), letzte 10 Resultate (`drawLastResults`) und SJELO der letzten 90 Tage, beides bis und mit diesem Anlass.
+    Eine Zeile pro Durchgang, auf gleicher Höhe (`teamBarRows`, + grün nach rechts, − rot nach links, ohne Wert keine Mittellinie): Speed ± Trend (±1 km/h), Wind in m/s mit dem Gate links («G12») und einem
+    schwarzen Strich beim Median der anderen mit dem gleichen Gate im Durchgang, grau dahinter ihr 25. bis 75. Perzentil, Windglück (`teamLuckRounds`, ±2 m, auch Training und Probe; das Mittel hier über alle Durchgänge), DGW (`dgwCells`), Jpts ± Trend der Jpts über die Weite im Durchgang (`teamJudgesGap`, ±2 Punkte, die Jpts
+    rechts; Stürze ohne Balken), letzte 10 Resultate (`drawLastResults`) und SJELO der letzten 10 Wochen, beides bis und mit diesem Anlass.
     Titel, alles am letzten Tag des Anlasses (`team.more`): Rang und Punkte in SJELO (± 4 Wochen), SJP52 (`team.sjp52`) und den Cups (`team.cups`, provisorische grau kursiv; ein Cup
     ohne Wettkampf in den letzten 45 Tagen und ohne weiteren in seiner Saison fehlt, `cup_over`). Der erwartete Rang (Exp.) kommt aus der Liste vor dem Anlass. Erklärungen der Überschriften: `TEAM_HEADS` (`title`).
 - ★ My charts: die eigenen Lieblingsgrafiken als Bericht, für jeden Wettkampf.
@@ -893,7 +896,7 @@ Die Seite liest die DB nur (read-only).
   im nächtlichen Update, nach jedem Update und Kartenimport der Seite (auch «Update today») und beim Start der Seite
   (Deploy, neue Version, Get server DB), dann im Hintergrund als eigener Prozess mit tiefer Priorität (`Refresher`).
   SJP52 und die Ranking-Daten der Springer (2026-12-27) werden nur nachts neu gerechnet, dazu nach «Update week»/«Update season» von Hand und
-  wenn nichts Brauchbares gespeichert ist; nach «Update today», der stündlichen Prüfung, dem Kartenimport und einem Deploy zeigt die
+  wenn nichts Brauchbares gespeichert ist; nach «Update today», der Prüfung nach den Startzeiten, dem Kartenimport und einem Deploy zeigt die
   Seite den Stand der letzten Nacht (`golf.STALE_OK`, `golf.stored_usable`, `_list_day`). SJELO wird weiter sofort neu gerechnet.
   Ändert sich der Aufbau der gespeicherten Daten: `golf.FORMAT` erhöhen (dann rechnet der Start der Seite).
   - `sie-pages.db` neben der Datenbank: nur ein Zwischenspeicher, darf gelöscht werden, kommt nicht ins Backup.
@@ -1004,9 +1007,16 @@ die Units des laufenden Stands neu.
 - Versionen: `requirements.lock` (genau die venv des Servers);
   `requirements.txt` bleibt die lose Liste für den PC. Eine neue Version nur
   bewusst in der Lock-Datei ändern.
-- Stündliche Prüfung (2026-12-26): `sie-hourly.timer` startet jeden Tag um 16, 17, 18, 19, 20 und 21 Uhr
-  `py -m sie.update --hourly`. Ohne Event an diesem Tag (FIS-Kalender, Programme) endet er sofort, ohne die FIS zu fragen. Sonst sucht
-  er die PDFs von heute; nur bei neuen PDFs oder einer neueren Fassung läuft «Update today» ganz durch (Mappen, Import, Vorrechnen).
+- Prüfung nach den Startzeiten (2027-01-01, vorher stündlich 16–21 Uhr; `sie/check_times.py`): 1½ bis 4 Stunden nach jedem Start des Tages
+  (Training, Quali, Wettkampf; die Probe gehört zum Wettkampf) sucht `py -m sie.update --hourly` jede halbe Stunde die PDFs des Tages
+  (`HOURS_AFTER`), bis die Rangliste da ist (RLT, RLQ, RL), im Weltcup und Grand Prix bei Quali und Wettkampf auch der EQCR
+  (`EQCR_AWAITED`; beim COC kommt er erst nach Tagen). Dazu an jedem Tag mit Event immer um 18 und 20 Uhr (korrigierte Listen, Cup-Stände).
+  Die Startzeit kommt von der Startliste (`start_list.starts`, `start_lists.start_times`), solange
+  es keine gibt aus dem Programm der FIS (`event_program`); beide in Ortszeit, umgerechnet mit den UTC-Spalten der Schanzenliste.
+  `sie-hourly.timer` schaut jede Viertelstunde, ob eine Prüfung fällig ist (sonst endet der Lauf sofort, ohne die FIS zu fragen); Prüfungen
+  zwischen zwei Viertelstunden fallen zusammen, so gibt es auch bei parallelen Wettkämpfen höchstens eine alle 15 Minuten. Eine verpasste
+  wird eine Stunde lang nachgeholt (Datei `checked` neben der DB). Zeiten eines Tages ansehen: `py -m sie.check_times 2027-01-02`.
+  Nur bei neuen PDFs oder einer neueren Fassung läuft «Update today» ganz durch (Mappen, Import, Vorrechnen).
   Läufe ohne Neues stehen nicht im Update history, Protokoll: `journalctl --user -u sie-hourly.service`. Scheitert ein Lauf nach dem
   Laden der PDFs, holt das nächtliche Update den Rest nach. Während ein Timer arbeitet, liegt die Datei `refreshing` neben der DB:
   Die Seite zeigt so lange die Listen von vorher, statt sie selbst zu rechnen.

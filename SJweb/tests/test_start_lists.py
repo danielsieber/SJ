@@ -17,6 +17,16 @@ class HeadTests(unittest.TestCase):
         self.assertEqual(start_lists.head(printed)["day"], "2026-12-28")
         self.assertFalse(start_lists.head("SAT 2 JAN 2027\nLARGE HILL TEAM\nBIB")["individual"])
 
+    def test_start_times(self):
+        times = start_lists.start_times
+        self.assertEqual(times("Start Time Trial 14:00\nNORMAL HILL\nStart Time 1st 15:00\n7.00 points\nBIB 9:99", "W"), {"W": "15:00"})
+        self.assertEqual(times("report created  TUE 30 DEC 2025 10:38\nTraining:\nQualification:\n8:30\n16:30\nBIB", "Q"), {"T": "08:30", "Q": "16:30"})
+        self.assertEqual(times("REVISED\n27 MAR 8:59\nTrial Round:\n1st Round\n13:45\n15:00\nBIB", "W"), {"W": "15:00"})
+        self.assertEqual(times("Start Time:\n18:15\nBIB", "W"), {"W": "18:15"})
+        self.assertEqual(times("Start Time 18:45 (Trial 17:30)\nBIB", "W"), {"W": "18:45"})
+        self.assertEqual(times("1st Round Start / End:\n08:30 Uhr | XX:xx Uhr", "T"), {"T": "08:30"})
+        self.assertEqual(times("report created SAT 20 DEC 2025 10:38\nBIB", "W"), {})
+
     def test_key(self):
         self.assertEqual(start_lists.key("GRANERUD Halvor Egner"), start_lists.key("Granerud Halvor-Egner"))
         self.assertEqual(start_lists.key("ŻYŁA Piotr"), "zylapiotr")
@@ -64,7 +74,7 @@ class FieldTests(unittest.TestCase):
         event, = self.fields()
         self.assertEqual((event["provisional"], event["starters"], event["codex"]), (False, 15, "2027JP0363"))
         with self.connection:   # the competition of the next day: its codex by the event of the calendar
-            self.connection.execute("INSERT INTO start_list VALUES ('2027JP0364', 'W', 1, '2026-12-28', 1, 20, ?)", (json.dumps(list(range(1, 21))),))
+            self.connection.execute("INSERT INTO start_list VALUES ('2027JP0364', 'W', 1, '2026-12-28', 1, 20, ?, NULL)", (json.dumps(list(range(1, 21))),))
             self.connection.execute("INSERT INTO round(round_id, comp_id, jump_id, round_no, round_type, date, codex) "
                                     "VALUES (2, 1, 'b', 2, 'W', '2026-12-27', '2027JP0363')")
             for f in range(1, 13):   # the results: ranked jumpers and a DSQ
@@ -86,13 +96,13 @@ class FieldTests(unittest.TestCase):
                 self.connection.execute("INSERT INTO calendar(codex, date, eventid, gender, cat1) VALUES (?, ?, '9', 'M', ?)", (f"2027JP{codex}", day, cat))
             self.connection.execute("INSERT INTO event_program(codex, date, type, gender, cup, team) VALUES ('2027JP0032', '2026-12-28', 'W', 'M', 'WC', 1)")
             self.connection.execute("UPDATE round SET codex = '2027JP0032'")
-            self.connection.execute("INSERT INTO start_list VALUES ('2027JP0032', 'Q', 1, '2026-12-27', 1, 18, ?)", (json.dumps(list(range(1, 19))),))
+            self.connection.execute("INSERT INTO start_list VALUES ('2027JP0032', 'Q', 1, '2026-12-27', 1, 18, ?, NULL)", (json.dumps(list(range(1, 19))),))
         seen = lambda: [(e["codex"][-4:], e["date"], e["starters"], e["source"], e["provisional"]) for e in self.fields()]
         self.assertEqual(seen(), [("0033", "2026-12-29", 18, "Q", False)])   # the list, not jumped yet
         self.add_round(2, "Q", "2027JP0032", range(1, 18))
         self.assertEqual(seen(), [("0033", "2026-12-29", 17, "Q", False)])
         with self.connection:   # the start list of the 1st round changes nothing
-            self.connection.execute("INSERT INTO start_list VALUES ('2027JP0033', 'W', 1, '2026-12-29', 1, 12, ?)", (json.dumps(list(range(1, 13))),))
+            self.connection.execute("INSERT INTO start_list VALUES ('2027JP0033', 'W', 1, '2026-12-29', 1, 12, ?, NULL)", (json.dumps(list(range(1, 13))),))
         self.assertEqual(seen(), [("0033", "2026-12-29", 17, "Q", False)])
         self.add_round(3, "W", "2027JP0033", range(1, 13), "2026-12-29")
         self.assertEqual(seen(), [("0033", "2026-12-29", 17, "Q", False)])   # 5 eliminated count

@@ -3099,8 +3099,9 @@ function favouriteColors(rounds) {
 // DGW of the ranks n (last), 80, 70 … 10, 3 and 1. A band is named by the group
 // of its lower rank (37 jumpers: rank 37-30 = Top 40); hover: the round and the
 // DGW at the upper and lower rank of the band. DGW3 upright, F1 lying.
-// text(value, slot): the value in the tooltip (F1: the lists are shifted).
-function dgwBandSeries(lists, tabs, barWidth = "55%", text = (v) => `DGW ${fmt(v)} m`) {
+// text(value, slot): the value in the tooltip (F1: the lists are shifted). opacity: BANDS_PALE behind lines and balls.
+const BANDS_PALE = 0.45;
+function dgwBandSeries(lists, tabs, barWidth = "55%", text = (v) => `DGW ${fmt(v)} m`, opacity = 1) {
   const at = (list, rank) => list[rank - 1];
   const rankName = (rank, n) => (rank === 1 ? "1st"
     : rank === n && ![3, 10, 20, 30, 40, 50, 60, 70, 80].includes(rank) ? `Last (${n}.)`
@@ -3130,7 +3131,7 @@ function dgwBandSeries(lists, tabs, barWidth = "55%", text = (v) => `DGW ${fmt(v
                     itemStyle: { color: "transparent" }, data: heights.get("base") }];
   for (const [name, , color] of [...DGW_BANDS].reverse()) {
     // thin white line between the bands
-    series.push({ name, type: "bar", stack: "dgw", barWidth, itemStyle: { color, borderColor: "#fff", borderWidth: 1 },
+    series.push({ name, type: "bar", stack: "dgw", barWidth, itemStyle: { color, borderColor: "#fff", borderWidth: 1, opacity },
                   emphasis: { disabled: true },
                   data: heights.get(name) });
   }
@@ -3163,7 +3164,7 @@ function renderDgw3(workspace, cfg = BANDS_DGW) {
   element.style.width = `${workspace.clientWidth - 32}px`;
   element.style.height = `${Math.max(380, workspace.clientHeight - TITLE_HEIGHT - 24)}px`;
 
-  const series = dgwBandSeries(sorted, slots.map((r) => (r ? r.tab : "")), "55%", (v) => `${cfg.what} ${fmt(v)}${cfg.unit}`);
+  const series = dgwBandSeries(sorted, slots.map((r) => (r ? r.tab : "")), "55%", (v) => `${cfg.what} ${fmt(v)}${cfg.unit}`, BANDS_PALE);
   const values = sorted.flat().sort((a, b) => a - b);
   // low: down to 2 below the worst 5 % of the jumps
   const lowest = cfg.low ? Math.max(values[0], quantile(values, 0.05) - 2) : values[0];

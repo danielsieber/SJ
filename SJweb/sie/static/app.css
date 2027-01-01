@@ -1527,7 +1527,8 @@ a.sw-res:hover { text-decoration: underline; }
 .team-more small { margin-left: 3px; font-size: 11px; font-weight: 400; color: var(--muted); }
 .team-more td.left { white-space: normal; }
 .team-table td.final small.up, .team-table td.final small.down { color: #333; }
-.team-table.bars td:not(.name) { min-width: 46px; }
+.team-table.rounds { --name: 150px; --round: 44px; table-layout: fixed; min-width: calc(var(--name) + var(--rounds) * var(--round)); }
+.team-table.rounds th.name { width: var(--name); box-sizing: border-box; }
 .team-page .prov { font-style: italic; color: var(--muted); }
 .team-people > h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 18px 0 8px; font-size: 16px; }
 .team-people > h3 > span:last-child { font-size: 13px; font-weight: 400; color: var(--muted); }
@@ -1536,7 +1537,7 @@ a.sw-res:hover { text-decoration: underline; }
 .team-card .facts b { color: #1a1a1a; }
 .team-card .facts .up b { color: #138a36; }
 .team-card .facts .down b { color: #c62828; }
-.team-charts { display: grid; grid-template-columns: 238px 200px minmax(200px, 1.2fr) 222px minmax(230px, 1fr) minmax(180px, .8fr); gap: 10px 0; }
+.team-charts { display: grid; grid-template-columns: 222px 168px 184px minmax(190px, 1fr) 200px minmax(250px, 1.25fr) minmax(160px, .75fr); gap: 10px 0; }
 .team-charts > * { min-width: 0; padding: 0 12px; border-left: 1px solid #d4d4da; }
 .team-charts > :first-child { padding-left: 0; border-left: 0; }
 .team-charts > :last-child { padding-right: 0; }
@@ -1553,20 +1554,27 @@ a.sw-res:hover { text-decoration: underline; }
 .team-lines .bar { position: relative; background: linear-gradient(#777, #777) center/1px 100% no-repeat, #f4f4f7; }
 .team-lines .bar.none { background: #f4f4f7; }
 .team-lines .bar i { position: absolute; top: 3px; bottom: 3px; }
+/* wind: grey 25 to 75 % of the others, the bar thinner in front of it */
+.team-lines .bar.ranged { background-color: transparent; z-index: 0; }
+.team-lines .bar s { position: absolute; top: 1px; bottom: 1px; background: #cfcfd8; z-index: -1; }
+.team-lines .bar.ranged i { top: 5px; bottom: 5px; }
+.team-lines .bar u { position: absolute; top: 1px; bottom: 1px; width: 2px; margin-left: -1px; background: #222; }
 .team-lines .bar .plus { background: rgba(56, 168, 82, .75); }
 .team-lines .bar .minus { background: rgba(229, 72, 72, .75); }
 .team-lines [data-jump]:hover { background: rgba(0, 0, 0, .06); }
 .team-lines .axis { font-size: 10px; color: #888; }
 .team-lines .axis .cell { position: relative; }
 .team-lines .axis s { position: absolute; transform: translateX(-50%); text-decoration: none; }
-@media (max-width: 1440px) {   /* the last two below, half each */
-  .team-charts { grid-template-columns: 238px 200px minmax(200px, 1fr) 222px; }
+@media (max-width: 1480px) {   /* the last two below, half each */
+  .team-charts { grid-template-columns: 222px 168px 184px minmax(190px, 1fr) 200px; }
   .team-charts > .wide { grid-column: span 2; }
-  .team-charts > :nth-child(5) { padding-left: 0; border-left: 0; }
+  .team-charts > .wide.first { grid-column: 1 / span 3; }
+  .team-charts > .wide.first { padding-left: 0; border-left: 0; }
 }
-@media (max-width: 1000px) {   /* two side by side */
+@media (max-width: 1060px) {   /* two side by side */
   .team-charts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .team-charts > .wide { grid-column: auto; }
+  .team-charts > .wide.first { grid-column: auto; }
+  .team-charts > .wide.end { grid-column: 1 / -1; }
   .team-charts > :nth-child(odd) { padding-left: 0; border-left: 0; }
 }
 .team-page .team-chart { width: 100%; border: 0; }
@@ -1578,7 +1586,7 @@ a.sw-res:hover { text-decoration: underline; }
   .team-bar .name { flex-basis: 108px; font-size: 12px; }
   .team-charts { grid-template-columns: minmax(0, 1fr); }
   .team-charts > * { padding: 0; border-left: 0; }
-  .team-table.bars td:not(.name) { min-width: 36px; }
+  .team-table.rounds { --name: 118px; --round: 39px; }
   .team-table .sjelo-axis span:nth-child(even) { display: none; }
   .team-table td.sjelo { min-width: 170px; padding: 0 34px; }
   .team-table { font-size: 12px; }

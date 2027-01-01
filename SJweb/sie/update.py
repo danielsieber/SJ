@@ -47,7 +47,8 @@ between the page and the nightly timer.
     py -m sie.update            # Update season in the terminal
     py -m sie.update --short    # Update week
     py -m sie.update --nightly  # the timer: Update season on Fridays, else Update week
-    py -m sie.update --hourly   # the timer every day, 16 to 21 h: Update today, only when the FIS has new PDFs
+    py -m sie.update --hourly   # the timer every quarter of an hour: some hours after the starts and in the evening
+                                # (sie.check_times) Update today, only when the FIS has new PDFs
 
 «Update homologations» (kind 'homologation') runs sie.homologation the same
 way: the FIS homologations and their certificates into the table homologation.
@@ -356,20 +357,6 @@ class RunLock:
             self.handle = None
 
 
-def event_today(db_path: Path, today: date | None = None) -> bool:
-    """An event today in the FIS calendar or its programs (also a day with training only)."""
-    day = (today or date.today()).isoformat()
-    try:
-        connection = sqlite3.connect(f"file:{Path(db_path).as_posix()}?mode=ro", uri=True)
-        try:
-            return any(connection.execute(f"SELECT 1 FROM {table} WHERE date = ? LIMIT 1", (day,)).fetchone()
-                       for table in ("calendar", "event_program"))
-        finally:
-            connection.close()
-    except sqlite3.Error:   # not known: better look
-        return True
-
-
 def nightly_kind(today: date | None = None) -> str:
     """The timer: Update season on Fridays, else Update week."""
     return "season" if (today or date.today()).weekday() == 4 else "short"
@@ -379,8 +366,8 @@ class UpdateJob:
     """One run of the chain; the page polls status()."""
 
     def __init__(self, db_path: Path, archive: Path, user: str | None = None, season: int | None = None,
-                 kind: str = "season", after=None, only_new: bool = False):
-        """only_new (the hourly timer): stops after the PDFs when none is new, and such a run is not kept in the history.
+                 kind: str = "season", after=None, only_new: bool = False, day: date | None = None):
+        """day: of Update today, if not today (an evening in America). only_new (the timer --hourly): stops after the PDFs when none is new, and such a run is not kept in the history.
         after(force): the web server computes the stored pages in the background after the run (sie.precompute);
         without it (terminal, timer) the run does it as its last step."""
         self.after = after
@@ -393,7 +380,7 @@ class UpdateJob:
         self.season = season or current_season()
         self.started = datetime.now().replace(microsecond=0).isoformat()
         self.window = (short_window(self.db_path) if self.kind == "short"
-                       else (date.today(), date.today()) if self.kind == "today" else None)
+                       else (day or date.today(), day or date.today()) if self.kind == "today" else None)
         self.late = late_items(self.db_path) if self.kind == "short" and self.window else []
         self.warnings: list[str] = []
         if self.kind == "short" and not self.window:
@@ -646,16 +633,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--nightly", action="store_true",
                         help="the timer: Update season on Fridays, else Update week")
     parser.add_argument("--hourly", action="store_true",
-                        help="the timer every day, 16 to 21 h: Update today when there is an event and new PDFs")
+                        help="the timer every quarter of an hour: Update today when a check is due (sie.check_times) and new PDFs")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):   # Windows console into a file: cp1252 cannot write «──»
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    if args.hourly and not event_today(find_db_path()):
-        print("No event today.")
-        return 0
-    kind = nightly_kind() if args.nightly else "today" if args.today or args.hourly else "short" if args.short else "season"
-    job = UpdateJob(find_db_path(), pdf_archive_directory(), user="nightly" if args.nightly else "hourly" if args.hourly else None,
-                    kind=kind, only_new=args.hourly)
+    if args.hourly:
+        from . import check_times
+        days = check_times.due(find_db_path())
+        if not days:
+            print("No check due.")
+        return max([_run(UpdateJob(find_db_path(), pdf_archive_directory(), user="hourly", kind="today", only_new=True, day=day))
+                    for day in days], default=0)
+    kind = nightly_kind() if args.nightly else "today" if args.today else "short" if args.short else "season"
+    return _run(UpdateJob(find_db_path(), pdf_archive_directory(), user="nightly" if args.nightly else None, kind=kind))
+
+
+def _run(job: UpdateJob) -> int:
+    """In the terminal or by a timer, with its output."""
     print(f"{KINDS[job.kind]} ({datetime.now():%a %d.%m.%Y %H:%M})", flush=True)
     if job.window:
         print(f"{KINDS[job.kind]}: {job.window[0]} – {job.window[1]}")

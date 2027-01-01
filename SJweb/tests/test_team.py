@@ -33,6 +33,16 @@ class TeamTests(unittest.TestCase):
         self.assertEqual(data["ranks"], {"A": {f: f for f in range(1, 9)}})
         self.assertIsNone(team.team(self.connection, 99))
 
+    def test_field_of_the_place_expected(self):
+        # without a qualification the 1st round of the individual competition; with one its start list, also who did not start
+        self.assertEqual(team.team(self.connection, 1)["field"], {"kind": "W", "jumpers": list(range(1, 9))})
+        writer = db.connect(Path(self.directory.name) / "sie.db")
+        writer.execute("INSERT INTO round(round_id, comp_id, jump_id, round_no, round_type, codex, date) VALUES (13, 1, 'd', 4, 'Q', 'A', '2026-12-26')")
+        writer.executemany("INSERT INTO jump(round_id, fis_code, status) VALUES (13, ?, ?)", [(f, "DNS" if f == 11 else None) for f in range(1, 12)])
+        writer.commit()
+        writer.close()
+        self.assertEqual(team.team(self.connection, 1)["field"], {"kind": "Q", "jumpers": list(range(1, 12))})
+
     def test_elo_of_the_sunday_before(self):
         # the event starts on a Sunday: the list of the week before, not the one with its own jumps
         history = {"dates": ["2026-12-13", "2026-12-20"], "lists": [{1: 1500.0}, {1: 1512.4}]}

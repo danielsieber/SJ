@@ -2203,7 +2203,7 @@ Nothing special.¦Nichts Besonderes.¦Nüt Bsunders.
 Where are the metres?¦Wo liegen die Meter?¦Wo sind d Meter?
 DGW over the rounds¦DGW über die Durchgänge¦DGW über d Durchgäng
 DGW of the best four, behind the best nation in m¦DGW der besten vier, Rückstand auf die beste Nation in m¦DGW vo de beschte vier, Rückstand uf di bescht Nation in m
-dashed grey: {}¦grau gestrichelt: {}¦grau gstrichlet: {}
+bands: DGW of the ranks¦Bänder: DGW der Ränge¦Bänder: DGW vo de Räng
 click lines, balls or names to compare them (again: release)¦Linien, Kugeln oder Namen anklicken zum Vergleichen (nochmals: loslassen)¦Linie, Chugele oder Näme aaklicke zum Vergliiche (nomal: loslaa)
 rank of the round¦Rang im Durchgang¦Rang im Durchgang
 speed ± gate trend in km/h¦Speed ± Gate-Trend in km/h¦Speed ± Gate-Trend in km/h
@@ -2218,8 +2218,12 @@ Not enough jumpers or values for this comparison.¦Zu wenig Springer oder Werte 
 No DGW in the rounds shown.¦Kein DGW in den gezeigten Durchgängen.¦Kei DGW i de zeigte Durchgäng.
 Choose your team with the star ★ at the top right: a nation or myTeam.¦Team mit dem Stern ★ oben rechts wählen: eine Nation oder myTeam.¦Team mit em Stern ★ obe rächts wähle: e Nation oder myTeam.
 No jumper of your team in this event.¦Kein Springer deines Teams an diesem Anlass.¦Kei Springer vo dim Team a dem Aalass.
-Place expected: by SJELO before the event (list of {}) in the field of the first competition¦Erwarteter Platz: nach SJELO vor dem Anlass (Liste vom {}) im Feld des ersten Wettkampfs¦Erwartete Platz: nach SJELO vor em Aalass (Lischte vom {}) im Fäld vom erschte Wettkampf
-Place expected: by SJELO before the event in the field of the first competition¦Erwarteter Platz: nach SJELO vor dem Anlass im Feld des ersten Wettkampfs¦Erwartete Platz: nach SJELO vor em Aalass im Fäld vom erschte Wettkampf
+Place expected: by SJELO before the event (list of {}) in the start list of the qualification¦Erwarteter Platz: nach SJELO vor dem Anlass (Liste vom {}) in der Startliste der Quali¦Erwartete Platz: nach SJELO vor em Aalass (Lischte vom {}) i de Startlischte vo de Quali
+Place expected: by SJELO before the event in the start list of the qualification¦Erwarteter Platz: nach SJELO vor dem Anlass in der Startliste der Quali¦Erwartete Platz: nach SJELO vor em Aalass i de Startlischte vo de Quali
+Place expected: by SJELO before the event (list of {}) in the start list of the #st round¦Erwarteter Platz: nach SJELO vor dem Anlass (Liste vom {}) in der Startliste des #. Durchgangs¦Erwartete Platz: nach SJELO vor em Aalass (Lischte vom {}) i de Startlischte vom #. Durchgang
+Place expected: by SJELO before the event in the start list of the #st round¦Erwarteter Platz: nach SJELO vor dem Anlass in der Startliste des #. Durchgangs¦Erwartete Platz: nach SJELO vor em Aalass i de Startlischte vom #. Durchgang
+Place expected: by SJELO before the event (list of {}) among the jumpers of the last round¦Erwarteter Platz: nach SJELO vor dem Anlass (Liste vom {}) unter den Springern des letzten Durchgangs¦Erwartete Platz: nach SJELO vor em Aalass (Lischte vom {}) under de Springer vom letschte Durchgang
+Place expected: by SJELO before the event among the jumpers of the last round¦Erwarteter Platz: nach SJELO vor dem Anlass unter den Springern des letzten Durchgangs¦Erwartete Platz: nach SJELO vor em Aalass under de Springer vom letschte Durchgang
 Final rank of the competition; ▲▼ places better or worse than expected (from 3 places on)¦Schlussrang des Wettkampfs; ▲▼ Plätze besser oder schlechter als erwartet (ab 3 Plätzen)¦Schlussrang vom Wettkampf; ▲▼ Plätz besser oder schlächter als erwartet (ab 3 Plätz)
 {}: missed the final round by # points¦{}: Finaldurchgang um # Punkte verpasst¦{}: Finaldurchgang um # Pünkt verpasst
 better than expected: {} instead of #.¦besser als erwartet: {} statt #.¦besser als erwartet: {} statt #.
@@ -2265,7 +2269,11 @@ Distance corrected for gate and wind: distance + (gate points + wind points) ÷ 
 His judges points minus the usual ones at this distance. Trend: line through the judges points of all jumpers over the distance, per round. + green: better marks than usual. Bold: his judges points.¦Seine Haltungspunkte minus das Übliche bei dieser Weite. Trend: Linie durch die Haltungspunkte aller Springer über der Weite, pro Durchgang. + grün: bessere Noten als üblich. Fett: seine Haltungspunkte.¦Sini Haltigspünkt minus s Üebliche bi dere Wiiti. Trend: Linie dur d Haltigspünkt vo allne Springer über de Wiiti, pro Durchgang. + grüen: besseri Note als üeblich. Fett: sini Haltigspünkt.
 Ski Jump Elo: the strength now, from comparing all jumpers in pairs in every round of qualification and competition. 100 more: about 64 % chance to be ahead. Rounds 4 weeks of jumping ago count half. A list every Sunday and on the last day of the event.¦Ski Jump Elo: die aktuelle Stärke, aus dem Vergleich aller Springer paarweise in jedem Durchgang von Quali und Wettkampf. 100 mehr: etwa 64 % Chance, vorne zu sein. Durchgänge vor 4 Springwochen zählen halb. Eine Liste jeden Sonntag und am letzten Tag des Anlasses.¦Ski Jump Elo: di aktuell Stärchi, us em Vergliich vo allne Springer paarwiis i jedem Durchgang vo Quali und Wettkampf. 100 meh: öppe 64 % Chance, vorne z sii. Durchgäng vor 4 Springwuche zelled halb. E Lischte jede Sunntig und am letschte Tag vom Aalass.
 Ski Jump Points: the sum of his points of the competitions of the last 52 weeks. Points of a competition: by rank (win = 100) × field strength.¦Ski Jump Points: die Summe seiner Punkte aus den Wettkämpfen der letzten 52 Wochen. Punkte eines Wettkampfs: nach Rang (Sieg = 100) × Feldstärke.¦Ski Jump Points: d Summe vo sine Pünkt us de Wettkämpf vo de letschte 52 Wuche. Pünkt vomene Wettkampf: nach Rang (Siig = 100) × Fäldstärchi.
-last 90 days¦letzte 90 Tage¦letschti 90 Täg
+last 10 weeks¦letzte 10 Wochen¦letschti 10 Wuche
+Median wind of # others, gate #¦Medianwind von # anderen, Gate #¦Medianwind vo # andere, Gate #
+25 to 75 %¦25 bis 75 %¦25 bis 75 %
+Others with this gate¦Andere mit diesem Gate¦Anderi mit dem Gate
+His wind in m/s: + green headwind, − red tailwind. On the left the gate he jumped from. Black line: the median of the other jumpers with the same gate in the round; grey: half of them (25 to 75 %).¦Sein Wind in m/s: + grün Aufwind, − rot Rückenwind. Links das Gate, von dem er sprang. Schwarzer Strich: der Median der anderen Springer mit dem gleichen Gate im Durchgang; grau: die Hälfte von ihnen (25 bis 75 %).¦Sin Wind in m/s: + grüen Ufwind, − rot Ruggewind. Links s Gate, vo dem er gsprunge isch. Schwarze Strich: de Median vo de andere Springer mit em gliiche Gate im Durchgang; grau: d Hälfti vo ine (25 bis 75 %).
 Not rated in these weeks.¦In diesen Wochen nicht eingestuft.¦I dene Wuche nöd iigstuft.
 No jumps.¦Keine Sprünge.¦Kei Sprüng.
 judges: the points and ± the usual at this distance in the round¦Noten: die Punkte und ± das Übliche bei dieser Weite im Durchgang¦Note: d Pünkt und ± s Üebliche bi dere Wiiti im Durchgang

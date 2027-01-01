@@ -2,6 +2,7 @@
 
 ranks: the final ranks of its individual competitions as in the result list (api.codex_ranks);
 elo: the SJELO of the jumpers in the last weekly list (Sunday) before the event, for the place expected;
+field: among whom this place is counted: the start list of the qualification, without one of the 1st round;
 wind: per round what the wind luck needs (medians, metres per m/s of the event).
 more: the own jumpers beyond the event: form, cup standings, starting places, cards.
 """
@@ -12,15 +13,15 @@ import sqlite3
 from collections import defaultdict
 from datetime import date, timedelta
 
-from . import api, cards, golf, rankings, standings, tournament
+from . import api, cards, golf, rankings, standings, start_lists, tournament
 
-FORM_DAYS = 90       # SJELO of the form
+FORM_DAYS = 70       # SJELO of the form
 CUP_DAYS = 45        # a cup without a competition for so long and with none to come in its season is over
 CUPS = {"M": ("WC", "GP", "COC", "FC", "AC"), "W": ("WC", "GP", "ICOC", "FC", "AC")}
 
 
 def team(connection: sqlite3.Connection, comp_id: int, store=None) -> dict | None:
-    """{"ranks": {codex: {fis_code: rank}}, "elo": {fis_code: SJELO}, "elo_date"}; None: no such event."""
+    """{"ranks": {codex: {fis_code: rank}}, "elo": {fis_code: SJELO}, "elo_date", "field"}; None: no such event."""
     row = connection.execute("SELECT gender FROM competition WHERE comp_id = ?", (comp_id,)).fetchone()
     if row is None:
         return None
@@ -32,6 +33,7 @@ def team(connection: sqlite3.Connection, comp_id: int, store=None) -> dict | Non
         ranks = api.codex_ranks(connection, [r for r in rounds if r["codex"] == codex and r["round_type"] == "W"])
         if ranks and len(set(ranks.values())) >= 0.7 * len(ranks):   # a team competition: shared ranks
             result["ranks"][codex] = ranks
+    result["field"] = start_field(connection, gender, rounds, result["ranks"])
     days = [r["date"] for r in rounds if r["date"]]
     if gender in ("M", "W") and days:
         history = _history(connection, gender, min(days), 2, store)
@@ -39,6 +41,20 @@ def team(connection: sqlite3.Connection, comp_id: int, store=None) -> dict | Non
             result["elo_date"] = history["dates"][-1]
             result["elo"] = {fis: round(elo) for fis, elo in history["lists"][-1].items()}
     return result
+
+
+def start_field(connection: sqlite3.Connection, gender: str, rounds: list[dict], individual) -> dict | None:
+    """{"kind", "jumpers"}: the start list of the first qualification (also those who did not qualify or start), so all own
+    jumpers are placed in the same field; without a qualification that of the first individual competition (individual: the
+    codexes with a result). From the jumps of the round, before it is jumped from the PDF; None: neither yet."""
+    lists = start_lists.of_event(connection, sorted({r["codex"] for r in rounds if r["codex"]}), gender)
+    jumped = lambda kind, codexes=None: next((sorted(f for f in golf._round_rows(connection, r["round_id"]) if f) for r in rounds
+                                              if r["round_type"] == kind and (codexes is None or r["codex"] in codexes)), None)
+    printed = lambda kind: next((sorted(f for f in s["jumpers"] if f) for s in lists if s["kind"] == kind and (kind == "Q" or s["individual"])), None)
+    for kind, jumpers in (("Q", jumped("Q") or printed("Q")), ("W", jumped("W", individual) or printed("W"))):
+        if jumpers:
+            return {"kind": kind, "jumpers": jumpers}
+    return None
 
 
 def _history(connection: sqlite3.Connection, gender: str, first_day: str, weeks: int, store) -> dict:
@@ -71,7 +87,7 @@ def _marks(values) -> str:
 
 
 def form(connection: sqlite3.Connection, gender: str, last_day: str, fis: list[int], store=None) -> dict:
-    """The SJELO of the last 90 days: the Sundays up to the event and its last day, nothing later (chained, tournament.elo_history);
+    """The SJELO of the last 10 weeks: the Sundays up to the event and its last day, nothing later (chained, tournament.elo_history);
     rank: in the last of these lists; sjp: [rank, points] in the SJP52."""
     out = {"dates": [], "elo": {}, "rank": {}, "sjp": {}}
     if gender in ("M", "W"):

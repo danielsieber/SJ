@@ -240,13 +240,15 @@ class UpdateTests(unittest.TestCase):
             newer = job("  replaced older version: 2026-12-19 M WC X HS100: 2027JP0001RL.pdf (old one in _replaced)")
             self.assertEqual(newer.steps[1]["state"], "done")
 
-    def test_event_today(self):
-        connection = db.connect(self.path)
-        with connection:
-            connection.execute("INSERT INTO calendar(codex, date) VALUES ('2027JP0001', '2026-12-19')")
-        connection.close()
-        self.assertTrue(update.event_today(self.path, date(2026, 12, 19)))
-        self.assertFalse(update.event_today(self.path, date(2026, 12, 20)))
+    def test_hourly_runs_the_days_due(self):
+        with mock.patch.object(update, "find_db_path", return_value=self.path), mock.patch.object(update, "_run", return_value=0) as run:
+            with mock.patch("sie.check_times.due", return_value=[]):
+                self.assertEqual(update.main(["--hourly"]), 0)
+            run.assert_not_called()
+            with mock.patch("sie.check_times.due", return_value=[date(2026, 12, 18)]):   # an evening in America
+                update.main(["--hourly"])
+        job = run.call_args.args[0]
+        self.assertEqual((job.window[0], job.kind, job.only_new, job.user), (date(2026, 12, 18), "today", True, "hourly"))
 
     def test_short_without_last_update_is_the_season(self):
         job = update.UpdateJob(self.path, Path("/a"), kind="short")

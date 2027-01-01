@@ -234,6 +234,7 @@ CREATE TABLE IF NOT EXISTS start_list (
     individual INTEGER,                     -- 0: a team event
     starters   INTEGER,                     -- names on the list
     jumpers    TEXT NOT NULL,               -- JSON: the FIS codes found by the name
+    starts     TEXT,                        -- JSON: {kind: start time at the place, 'HH:MM'} (sie/check_times.py)
     PRIMARY KEY (codex, kind)
 );
 

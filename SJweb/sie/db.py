@@ -72,7 +72,7 @@ def generation_triggers(connection: sqlite3.Connection) -> None:
 def migrate(connection: sqlite3.Connection) -> None:
     """Bring tables of an older database to the schema: jumper_alias with the
     key (alias, fis_code), hill_alias with pts_gate_dgw, user with role,
-    must_change, last_login and session_version."""
+    must_change, last_login and session_version, start_list with starts."""
     def columns(table: str) -> list[tuple]:
         return connection.execute(f"PRAGMA table_info({table})").fetchall()
 
@@ -87,6 +87,9 @@ def migrate(connection: sqlite3.Connection) -> None:
     hill_alias = columns("hill_alias")
     if hill_alias and "pts_gate_dgw" not in [c[1] for c in hill_alias]:
         connection.execute("ALTER TABLE hill_alias ADD COLUMN pts_gate_dgw REAL")
+    start_list = columns("start_list")
+    if start_list and "starts" not in [c[1] for c in start_list]:
+        connection.execute("ALTER TABLE start_list ADD COLUMN starts TEXT")
     user = [c[1] for c in columns("user")]
     if user and "role" not in user:
         # the users so far could do everything: they stay admins

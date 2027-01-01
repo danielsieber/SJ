@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2026-12-31 (SJELO-Beschriftung, JWM Ränge 4–6)
+Zuletzt aktualisiert: 2027-01-01 (Prüfung nach Startzeiten, Team-Seite)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -586,6 +586,18 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Gegenprobe: 17 von 21 WCAL-Listen und 20 von 27 veröffentlichten Quotentabellen gleich; Rest einzelne Plätze. Mit den hergeleiteten COC-Perioden 22 von 27.
   Nicht belegt: Reglemente vor 2023/24 (nur Medien und Foren), Frauen vor 2019/20.
 
+## Prüfung nach den Startzeiten, Team-Seite (2027-01-01, gepusht, Deploy folgt)
+
+- **Neue PDFs** (`sie/check_times.py`, README «Prüfung nach den Startzeiten»): statt stündlich 16–21 Uhr jede halbe Stunde von 1½ bis 4 Stunden nach jedem
+  Start (Training, Quali, Wettkampf), bis die Rangliste da ist, in WC und GP auch der EQCR; dazu immer 18 und 20 Uhr. Höchstens alle 15 Minuten. Startzeit
+  aus der Startliste, sonst aus dem Programm, Ortszeit umgerechnet mit den UTC-Spalten der Schanzenliste. `sie-hourly.timer` schaut jede Viertelstunde.
+  Zeiten eines Tages: `py -m sie.check_times 2027-01-02`. Gemessen: Quali meist nach 1½ h da, Wettkampf nach 2–3 h, EQCR nach 3–4 h (COC erst nach Tagen).
+- Event › Team: Springer nach SJELO sortiert; «Erw.» im Feld der Startliste der Quali (ohne Quali: 1. Durchgang; `team.start_field`); Erw. und Schlussränge
+  nur in der Ansicht SJELO; Rang · Speed · DGW mit gleich breiten Spalten; Grafik Wind gegen die anderen mit gleichem Gate (Median, 25–75 %); blasse
+  Rang-Bänder in DGW über die Durchgänge (auch Event › DGW und Judges · Compare rounds); SJELO der letzten 10 Wochen.
+- Offen: ▲▼ und «besser als erwartet» vergleichen hinten im Feld einen Platz in der Quali (bis 66) mit einem Rang im Wettkampf (bis 50) und sehen dort zu gut aus.
+- Schanzenliste, von Daniel zu korrigieren (auf dem Server): Zao HS102 UTC 9/9 und HS 95 % 96.5, Schuchinsk UTC 5/5. Willingen HS145 ist korrigiert.
+
 ## Event › SJELO, Team pro Springer (2026-12-30, deployt c7a00e2 19:56, Eintrag 4744f87 im sieberlab-Repo, nicht gepusht)
 
 - Event › SJELO (neu, nach Punkte; `sjelo-view.js`): Resultat gegenüber dem SJELO, ein Balken pro Springer vom eigenen SJELO bis zu dem, das zu seinem Rang
@@ -652,7 +664,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Jumper › Jumps: Klick auf einen Durchgang öffnet die Resultate des Events mit markiertem Springer. Ski length: Bindung, FIS-Links, Formel, Grafik, BMI.
 - Tests SJweb 223 OK. Vor dem Deploy immer auch alle in einem Prozess laufen lassen (`discover`, wie `update.sh`): einzeln pro Datei fallen Störungen zwischen Tests nicht auf.
 
-## Stündliche Prüfung jeden Tag 16–21 Uhr (2026-12-26, deployt 6970537 14:22, Eintrag 97bcd1b im sieberlab-Repo, nicht gepusht)
+## Stündliche Prüfung jeden Tag 16–21 Uhr (ersetzt am 2027-01-01, siehe oben; 2026-12-26, deployt 6970537 14:22, Eintrag 97bcd1b im sieberlab-Repo, nicht gepusht)
 
 - `sie-hourly.timer` (Server) startet `py -m sie.update --hourly`: nur an Tagen mit Event, «Update today» nur bei neuen PDFs oder neuerer
   Fassung (`UpdateJob(only_new=True)`, `event_today`); Läufe ohne Neues nicht im Update history. README «Stündliche Prüfung». Tests SJweb 215 OK.

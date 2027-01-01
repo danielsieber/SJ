@@ -1,6 +1,6 @@
 """Start lists of the FIS (<codex>SLQ.pdf qualification, SLR1.pdf 1st competition round, SLT.pdf training) of the running events,
 into the table start_list, before the round is jumped: the field strength of SJP52 (sie.golf.field_strengths), provisional
-from the training, final from the qualification, without one from the 1st round. Once the round has its results its jumps are the same list.
+from the training, final from the qualification, without one from the 1st round; and their start times (sie.check_times). Once the round has its results its jumps are the same list.
 
 The PDFs name no FIS code: found by the name among the jumpers who jumped before.
 """
@@ -39,15 +39,35 @@ def head(text: str) -> dict:
             "individual": not re.search(r"\bTEAM\b", top, re.I)}
 
 
+CLOCK = r"(\d{1,2}:\d\d)(?!\d)"
+
+
+def start_times(text: str, kind: str) -> dict[str, str]:
+    """{kind: "HH:MM"} on the first page: of the list itself, and of the training on the list of the qualification.
+    The forms: «Start Time 1st 15:00» · «Start Time: 15:00» · «Training: Qualification: 8:30 16:30» (also Trial Round, 1st Round:
+    the last time is the one of the list) · «1st Round Start / End: 08:30 Uhr»."""
+    top = text.split("BIB", 1)[0]
+    found = re.search(rf"Start Time 1st:?\s*{CLOCK}", top, re.I) or re.search(rf"Start Time:?\s*{CLOCK}", top, re.I)
+    if found:
+        return {kind: found[1].zfill(5)}
+    alone = re.findall(rf"^\s*{CLOCK}\s*$", top, re.M)
+    if alone:
+        both = kind == "Q" and len(alone) > 1 and re.search(r"^\s*Training:", top, re.M)
+        return {**({"T": alone[0].zfill(5)} if both else {}), kind: alone[-1].zfill(5)}
+    found = re.search(rf"1st Round Start / End:\s*{CLOCK}", top, re.I)
+    return {kind: found[1].zfill(5)} if found else {}
+
+
 def read_list(path: Path) -> dict:
-    """{day, individual, names}; the names by SJpdf (pdf2xlsx_Startlisten)."""
+    """{day, individual, starts, names}; the names by SJpdf (pdf2xlsx_Startlisten)."""
     folder = str(paths.SJPDF_DIRECTORY / "pdf_to_xlsx")
     if folder not in sys.path:
         sys.path.insert(0, folder)
     import pymupdf
     from pdf2xlsx_Startlisten import extract_start_list   # noqa: E402  (SJpdf module)
     with pymupdf.open(path) as document:
-        found = head(document[0].get_text())
+        text = document[0].get_text()
+    found = {**head(text), "starts": start_times(text, KINDS[FILE.match(Path(path).name)[2].upper()])}
     return {**found, "names": [row["Name"] for row in extract_start_list(path)]}
 
 
@@ -67,7 +87,7 @@ def import_start_lists(connection: sqlite3.Connection, archive: Path, log=print,
     """The new or changed (file size) start lists of the event folders from three days ago on."""
     since = ((today or date.today()) - timedelta(days=DAYS_BACK)).isoformat()
     genders = dict(connection.execute("SELECT codex, gender FROM calendar").fetchall())
-    known = {(r[0], r[1]): r[2] for r in connection.execute("SELECT codex, kind, size FROM start_list")}
+    known = {(r[0], r[1]): r[2] for r in connection.execute("SELECT codex, kind, size FROM start_list WHERE starts IS NOT NULL")}
     names: dict[str, dict] = {}
     count = 0
     for path in sorted(p for f in Path(archive).iterdir() if f.is_dir() and f.name[:10] >= since for p in f.glob("*SL*.pdf")):
@@ -86,8 +106,9 @@ def import_start_lists(connection: sqlite3.Connection, archive: Path, log=print,
         jumpers = [names[gender].get(key(n)) for n in found["names"]]
         with connection:
             connection.execute(
-                "INSERT OR REPLACE INTO start_list(codex, kind, size, day, individual, starters, jumpers) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (codex, kind, size, found["day"], int(found["individual"]), len(jumpers), json.dumps([f for f in jumpers if f])))
+                "INSERT OR REPLACE INTO start_list(codex, kind, size, day, individual, starters, jumpers, starts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (codex, kind, size, found["day"], int(found["individual"]), len(jumpers), json.dumps([f for f in jumpers if f]),
+                 json.dumps(found.get("starts") or {})))
         known[(codex, kind)] = size
         count += 1
     return count
