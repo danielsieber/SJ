@@ -723,7 +723,8 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 
 ## FIS-Kartenliste vom Laptop (2026-12-21)
 
-- sieberlab-Repo am 2026-12-31 über diesen PC nach GitHub gepusht (84db4db, nur unsere 15 SIE-Einträge 2026-12-24 bis 2026-12-31): alle Einträge bis dahin
+- sieberlab-Repo am 2027-01-01 über diesen PC nach GitHub gepusht (97312ff, nur unsere 4 SIE-Einträge 2cb7680 bis 97312ff), davor am 2026-12-31 (84db4db,
+  15 SIE-Einträge): alle Einträge bis dahin
   sind auf GitHub, auch wo oben «nicht gepusht» steht.
 - sieberlab-Repo am 2026-12-21 über diesen PC nach GitHub gepusht (67be6ab: Merge mit GitHub main, nur unsere 9 SIE-Einträge
   2026-12-15 bis 2026-12-21, nichts von Marius/Robin). Der Server-Checkout selbst bleibt unverändert (HTTPS-Remote ohne Zugang).
