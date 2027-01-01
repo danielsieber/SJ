@@ -545,6 +545,8 @@ def run_warning(label: str, line: str) -> str | None:
         failed = WORKBOOK_ERROR.match(line)
         if failed:
             return f"Workbook failed: {failed['folder']}: {failed['message']}"
+        if line.startswith("  PDF not read: "):   # a result list that failed the check: its rounds are not in the database
+            return line.strip()
     if label == "FIS cards" and line.startswith("FIS cards: not read"):
         return line.strip()
     if label == "FIS documents" and line.startswith(("FIS documents: not read", "FIS documents: new version")):

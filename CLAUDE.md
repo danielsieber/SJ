@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2027-01-01 (Event: Resultat, Vergleich, Verlauf)
+Zuletzt aktualisiert: 2027-01-01 (K.-o.-Rangliste ohne Final)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -585,6 +585,13 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Ränge, eine Nation kann zweimal vorkommen); Event › SJELO: Beschriftung «42. [Flagge] TRUNZ F. 31./27.» (Rang nach SJELO zuvorderst).
 - Gegenprobe: 17 von 21 WCAL-Listen und 20 von 27 veröffentlichten Quotentabellen gleich; Rest einzelne Plätze. Mit den hergeleiteten COC-Perioden 22 von 27.
   Nicht belegt: Reglemente vor 2023/24 (nur Medien und Foren), Frauen vor 2019/20.
+
+## K.-o.-Rangliste ohne Final, Warnung «PDF not read» (2027-01-01, gepusht, Deploy folgt)
+
+- Garmisch 01.01.2027 (0024): 2. Durchgang abgesagt, RL = RL1, ohne die Zeile «Not Qualified for Final round» zwischen den Duellsiegern mit Lucky Losern
+  und den übrigen Verlierern. Die Prüfung in SJpdf verwarf darum beide PDFs; jetzt `_ko_groups` in `pdf2xlsx_Resultate.py`. 200 Tournee-Listen geprüft.
+- Eine Rangliste, die die Prüfung nicht besteht, erscheint jetzt als Warnung «PDF not read» in ☰ › Update history (vorher nur im Protokoll).
+- SJpdf-Tests: schon vorher rot sind pdf_download 1, season_check 1, raceid_crawler (Import); pdf_archive im eigenen Ordner starten.
 
 ## Event: Resultat, zwei Springer, Verlauf (2027-01-01, deployt 81eaa39 17:54, Eintrag 8beda28 im sieberlab-Repo, nicht gepusht)
 

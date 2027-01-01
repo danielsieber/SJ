@@ -1403,6 +1403,22 @@ def _check_ranks(
             errors.append(f"{row.get('Name')}: {rank_key} {row[rank_key]} expected {lowest}")
 
 
+def _ko_groups(rows: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """KO competition with a cancelled final round (Garmisch 1 Jan 2027): the
+    official results are those of round 1, the winners and lucky losers ranked
+    before the other losers, without the line «Not Qualified for Final Round»
+    between them. Two groups where the points go up again, once, after all
+    lucky losers; else all rows in one group."""
+    ranked = sorted((row for row in rows if row.get("Rank") is not None and row.get("Total") is not None),
+                    key=lambda row: row["Rank"])
+    up = [index for index in range(1, len(ranked)) if ranked[index]["Total"] > ranked[index - 1]["Total"] + 1e-9]
+    lucky = [index for index, row in enumerate(ranked) if row.get("Remarks") == LUCKY_LOSER]
+    one_round = not any(row.get(f"{field} 2") is not None for row in rows for field in ("Distance", "Round Total"))
+    if not one_round or len(up) != 1 or not lucky or max(lucky) >= up[0]:
+        return [rows]
+    return [ranked[:up[0]], ranked[up[0]:]]
+
+
 def _validate(state: _State, text: str) -> None:
     errors: list[str] = []
     rows = state.rows
@@ -1583,13 +1599,15 @@ def _validate(state: _State, text: str) -> None:
                 _check_ranks([row for row in group if row.get(TEAM_KEY)], "Total", "Rank", errors)
         else:
             # KO: winners and lucky losers ranked apart from the other losers.
-            groups = (
+            not_qualified = any(row.get("Status") == "Not Qualified" for row in rows)
+            ko = KO_PATTERN.search(text[:2000])
+            groups = _ko_groups(rows) if ko and not not_qualified else (
                 [
                     [row for row in rows if row.get("Status") != "Not Qualified"],
                     [row for row in rows if row.get("Status") == "Not Qualified"],
                 ]
                 # KO (Four Hills), Grand Prix 2025: not qualified for the final round
-                if KO_PATTERN.search(text[:2000]) or any(row.get("Status") == "Not Qualified" for row in rows)
+                if not_qualified
                 else list(state.rank_groups.values()) or [rows]
             )
             for group in groups:

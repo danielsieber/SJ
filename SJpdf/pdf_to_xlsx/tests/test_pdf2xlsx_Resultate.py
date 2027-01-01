@@ -110,6 +110,23 @@ class RankTests(unittest.TestCase):
         with self.assertRaises(ResultsParseError):
             _validate(state, "Men Large Hill Individual\nK-POINT 125m\nMETER VALUE 1.8\n")
 
+    def test_ko_competition_with_a_cancelled_final(self):
+        # Garmisch 1 Jan 2027: round 1 is the result, no line between the qualified and the other losers.
+        def check(values, lucky=2, **extra):
+            state = _State("test.pdf", layouts={"competition"})
+            state.rows = [
+                {"Name": f"N{rank}", "Rank": rank, "Total": 110.0 + wind, "Distance 1": 125.0, "Distance Points 1": 60.0,
+                 "Judge Points 1": 50.0, "Wind Points 1": wind, **({"Remarks": "Lucky Loser"} if rank == lucky else {}), **extra}
+                for rank, wind in enumerate(values, start=1)
+            ]
+            _validate(state, "Men Individual KO Large Hill\nK-POINT 125m\nMETER VALUE 1.8\n")
+        check((30.0, 20.0, 10.0, 15.0, 5.0))
+        for values, lucky in (((30.0, 20.0, 10.0, 15.0, 5.0, 8.0), 2),   # up twice: read wrongly
+                              ((30.0, 20.0, 10.0, 15.0, 5.0), 4),        # a lucky loser after it
+                              ((30.0, 20.0, 10.0, 15.0, 5.0), None)):
+            with self.assertRaises(ResultsParseError):
+                check(values, lucky)
+
 
 class ResultsSheetTests(unittest.TestCase):
     def test_sheet_uses_fixed_columns(self):

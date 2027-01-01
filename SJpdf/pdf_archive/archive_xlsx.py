@@ -329,6 +329,9 @@ def build_archive(
                        f"{result.missing_hills} SchanzenID fehlen")
         renamed = f" -> {result.folder.name}" if result.folder != folder else ""
         log(f"[{index}/{len(folders)}] {folder.name}{renamed}: {result.status} {details or result.message}".rstrip())
+        for warning in result.warnings:
+            if "result check failed" in warning:   # not in the database: shown with the update (sie/update.py)
+                log(f"  PDF not read: {result.folder.name}: {warning}")
         if result.status != "aktuell":
             _log_row(archive_directory, (
                 datetime.now().replace(microsecond=0).isoformat(sep=" "),

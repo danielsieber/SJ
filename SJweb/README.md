@@ -1074,7 +1074,7 @@ die Units des laufenden Stands neu.
   bekannte PDFs) im Archiv-Schritt ca. 30 s.
 - Läufe: Jeder Lauf (Seite und Timer) steht in der Tabelle `update_run` (die letzten 300): Start, Art,
   Benutzer, Fenster, Dauer pro Schritt, neue PDFs, Zusammenfassung, Warnungen («PDF saved a second time»,
-  «Newer FIS version», «FIS cards: not read», «Still missing at the FIS», Abbruch eines Schritts) und die
+  «Newer FIS version», «PDF not read» (Rangliste, die die Prüfung nicht besteht: ihre Durchgänge fehlen in der DB), «FIS cards: not read», «Still missing at the FIS», Abbruch eines Schritts) und die
   verspäteten Dokumente. ☰ › Update history (Admins, `/api/update-runs`) zeigt sie; nach einem Update
   steht die Liste unter dem Fortschritt.
 - Neue Springer und Schanzen eines Updates kommen von selbst in die Listen

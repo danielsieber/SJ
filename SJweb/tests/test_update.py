@@ -145,6 +145,8 @@ class UpdateTests(unittest.TestCase):
         self.assertIsNone(update.run_warning("Import", "FIS cards: not read"))
         self.assertEqual(update.run_warning("Workbooks", "[3/7] 2026-12-12 W ICOC Notodden HS98: Fehler x.xlsx ist offen"),
                          "Workbook failed: 2026-12-12 W ICOC Notodden HS98: x.xlsx ist offen")
+        self.assertEqual(update.run_warning("Workbooks", "  PDF not read: 2027-01-01 M WC Garmisch HS142: 2027JP0024RL.pdf: result check failed: X"),
+                         "PDF not read: 2027-01-01 M WC Garmisch HS142: 2027JP0024RL.pdf: result check failed: X")
         self.assertIsNone(update.run_warning("Workbooks", "[2/7] 2026-12-19 M AC Seefeld NH: keine Resultate kein RL-PDF"))
 
     def test_nightly_loads_the_calendar(self):
