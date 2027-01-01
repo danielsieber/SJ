@@ -586,7 +586,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Gegenprobe: 17 von 21 WCAL-Listen und 20 von 27 veröffentlichten Quotentabellen gleich; Rest einzelne Plätze. Mit den hergeleiteten COC-Perioden 22 von 27.
   Nicht belegt: Reglemente vor 2023/24 (nur Medien und Foren), Frauen vor 2019/20.
 
-## Event: Resultat, zwei Springer, Verlauf (2027-01-01, gepusht, Deploy folgt)
+## Event: Resultat, zwei Springer, Verlauf (2027-01-01, deployt 81eaa39 17:54, Eintrag 8beda28 im sieberlab-Repo, nicht gepusht)
 
 - `sie/static/result-views.js` (README, Abschnitt «Resultat, Vergleich und Verlauf»): Übersicht › Resultat zuoberst (Podest und eigene Springer pro
   Wettkampf; wer den 2. Durchgang verpasst: Punkte und Abstand auf den Sieger mit beiden Durchgängen wie im PDF, ohne Meter), Punkte › Springer (woher der
