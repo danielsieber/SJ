@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2027-01-02 (Rang im Verlauf, bester Sprung, ganze Startliste; Deploy wartet, Server-SSD voll)
+Zuletzt aktualisiert: 2027-01-02 (e895d12 deployt, Server hat wieder Platz)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -586,20 +586,20 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 - Gegenprobe: 17 von 21 WCAL-Listen und 20 von 27 veröffentlichten Quotentabellen gleich; Rest einzelne Plätze. Mit den hergeleiteten COC-Perioden 22 von 27.
   Nicht belegt: Reglemente vor 2023/24 (nur Medien und Foren), Frauen vor 2019/20.
 
-## Rang im Verlauf, bester Sprung, ganze Startliste (2027-01-02, gepusht, NICHT deployt: wartet auf Platz auf der SSD)
+## Rang im Verlauf, bester Sprung, ganze Startliste (2027-01-02, deployt e895d12 2027-01-02 15:52, Eintrag 9aa2510 im sieberlab-Repo, nicht gepusht)
 
 - Springer › SJELO › Rang im Verlauf (`drawSjeloRank`): SJELO-Rang rot, SJP52-Rang schwarz, Säule pro Wettkampf bis zum Rang, der zum Schlussrang gehört (`reached_rank`).
 - Springer › Übersicht › Bestwerte: «bester Sprung» (`fillBestJump`, Quali und Wettkampf; Punkte und deren Rang in der SJELO-Liste), ohne «Weite» (steht in Rekorde). Event › SJELO › Feldstärke: unter dem
   Mittel die übrigen der Startliste (`others`).
-- Marius und Robin wissen von der vollen SSD (Daniel, 02.01.2027) und räumen auf; Daniel meldet sich mit «deploy». Dann auch prüfen, ob die Nacht-Updates liefen.
+- Ausgefallen wegen der vollen SSD: Sicherung und Nacht-Update vom 02.01.2027; das Update ist nachgeholt (15:57), die nächste Sicherung läuft nachts.
 
-## SJELO ab HS 85 mit festem Platz, Springer › SJELO (2027-01-01, gepusht, NICHT deployt: SSD des Servers voll)
+## SJELO ab HS 85 mit festem Platz, Springer › SJELO (2027-01-01, deployt e895d12 2027-01-02 15:52, Eintrag 9aa2510 im sieberlab-Repo, nicht gepusht)
 
-- **Server-SSD voll** (01.01.2027 23:55: 193 von 193 GB, 0 frei). Grösste Posten, nicht von uns: Cache von Jellyfin 50 GB, Docker-Images 62 GB, Build-Cache 55 GB,
-  `services/vantage` 16 GB. SIE: 0.75 GB auf der SSD, 11 GB auf der HDD. Nichts selber aufräumen (Marius/Robin). Vor dem Deploy `df -h /` prüfen.
+- Server-SSD war vom 01. bis 02.01.2027 voll (Jellyfin-Zwischendateien). Marius hat aufgeräumt und die Systempartition auf 400 GB vergrössert (02.01.: 249 GB frei,
+  `docs/deployments/2027-01-02-root-disk-cleanup.md` im sieberlab-Repo). SIE braucht 0.75 GB auf der SSD, 11 GB auf der HDD. Vor dem Deploy `df -h /` prüfen.
 - **SJELO** (`sie/tournament.py`): nur Schanzen ab HS 85 (`MIN_HS`, ICR Normal Hill), 1500 hat ein fester Platz: Männer 200, Frauen 80 (`PLACE_1500`), vorher der
-  Median (ein Kinderanlass hob am 29.01.2023 alle um 180 Punkte). Listen nicht mehr verkettet: jede Grafik zeigt den Wert der Liste des Tages. `MODEL_VERSION` 4:
-  nach dem Deploy auf dem Server einmal alles neu rechnen (`py -m sie.precompute --force`, lokal ca. 3 Min.).
+  Median (ein Kinderanlass hob am 29.01.2023 alle um 180 Punkte). Listen nicht mehr verkettet: jede Grafik zeigt den Wert der Liste des Tages. `MODEL_VERSION` 4,
+  auf dem Server alles neu gerechnet.
 - Springer › SJELO (neu, `jumper_sjelo.py`, `sjelo-view.js`): Wettkämpfe (Tabelle, «Erw.» immer im Feld des 1. Durchgangs) und Verlauf (Linie, Säule pro Wettkampf,
   Perioden, Ort und Cup, anfangs 4 Monate). Event › SJELO: Springer und Feldstärke (Herleitung). Richter › Ranking statt Compare. README.
 
