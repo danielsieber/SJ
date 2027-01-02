@@ -166,7 +166,7 @@ function sjeloChart(element, fields, order, people, [min, max, step], below) {
 
 // ---------- SJELO · Field strength: how it comes about ----------
 // The best 30 of the start list beside the best 30 of the world, place by place, with the difference of their SJELO; the means, the gap
-// and the formula. One competition at a time. Data: /api/ranking?list=golf&part=field (golf.field_detail).
+// and the formula; below the mean the rest of the start list. One competition at a time. Data: /api/ranking?list=golf&part=field (golf.field_detail).
 const FIELD_DETAIL = new Map();   // comp_id -> the request
 const fieldChoice = { comp: null, codex: null };
 
@@ -204,12 +204,15 @@ function drawFieldStrength(page, data) {
   const minus = (v, digits = 1) => `${v < 0 ? "−" : ""}${Math.abs(v).toFixed(digits)}`;
   const favourite = (x) => isFavourite({ fis_code: x.fis, country: x.nsa });
   const who = (x, both) => `<td class="name${both ? " both" : ""}${favourite(x) ? " own" : ""}" data-fis="${x.fis}">${flagIcon(x.nsa)} ${jumperLink(x.fis, escapeHtml(shortName({ name_pdf: x.name })))}</td>` +
-    `<td class="num${both ? " both" : ""}" data-fis="${x.fis}">${x.elo.toFixed(0)}</td><td class="num world${both ? " both" : ""}" data-fis="${x.fis}">${x.rank}.</td>`;
+    `<td class="num${both ? " both" : ""}" data-fis="${x.fis}">${x.elo === null ? "–" : x.elo.toFixed(0)}</td><td class="num world${both ? " both" : ""}" data-fis="${x.fis}">${x.rank ? `${x.rank}.` : ""}</td>`;
   const rows = e.start_list.map((a, i) => {
     const b = e.best[i];
     return `<tr><td class="num place">${i + 1}.</td>${who(a, a.place <= n)}` +   // place: among the active ones, rank: in the SJELO list
       `<td class="num diff">${minus(Math.round(a.elo) - Math.round(b.elo), 0)}</td>${who(b, b.starts)}</tr>`;
   }).join("");
+  // below the mean: the rest of the start list, which does not count
+  const others = !e.others.length ? "" : `<tbody class="fs-others"><tr><td></td><td colspan="3" class="name fs-title">The others of the start list (not in the mean)</td><td class="diff"></td><td colspan="3"></td></tr>` +
+    e.others.map((x, i) => `<tr><td class="num place">${x.elo === null ? "" : `${n + i + 1}.`}</td>${who(x, false)}<td class="diff"></td><td colspan="3"></td></tr>`).join("") + "</tbody>";
   const head = '<th class="name">Jumper</th><th class="num">SJELO</th><th class="num world" title="Rank in the SJELO list; who is not active has a rank there too, but does not count here">Rank</th>';
   const win = e.strength, points = (rank) => win * decay ** (rank - 1);
   const names = (list) => list.map((x) => `<span data-no-i18n>${x.rank}. ${escapeHtml(shortName({ name_pdf: x.name }))} ${x.elo.toFixed(0)}</span>`).join(", ");
@@ -218,8 +221,8 @@ function drawFieldStrength(page, data) {
     `<span class="muted">${FIELD_SOURCES[e.source]}</span></div><div class="fs-columns"><table class="fs-table"><thead>` +
     `<tr><th></th><th colspan="3">Best ${n} of the start list</th><th></th><th colspan="3">Best ${n} of the world</th></tr>` +
     `<tr><th class="num"></th>${head}<th class="num">Diff</th>${head}</tr></thead>` +
-    `<tbody>${rows}</tbody><tfoot><tr><td></td><td class="name">Mean</td><td class="num">${own.toFixed(1)}</td><td></td><td class="num diff">${minus(own - world)}</td>` +
-    `<td class="name">Mean</td><td class="num">${world.toFixed(1)}</td><td></td></tr></tfoot></table>` +
+    `<tbody>${rows}</tbody><tbody class="fs-mean"><tr><td></td><td class="name">Mean</td><td class="num">${own.toFixed(1)}</td><td></td><td class="num diff">${minus(own - world)}</td>` +
+    `<td class="name">Mean</td><td class="num">${world.toFixed(1)}</td><td></td></tr></tbody>${others}</table>` +
     `<div class="fs-sum"><h4>Calculation</h4><ol><li><span>Mean SJELO of the best ${n} of the start list</span><b>${own.toFixed(1)}</b></li>` +
     `<li><span>Mean SJELO of the best ${n} of the world</span><b>${world.toFixed(1)}</b></li>` +
     `<li><span>Gap</span> <small data-no-i18n>${own.toFixed(1)} − ${world.toFixed(1)}</small><b>${minus(own - world)}</b></li>` +
@@ -248,6 +251,13 @@ function drawFieldStrength(page, data) {
 // before the event (dot) and ends at the SJELO that belongs to his rank in that field. Data: /api/jumper/<fis>/sjelo (sie/jumper_sjelo.py).
 const JUMPER_SJELO = new Map();   // fis_code -> the request
 
+function loadJumperSjelo(fis) {
+  if (!JUMPER_SJELO.has(fis)) {
+    JUMPER_SJELO.set(fis, getJson(`/api/jumper/${fis}/sjelo`).catch((error) => { JUMPER_SJELO.delete(fis); throw error; }));
+  }
+  return JUMPER_SJELO.get(fis);
+}
+
 // draw: the table (drawJumperSjelo) or the chart over the time (drawSjeloTime)
 async function renderJumperSjelo(workspace, draw) {
   const person = state.jumper.jumper, fis = person.fis_code;
@@ -255,12 +265,10 @@ async function renderJumperSjelo(workspace, draw) {
   section.className = "ranking jumper-sjelo-page";
   section.innerHTML = '<p class="placeholder">Loading …</p>';
   workspace.append(section);
-  if (!JUMPER_SJELO.has(fis)) JUMPER_SJELO.set(fis, getJson(`/api/jumper/${fis}/sjelo`));
   let data;
   try {
-    data = await JUMPER_SJELO.get(fis);
+    data = await loadJumperSjelo(fis);
   } catch (error) {
-    JUMPER_SJELO.delete(fis);
     if (section.isConnected) section.innerHTML = `<p class="placeholder">${escapeHtml(error.message)}</p>`;
     return;
   }
@@ -341,11 +349,18 @@ function drawJumperSjelo(section, { events: known }) {
 // Over time: the black line is his SJELO (weekly lists; a list counts from the Monday on), per individual competition a column from the SJELO before the
 // event to the one that belongs to his final rank. At first the last 4 months; the band below moves and widens the time.
 // Upright lines: the ends of the World Cup periods (after VII stronger). Below the axis place and cup, as soon as they have room.
-function drawSjeloTime(section, { events, line, periods }, workspace) {
+// form (drawSjeloRank): the same with the ranks: red his rank in the SJELO list, black in SJP52, the column to the rank that «reached» has in the SJELO list
+async function drawSjeloRank(section, data, workspace) {
+  const form = await loadFormHistory();   // jumper-views.js, shared with the Overview
+  if (section.isConnected) drawSjeloTime(section, data, workspace, form || { dates: [], golf: [] });
+}
+
+function drawSjeloTime(section, { events, line, periods }, workspace, form = null) {
+  const ranks = Boolean(form);
   const ms = (day, add = 0) => Date.parse(`${day}T00:00:00Z`) + add * 864e5;
   const comps = state.jumper.events.filter(eventShown).flatMap((event) => {
     const own = events[event.comp_id];
-    return own ? own.results.map((r) => ({ ...r, event, elo: own.elo, day: (event.rounds.find((x) => x.round_id === r.round_id) || {}).date || event.date })) : [];
+    return own ? own.results.map((r) => ({ ...r, event, elo: own.elo, from: ranks ? own.elo_rank : own.elo, to: ranks ? r.reached_rank : r.reached, elo_rank: own.elo_rank, day: (event.rounds.find((x) => x.round_id === r.round_id) || {}).date || event.date })) : [];
   }).sort((a, b) => a.day.localeCompare(b.day));
   const rated = line.filter(([, elo]) => elo !== null);
   if (!rated.length) {
@@ -353,10 +368,12 @@ function drawSjeloTime(section, { events, line, periods }, workspace) {
     return;
   }
   const signed = (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)}`;
-  section.innerHTML = `<div class="sjelo-head"><b><span>SJELO over time</span> · <span data-no-i18n>${escapeHtml(jumperName())}</span></b>` +
-    `<span class="key"><i style="background:#222;height:3px"></i><span>SJELO, weekly</span></span>` +
+  const colour = ranks ? SJELO_COLOR : "#222";   // alone black (the columns are red and green), beside SJP52 red as in every chart
+  section.innerHTML = `<div class="sjelo-head"><b><span>${ranks ? "SJELO and SJP52 rank over time" : "SJELO over time"}</span> · <span data-no-i18n>${escapeHtml(jumperName())}</span></b>` +
+    (ranks ? `<span class="key"><i style="background:${SJELO_COLOR};height:3px"></i><span>SJELO rank</span></span><span class="key"><i style="background:${SJP_COLOR};height:3px"></i><span>SJP52 rank</span></span>`
+      : `<span class="key"><i style="background:#222;height:3px"></i><span>SJELO, weekly</span></span>`) +
     `<span class="key"><i style="background:${SJELO_UP}"></i><span>better than expected</span></span><span class="key"><i style="background:${SJELO_DOWN}"></i><span>worse</span></span>` +
-    `<span class="muted">column per competition: from the SJELO before the event to the one that belongs to his final rank</span><span class="muted">upright lines: end of a World Cup period</span></div><div class="chart"></div>`;
+    `<span class="muted">${ranks ? "column per competition: from the SJELO rank before the event to the one that belongs to his final rank" : "column per competition: from the SJELO before the event to the one that belongs to his final rank"}</span><span class="muted">upright lines: end of a World Cup period</span></div><div class="chart"></div>`;
   const element = section.querySelector(".chart");
   element.style.width = `${workspace.clientWidth - 32}px`;
   element.style.height = `${Math.max(phone() ? 460 : 380, workspace.clientHeight - section.querySelector(".sjelo-head").offsetHeight - 40)}px`;
@@ -364,24 +381,30 @@ function drawSjeloTime(section, { events, line, periods }, workspace) {
   const end = Math.max(today, comps.length ? ms(comps[comps.length - 1].day) : 0) + 4 * 864e5;
   const first = ms(rated[0][0], -4), start = Math.max(first, end - 126 * 864e5);
   // a point per day, the last list until today: the line reaches the edges after a zoom and the pointer finds every day
-  const points = line.flatMap(([day, elo], i) => {
-    const from = ms(day, 1), to = i + 1 < line.length ? ms(line[i + 1][0]) : Math.max(from, today);
-    return Array.from({ length: Math.round((to - from) / 864e5) + 1 }, (_, n) => [from + n * 864e5, elo]);
+  const daily = (list) => list.flatMap(([day, value], i) => {
+    const from = ms(day, 1), to = i + 1 < list.length ? ms(list[i + 1][0]) : Math.max(from, today);
+    return Array.from({ length: Math.round((to - from) / 864e5) + 1 }, (_, n) => [from + n * 864e5, value]);
   });
+  const sjp = ranks ? form.dates.map((day, i) => [day, form.golf[i]]).filter(([day]) => day >= rated[0][0]) : [];
   const column = (params, api) => {
     const [middle, y1] = api.coord([api.value(0), api.value(1)]), y2 = api.coord([api.value(0), api.value(2)])[1];
-    const day = api.size([864e5, 0])[0], count = api.value(4), diff = api.value(2) - api.value(1);
+    const day = api.size([864e5, 0])[0], count = api.value(4), diff = (api.value(2) - api.value(1)) * (ranks ? -1 : 1);   // better: up, in the ranks too
     // two competitions on a day: side by side
     const wide = Math.max(2, Math.min(16, day * 0.8 / count)), x = middle + (api.value(3) - (count - 1) / 2) * (wide + 1);
     const children = [{ type: "rect", shape: { x: x - wide / 2, y: Math.min(y1, y2) - (diff ? 0 : 1), width: wide, height: Math.max(2, Math.abs(y2 - y1)) },
       style: { fill: diff > 0 ? SJELO_UP : diff < 0 ? SJELO_DOWN : "#888" } }];
-    if (day >= 5) children.push({ type: "circle", shape: { cx: x, cy: y1, r: 2.5 }, style: { fill: "#222" } });
+    if (day >= 5) children.push({ type: "circle", shape: { cx: x, cy: y1, r: 2.5 }, style: { fill: colour } });
     if (day / count >= 24) children.push({ type: "text", style: { text: signed(diff), x, y: diff < 0 ? y2 + 4 : y2 - 4, align: "center", verticalAlign: diff < 0 ? "top" : "bottom", fontSize: 11, fill: "#444" } });
     return { type: "group", children };
   };
   const compTip = (c) => {
     const places = c.expected - c.place, diff = c.reached - c.elo;
-    return `<div class="round" data-no-i18n>${escapeHtml(c.event.name)}</div><div data-no-i18n>${weekdayDate(c.day)} · ${escapeHtml(c.codex.slice(-4))}</div>` +
+    const head = `<div class="round" data-no-i18n>${escapeHtml(c.event.name)}</div><div data-no-i18n>${weekdayDate(c.day)} · ${escapeHtml(c.codex.slice(-4))}</div>`;
+    const up = c.from - c.to;
+    if (ranks) return `${head}<table class="sjelo-tip"><tr><td>SJELO rank</td><td></td><td class="num"><b>${c.from}.</b></td></tr>` +
+      `<tr><td>Rank</td><td class="num">${c.rank}.</td><td class="num"><b>${c.to}.</b></td></tr>` +
+      `<tr><td>Difference</td><td></td><td class="num"><b style="color:${up > 0 ? SJELO_UP : up < 0 ? SJELO_DOWN : "inherit"}">${up > 0 ? "▲" : up < 0 ? "▼" : ""}${Math.abs(up)}</b></td></tr></table>`;
+    return head +
       `<table class="sjelo-tip"><tr><td>SJELO</td><td class="num">${c.expected}.</td><td class="num"><b>${c.elo}</b></td></tr>` +
       `<tr><td>Rank</td><td class="num">${c.rank}.</td><td class="num"><b>${c.reached}</b></td></tr>` +
       `<tr><td>Difference</td><td class="num">${places > 0 ? "▲" : places < 0 ? "▼" : ""}${Math.abs(places)}</td>` +
@@ -389,15 +412,21 @@ function drawSjeloTime(section, { events, line, periods }, workspace) {
   };
   const listTip = (at) => {
     const list = line.filter(([day]) => ms(day, 1) <= at).pop();
+    if (ranks) {
+      const other = sjp.filter(([day]) => ms(day, 1) <= at).pop();
+      if (!list && !other) return "";
+      return `<div>${longDate((list || other)[0])}</div><table class="sjelo-tip"><tr><td>SJELO rank</td><td class="num"><b>${list && list[2] !== null ? `${list[2]}.` : "–"}</b></td></tr>` +
+        `<tr><td>SJP52 rank</td><td class="num"><b>${other && other[1] !== null ? `${other[1]}.` : "–"}</b></td></tr></table>`;
+    }
     return list && list[1] !== null ? `<div><span>SJELO list of ${longDate(list[0])}</span>: <b>${list[1]}</b> / ${list[2]}.</div>` : "";
   };
   const dayLabel = (v) => { const d = new Date(v).toISOString(); return d.slice(8, 10) === "01" ? `${d.slice(5, 7)}.${d.slice(0, 4)}` : shortDate(d); };
-  const edge = { left: phone() ? 44 : 56, right: 20, top: 44 };
+  const edge = { left: phone() ? 52 : 56, right: 20, top: 44 };
   const periodLines = (from, to) => {
     const inside = periods.map(([day, label]) => [ms(day, 1), String(label).split(" ")]).filter(([at]) => at > from && at < to);
     const many = inside.length > (phone() ? 8 : 16), shown = many ? inside.filter(([, [, roman]]) => roman === "VII") : inside;   // many: the seasons only
     return shown.map(([at, [season, roman]], k) => ({ xAxis: at, lineStyle: { color: roman === "VII" ? "#777" : "#c4c4cc", width: roman === "VII" ? 1.5 : 1, type: "solid" },
-      label: { show: true, position: "end", distance: 4, fontSize: 11, lineHeight: 13, color: "#666",
+      label: { show: true, position: ranks ? "start" : "end", distance: 4, fontSize: 11, lineHeight: 13, color: "#666",
         formatter: many || k === 0 || roman === "I" ? `${roman}\n${season.slice(2)}` : `${roman}\n ` } }));
   };
   // «Engelb. COC» (cup in its colour) for each competition; less room: for the first of each event, without those too close to the one before; more than a quarter too close: nothing
@@ -423,26 +452,28 @@ function drawSjeloTime(section, { events, line, periods }, workspace) {
       const at = items[0].axisValue;
       return comps.filter((c) => ms(c.day) === at).map(compTip).join("") || listTip(at);
     } },
-    xAxis: { type: "time", min: first, max: end, axisLabel: { fontSize: 11, hideOverlap: true, formatter: dayLabel }, splitLine: { show: true, lineStyle: { color: "#eeeef2" } } },
-    yAxis: { type: "value", scale: true, name: "SJELO", nameLocation: "middle", nameGap: phone() ? 34 : 42, nameTextStyle: { fontWeight: 600, fontSize: 11 },
-      axisLabel: { fontSize: 11, formatter: (v) => String(v) }, splitLine: { lineStyle: { color: "#e6e6ea" } } },
+    xAxis: { type: "time", min: first, max: end, axisLine: { onZero: false }, axisLabel: { fontSize: 11, hideOverlap: true, formatter: dayLabel }, splitLine: { show: true, lineStyle: { color: "#eeeef2" } } },
+    yAxis: { type: "value", scale: true, inverse: ranks, name: ranks ? "Rank" : "SJELO",
+      min: ranks ? ({ min, max }) => (min - 1 < (max - min) * 0.15 ? 0 : null) : null, nameLocation: "middle", nameGap: phone() ? (ranks ? 28 : 34) : 42, nameTextStyle: { fontWeight: 600, fontSize: 11 },
+      axisLabel: { fontSize: 11, formatter: (v) => (ranks && v < 1 ? "" : String(v)) }, splitLine: { lineStyle: { color: "#e6e6ea" } } },
     dataZoom: [{ type: "slider", xAxisIndex: 0, filterMode: "weakFilter", startValue: start, endValue: end, minValueSpan: 14 * 864e5, bottom: 8, height: phone() ? 32 : 24,
-      left: phone() ? 44 : 56, right: phone() ? 52 : 20, brushSelect: false, labelFormatter: (v) => longDate(new Date(v).toISOString().slice(0, 10)) },
+      left: phone() ? 52 : 56, right: phone() ? 52 : 20, brushSelect: false, labelFormatter: (v) => longDate(new Date(v).toISOString().slice(0, 10)) },
       { type: "inside", xAxisIndex: 0, filterMode: "weakFilter", minValueSpan: 14 * 864e5 }],
     toolbox: { right: 4, top: 0, itemSize: 12, feature: { saveAsImage: { title: "Save as PNG" } } },
     series: [{ id: "competitions", type: "custom", renderItem: column, encode: { x: 0, y: [1, 2] }, clip: true, z: 3, data: comps.map((c) => {
         const same = comps.filter((x) => x.day === c.day);
-        return [ms(c.day), c.elo, c.reached, same.indexOf(c), same.length];
+        return [ms(c.day), c.from, c.to, same.indexOf(c), same.length];
       }) },
-      { id: "sjelo", type: "line", step: "end", symbol: "none", lineStyle: { color: "#222", width: 2 }, itemStyle: { color: "#222" }, z: 4, data: points,
+      { id: "sjelo", type: "line", step: "end", symbol: "none", lineStyle: { color: colour, width: 2 }, itemStyle: { color: colour }, z: 4, data: daily(line.map(([day, elo, rank]) => [day, ranks ? rank : elo])),
         markLine: { silent: true, symbol: "none", animation: false, z: 1, data: [] } },
+      ...(ranks ? [{ id: "sjp52", type: "line", step: "end", symbol: "none", lineStyle: { color: SJP_COLOR, width: 2 }, itemStyle: { color: SJP_COLOR }, z: 4, data: daily(sjp) }] : []),
       { id: "places", type: "custom", renderItem: upright, encode: { x: 0, y: 1 }, clip: false, silent: true, data: [] }],
   });
   // what depends on the time shown: the period lines, the names and their room below
   const update = () => {
     const { startValue: from, endValue: to } = chart.getOption().dataZoom[0], names = placeNames(from, to);
     chart.setOption({ grid: { ...edge, bottom: names.length ? 156 : 76 }, series: [{ id: "sjelo", markLine: { data: periodLines(from, to) } },
-      { id: "places", data: names.map((c) => [ms(c.day), c.elo, comps.indexOf(c)]) }] });
+      { id: "places", data: names.map((c) => [ms(c.day), c.from, comps.indexOf(c)]) }] });
   };
   let pending = false;
   const later = () => {

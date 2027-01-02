@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2027-01-01 (SJELO ab HS 85, Springer › SJELO; Deploy wartet, Server-SSD voll)
+Zuletzt aktualisiert: 2027-01-02 (Rang im Verlauf, bester Sprung, ganze Startliste; Deploy wartet, Server-SSD voll)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -585,6 +585,13 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Ränge, eine Nation kann zweimal vorkommen); Event › SJELO: Beschriftung «42. [Flagge] TRUNZ F. 31./27.» (Rang nach SJELO zuvorderst).
 - Gegenprobe: 17 von 21 WCAL-Listen und 20 von 27 veröffentlichten Quotentabellen gleich; Rest einzelne Plätze. Mit den hergeleiteten COC-Perioden 22 von 27.
   Nicht belegt: Reglemente vor 2023/24 (nur Medien und Foren), Frauen vor 2019/20.
+
+## Rang im Verlauf, bester Sprung, ganze Startliste (2027-01-02, gepusht, NICHT deployt: wartet auf Platz auf der SSD)
+
+- Springer › SJELO › Rang im Verlauf (`drawSjeloRank`): SJELO-Rang rot, SJP52-Rang schwarz, Säule pro Wettkampf bis zum Rang, der zum Schlussrang gehört (`reached_rank`).
+- Springer › Übersicht › Bestwerte: «bester Sprung» (`fillBestJump`, Quali und Wettkampf), ohne «Weite» (steht in Rekorde). Event › SJELO › Feldstärke: unter dem
+  Mittel die übrigen der Startliste (`others`).
+- Marius und Robin wissen von der vollen SSD (Daniel, 02.01.2027) und räumen auf; Daniel meldet sich mit «deploy». Dann auch prüfen, ob die Nacht-Updates liefen.
 
 ## SJELO ab HS 85 mit festem Platz, Springer › SJELO (2027-01-01, gepusht, NICHT deployt: SSD des Servers voll)
 

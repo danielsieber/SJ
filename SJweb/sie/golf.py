@@ -242,11 +242,12 @@ def _field(events: list[dict], history: dict, active=None, detail: bool = False)
             if detail:
                 elo = elo_at[k]
                 place = {f: n for n, f in enumerate(sorted(pool, key=lambda f: -elo[f]), 1)}
-                own = sorted((f for f in start if f in elo), key=lambda f: -elo[f])[:len(values)]
-                e["detail"] = {"starters": [(f, elo[f], place[f]) for f in own], "world": [(f, elo[f], f in start) for f in best],
+                rated = sorted((f for f in start if f in elo), key=lambda f: -elo[f])
+                own, others = rated[:len(values)], rated[len(values):]
+                e["detail"] = {"starters": [(f, elo[f], place[f]) for f in own], "others": [(f, elo[f]) for f in others], "world": [(f, elo[f], f in start) for f in best],
                                # as good as these, but without a jump in the ACTIVE weeks
                                "absent": [(f, elo[f]) for f in sorted(elo, key=lambda f: -elo[f]) if f not in pool and elo[f] >= elo[best[-1]]],
-                               "unrated": sum(f not in elo for f in start),
+                               "unrated": [f for f in start if f not in elo],
                                # the rank in the SJELO list, where also those not active count (place: without them)
                                "rank": {f: n for n, f in enumerate(sorted(elo, key=lambda f: -elo[f]), 1)}}
 
@@ -376,9 +377,12 @@ def field_detail(connection: sqlite3.Connection, comp_id: int, store=None) -> di
     out = []
     for e in _with_field(connection, gender, events, store, detail=True) if events else []:
         d = e["detail"]
-        who = lambda f: {"fis": f, "name": names.get(f, ("", "", ""))[0], "nsa": names.get(f, ("", "", ""))[1], "rank": d["rank"][f]}
-        out.append({**_field_entry(e, _factor(e)), "gap": round(e["gap"], 2), "unrated": d["unrated"],
+        who = lambda f: {"fis": f, "name": names.get(f, ("", "", ""))[0], "nsa": names.get(f, ("", "", ""))[1], "rank": d["rank"].get(f)}
+        out.append({**_field_entry(e, _factor(e)), "gap": round(e["gap"], 2), "unrated": len(d["unrated"]),
                     "start_list": [{**who(f), "elo": round(v, 1), "place": n} for f, v, n in d["starters"]],
+                    # the rest of the start list, not in the mean; at the end the ones without a SJELO
+                    "others": [{**who(f), "elo": round(v, 1)} for f, v in d["others"]]
+                              + sorted(({**who(f), "elo": None} for f in d["unrated"]), key=lambda x: (x["name"] or "", x["fis"])),
                     "best": [{**who(f), "elo": round(v, 1), "starts": starts} for f, v, starts in d["world"]],
                     "absent": [{**who(f), "elo": round(v, 1)} for f, v in d["absent"]]})
     return {"kind": "field_detail", "events": out, "rules": {"scale": SCALE, "decay": DECAY, "field": FIELD, "active": ACTIVE}}

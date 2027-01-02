@@ -57,7 +57,7 @@ class ResultsTests(unittest.TestCase):
         self.assertEqual(set(event["rounds"]), {11, 12})   # no training
         self.assertEqual(event["rounds"][11], {"of": 8, "expected": 7, "place": 2, "reached": 1070})
         self.assertEqual(event["rounds"][12]["reached"], 1020)
-        self.assertEqual(event["results"], [{"codex": "A", "round_id": 11, "rank": 2, "of": 8, "expected": 7, "place": 2, "reached": 1070}])
+        self.assertEqual(event["results"], [{"codex": "A", "round_id": 11, "rank": 2, "reached_rank": 2, "of": 8, "expected": 7, "place": 2, "reached": 1070}])
 
 
 if __name__ == "__main__":

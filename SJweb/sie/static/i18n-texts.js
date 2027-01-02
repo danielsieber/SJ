@@ -1108,6 +1108,8 @@ mean rank¦mittlerer Rang¦mittlere Rang
 ≥ # results¦≥ # Resultate¦≥ # Resultat
 best rank¦bester Rang¦beschte Rang
 best SJELO rank¦bester SJELO-Rang¦beschte SJELO-Rang
+best jump¦bester Sprung¦beschte Sprung
+{}: #. of # with a SJELO. The points are the SJELO that belongs to this place¦{}: #. von # mit einem SJELO. Die Punkte sind das SJELO, das zu diesem Platz gehört¦{}: #. vo # mit eme SJELO. D Pünkt sind s SJELO, wo zu dem Platz ghört
 max points¦höchste Punkte¦höchschti Pünkt
 the best rank in the weekly lists since # (the first list with it)¦der beste Rang in den Wochenlisten seit # (die erste Liste damit)¦de bescht Rang i de Wuchelischte sit # (di erscht Lischte demit)
 the most points in the weekly lists since # (rank)¦die meisten Punkte in den Wochenlisten seit # (Rang)¦di meischte Pünkt i de Wuchelischte sit # (Rang)
@@ -2365,6 +2367,10 @@ The place his SJELO stands for in the field of the competition; in the #nd round
 Over time¦Verlauf¦Verlauf
 SJELO, weekly¦SJELO, wöchentlich¦SJELO, wüchentlich
 column per competition: from the SJELO before the event to the one that belongs to his final rank¦Säule pro Wettkampf: vom SJELO vor dem Anlass bis zu dem, das zu seinem Schlussrang gehört¦Süüle pro Wettkampf: vom SJELO vor em Aalass bis zu dem, wo zu sim Schlussrang ghört
+Rank over time¦Rang im Verlauf¦Rang im Verlauf
+SJELO and SJP52 rank over time¦SJELO- und SJP52-Rang im Verlauf¦SJELO- und SJP52-Rang im Verlauf
+column per competition: from the SJELO rank before the event to the one that belongs to his final rank¦Säule pro Wettkampf: vom SJELO-Rang vor dem Anlass bis zu dem, der zu seinem Schlussrang gehört¦Süüle pro Wettkampf: vom SJELO-Rang vor em Aalass bis zu dem, wo zu sim Schlussrang ghört
+The others of the start list (not in the mean)¦Die übrigen der Startliste (nicht im Mittel)¦Die übrige vo de Startlischte (nöd im Mittel)
 No SJELO yet.¦Noch kein SJELO.¦No kei SJELO.
 upright lines: end of a World Cup period¦senkrechte Linien: Ende einer Weltcup-Periode¦senkrächti Linie: Ändi vonere Wältcup-Periode
 `);

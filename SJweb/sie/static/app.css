@@ -1609,7 +1609,8 @@ a.sw-res:hover { text-decoration: underline; }
 .fs-table .both, .fs-key { background: #dff0e2; }
 .fs-table .own, .fs-table .own a { font-weight: 700; color: #d01818; }
 .fs-table td.hot { background: var(--row-hover); }
-.fs-table tfoot td { font-weight: 700; border-top: 1px solid #888; border-bottom: 0; }
+.fs-table .fs-mean td { font-weight: 700; border-top: 1px solid #888; border-bottom: 1px solid #888; }
+.fs-table .fs-title { padding-top: 10px; color: var(--muted); font-weight: 600; }
 .fs-key { display: inline-block; width: 22px; height: 11px; border: 1px solid #bcd8c1; vertical-align: -1px; }
 .fs-sum { flex: 0 1 430px; font-size: 13px; }
 .fs-sum h4 { margin: 14px 0 4px; font-size: 14px; }

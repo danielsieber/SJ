@@ -39,10 +39,10 @@ def round_ranks(jumps: list[dict], only_round: bool) -> dict[int, int]:
 
 
 def results(connection: sqlite3.Connection, fis_code: int, store=None) -> dict:
-    """{"events": {comp_id: {elo, elo_rank, elo_date, rounds: {round_id: against}, results: [{codex, round_id, rank, **against}]}},
+    """{"events": {comp_id: {elo, elo_rank, elo_date, rounds: {round_id: against}, results: [{codex, round_id, rank, reached_rank, **against}]}},
     "line": [[Sunday, SJELO or None, rank]]}: his weekly lists from the first one with him on;
     "periods": [[last day, «2026/27 III»]] of the World Cup periods completed.
-    elo_rank: his rank in that list. round_id of a result: the last round he jumped there.
+    elo_rank: his rank in that list; reached_rank: the rank «reached» has in it. round_id of a result: the last round he jumped there.
     Not: training and trial (the SJELO does not count them either), mixed events, events before he had a SJELO."""
     row = connection.execute("SELECT gender FROM jumper WHERE fis_code = ?", (fis_code,)).fetchone()
     gender = row["gender"] if row else None
@@ -90,7 +90,8 @@ def results(connection: sqlite3.Connection, fis_code: int, store=None) -> dict:
             his = [r["round_id"] for r in rounds if r["codex"] == codex and r["round_type"] == "W"
                    and any(j["fis_code"] == fis_code for j in jumps[r["round_id"]])]
             if found and his:
-                event["results"].append({"codex": codex, "round_id": his[-1], "rank": ranks[fis_code], **found})
+                event["results"].append({"codex": codex, "round_id": his[-1], "rank": ranks[fis_code], "reached_rank": event["elo_rank"]
+                                         if found["reached"] == elo[fis_code] else 1 + sum(e > found["reached"] for e in elo.values()), **found})
         if event["rounds"] or event["results"]:
             events[comp_id] = event
     line = []

@@ -14,7 +14,7 @@ const J_GROUPS = [["overview", "jumps", "results"], ["mycharts", "form", "speed"
 const J_VIEW_NAMES = {
   all: "All", top1: "vs 1st", top10: "vs 10th", top30: "vs 30th", event: "Event", ranks: "Ranks", cup: "Cup points",
   gain: "Round gain", h2h: "Head-to-head", training: "Training → comp.", consistency: "Consistency",
-  seasons: "Seasons", style: "Style bonus", luck: "Wind luck", start: "Start position", comps: "Competitions", weekends: "Per weekend", time: "Over time",
+  seasons: "Seasons", style: "Style bonus", luck: "Wind luck", start: "Start position", comps: "Competitions", weekends: "Per weekend", time: "Over time", rank: "Rank over time",
 };
 const J_SECTION_VIEWS = {
   results: ["ranks", "cup", "gain", "h2h"],
@@ -24,11 +24,11 @@ const J_SECTION_VIEWS = {
   dgw: ["event", "top1", "top10", "top30", "training", "consistency", "seasons"],
   judges: ["all", "style"],
   points: ["top1", "top10", "top30", "comps"],
-  sjelo: ["comps", "time"],
+  sjelo: ["comps", "time", "rank"],
   hills: ["top1", "top10", "top30"],
 };
 // Views that take fixed round types: only these buttons T/P/Q/C act (the others grey).
-const J_TYPES_USED = { "results.gain": "", "points.comps": "", "dgw.training": "", "dgw.consistency": "W", "sjelo.comps": "QW", "sjelo.time": "" };
+const J_TYPES_USED = { "results.gain": "", "points.comps": "", "dgw.training": "", "dgw.consistency": "W", "sjelo.comps": "QW", "sjelo.time": "", "sjelo.rank": "" };
 // the tabs of before (and the views of the first version)
 const J_OLD = { Jumps: "jumps", Form: "form", Points: "points.top1", DGW: "dgw.event", Results: "results.ranks",
                 Speed: "speed.all", Judges: "judges.all", Hills: "hills.top1", equipment: "overview", Equipment: "overview",
@@ -44,6 +44,7 @@ const J_RENDER = {
   form: (w) => renderJumperForm(w),
   "sjelo.comps": (w) => renderJumperSjelo(w, drawJumperSjelo),   // sjelo-view.js
   "sjelo.time": (w) => renderJumperSjelo(w, drawSjeloTime),
+  "sjelo.rank": (w) => renderJumperSjelo(w, drawSjeloRank),
   "results.ranks": (w) => { jumperLegend(w, false); renderResultsChart(w, jumperName()); },
   "results.cup": (w) => renderCupPoints(w),
   "points.comps": (w) => renderCupComps(w),
@@ -1086,6 +1087,7 @@ function renderJumperInfo(w) {
   drawPeriodLists(page.querySelector(".ranks"), page.querySelector(".lists"), page.querySelector(".points"),
                   page.querySelector(".jov-zoom"));
   loadFormHistory().then((data) => fillPersonalRanks(page, data));
+  fillBestJump(page);
 }
 
 // Info › Personal: the person, the spellings and nations of the result lists, ski brands, personal best,
@@ -1098,19 +1100,16 @@ function personalBlocks(periods) {
   const day = (iso) => (iso ? longDate(iso) : "");
   const span = (a, b) => (a === b ? day(a) : `${day(a)} – ${day(b)}`);
   const born = j.dob ? `${day(j.dob)} (${Math.floor((Date.now() - Date.parse(j.dob)) / 31557600000)})` : (j.birth_year || "");
-  const best = p.best ? `${p.best.distance} m${p.best.fall ? " (fall)" : ""}` : "";
-  const bestWhere = p.best ? `${day(p.best.date)} ${p.best.category} ${p.best.place}${p.best.hs ? ` HS${Math.round(p.best.hs)}` : ""}` : "";
   const c0 = [[["Name", "lab"], [escapeHtml(`${j.surname || ""} ${j.firstname || ""}`)]],
     [["NSA", "lab"], [`${rankingFlag(j.nsa)}${escapeHtml(j.nsa || "")}`]], [["FIS code", "lab"], [String(j.fis_code)]],
     [["Born", "lab"], [born]], [["Club", "lab"], [escapeHtml(j.club || "")]],
   ];
-  // column 3: the bests; SJELO and SJP52 filled when the weekly lists are loaded (fillPersonalRanks)
+  // column 3: the bests; SJELO and SJP52 filled when the weekly lists are loaded (fillPersonalRanks, fillBestJump); the longest jumps: Records
   const sj = (what, name) => [[[name, "lab"], [`<span class="jp-rank" data-what="${what}" data-kind="now">…</span>`]],
     [["best rank", "lab jp-lab"], [`<span class="jp-rank" data-what="${what}" data-kind="best"></span>`]],
     [["max points", "lab jp-lab"], [`<span class="jp-rank" data-what="${what}" data-kind="max"></span>`]]];
   const cb = [[["Bests", "lab", 2]],
-    [["Distance", "lab"], [best ? `<b>${best}</b> <small class="jp-date">${escapeHtml(bestWhere)}</small>` : "–"]],
-    ...sj("elo", "SJELO"), ...sj("golf", "SJP52")];
+    ...sj("elo", "SJELO"), [["best jump", "lab jp-lab"], ['<span class="jp-jump"></span>']], ...sj("golf", "SJP52")];
   const c1 = [[["Names in the result lists", "lab", 3]],
     ...p.names.map((n) => [[escapeHtml(n.name)], [span(n.from, n.to)], [String(n.jumps), "num"]])];
   if (p.nations.length > 1) {
@@ -1584,6 +1583,24 @@ function fillPersonalRanks(page, data) {
       span.title = `${name}: rank · points in the list of ${longDate(dates[now])}`;
     }
   });
+}
+
+// Overview › Bests: the qualification or competition round with the highest SJELO that belongs to his rank in it (the number of SJELO › Competitions)
+async function fillBestJump(page) {
+  const person = state.jumper, span = page.querySelector(".jp-jump");
+  const data = span && await loadJumperSjelo(person.jumper.fis_code).catch(() => null);   // sjelo-view.js
+  if (!data || !span.isConnected) return;
+  let best = null;
+  for (const event of person.events) {
+    for (const [id, found] of Object.entries((data.events[event.comp_id] || {}).rounds || {})) {
+      const round = event.rounds.find((r) => r.round_id === Number(id));
+      const day = round && (round.date || event.date);
+      if (round && (!best || found.reached > best.found.reached || (found.reached === best.found.reached && day < best.day))) best = { event, round, found, day };
+    }
+  }
+  if (!best) return;
+  span.innerHTML = `<b>${best.found.reached} pts</b> <small class="jp-date" data-no-i18n>${longDate(best.day)} ${escapeHtml(`${best.event.category || ""} ${eventPlace(best.event)}`)}</small>`;
+  span.title = `${best.round.tab}: ${best.found.place}. of ${best.found.of} with a SJELO. The points are the SJELO that belongs to this place`;
 }
 
 const FORM_HISTORY = {};

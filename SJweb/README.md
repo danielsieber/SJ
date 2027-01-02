@@ -148,7 +148,8 @@ Die Seite liest die DB nur (read-only).
     Führung (Namen: `leadNames`, wo Platz ist); gestrichelt jeder Gatewechsel. Tabelle darunter: Median von Wind, Speed, Weite und DGW pro Gate-Block.
 - SJELO · Field strength (`renderFieldStrength` in `sjelo-view.js`, `/api/ranking?list=golf&part=field&comp=<id>` = `golf.field_detail`): Herleitung der Feldstärke
   eines Einzelwettkampfs (Knöpfe bei mehreren). Nebeneinander die besten 30 der Startliste und die besten 30 der Welt, je mit dem Rang der SJELO-Liste (dort zählen auch nicht aktive, darum Lücken), dazwischen die
-  Differenz pro Zeile; grün: in beiden Listen; Springer unter der Maus in beiden gelb. Rechts die Rechnung (Mittel, Abstand, 10^(Abstand / 600)), SJP pro Rang und wer
+  Differenz pro Zeile; grün: in beiden Listen; Springer unter der Maus in beiden gelb. Unter dem Mittel
+  die übrigen der Startliste (`others`, zuletzt die ohne SJELO mit «–»), sie zählen nicht. Rechts die Rechnung (Mittel, Abstand, 10^(Abstand / 600)), SJP pro Rang und wer
   zählt (ohne SJELO, nicht aktive). Immer frisch aus den SJELO-Listen gerechnet, die übrigen Seiten nehmen für vergangene Wettkämpfe den Wert der letzten Nacht.
 - SJELO · Jumpers (`sie/static/sjelo-view.js`, Daten von `/api/competition/<id>/team`): Resultat gegenüber dem SJELO, eine Grafik, die Einzelwettkämpfe untereinander. x: Springer
   nach SJELO vor dem Anlass (Liste vom Sonntag davor, für alle Wettkämpfe gleich), links der schwächste; y: SJELO-Skala. Säule vom eigenen SJELO bis zu dem, das zu
@@ -565,6 +566,7 @@ Die Seite liest die DB nur (read-only).
   | `results.cup` | Cup-Punkte als Treppe je Cup und Saison aus den Standings-PDFs (auch Events ohne RL), Endrang, Tabelle Saison/Cup/Rang/Punkte/Leader |
   | `results.gain` | Rang nach dem 1. DG minus Schlussrang je Wettkampf mit 2 DG (Wettkampf = W-Durchgänge bis zur Runde des Schlussrangs); unten Ort und Datum senkrecht («Engelb. 28.12.26») |
   | `sjelo.time` | SJELO über die Zeit (`drawSjeloTime`): schwarze Stufenlinie = Wochenlisten (gelten ab Montag), senkrechte Linien = Ende der WC-Perioden (nach VII stärker), pro Einzelwettkampf eine Säule vom SJELO vor dem Anlass bis zu dem, das zum Schlussrang gehört; unter der Achse Ort und Cup («Engelb. COC», Cup in seiner Farbe), sobald Platz ist (sonst nur der erste Wettkampf des Anlasses, ohne die zu nahen; fehlte mehr als ein Viertel: nichts); anfangs 4 Monate, Zeitband unten |
+  | `sjelo.rank` | Das gleiche mit den Rängen (`drawSjeloRank`, `drawSjeloTime` mit `form`; Platz 1 oben): SJELO-Rang rot, SJP52-Rang schwarz (Wochenlisten wie in der Übersicht, `loadFormHistory`), Säule vom SJELO-Rang vor dem Anlass bis zu dem Rang, den das SJELO des Schlussrangs in der gleichen Liste hat (`reached_rank`) |
   | `sjelo.comps` | Resultat gegenüber dem SJELO (`renderJumperSjelo` in `sjelo-view.js`, `/api/jumper/<fis>/sjelo` = `jumper_sjelo.results`): Tabelle wie Sprünge, pro Event (Kopf: SJELO / Rang in der Liste) seine Quali- und Wettkampfdurchgänge (Training und Probe zählen auch im SJELO nicht) und nach dem letzten Durchgang jedes Einzelwettkampfs eine Zeile mit dem Schlussrang. Waagrechter Balken vom SJELO vor dem Anlass (Liste vom Sonntag davor, Punkt) bis zu dem, das zu seinem Platz im Feld des Durchgangs gehört; im 2. Durchgang zählt das ganze Feld des 1. (wer ausschied, ist geschlagen), «Erw.» bleibt darum gleich; eine Skala für alle Zeilen, ohne die tiefsten 3 % (Balken am Rand abgeschnitten, «◂» mit der Zahl neben dem Punkt). Gleiche Rechnung wie Event › SJELO (`sjeloField`); nur Springer mit SJELO zählen. Mixed-Anlässe und Anlässe vor seinem ersten SJELO fehlen. Antwort pro Springer in `sie-pages.db` bis zur nächsten Datenänderung |
   | `results.h2h` | Head-to-head: Punktedifferenz ÷ Meter Value je gemeinsamem Durchgang, Bilanz Durchgänge und Schlussränge |
   | `form` | wie bisher (4 Grafiken, Last 10/30/50/100) |
@@ -914,7 +916,8 @@ Die Seite liest die DB nur (read-only).
   Rechnungen, Update-Verlauf). «Get server DB» zählt nach dem Kopieren hoch. Nachts gespeichert (`precomputed`, `golf.save_stored`):
   die Wochenlisten aller Springer pro Geschlecht (… over time), die SJP52-Liste des letzten Tages (▲▼ 7 Tage) und alle
   Feldstärken (Field); gültig für den Tag der letzten Runde, sonst wird gerechnet. Jumper › Overview › Personal: Spalte 3
-  «Bests» (Distanz, SJELO und SJP52 jetzt, best rank, max points mit Datum).
+  «Bests» (SJELO und SJP52 jetzt, best rank, max points mit Datum; beim SJELO «best jump», `fillBestJump`: der Quali- oder Wettkampfdurchgang mit dem
+  höchsten SJELO, das zu seinem Rang gehört, wie in SJELO › Competitions; die Weiten stehen in Records).
 - Ranking-Daten der Springer (2026-12-21): das nächtliche Update speichert pro Springer die Wochenlisten (SJELO/SJP52,
   WRL/CRL, Cups) in `jumper_form` (`jumper_info.precompute`, zlib-JSON, lokal 2154 Springer, 9 MB, 43 s); ein Besuch liest
   eine Zeile (1 ms statt ca. 30 s). Stand der letzten Nacht; ohne Zeile wird wie bisher gerechnet.
