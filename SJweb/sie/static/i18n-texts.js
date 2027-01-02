@@ -1109,7 +1109,7 @@ mean rank¦mittlerer Rang¦mittlere Rang
 best rank¦bester Rang¦beschte Rang
 best SJELO rank¦bester SJELO-Rang¦beschte SJELO-Rang
 best jump¦bester Sprung¦beschte Sprung
-{}: #. of # with a SJELO. The points are the SJELO that belongs to this place¦{}: #. von # mit einem SJELO. Die Punkte sind das SJELO, das zu diesem Platz gehört¦{}: #. vo # mit eme SJELO. D Pünkt sind s SJELO, wo zu dem Platz ghört
+{}: #. of # with a SJELO. The points are the SJELO that belongs to this place, the rank is its rank in the SJELO list¦{}: #. von # mit einem SJELO. Die Punkte sind das SJELO, das zu diesem Platz gehört, der Rang ist dessen Rang in der SJELO-Liste¦{}: #. vo # mit eme SJELO. D Pünkt sind s SJELO, wo zu dem Platz ghört, de Rang isch däm sin Rang i de SJELO-Lischte
 max points¦höchste Punkte¦höchschti Pünkt
 the best rank in the weekly lists since # (the first list with it)¦der beste Rang in den Wochenlisten seit # (die erste Liste damit)¦de bescht Rang i de Wuchelischte sit # (di erscht Lischte demit)
 the most points in the weekly lists since # (rank)¦die meisten Punkte in den Wochenlisten seit # (Rang)¦di meischte Pünkt i de Wuchelischte sit # (Rang)

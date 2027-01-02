@@ -917,7 +917,7 @@ Die Seite liest die DB nur (read-only).
   die Wochenlisten aller Springer pro Geschlecht (… over time), die SJP52-Liste des letzten Tages (▲▼ 7 Tage) und alle
   Feldstärken (Field); gültig für den Tag der letzten Runde, sonst wird gerechnet. Jumper › Overview › Personal: Spalte 3
   «Bests» (SJELO und SJP52 jetzt, best rank, max points mit Datum; beim SJELO «best jump», `fillBestJump`: der Quali- oder Wettkampfdurchgang mit dem
-  höchsten SJELO, das zu seinem Rang gehört, wie in SJELO › Competitions; die Weiten stehen in Records).
+  höchsten SJELO, das zu seinem Rang gehört, mit dessen Rang in der SJELO-Liste, `reached_rank`, wie in SJELO › Competitions; die Weiten stehen in Records).
 - Ranking-Daten der Springer (2026-12-21): das nächtliche Update speichert pro Springer die Wochenlisten (SJELO/SJP52,
   WRL/CRL, Cups) in `jumper_form` (`jumper_info.precompute`, zlib-JSON, lokal 2154 Springer, 9 MB, 43 s); ein Besuch liest
   eine Zeile (1 ms statt ca. 30 s). Stand der letzten Nacht; ohne Zeile wird wie bisher gerechnet.

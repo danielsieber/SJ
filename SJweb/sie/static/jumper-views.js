@@ -1599,8 +1599,10 @@ async function fillBestJump(page) {
     }
   }
   if (!best) return;
-  span.innerHTML = `<b>${best.found.reached} pts</b> <small class="jp-date" data-no-i18n>${longDate(best.day)} ${escapeHtml(`${best.event.category || ""} ${eventPlace(best.event)}`)}</small>`;
-  span.title = `${best.round.tab}: ${best.found.place}. of ${best.found.of} with a SJELO. The points are the SJELO that belongs to this place`;
+  // points (they choose the jump) · their rank in the list; below where it was
+  span.innerHTML = `<b>${best.found.reached} pts</b> · ${best.found.reached_rank}. <small class="jp-date" data-no-i18n>${longDate(best.day)}</small>` +
+    `<br><small class="jp-date jp-where" data-no-i18n>${escapeHtml(`${best.event.category || ""} ${eventPlace(best.event)} ${best.round.tab}`)}</small>`;
+  span.title = `${best.round.tab}: ${best.found.place}. of ${best.found.of} with a SJELO. The points are the SJELO that belongs to this place, the rank is its rank in the SJELO list`;
 }
 
 const FORM_HISTORY = {};

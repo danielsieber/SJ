@@ -55,7 +55,7 @@ class ResultsTests(unittest.TestCase):
         event = data["events"][1]   # starts on a Sunday: the list of the Sunday before
         self.assertEqual((event["elo"], event["elo_rank"], event["elo_date"]), (1020, 7, "2026-12-20"))
         self.assertEqual(set(event["rounds"]), {11, 12})   # no training
-        self.assertEqual(event["rounds"][11], {"of": 8, "expected": 7, "place": 2, "reached": 1070})
+        self.assertEqual(event["rounds"][11], {"reached_rank": 2, "of": 8, "expected": 7, "place": 2, "reached": 1070})
         self.assertEqual(event["rounds"][12]["reached"], 1020)
         self.assertEqual(event["results"], [{"codex": "A", "round_id": 11, "rank": 2, "reached_rank": 2, "of": 8, "expected": 7, "place": 2, "reached": 1070}])
 

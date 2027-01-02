@@ -1212,6 +1212,8 @@ i.card.name-card { margin-left: 1em; }   /* an em after the name */
 /* the lines between the columns grey (black only between the groups) */
 .jumper-info .info-col + .info-col, .jumper-info .info-block.closed .info-col:last-of-type { border-left-color: #ddd; border-right-color: #ddd; }
 .jumper-overview .jp-date { color: var(--muted); font-size: 12px; margin-left: 4px; }
+.jumper-overview .jp-where { margin-left: 0; }
+.jumper-overview tr:has(.jp-jump) td { vertical-align: top; }
 .jumper-overview td.jp-lab { padding-left: 12px; font-weight: 400; color: var(--muted); }
 .jumper-info .info-block.info-cont::before { content: ""; position: absolute; top: 0; left: 110px; right: 0; border-top: 1px solid #ddd; }
 .jumper-info .jinfo-body { flex: 1; min-width: 0; }

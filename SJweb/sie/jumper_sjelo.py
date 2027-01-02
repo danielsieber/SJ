@@ -39,7 +39,7 @@ def round_ranks(jumps: list[dict], only_round: bool) -> dict[int, int]:
 
 
 def results(connection: sqlite3.Connection, fis_code: int, store=None) -> dict:
-    """{"events": {comp_id: {elo, elo_rank, elo_date, rounds: {round_id: against}, results: [{codex, round_id, rank, reached_rank, **against}]}},
+    """{"events": {comp_id: {elo, elo_rank, elo_date, rounds: {round_id: {reached_rank, **against}}, results: [{codex, round_id, rank, reached_rank, **against}]}},
     "line": [[Sunday, SJELO or None, rank]]}: his weekly lists from the first one with him on;
     "periods": [[last day, «2026/27 III»]] of the World Cup periods completed.
     elo_rank: his rank in that list; reached_rank: the rank «reached» has in it. round_id of a result: the last round he jumped there.
@@ -76,6 +76,7 @@ def results(connection: sqlite3.Connection, fis_code: int, store=None) -> dict:
             continue
         elo = {f: round(e) for f, e in exact.items()}
         event = {"elo": elo[fis_code], "elo_rank": 1 + sum(e > exact[fis_code] for e in exact.values()), "elo_date": sunday, "rounds": {}, "results": []}
+        rank_of = lambda reached: event["elo_rank"] if reached == elo[fis_code] else 1 + sum(e > reached for e in elo.values())
         first_field: dict[str, dict] = {}   # codex -> the ranks of its 1st round
         for r in (r for r in rounds if r["round_type"] in tournament.COUNTED):
             later = r["round_type"] == "W" and r["codex"] in first_field
@@ -84,14 +85,13 @@ def results(connection: sqlite3.Connection, fis_code: int, store=None) -> dict:
                 first_field[r["codex"]] = ranks
             found = against(ranks, elo, fis_code, first_field[r["codex"]] if later else ())
             if found:
-                event["rounds"][r["round_id"]] = found
+                event["rounds"][r["round_id"]] = {"reached_rank": rank_of(found["reached"]), **found}
         for codex, ranks in team.individual_ranks(connection, rounds).items():
             found = against(ranks, elo, fis_code)
             his = [r["round_id"] for r in rounds if r["codex"] == codex and r["round_type"] == "W"
                    and any(j["fis_code"] == fis_code for j in jumps[r["round_id"]])]
             if found and his:
-                event["results"].append({"codex": codex, "round_id": his[-1], "rank": ranks[fis_code], "reached_rank": event["elo_rank"]
-                                         if found["reached"] == elo[fis_code] else 1 + sum(e > found["reached"] for e in elo.values()), **found})
+                event["results"].append({"codex": codex, "round_id": his[-1], "rank": ranks[fis_code], "reached_rank": rank_of(found["reached"]), **found})
         if event["rounds"] or event["results"]:
             events[comp_id] = event
     line = []

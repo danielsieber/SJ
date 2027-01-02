@@ -589,7 +589,7 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
 ## Rang im Verlauf, bester Sprung, ganze Startliste (2027-01-02, gepusht, NICHT deployt: wartet auf Platz auf der SSD)
 
 - Springer › SJELO › Rang im Verlauf (`drawSjeloRank`): SJELO-Rang rot, SJP52-Rang schwarz, Säule pro Wettkampf bis zum Rang, der zum Schlussrang gehört (`reached_rank`).
-- Springer › Übersicht › Bestwerte: «bester Sprung» (`fillBestJump`, Quali und Wettkampf), ohne «Weite» (steht in Rekorde). Event › SJELO › Feldstärke: unter dem
+- Springer › Übersicht › Bestwerte: «bester Sprung» (`fillBestJump`, Quali und Wettkampf; Punkte und deren Rang in der SJELO-Liste), ohne «Weite» (steht in Rekorde). Event › SJELO › Feldstärke: unter dem
   Mittel die übrigen der Startliste (`others`).
 - Marius und Robin wissen von der vollen SSD (Daniel, 02.01.2027) und räumen auf; Daniel meldet sich mit «deploy». Dann auch prüfen, ob die Nacht-Updates liefen.
 
