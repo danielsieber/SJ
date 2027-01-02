@@ -2,7 +2,7 @@ Lies jedesmal claude.md und beim pushen auf git jedesmal claude.md updaten da au
 
 # Arbeitsstand (für beide Computer)
 
-Zuletzt aktualisiert: 2027-01-02 (e895d12 deployt, Server hat wieder Platz)
+Zuletzt aktualisiert: 2027-01-02 (3cea4b7 deployt: Vierschanzentournee, Wind › Einfluss)
 
 ## SJweb (SIE – Skijumping Irrelevant Engine)
 
@@ -585,6 +585,15 @@ Saisonwahl, Listen-Bänder, Results, Springer). Tests SJweb 147 OK.
   Ränge, eine Nation kann zweimal vorkommen); Event › SJELO: Beschriftung «42. [Flagge] TRUNZ F. 31./27.» (Rang nach SJELO zuvorderst).
 - Gegenprobe: 17 von 21 WCAL-Listen und 20 von 27 veröffentlichten Quotentabellen gleich; Rest einzelne Plätze. Mit den hergeleiteten COC-Perioden 22 von 27.
   Nicht belegt: Reglemente vor 2023/24 (nur Medien und Foren), Frauen vor 2019/20.
+
+## Vierschanzentournee, Wind › Einfluss (2027-01-02, deployt 3cea4b7 18:12, Eintrag 46e0160 im sieberlab-Repo, nicht gepusht)
+
+- Lists › Vierschanzentournee (`sie/tournee.py`, nach der WRL; Männer alle Saisons, Frauen ab 2026/27): eine Spalte pro Durchgang, Total, Rückstand, ausgefallene
+  Durchgänge rot «canceled». Totale gleich wie in allen 47 Tournee-Ständen der FIS im Archiv. Bei gleichem Total gleicher Rang (die FIS zählte einmal weiter).
+- Event › Wind › Einfluss (`wind-view.js`): Tabelle pro Durchgang (Urteil, Schwankung σ, Sprung zu Sprung, verschobene Ränge) mit Erklärungen, darunter Wind und Meter
+  nur durch den Wind / übrig nach den Windpunkten. Das Urteil vergleicht σ mit 5404 Durchgängen seit Juli 2018 (`WIND_SIGMAS`, fest eingetragen). Ränge nach den
+  Punkten des Durchgangs, bei K.-o. darum anders als in der Rangliste. Übersicht › Kurz: Windzeile pro Wettkampf-Durchgang.
+- Reiter Gate steht vor Speed.
 
 ## Rang im Verlauf, bester Sprung, ganze Startliste (2027-01-02, deployt e895d12 2027-01-02 15:52, Eintrag 9aa2510 im sieberlab-Repo, nicht gepusht)
 
