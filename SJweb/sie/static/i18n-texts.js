@@ -1250,6 +1250,18 @@ World Cup U# #/#¦Weltcup U# #/#¦Wältcup U# #/#
 World Cup #/#¦Weltcup #/#¦Wältcup #/#
 World Ranking List WRL¦Weltrangliste WRL¦Wältranglischte WRL
 World Ranking List¦Weltrangliste¦Wältranglischte
+1st round¦1. Durchgang¦1. Durchgang
+2nd round¦2. Durchgang¦2. Durchgang
+canceled¦canceled¦canceled
+Points behind the leader¦Punkte hinter dem Führenden¦Pünkt hinder em Füerende
+Sum of all competition rounds¦Summe aller Wettkampf-Durchgänge¦Summe vo allne Wettkampf-Durchgäng
+Competition: # points, rank #¦Wettkampf: # Punkte, Rang #¦Wettkampf: # Pünkt, Rang #
+Without a rank in the competition: no points¦Ohne Rang im Wettkampf: keine Punkte¦Ohni Rang im Wettkampf: kei Pünkt
+The points of all competition rounds are added up; the qualification does not count¦Die Punkte aller Wettkampf-Durchgänge werden zusammengezählt; die Qualifikation zählt nicht¦D Pünkt vo allne Wettkampf-Durchgäng wärded zämezellt; d Qualifikation zellt nöd
+A disqualification in the 2nd round from 2025/26: the points of the 1st round are lost too (grey)¦Disqualifikation im 2. Durchgang ab 2025/26: auch die Punkte des 1. Durchgangs fallen weg (grau)¦Disqualifikation im 2. Durchgang ab 2025/26: au d Pünkt vom 1. Durchgang falled wäg (grau)
+FIS standings:¦Gesamtwertung der FIS:¦Gsamtwertig vo de FIS:
+Point at a cell: distance, rank of the round and result of the competition¦Auf eine Zelle zeigen: Weite, Rang im Durchgang und Resultat des Wettkampfs¦Uf e Zälle zeige: Wiiti, Rang im Durchgang und Resultat vom Wettkampf
+Click a round: sort by it; rounds still to come: grey¦Klick auf einen Durchgang: danach sortieren; noch kommende Durchgänge: grau¦Klick uf en Durchgang: dernaa sortiere; Durchgäng, wo na chömed: grau
 Grand Prix GP¦Grand Prix GP
 Grand Prix #¦Grand Prix #
 COC Quota WC¦COC-Quote WC
@@ -2373,4 +2385,40 @@ column per competition: from the SJELO rank before the event to the one that bel
 The others of the start list (not in the mean)¦Die übrigen der Startliste (nicht im Mittel)¦Die übrige vo de Startlischte (nöd im Mittel)
 No SJELO yet.¦Noch kein SJELO.¦No kei SJELO.
 upright lines: end of a World Cup period¦senkrechte Linien: Ende einer Weltcup-Periode¦senkrächti Linie: Ändi vonere Wältcup-Periode
+Influence¦Einfluss¦Iifluss
+What the wind did¦Was der Wind bewirkte¦Was de Wind bewürkt hät
+metres won by the wind alone¦Meter gewonnen, nur durch den Wind¦Meter gwunne, nume dur de Wind
+metres lost¦Meter verloren¦Meter verlore
+what is left after the wind points¦was nach den Windpunkten übrig bleibt¦was nach de Windpünkt übrig bliibt
+each against the median of the round¦jeweils gegenüber dem Median des Durchgangs¦jewiils gegenüber em Median vom Durchgang
+By influence¦Nach Einfluss¦Nach Iifluss
+calm¦ruhig¦ruhig
+usual¦normal¦normal
+unsettled¦unruhig¦unruhig
+very unsettled¦sehr unruhig¦sehr unruhig
+ranks ±#¦Ränge ±#¦Räng ±#
+More unsettled than # % of all rounds¦Unruhiger als # % aller Durchgänge¦Unruhiger als # % vo allne Durchgäng
+Calmer than # % of all rounds¦Ruhiger als # % aller Durchgänge¦Ruhiger als # % vo allne Durchgäng
+Click: the chart of this round¦Klick: die Grafik dieses Durchgangs¦Klick: d Grafik vo dem Durchgang
+Variation [m/s]¦Schwankung [m/s]¦Schwankig [m/s]
+Jump to jump [m/s]¦Sprung zu Sprung [m/s]¦Sprung zu Sprung [m/s]
+most¦höchstens¦höchschtens
+σ against all rounds since 2018, all cups: calm = the calmest quarter, unsettled = the top quarter, very unsettled = the top tenth.¦σ verglichen mit allen Durchgängen seit 2018, alle Cups: ruhig = das ruhigste Viertel, unruhig = das oberste Viertel, sehr unruhig = das oberste Zehntel.¦σ vergliche mit allne Durchgäng sit 2018, alli Cups: ruhig = s ruhigste Viertel, unruhig = s oberschte Viertel, sehr unruhig = s oberschte Zähntel.
+How far the wind spreads in the whole round (standard deviation). Line: lowest to highest wind; box: average ± σ; black: median; dashed: no wind.¦Wie stark der Wind im ganzen Durchgang streut (Standardabweichung). Linie: tiefster bis höchster Wind; Balken: Durchschnitt ± σ; schwarz: Median; gestrichelt: kein Wind.¦Wie starch de Wind im ganze Durchgang streut (Standardabwiichig). Linie: tüüfschte bis höchschte Wind; Balke: Durchschnitt ± σ; schwarz: Median; gstrichlet: kei Wind.
+Median change from one jumper to the next. Large = gusts; small beside a large σ = the wind turned slowly.¦Median der Änderung von einem Springer zum nächsten. Gross = Böen; klein neben einem grossen σ = der Wind drehte langsam.¦Median vo de Änderig vo eim Springer zum nächschte. Gross = Böe; chlii näb eme grosse σ = de Wind hät langsam dräit.
+Places between the ranking of the round with and without the wind points: dark the average, light the most.¦Plätze zwischen der Rangliste des Durchgangs mit und ohne Windpunkte: dunkel der Durchschnitt, hell die meisten.¦Plätz zwüsched de Ranglischte vom Durchgang mit und ohni Windpünkt: dunkel de Durchschnitt, hell di meischte.
+Variation σ¦Schwankung σ¦Schwankig σ
+Jump to jump¦Sprung zu Sprung¦Sprung zu Sprung
+Ranks moved¦Ränge verschoben¦Räng verschobe
+σ of the wind: # m/s¦σ des Winds: # m/s¦σ vom Wind: # m/s
+The wind points moved a jumper by # places on average¦Die Windpunkte verschoben einen Springer um durchschnittlich # Plätze¦D Windpünkt händ en Springer um durchschnittlich # Plätz verschobe
+Click: Wind · Influence¦Klick: Wind · Einfluss¦Klick: Wind · Iifluss
+No round with wind and points shown.¦Kein Durchgang mit Wind und Punkten eingeblendet.¦Kein Durchgang mit Wind und Pünkt iiblendet.
+Too few jumps to compare or almost the same wind for all: no metres.¦Zu wenige vergleichbare Sprünge oder fast gleicher Wind für alle: keine Meter.¦Z wenig verglichbari Sprüng oder fasch gliiche Wind für alli: kei Meter.
+Median of the round¦Median des Durchgangs¦Median vom Durchgang
+Metres¦Meter¦Meter
+Metres by the wind alone¦Meter nur durch den Wind¦Meter nume dur de Wind
+Left after the wind points¦Übrig nach den Windpunkten¦Übrig nach de Windpünkt
+Rank by the points¦Rang nach Punkten¦Rang nach Pünkt
+Rank without the wind points¦Rang ohne Windpunkte¦Rang ohni Windpünkt
 `);

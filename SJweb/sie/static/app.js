@@ -4,11 +4,11 @@
 // Navigation (renderTabs): below «what» (a measure, or My charts, Overview,
 // Results, Field, Fair), above it «how» (the views of the measure, the rounds
 // of Results). A view is a key «measure.view» («dgw.compare»), see VIEWS.
-const MEASURES = [["speed", "Speed"], ["gate", "Gate"], ["wind", "Wind"], ["distance", "Distance"],
+const MEASURES = [["gate", "Gate"], ["speed", "Speed"], ["wind", "Wind"], ["distance", "Distance"],
                   ["dgw", "DGW"], ["judges", "Judges"], ["points", "Points"]];
 const MEASURE_KEYS = new Set(MEASURES.map(([key]) => key));
 const VIEW_NAMES = [["round", "Per round"], ["compare", "Compare rounds"], ["jumpers", "Jumpers"],
-                    ["ranking", "Ranking"], ["groups", "Groups"]];
+                    ["ranking", "Ranking"], ["groups", "Groups"], ["influence", "Influence"]];   // influence: wind only
 const SECTIONS = [["info", "Overview"], ["results", "Results"], ["team", "Team"], ["mycharts", "\u2605 My charts"],
                   ...MEASURES, ["sjelo", "SJELO"], ["course", "Course"], ["field", "Field"]];
 // The groups of the bar, with a gap between them: the competition, the charts, the field.
@@ -767,7 +767,7 @@ function renderSubtabs() {
   const rounds = state.comp ? state.comp.rounds : [];
   let items = [];
   if (MEASURE_KEYS.has(section)) {
-    items = VIEW_NAMES.map(([v, name]) => [`${section}.${v}`, name, !VIEWS[`${section}.${v}`]]);
+    items = VIEW_NAMES.filter(([v]) => v !== "influence" || section === "wind").map(([v, name]) => [`${section}.${v}`, name, !VIEWS[`${section}.${v}`]]);
   } else if (section === "field") {
     items = FIELD_VIEWS.map(([key, name]) => [key, name, false]);
   } else if (section === "sjelo") {
@@ -993,6 +993,7 @@ const VIEWS = {
   "gate.round": (w) => renderGateTab(w),
   "wind.round": (w) => renderChartTab(w, "wind.round"),
   "wind.compare": (w) => renderFairCheckSection(w),
+  "wind.influence": (w) => renderWindInfluence(w),
   "distance.round": (w) => renderChartTab(w, "distance.round"),
   "distance.compare": (w) => renderDistanceV1(w),
   "distance.jumpers": (w) => renderDistanceV2(w),
@@ -5216,6 +5217,7 @@ function renderShort(page) {
   const sep = (rows) => rows.map((row, i) => (i ? row : row.map(([html, cls = "", span]) => [html, `${cls} sep`, span])));
   const windCol = [
     [L("Wind"), [wind ? `${signedText(wind[0], 2)} to ${signedText(wind[1], 2)} m/s` : none]],
+    ...windShort(comp),
     ...factor(0, "Headwind"), ...effects.head,
     ...sep([...factor(1, "Tailwind"), ...effects.tail]),
     ...(data.error ? [[L("comp / real"), [`<span class="muted">${escapeHtml(data.error)}</span>`]]] : []),
@@ -5233,6 +5235,7 @@ function renderShort(page) {
   if (factors.length) section.querySelectorAll(".short-conditions tr").forEach((tr) => { if (!tr.textContent) tr.remove(); });
   page.append(section);
   shortGolf(section.querySelector(".short-golf"), comp);
+  section.querySelectorAll(".wind-open").forEach((a) => a.addEventListener("click", (event) => { event.preventDefault(); goTo("wind.influence"); }));
 }
 
 // Short: what one m/s and one gate bring, in metres (2026-12-17). Wind and gate:

@@ -30,6 +30,7 @@ const RESULTS = ".results-table:not(.crl-table), .jumper-table";
 // [where (CSS selector of the table), head text or pattern, text when the head has no title (null: keep it), source,
 //  optional: a pattern its own title must match (the small «Rk» columns of one section)]
 const HEAD_INFO = [
+  [".wind-table", /./, null, "rl"],
   [".js-table", "Round", "Round of the event; «=»: the result of a competition", "rl"],
   [".js-table", "Rank", null, "rank"],
   [".js-table", /^(Exp\.|▲▼|SJELO|Diff)$/, null, "elo"],

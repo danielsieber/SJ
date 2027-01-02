@@ -870,6 +870,8 @@ small.src { font-size: 9px; font-weight: 600; color: #8a5a00; background: #fff3d
 .crl-table th.event, .crl-table td.event { background-color: #f7f9fc; font-size: 12px; }
 .crl-table th.event { font-weight: 600; }
 .crl-table th.event.future { color: #aaa; }
+.crl-table th.event .rk-canceled { color: #d22; font-weight: 600; }
+.crl-table .rk-status { color: #d22; font-size: 11px; }
 /* points from the result list, until the FIS has the cup standing */
 .crl-table td.event.provisional { color: #8a8a92; font-style: italic; }
 .crl-table th.event .rk-prov { color: #9a6a1c; font-style: italic; }
@@ -1703,6 +1705,35 @@ a.sw-res:hover { text-decoration: underline; }
 .duel-table .name { position: sticky; left: 0; text-align: left; background: #fff; }
 .duel-table tr.diff td { font-weight: 600; border-bottom: 1px solid #b8b8c0; }
 .course-round { margin-bottom: 26px; }
+.wind-top { display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: flex-start; margin-bottom: 16px; }
+.wind-scroll { max-width: 100%; overflow-x: auto; }
+.wind-table { border-collapse: collapse; font-size: 13px; background: #fff; }
+.wind-table th { padding: 4px 8px; font-size: 12px; font-weight: 600; text-align: left; white-space: nowrap; border-bottom: 1px solid #bbb; }
+.wind-table td { padding: 4px 8px; white-space: nowrap; border-bottom: 1px solid #e6e6ea; }
+.wind-table .num { text-align: right; }
+.wind-table tbody tr { cursor: pointer; }
+.wind-table tbody tr:hover td { background: var(--row-hover); }
+.wind-table small { display: block; font-size: 11px; color: var(--muted); }
+.wind-range { position: relative; width: 170px; height: 18px; }
+.wind-range i { position: absolute; }
+.wind-range .zero { top: 0; bottom: 0; border-left: 1px dashed #999; }
+.wind-range .span { top: 8px; height: 2px; background: #72bf82; }
+.wind-range .band { top: 4px; height: 10px; background: #72bf82; border-radius: 2px; }
+.wind-range .mid { top: 2px; height: 14px; width: 2px; margin-left: -1px; background: #222; }
+.wind-bar { position: relative; width: 70px; height: 10px; }
+.wind-bar i, .wind-bar u { position: absolute; left: 0; top: 0; height: 100%; border-radius: 0 2px 2px 0; background: #72bf82; }
+.wind-bar.ranks i { background: #5b8fd0; }
+.wind-bar.ranks u { background: #cfddf1; }
+.wind-info { flex: 1 1 300px; max-width: 620px; margin: 0; font-size: 12px; line-height: 1.4; color: #555; }
+.wind-info dt { font-weight: 600; color: #222; }
+.wind-info dd { margin: 0 0 5px; }
+@media (min-width: 1200px) { .wind-top { flex-wrap: nowrap; } .wind-scroll { flex: none; } .wind-info { flex: 1 1 0; } }
+.sjelo-head .key i.wind-dot { width: 8px; height: 8px; border-radius: 50%; background: #222; }
+.wind-order { display: inline-flex; }
+.wind-order .toggle { width: auto; height: 28px; padding: 0 10px; white-space: nowrap; font-size: 12px; border: 1px solid var(--bar-border); }
+.wind-order .toggle + .toggle { border-left: 0; }
+.wind-open { color: inherit; text-decoration: none; }
+.wind-open:hover { text-decoration: underline; }
 .course-table small { color: var(--muted); }
 @media (max-width: 600px) {
   .event-results { gap: 12px; }

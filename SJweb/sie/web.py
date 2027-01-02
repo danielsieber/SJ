@@ -8,7 +8,7 @@ Serves the page (sie/static) and the JSON API:
     /api/jumpers               jumpers with jumps (jumper picker)
     /api/jumper/{fis_code}     a jumper with all his jumps per event
     /api/jumper/{fis_code}/sjelo   his rounds and competitions against the SJELO before the event
-    /api/ranking               Lists: ?list=crl|wrl|period|season|cupseason|calendar|cards|tournament|golf|form|h2h|lines|rankings&part=all|win|sum&gender=M&cup=COC&season=2026&period=3&top=45&year=2026
+    /api/ranking               Lists: ?list=crl|wrl|period|season|cupseason|calendar|cards|tournament|golf|form|h2h|lines|rankings|tournee&part=all|win|sum&gender=M&cup=COC&season=2026&period=3&top=45&year=2026
     /api/refresh               POST starts an update (sie/update.py; ?kind=short, season or
                                homologation), GET its progress
     /api/update-runs           the last updates (table update_run; admins)
@@ -42,7 +42,7 @@ from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Re
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from . import all_rankings, api, auto_lists, documents, golf, jumper_info, lists, open_points, page_store, precompute, rankings, sanctions, season_calendar, server_db, swiss_ski, team, tournament, update, users
+from . import all_rankings, api, auto_lists, documents, golf, jumper_info, lists, open_points, page_store, precompute, rankings, sanctions, season_calendar, server_db, swiss_ski, team, tournament, tournee, update, users
 from .db import connect
 from .paths import find_db_path, pdf_archive_directory
 
@@ -167,6 +167,8 @@ def create_app(db_path: Path | str | None = None, archive: Path | str | None = N
         elif kind == "cupseason" and cup in ("WC", "GP", "COC", "ICOC"):
             data = read(rankings.cup_season, cup, gender, query.get("part", "all"), number("season"),
                         under=23 if query.get("u23") == "1" and cup == "WC" else None)
+        elif kind == "tournee":   # Four Hills Tournament: the points of every round
+            return JSONResponse(read(tournee.standings, gender, number("season")))
         elif kind == "cards":
             data = read(api.cards, gender, number("season"))
         elif kind == "calendar":   # the time line of a season, men and women

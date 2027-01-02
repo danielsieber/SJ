@@ -99,8 +99,8 @@ Die Seite liest die DB nur (read-only).
   Aktualisierung (12', 3h, 4d), Listen Hills und Jumpers, Logout.
 - Unter der Kopfzeile zwei Leisten (seit 2026-12-11, «Was × Wie»):
   - Erste Leiste «Was» in drei Gruppen mit sichtbarer Lücke (dunkleres
-    Grau, Gruppen oben abgerundet): Overview · Results · Team ┃ ★ My charts · Speed ·
-    Gate · Wind · Distance · DGW · Judges · Points · SJELO ┃ Field. Beide Leisten
+    Grau, Gruppen oben abgerundet): Overview · Results · Team ┃ ★ My charts · Gate ·
+    Speed · Wind · Distance · DGW · Judges · Points · SJELO ┃ Field. Beide Leisten
     gleich hoch, ohne Farben; der gewählte Tab weiss, fett, mit dickem grünem
     Strich unten, die anderen grau.
   - Zweite Leiste «Wie», je nach «Was»: Per round · Compare rounds · Jumpers ·
@@ -290,6 +290,11 @@ Die Seite liest die DB nur (read-only).
     Sprung zu Sprung «σ Δ 0.62 m/s», nur echte Sprünge), Wind × Distanz
     (Trend als Distanz über Wind: «Distance/Wind: +4.7 m per m/s»), Wind ×
     Distanz + Gate («(D+G)/Wind»)
+  - Wind · Einfluss (`wind-view.js`, seit 2027-01-02): pro Durchgang Schwankung σ, Median der Änderung von Sprung zu Sprung, verschobene Ränge
+    (Rangliste des Durchgangs mit und ohne Wpts) und ein Urteil: σ im Vergleich mit 5404 Durchgängen seit Juli 2018 (`WIND_SIGMAS`, 5-%-Stufen; ruhig =
+    unterstes Viertel, unruhig = oberstes Viertel, sehr unruhig = oberstes Zehntel), oben als Tabelle mit kleinen Grafiken, rechts die Erklärungen. Grafik: oben der Wind, unten pro Springer die Meter nur durch den Wind
+    ((Wind − Median) × m pro m/s, Balken) und was nach den Windpunkten bleibt (Windglück wie im Team, Punkt), nach Startreihenfolge oder Einfluss. Die
+    gleichen Werte pro Wettkampf-Durchgang in der Übersicht › Short (`windShort`).
   - Distance: Distanz × Startposition (mit Verbindungslinie), Wind × Distanz
     mit blauen Linien gleicher Distanz- plus Windpunkte (Hover: Linie und Wert
     fett, die anderen blass; Gatepunkte als Diamant, ÷ Meterwert), Speed × Distanz
@@ -617,6 +622,10 @@ Die Seite liest die DB nur (read-only).
   (auch die alten Kürzel: WC Q, YC, CRL …) und Filter M / W; ohne Geschlecht, bei beiden Filtern, am Schluss alphabetisch: Documents archive,
   FIS links, Judges deductions, SJELO + SJP52 Calculation, Ski length. Adresse `#page=rankings&ranking=M.cards.now` (`rankingId`, `setRankingId`); die letzte Liste bleibt
   gespeichert. «Tab» und «Unter-Tab» unten meinen diese Einträge.
+  Four Hills Tournament (`renderTournee`, `sie/tournee.py`, `list=tournee`, nach der WRL; M seit 2015/16, W seit 2026/27): eine Spalte pro
+  Wettkampf-Durchgang der vier Springen (die ersten vier Einzelwettkämpfe 27.12.–06.01., 2021/22 zweimal Bischofshofen), Total und Abstand.
+  Fehlt nach dem Tag des Wettkampfs der 2. Durchgang, steht in Rot «canceled» (Innsbruck 2017, Garmisch 2027). Verglichen am 02.01.2027 mit allen
+  47 Gesamtwertungen der FIS im Archiv («…4H.pdf», M und W): Totale gleich.
   World Cup U23 (`list=cupseason&cup=WC&part=win&u23=1`, `cup_season(under=23)`): WC-Punkte der Springer mit Jahrgang ab
   Endjahr der Saison − 23 (2026/27: 2004), gleich wie die U23-PDFs der FIS (geprüft 13.12.2026, M und W).
   FIS links (`documents.LINKS`): Dokumente der FIS, Stand 22.12.2026; die FIS ersetzt die Datei meist unter der gleichen Adresse.

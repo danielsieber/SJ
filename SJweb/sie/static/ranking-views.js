@@ -22,6 +22,7 @@ const RANKING_LISTS = [
   ["wc35", "", null, "World Cup Quota 35 (joint events)", "WC Q 35"],
   ["wcu23", "", "World Cup U23", "World Cup U23", "WC U23"],
   ["wrl", "", "World Ranking List WRL", "World Ranking List WRL", ""],
+  ["tournee", "", "Four Hills Tournament", "Four Hills Tournament", "Vierschanzentournee 4H Oberstdorf Garmisch Innsbruck Bischofshofen"],
   ["gp", "", "Grand Prix GP", "Grand Prix GP", ""],
   ["cocall", "", "COC", "ICOC", "Continental Cup"],
   ["cocq", "", "COC Quota WC", "ICOC Quota WC", "COC Q ICOC Q"],
@@ -111,6 +112,7 @@ function rankingQuery(key, gender) {
     case "fc": return `list=season&cup=FC${when}`;
     case "ac": return `list=season&cup=AC${when}`;
     case "cards": return `list=cards${when}`;
+    case "tournee": return `list=tournee${when}`;
     case "calendar": return `list=calendar${when}`;
     case "tournament": return tournamentQuery();
     case "rankings": return `list=rankings${dayParam()}`;
@@ -166,6 +168,7 @@ async function renderRankingsPage(workspace) {
   if (data.kind === "crl" || data.kind === "wrl" || data.kind === "cupseason") renderWindowList(workspace, data, key);
   else if (data.kind === "period") renderPeriodList(workspace, data);
   else if (data.kind === "season") renderSeasonList(workspace, data);
+  else if (data.kind === "tournee") renderTournee(workspace, data);
   else if (data.kind === "calendar") renderSeasonCalendar(workspace, data);
   else if (data.kind === "cards") {
     if (!state.regulations) await loadRegulations();   // the full article in the tooltips
@@ -712,6 +715,54 @@ function renderPeriodList(workspace, data) {
 }
 
 // ---------- season standings (FC, AC) ----------
+
+// Four Hills Tournament: the sum and the gap to the leader (first, as in the list of the FIS), a column per competition round (two each).
+// data.events[i].states[n]: held | canceled | open; sort keys «e:<competition>.<round>».
+function renderTournee(workspace, data) {
+  const sort = rankingSort();
+  const rounds = data.events.flatMap((e, i) => e.states.map((state, n) => ({ e, i, n, state, key: `e:${i}.${n}` })));
+  const sortBy = rounds.some((c) => c.key === sort.get() && c.state === "held") ? sort.get() : "total";
+  const jumpOf = (r, c) => r.events[c.i] && r.events[c.i].rounds[c.n];
+  const chosen = rounds.find((c) => c.key === sortBy);
+  const value = (r) => { const jump = chosen && jumpOf(r, chosen); return jump && !jump.status ? jump.points ?? -1 : -1; };
+  const rows = chosen ? [...data.rows].sort((a, b) => value(b) - value(a) || a.rank - b.rank) : data.rows;
+  const edge = (c) => (c.n ? " block-end" : "");
+  const roundName = (n) => (n ? "2nd round" : "1st round");
+  const headOf = (c) => `<th class="pts event${edge(c)}${c.state === "held" ? " sortable" : ""}${c.state === "open" ? " future" : ""}${sortBy === c.key ? " down" : ""}"` +
+    `${c.state === "held" ? ` data-sort="${c.key}"` : ""} title="${escapeHtml(c.e.place)} · ${longDate(c.e.date)} · ${roundName(c.n)}">${escapeHtml(headPlace(c.e.place))}` +
+    `<small>${shortDate(c.e.date)}</small><small>${roundName(c.n)}</small>` +
+    (c.state === "canceled" ? '<small class="rk-canceled">canceled</small>' : "") +
+    (!c.n && c.e.round_id ? `<a class="rk-pdf" href="${escapeHtml(c.e.pdf || `/pdf/${c.e.round_id}/rl`)}" target="_blank" rel="noopener" ` +
+      `title="FIS result list ${escapeHtml(c.e.place)} ${shortDate(c.e.date)}">PDF</a>` : "") + "</th>";
+  const cellOf = (r, c) => {
+    const jump = jumpOf(r, c), event = r.events[c.i];
+    const cls = `pts event${edge(c)}${sortBy === c.key ? " sorted" : ""}${event && !event.counts ? " replaced" : ""}`;
+    if (!jump) return `<td class="${cls}"></td>`;
+    const tip = [`${c.e.place} · ${roundName(c.n)}${jump.rank && !jump.status ? ` · Rank ${jump.rank}` : ""}`,
+      jump.distance ? `Distance ${jump.distance.toFixed(1)} m` : "",
+      event.rank ? `Competition: ${event.total.toFixed(1)} points, rank ${event.rank}` : "Without a rank in the competition: no points"].filter(Boolean).join("\n");
+    return `<td class="${cls}" title="${escapeHtml(tip)}">${jump.status || jump.points == null ? `<span class="rk-status">${jump.status || ""}</span>` : jump.points.toFixed(1)}</td>`;
+  };
+  const head = '<th class="num">Rk</th><th>Name</th><th>NSA</th>' +
+    `<th class="num sortable${sortBy === "total" ? " down" : ""}" data-sort="total" title="Sum of all competition rounds · click: sort">Total</th>` +
+    '<th class="num block-end" title="Points behind the leader">Gap</th>' + rounds.map(headOf).join("");
+  const body = rows.map((r) => `<tr class="${favClass(r)}"><td class="num">${r.rank}.</td>${nameCell(r)}${nsaCell(r)}` +
+    `<td class="num total${sortBy === "total" ? " sorted" : ""}">${r.total.toFixed(1)}</td><td class="num block-end">${r.gap ? r.gap.toFixed(1).replace("-", "−") : ""}</td>` +
+    `${rounds.map((c) => cellOf(r, c)).join("")}</tr>`).join("");
+  const official = data.events.filter((e) => e.standing);
+  const section = document.createElement("section");
+  section.className = "ranking crl-page";
+  section.innerHTML = rankingHead(`Four Hills Tournament · ${data.gender === "W" ? "Women" : "Men"}`, data.available, String(data.season), (a) => a.label,
+    `${longDate(data.events[0].date)} – ${longDate(data.events[data.events.length - 1].date)}`, progressText(data.progress)) +
+    rankingLayout(`<table class="ranking-table results-table crl-table tournee-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`, "",
+      rankingInfo(["The points of all competition rounds are added up; the qualification does not count",
+        "A disqualification in the 2nd round from 2025/26: the points of the 1st round are lost too (grey)"],
+      [...(official.length ? [`FIS standings: ${official.map((e) => `<a href="${escapeHtml(e.standing)}" target="_blank" rel="noopener">${escapeHtml(e.place)}</a>`).join(" · ")}`] : []),
+        "Point at a cell: distance, rank of the round and result of the competition", "Click a round: sort by it; rounds still to come: grey",
+        "‹ › or the keys ← →: the season before / after", "The small number after the NSA: rank within the nation"]));
+  workspace.append(section);
+  wireRankingSection(section);
+}
 
 function renderSeasonList(workspace, data) {
   const sort = rankingSort();
